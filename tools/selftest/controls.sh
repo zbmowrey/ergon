@@ -182,6 +182,16 @@ expect deploy-test good 0 '' -- just deploy-test "$t/deploy-good"
 printf 'if then\n' >>"$t/deploy-bad/verify.sh"
 expect deploy-test-sh bad 2 '[Ss]yntax error' -- sh -n "$t/deploy-bad/verify.sh"
 
+# --- Scan failed is not findings (09#10): a scanner that could not run gives exit 2 and says so,
+# never exit 1 (findings) and never 0. Each tool is made unable to run, the rest run for real. ---
+shim="bash $here/tools/selftest/scanfail-shim.sh"
+sc="go tool -modfile=tools/scanners/go.mod"
+expect SF-betterleaks bad 2 'secrets: scan failed \(betterleaks could not run\)' -- just --set scanners "$shim betterleaks $sc" secrets
+expect SF-govulncheck bad 2 'vulns: scan failed \(govulncheck could not run\)' -- just --set scanners "$shim govulncheck $sc" vulns
+expect SF-osv-scanner bad 2 'vulns: scan failed \(osv-scanner could not run\)' -- just --set scanners "$shim osv-scanner $sc" vulns
+expect SF-trivy-config bad 2 'image-config: scan failed \(trivy could not run\)' -- just image-config-scan "$t/no-such-directory"
+expect SF-trivy-image bad 2 'image-scan: scan failed \(trivy could not run\)' -- just --set image_tag "localhost:1/ergon-canary/absent:none" image-scan
+
 # The controls wired by task 20261212-108 (09#4 Go linter set, A2-A5, G2, T4).
 # shellcheck source=tools/selftest/linters.sh
 . "$here/tools/selftest/linters.sh"
