@@ -14,7 +14,7 @@ bootstrap:
     go tool lefthook install
 
 # Everything CI runs as the check job.
-check: fmt-check vet sqlc-check test coverage isolation stories tidy-check lint-workflows arch frontend test-frontend build-repro
+check: fmt-check vet sqlc-check test coverage isolation stories tidy-check lint-workflows arch frontend test-frontend build-repro deploy-test
 
 # Fail when a Go file is not gofmt-formatted.
 fmt-check:
@@ -49,6 +49,12 @@ isolation:
 # criterion-to-test match (DOD-S-7), over docs/requirements and every test name.
 stories:
     go run ./tools/stories
+
+# The deploy route's scripts (deploy/README.md; docs/10-hosting-and-deploy.md sections 6 and 9):
+# Python standard library only, run by its unittest suite; verify.sh is parsed by sh -n.
+deploy-test:
+    sh -n deploy/verify.sh
+    cd deploy && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -p 'test_*.py'
 
 # T1 for the front end: Vitest, shuffled, no focused test, every test asserts (vite.config.ts).
 # The Laravel plugin refuses to load under CI without the bypass; tests start no dev server.
