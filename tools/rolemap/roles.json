@@ -32,6 +32,9 @@
             "core-domain"
           ]
         }
+      ],
+      "testVendors": [
+        "go.uber.org/goleak"
       ]
     },
     {
@@ -41,7 +44,8 @@
         "github.com/google/uuid"
       ],
       "testVendors": [
-        "github.com/jackc/pgx/v5"
+        "github.com/jackc/pgx/v5",
+        "go.uber.org/goleak"
       ],
       "components": [
         {
@@ -73,6 +77,9 @@
             "core-ops"
           ]
         }
+      ],
+      "testVendors": [
+        "go.uber.org/goleak"
       ]
     },
     {
@@ -93,6 +100,9 @@
             "transport"
           ]
         }
+      ],
+      "testVendors": [
+        "go.uber.org/goleak"
       ]
     },
     {
@@ -114,6 +124,9 @@
             "transport"
           ]
         }
+      ],
+      "testVendors": [
+        "go.uber.org/goleak"
       ]
     },
     {
@@ -152,6 +165,9 @@
             "core-ops",
             "services",
             "cmd"
+          ],
+          "vendors": [
+            "go.uber.org/goleak"
           ]
         }
       ]
@@ -207,6 +223,9 @@
             "github.com/modelcontextprotocol/go-sdk"
           ]
         }
+      ],
+      "testVendors": [
+        "go.uber.org/goleak"
       ]
     },
     {
@@ -217,10 +236,15 @@
           "name": "tools",
           "in": [
             "tools/privatescan",
-            "tools/rolemap"
+            "tools/rolemap",
+            "tools/stories",
+            "tools/testframe"
           ],
           "mayDependOn": []
         }
+      ],
+      "vendors": [
+        "go.uber.org/goleak"
       ]
     }
   ]

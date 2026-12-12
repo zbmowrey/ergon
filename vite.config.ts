@@ -6,7 +6,14 @@ import { defineConfig, lazyPlugins } from 'vite-plus';
 
 export default defineConfig({
     lint: {
-        ignorePatterns: ['public/**', 'bootstrap/ssr/**', 'storage/**'],
+        ignorePatterns: ['public/**', 'bootstrap/ssr/**', 'storage/**', 'tools/**'],
+        // T1 (03#6): a committed skipped or focused test fails the lint. The vitest plugin joins
+        // oxlint's default plugins.
+        plugins: ['eslint', 'typescript', 'unicorn', 'oxc', 'react', 'vitest'],
+        rules: {
+            'vitest/no-disabled-tests': 'error',
+            'vitest/no-focused-tests': 'error',
+        },
         options: { denyWarnings: true, typeAware: true, typeCheck: true },
     },
     fmt: {
@@ -36,6 +43,15 @@ export default defineConfig({
         react(),
         tailwindcss(),
     ]),
+    // T1 (03#6): tests run in shuffled order, a focused test fails the run, and every test must
+    // assert. No test file exists yet; the first view logic brings its own (S-16, phase 5).
+    test: {
+        include: ['resources/js/**/*.test.{ts,tsx}'],
+        allowOnly: false,
+        sequence: { shuffle: true },
+        expect: { requireAssertions: true },
+        passWithNoTests: true,
+    },
     server: {
         host: 'localhost',
         watch: { ignored: ['**/storage/**'] },

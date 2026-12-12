@@ -16,6 +16,7 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.12.0
 	go.laravel.com v0.3.0
+	go.uber.org/goleak v1.3.0
 )
 
 require (

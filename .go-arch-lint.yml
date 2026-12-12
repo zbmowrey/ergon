@@ -58,6 +58,8 @@ components:
     in:
       - "tools/privatescan/**"
       - "tools/rolemap/**"
+      - "tools/stories/**"
+      - "tools/testframe/**"
 vendors:
   github-com-google-uuid:
     in:
@@ -71,6 +73,10 @@ vendors:
     in:
       - "go.laravel.com"
       - "go.laravel.com/**"
+  go-uber-org-goleak:
+    in:
+      - "go.uber.org/goleak"
+      - "go.uber.org/goleak/**"
 deps:
   core-domain:
     mayDependOn:
@@ -131,6 +137,7 @@ deps:
       - services
       - cmd
     canUse:
+      - go-uber-org-goleak
       - go-laravel-com
   cmd:
     anyProjectDeps: true
@@ -158,3 +165,5 @@ deps:
   tools:
     mayDependOn:
       - tools
+    canUse:
+      - go-uber-org-goleak
