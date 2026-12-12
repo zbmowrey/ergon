@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/zbmowrey/ergon/compare/v0.3.0...v0.3.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **deploy:** trust the TLS proxy, read the Reverb key at run time ([#41](https://github.com/zbmowrey/ergon/issues/41)) ([82c36e6](https://github.com/zbmowrey/ergon/commit/82c36e698ece4e1aeb8f7a858f91f62cc222326b))
+
 ## [0.3.0](https://github.com/zbmowrey/ergon/compare/v0.2.0...v0.3.0) (2026-12-12)
 
 
