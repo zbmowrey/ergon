@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.2](https://github.com/zbmowrey/ergon/compare/v0.3.1...v0.3.2) (2026-12-12)
+
+
+### Bug Fixes
+
+* **deploy:** wait for a fresh release instead of refusing it ([#44](https://github.com/zbmowrey/ergon/issues/44)) ([cb1dbba](https://github.com/zbmowrey/ergon/commit/cb1dbba1f152d969e1517b19b01575338cea1add))
+
 ## [0.3.1](https://github.com/zbmowrey/ergon/compare/v0.3.0...v0.3.1) (2026-12-12)
 
 
