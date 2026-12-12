@@ -11,5 +11,6 @@ on any drift; the scheduled drift job (W1-13) runs it.
 | `rulesets/main.json` | The default branch: no deletion, no force push, linear history, pull request required (squash only, 0 approvals per Q5 = A, stale approvals dismissed, conversations resolved), required checks strict (up to date with `main`). No bypass actor |
 | `rulesets/release-tags.json` | `v*` tags: no creation, update or deletion. The release App becomes the only bypass actor when the release workflow lands (W1-12) |
 
-The required checks grow with the guard rails: `commit-format` now; `check`, `security`,
-`codeql`, `image` and the code scanning rule as their workflows land (09#9 steps 3 to 6).
+The required checks grow with the guard rails: `check` and `commit-format` (both from
+`workflows/ci.yml`) now; `security`, `codeql`, `image` and the code scanning rule as their
+workflows land (09#9 steps 4 to 6).
