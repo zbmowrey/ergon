@@ -1,0 +1,15 @@
+# Git hooks (G7). Run through `go tool lefthook`, pinned in go.mod, so hooks and CI share one
+# version. Hooks are a convenience; CI is the binding check.
+commit-msg:
+  commands:
+    commitlint:
+      run: pnpm exec commitlint --edit {1}
+
+pre-commit:
+  parallel: true
+  commands:
+    gofmt:
+      glob: "*.go"
+      run: just fmt-check-files {staged_files}
+    private-strings:
+      run: just scan-private-staged {staged_files}

@@ -1,0 +1,249 @@
+# Hosting and deploying Ergon
+
+Status: draft (doc task T15, 2026-12-11). Nothing here is built yet (D-00). This guide is meant
+for the public repo, so it names no real host, address or secret (D-19). Our own cluster's
+filled-in checklist lives outside the repo. Placeholders: `ergon.example.com` for the name,
+`<ns>` for the namespace.
+
+Sources: `adr/ADR-001-stack.md` (Laravel Go v0.3.0 and MCP Go SDK v1.9.1, read 2026-12-11),
+`09-repo-guard-rails.md` (release pipeline), `03-definition-of-done.md` (DOD-R, TS-15).
+Decisions: D-33 to D-38 in `decisions.md`. Anything marked **(phase 1 checks)** comes from the
+docs, not a run, and build phase 1 must confirm it.
+
+## 1. What runs
+
+Ergon is one Go binary in one container image. Every process below is a command of that binary,
+so a deployment pins **one image digest** and runs it several ways (ADR-001 section 8).
+
+| Process | Command (phase 1 checks) | Replicas | Why |
+|---|---|---|---|
+| migrate | `ergon migrate --force` | runs once before the others start | Schema changes land before any new code serves (DOD-R-5) |
+| web | `ergon serve` | 1 | Inertia pages, REST API under `/api`, MCP at `/mcp`, health endpoints |
+| worker | `ergon queue:work` | 1 | Broadcasts and background jobs. Live props need it: without a worker, no change signal reaches a browser |
+| reverb | `ergon reverb:start` | **exactly 1** | WebSocket server for live props. Single process, in-memory state, documented by Laravel Go as local-only (ADR-001 section 8) |
+
+The reference layout (D-35) is **one pod, one replica, strategy `Recreate`**: an init container
+runs migrate, then web, worker and reverb run as containers of the same pod, plus an optional TLS
+proxy. Reasons: Reverb cannot run twice; with one user and a handful of agents there is nothing to
+scale; one pod means one version of the schema and code at a time. A deploy therefore has a short
+gap (seconds). Consumers retry (lease and heartbeat tolerate it); browsers reconnect and refetch
+(D-04).
+
+To scale later: web and worker can run more replicas once sessions, the cache and the queue live
+in Postgres. They do only when `SESSION_DRIVER`, `CACHE_STORE` and `QUEUE_CONNECTION` are
+`database`, as section 3 sets them (AR-11); left unset, sessions are cookies and the cache is
+memory. Reverb cannot without a backplane Laravel Go does not have.
+Moving off Reverb (Inertia polling or server-sent events) is the documented escape (ADR-001
+section 8).
+
+## 2. Requirements
+
+- A container runtime that can pull a public image from GitHub Container Registry. Images are
+  multi-arch (linux/amd64, linux/arm64) and signed (section 6).
+- PostgreSQL (version fixed by phase 1; `SKIP LOCKED` and JSONB are required). One database and
+  one login role that owns it. Ergon migrates its own schema.
+- TLS in front of web and reverb. MCP clients send bearer tokens; do not serve them over plain
+  HTTP beyond localhost.
+- No other services: no Redis, no object store, no mail server. **All durable state is in
+  Postgres** (D-36), so backing up Postgres backs up Ergon.
+
+## 3. Configuration
+
+Configuration is environment variables ("settings" are the audited values in the database, 01
+section 10). The names below follow Laravel Go v0.3.0.
+`01-architecture.md` section 10 is the final list (AR-11); this table gives what a deploy sets and
+which process needs it, and leaves out the ones whose default is right.
+
+| Variable | Needed by | Secret | Notes |
+|---|---|---|---|
+| `TRUSTED_PROXIES` (Ergon's own; phase 1) | web | no | The TLS proxy's address, so that generated URLs and cookies know the request was https (01 section 10) |
+| `APP_KEY` | web, worker | yes | `base64:` + 32 random bytes. Changing it ends every session |
+| `APP_URL` | all | no | `https://ergon.example.com`. Laravel Go answers 400 to any other Host by default, so clients must use this name, not an address |
+| `SERVER_HOST`, `SERVER_PORT` | web | no | The web listener. The default listens on the loopback only, so set the host for the pod |
+| `DATABASE_URL` | migrate, web, worker | yes | One role; the app needs no superuser |
+| `SESSION_DRIVER=database` | web | no | Unset means cookie sessions; the database keeps them revocable and in the one backup |
+| `CACHE_STORE=database` | web, worker | no | Unset means memory; the worker's restart signal goes through the cache and must be shared |
+| `QUEUE_CONNECTION=database` | web, worker | no | The default once a database is set; stated so that it cannot change silently |
+| `BROADCAST_CONNECTION=reverb` | web, worker | no | With `log` or `discard` every private channel subscription is refused (ADR-001 section 8) |
+| `REVERB_APP_ID`, `REVERB_APP_KEY`, `REVERB_APP_SECRET` | web, worker, reverb | secret only | The key is public (browsers see it); the secret signs publishes and channel auth |
+| `REVERB_SERVER_HOST`, `REVERB_SERVER_PORT` | reverb | no | Where Reverb listens. Must differ from web's port when both share a pod |
+| `REVERB_HOST`, `REVERB_PORT`, `REVERB_SCHEME` | web, worker, browsers | no | Where publishers and browsers reach Reverb |
+| `LOG_FORMAT=json` | all | no | One JSON object per line on stderr (the default is text) |
+| `METRICS_ADDR` (Ergon's own) | web | no | Separate listener for `/metrics`, never routed publicly (section 7) |
+
+Reverb itself runs with a ping interval of 30 seconds, shorter than every proxy's idle timeout on
+the path, and client events `none`: the socket carries only subscriptions and pings (ping: RT-13;
+client events: `06-realtime.md` section 3, D-04). Phase 1 checks the names of those two Reverb settings.
+
+Agent and owner tokens are not configuration: they are issued through Ergon and stored hashed in
+Postgres (`04-api.md`). The first owner token comes from a one-off command of the binary
+(phase 1 defines it).
+
+## 4. Routing
+
+One public name serves everything. The TLS proxy routes by path:
+
+| Path | To | Notes |
+|---|---|---|
+| `/app/` (Pusher protocol socket; phase 1 checks the path) | reverb | WebSocket upgrade; no read timeout on this route |
+| everything else | web | Pages, `/api`, `/mcp`, `/broadcasting/auth`, `/up` |
+
+Reverb's publish API (`/apps/...`) is called by web and worker over the pod's loopback; do not
+route it from outside. Health: `/up` on web (startup, readiness and liveness probes). Reverb gets
+a TCP probe on its port.
+
+## 5. Deploying on Kubernetes: checklist
+
+A generic version of the checklist we use; our cluster's answers are kept privately.
+
+1. **Namespace** with Pod Security `restricted`. All containers: non-root, read-only root
+   filesystem, `emptyDir` for `/tmp` and the framework's storage directory, no service-account
+   token.
+2. **Quota.** Size requests and limits for one pod plus, during `Recreate`, nothing else. Starting
+   point (phase 1 measures): web 50m/128Mi, worker 20m/64Mi, reverb 20m/64Mi, proxy 10m/32Mi.
+   Uploads stream in chunks, so a 25 MB file does not need more web memory (`01-architecture.md`
+   section 8; phase 1 confirms, check B3).
+3. **Database.** Create the database and role; put the connection string in a Secret. Take
+   continuous WAL archiving plus a daily base backup (section 8).
+4. **Secrets**: the app key, database URL and Reverb secret, created out of band from stdin,
+   never on a command line and never in git.
+5. **Service**: a LoadBalancer or Ingress for the TLS proxy only. Do not expose the metrics port.
+6. **NetworkPolicy**: inbound to the proxy port from clients; to the metrics port from the
+   metrics collector only. Outbound to Postgres. Ergon needs no other egress.
+7. **Image pin** by digest (`ghcr.io/<owner>/ergon:<version>@sha256:...`), the same digest in
+   every container. Never `latest`.
+8. **Probes** as in section 4.
+9. **Alerts** from section 7, and the runbook in section 10.
+10. **Verify** with the deploy smoke (TS-15) and the stability window (section 9).
+
+## 6. Releases and how they reach a cluster
+
+A release is made only by the release workflow (`09-repo-guard-rails.md`, D-28): release-please
+tags `vX.Y.Z`; GoReleaser builds binaries and the image; the image is pushed to GHCR with an SBOM,
+a keyless cosign signature and SLSA provenance, all bound to the release workflow's identity.
+
+**Verify before you run it** (phase 1 checks the exact flags):
+```bash
+cosign verify ghcr.io/<owner>/ergon@sha256:<digest> \
+  --certificate-identity-regexp '^https://github.com/<owner>/ergon/.github/workflows/release.yml@refs/tags/v' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+gh attestation verify oci://ghcr.io/<owner>/ergon@sha256:<digest> --repo <owner>/ergon
+```
+
+**Getting a release onto a private network** (D-33). GitHub cannot reach a cluster on a home or
+office LAN, and a GitOps repo on that LAN is not visible to GitHub. So the cluster side pulls:
+
+| Route | How | Verdict |
+|---|---|---|
+| A. GitOps from the public repo | CI writes rendered manifests to a `deploy` branch; Argo CD watches it | Not for Ergon: the manifests would carry your names, addresses and secret names into a public repo |
+| B. Mirror and rebuild on the LAN | Mirror the repo into an internal forge; its CI builds and deploys | Not recommended: the image you run is not the signed release, so provenance and the SBOM no longer describe it |
+| C. Image updater controller | An in-cluster controller watches the registry and writes new tags back to the GitOps repo | Works; adds a platform component with git write access. Fine if you already run one |
+| **D. Pin poller (recommended)** | A scheduled job on the LAN checks for a new stable release, verifies signature and provenance, and commits the **digest** to the GitOps repo; GitOps rolls it out | Outbound only; deploys exactly the signed artifact; the pin is a reviewed, revertable git commit |
+
+The pin poller, step by step:
+1. Every 15 minutes, ask GitHub for the latest release (one conditional request with an ETag; a
+   token with no permissions raises the rate limit). Skip drafts and pre-releases.
+2. If its version is newer than the pinned one, resolve the image digest and run both
+   verifications above. Any failure: stop and notify; never pin.
+3. Commit `<version>@sha256:<digest>` to the one pin file, with a narrowly scoped credential that
+   may change only that file.
+4. Wait for the rollout, run the deploy smoke (TS-15), then watch the stability window
+   (section 9). Notify on failure.
+
+Every stable release deploys (D-34); pre-releases never do. Rollback is reverting the pin commit
+(section 9).
+
+## 7. Observability
+
+- **Logs.** One JSON object per line on stderr from every process, with level, message, request
+  id, actor id (never a token), task id where one applies, and trace id. No log files.
+- **Metrics** on a separate listener (`METRICS_ADDR`), scraped by the cluster's collector and never
+  routed publicly (D-38). Required series (names fixed in phase 1, low cardinality, no ids in
+  labels):
+  - HTTP requests by surface (`page`, `api`, `mcp`), route pattern and status class; latency histogram.
+  - MCP tool calls by tool and outcome.
+  - Tasks by status (gauge); claims, lease expiries and heartbeats (counters); oldest heartbeat age.
+  - Queue jobs by outcome; jobs waiting. For signal jobs: age when the worker picks one up,
+    publishes that failed, and jobs dropped for age (RT-12).
+  - Broadcasts published; Reverb up (probe) and connections.
+  - Database pool in use and wait time.
+  - Attachment bytes stored (gauge), beside the cap `attachments.max_total_bytes` (5 GiB,
+    provisional; AR-09).
+- **Traces.** Laravel Go's tracing and Ergon's own core spans (ADR-001 section 12, watch item) export
+  over OTLP when an endpoint is configured; off by default. Without a trace store, the trace id in
+  every log line is the join key.
+- **Alert rules** (symptoms per app; cluster-wide rules cover restarts and crash loops):
+
+| Alert | Condition (provisional) | Severity |
+|---|---|---|
+| Ergon down | `/up` failing or the scrape target missing for 5 min | critical |
+| Error log burst | more than 5 error lines in 10 min | warning |
+| Server errors | 5xx above 2% of requests over 10 min | warning |
+| Queue failing | failed jobs in 15 min, or jobs waiting older than 5 min | warning |
+| Signals late | any signal job dropped for age in 10 min, or the oldest waiting signal job older than 30 s for 5 min (live updates lag or stop; pages still work) (FX-32) | warning |
+| Reverb down | Reverb probe failing for 5 min (pages still work; live updates stop) | warning |
+| Leases expiring | more than 3 lease expiries in 30 min **while their lane is alive**: the sweep labels each expiry `lane_live` when another attempt in the same lane heartbeated within `lease.late_after_seconds` before it, else `lane_quiet`, and only `lane_live` counts (agents dying, or Ergon slow to answer heartbeats) (FX-30) | warning |
+| Attachments near cap | attachment bytes above 80% of `attachments.max_total_bytes` (FX-31) | warning |
+| Database backup stale | no successful base backup in 26 h | critical |
+
+Stuck **tasks** are board data (Observer stories), not alerts; the lease alert watches the system,
+not the work.
+
+Why the lease alert counts only `lane_live` expiries (FX-30): when the only consumer machine sleeps,
+all its heartbeats stop together, so its leases expire a lease length later with the lane quiet,
+and revive when it wakes (CL-10, `08-conductor-integration.md` section 11). That is normal and
+costs nothing. An agent that dies while its lane-mates keep heartbeating is the case worth a
+look. One label with two values keeps the series cheap, and the alert needs no join. The cost: a
+lane with a single consumer that dies does not alert; its task shows as stuck on the board.
+
+## 8. Backup and restore
+
+- **What:** Postgres only (D-36). Continuous WAL archiving plus a daily base backup gives
+  point-in-time recovery; target RPO 5 minutes, RTO 1 hour (provisional, the drill measures it).
+- **Retention: 30 days** (provisional, FX-33), and it bounds how long erased content survives.
+  Redaction (E-7) deletes an attachment's bytes, and overwrites a field, in the live database at
+  once; copies stay in the WAL archive and base backups until retention runs out, then are gone.
+  A removed attachment keeps its bytes in the database (`02-domain-model.md` section 9) until it
+  is redacted. A restore to a point before a redaction brings the content back: after any
+  restore, run again every redaction made after the restore point (the replaced instance's audit
+  log lists them, if it is readable).
+- **Restore drill** (before v1, then quarterly, and after any Postgres or backup-tooling change):
+  1. Recover a scratch Postgres from the backups to a chosen time (point-in-time).
+  2. Dump the Ergon database from it and load it into a scratch database.
+  3. Start the current image against the scratch database with a scratch `APP_URL`; run the deploy
+     smoke (TS-15) read-only and compare task, comment and audit-event counts with production at
+     that time.
+  4. Record the date, the restore point, the elapsed time (RTO) and the data gap (RPO) in the
+     deployment record; delete the scratch databases.
+  A drill that was not recorded did not happen.
+
+## 9. After a deploy: stability window and rollback
+
+**Stability window (DOD-R-8, D-37): 15 minutes.** Pass when, for the whole window:
+- `/up` is green and the pod has not restarted;
+- no log line of an error kind not seen in the 24 hours before the deploy;
+- the 5xx rate stays under the alert threshold;
+- once each: an agent token pulls, claims and completes a smoke task through MCP; the Observer list
+  page (the skeleton page until phase 5) loads and a change made through REST reaches it live (or after a reload if Reverb is down,
+  which fails the window).
+
+**Rollback (DOD-R-9).** Revert the pin to the previous digest. This is safe when the release notes
+say the previous image runs against the migrated schema (migrations are additive by default,
+`03-definition-of-done.md`). When a release says it cannot, roll forward with a fix, or restore the
+database to the point before the deploy (section 8) and accept losing the changes made since.
+
+## 10. Runbook outline
+
+| Symptom | First checks |
+|---|---|
+| Ergon down | Pod status and events; last log lines of web; did migrate fail (init container log)?; database reachable? |
+| Agents report 401 | Token revoked or expired? Clock skew? Was `APP_KEY` changed (sessions only, not tokens)? |
+| Board does not update live | Reverb container up? Browser console socket errors? Worker running? `BROADCAST_CONNECTION` set? |
+| Leases expiring | Are agents alive? Ergon latency? Database waits? (Expiries from a sleeping consumer machine are `lane_quiet` and do not alert) |
+| Signals late | Worker running? Queue polling interval? Reverb up? |
+| Attachments near cap | Which tasks hold the most bytes? Raise the cap by setting, or redact what should not be there |
+| 400 on every request | Client used an address or another name; use `APP_URL`'s host |
+| Migrate failed | Read the init container log; fix forward or roll back the pin (section 9); never edit the schema by hand |
+| Restore needed | Section 8, steps 1 to 3 against production instead of scratch, with the owner's go-ahead |
+
+Each row becomes a full runbook entry when phase 1 has run it once.

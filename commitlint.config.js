@@ -1,0 +1,18 @@
+// Conventional Commits 1.0, as docs/09-repo-guard-rails.md section 2.1 sets out.
+// The scope list is provisional until the package map settles (01-architecture.md section 4).
+export default {
+  extends: ["@commitlint/config-conventional"],
+  rules: {
+    "type-enum": [
+      2,
+      "always",
+      ["feat", "fix", "perf", "refactor", "docs", "test", "build", "ci", "chore", "revert"],
+    ],
+    "scope-enum": [
+      2,
+      "always",
+      ["core", "api", "mcp", "web", "ui", "realtime", "store", "deploy", "deps", "ci", "docs", "release"],
+    ],
+    "header-max-length": [2, "always", 72],
+  },
+};

@@ -1,0 +1,601 @@
+# Roadmap: build phases — Ergon
+
+Doc 11 of the Ergon doc set (task T17, 2026-12-11). It fixes the build phases, the exit test of
+each, the phase of every story, and the task cut of phase 1. It moves into the public repo's
+`docs/` in build phase 1 (D-02), so it holds nothing private (D-19).
+
+**Nothing here starts until the owner has approved the doc set and this roadmap (D-00).**
+
+## 0. How to read this doc
+
+- Ids: `E<phase>.<n>` is a line of a phase's exit test. `G1`, `G2` are the cut-over gates.
+  `W1-nn` is a phase 1 task. `M1`…`M5` are the measures of roadmap item R-84. `PH-nn` is a
+  decision made here (section 13, also in `decisions.md`). Ids are never reused.
+- Doc references use `<doc number>#<section>`, as in `requirements/traceability.md`.
+- Story ids: P Producer, C Consumer, O Observer, S system. The phase of each story is in
+  `requirements/traceability.md` section 1; section 7 here groups them.
+- An exit test is fixed now. Changing one needs a decision in `decisions.md` with its reason,
+  made before the phase's work is judged against it (DOD-P-2).
+
+## 1. The phases at a glance
+
+| # | Phase | What exists at its exit | Stories | Gate after it |
+|---|---|---|---|---|
+| 0 | Docs | The doc set, reviewed, and the owner's approval | none | Build may start |
+| 1 | Foundations | A public repo with every guard rail proven to bite, automated releases, a signed image running on a cluster, and a walking skeleton that has passed the framework risk check | 5 | |
+| 2 | Task core on both surfaces | The task record with its audit events, state machine, identities and tokens, reachable over REST and MCP in step | 26 | |
+| 3 | Filing | Everything the Producer needs: search, batches, files, the context bundle and the brief. The dispatcher files real tasks in Ergon | 9 | **G1**: cut-over stage 1 (register) |
+| 4 | Queue and dispatch | Claim, lease, heartbeat, results, questions, review; the dispatcher's pull loop, outage journal and reconcile; backups drilled and alerts live | 28 | **G2**: cut-over stage 2 (pull), one lane first |
+| 5 | Dashboard | List, board, detail pane, waiting-on-me, live updates, break-glass edits, accessible | 16 | |
+| 6 | Flow observability | Stuck and slow markers, workers view, flow numbers, saved views, thresholds | 9 | |
+| 7 | v1 | Stage 2 has held under real work; hardening is on record; `1.0.0` is tagged | none | Stage 3 (direct) by its own measurement, after v1 |
+
+The order is the draft's (`../plan.md` section 7) with two changes, both decided here and both for
+the owner to confirm with the roadmap: MCP is built with REST from phase 2 (PH-05), and Ergon
+becomes the source of truth for work in motion after phase 4, not in phase 7 (PH-06).
+
+## 2. Rules for every phase
+
+1. **Standing exit conditions.** Every phase from 1 on must also meet DOD-P-1 to DOD-P-9
+   (03#3): its stories are done, the full CI run with the scheduled jobs is green on the last
+   commit, floors were ratcheted, every gate added was seen to refuse something, the phase is
+   released and the cluster runs that release, Observer stories were looked at once on the
+   running build, and the roadmap, the traceability table and the handoff say so. The exit
+   tests below add to these and never replace them.
+2. **A story has one phase: the one in which its last criterion can hold (PH-02).** Some stories
+   are started earlier because a part of them is needed earlier; section 7 lists each with what
+   lands when. A story is not counted done before its phase.
+3. **Dependencies run forward.** No story is in an earlier phase than a story it depends on
+   (DOR-4). The one exception is S-28 (PH-08).
+4. **From phase 2, an operation lands on REST and on MCP in the same change (PH-05).** The
+   parity suite (TS-6) fails a change that adds it to one surface only.
+5. **Tasks are cut at the start of a phase, not before (PH-13).** The first task of phases 2 to 7
+   cuts that phase's stories into tasks that meet the definition of ready (03#1), using what the
+   phase before it learned. Phase 1 is cut now (section 4.5) because nothing has to be learned
+   first.
+6. **Provisional numbers are settled by the phase that can measure them (section 9).** A number
+   is changed by a decision, and a floor only moves toward its target (G10).
+7. **Every phase exit is at least one release.** A phase's last release is a minor version
+   while Ergon is 0.x; nobody types a version (DOD-R-1).
+8. **Work on the dispatcher's side** (Conductor's skill, crew, the worker protocol: 08#13) is
+   part of phases 3, 4 and 7 but lives in the dispatcher's home repository and follows that
+   repository's gates. Ergon's definition of done applies to Ergon's repository (PH-15).
+
+## 3. Phase 0: docs
+
+**Scope.** The doc set of `../plan.md` section 4, the review (T19), the product brief (T18).
+
+**Exit test E0** (fixed 2026-12-11):
+
+- **E0.1** Every doc in `README.md`'s table is written, and the review (T19) has no finding left
+  open: each is fixed or recorded as a decision.
+- **E0.2** Every line of the owner's request has a doc, a story and a phase (measure M1).
+- **E0.3** Every story id in the four story files appears exactly once in the traceability table
+  with a phase from 1 to 6, and no dependency points to a later phase, S-28 excepted. Checked by
+  script; phase 1 turns the script into a gate (DOR-3).
+- **E0.4** Fix items F-01 to F-13 are applied (traceability section 6 records each), and the
+  notes in section 14 here are applied to their docs or each has a decision saying which phase
+  applies it.
+- **E0.5** The owner approves the doc set and this roadmap, including PH-05 and PH-06.
+
+## 4. Phase 1: foundations
+
+Rails before feature code (D-12). The repo, its controls, CI, release automation, the route to a
+cluster, and a walking skeleton. **No story about tasks is built in this phase.**
+
+### 4.1 What ships
+
+- The public repository in the day-one state of 09#6, wired in the order of 09#9.
+- Every control of 09#4 in one of the standard's four states, and each gated one proven to bite.
+- Releases made only by the release workflow: tag, changelog, image, SBOM, signature, provenance.
+- The route from a release to a private-network cluster: the pin poller of 10#6 (D-33), the
+  deploy smoke (TS-15), the stability window and the rollback (10#9).
+- The walking skeleton (4.2), deployed as four processes from one image (10#1).
+- The three custom checks the definition of done names (4.4).
+- Stories: **S-01** (README), **S-21** (nothing private), **S-23** (only a signed release reaches
+  the cluster), **S-24** (commit format, linear history, releases from commits, Scorecard floor),
+  **S-29** (the core stays free of the framework). Started here and finished later: S-16, S-18,
+  S-19, S-20, S-22 (section 7).
+
+### 4.2 The walking skeleton (PH-03, PH-04)
+
+The skeleton is the thinnest thing that makes every risk check in 4.3 runnable. It is a
+**probe**, not a slice of a story: it implements no acceptance criterion, holds no task table,
+and everything named `probe` is deleted by the first task of phase 2.
+
+- The scaffold with the package layout and role map of 01#4, the roles empty except as below.
+- One probe operation pair in the core: a write that stores one row holding each column type
+  Ergon will use (01#13 B6), optionally with a streamed file, and publishes one signal; and a read.
+  It runs through the operation pipeline's order (01#6), the unit-of-work bridge, the PostgreSQL
+  store and the in-memory store, both under the store contract suite.
+- The write and the read mounted on REST under `/api/v1` and as one MCP tool at `/mcp`, behind
+  a bearer check in `transport` (one value from the environment; real tokens are S-02 in phase 2),
+  with `transport`'s own size limits.
+- The signal adapter, the queued broadcast, the socket server, and **one page behind the
+  framework's sign-in** with one live prop.
+- The two ticks of 01#3, registered where they will run, each with a working query.
+- The health route, JSON logs and the metrics listener.
+
+**The page stays after phase 1 (PH-04).** From phase 2 its live prop is the number of tasks, so
+it carries no task content. It is the standing proof that realtime still works (check A2) and it
+stands in for "the Observer's list" in the deploy smoke (TS-15), the stability window (DOD-R-8)
+and S-22 until O-01's list replaces it in phase 5.
+
+### 4.3 The framework risk check, with fallbacks
+
+The checks are fixed in 01#13 (Parts A and B) and 06#11 (R1 to R5); this table only places them
+and repeats who decides. Each result is a recorded run (D-25).
+
+| Check | In short | Task | If it fails |
+|---|---|---|---|
+| A1 | The pinned framework version builds reproducibly in CI | W1-06 | **Owner** (D-21) |
+| A2 | The socket server runs from the same image; a live prop updates after a change made over REST; reconnect and refetch after its restart | W1-09, W1-17 | **Owner**, with 06#9's options |
+| A3 | `/mcp` on a bare route answers `initialize` and one tool call, stateless, behind a bearer; also through the TLS proxy (05#3) | W1-08, W1-17 | **Owner** |
+| A4 | A package with no framework import runs a query inside the shell's transaction, and the test rollback undoes it | W1-07 | **Owner** |
+| A5 | The import rule fails the build when the core imports the framework | W1-06 | **Owner** |
+| B1 | A handler on a bare route reaches the services built at start | W1-08 | A holder that `services.New` fills |
+| B2 | One wildcard route passes every method and path to the plain handler untouched | W1-08 | Register each route from the catalogue; then a second listener in the same binary |
+| B3 | With the framework's limits lifted, `transport`'s limits hold and a 25 MB file goes in and out with flat memory | W1-08 | The second listener; then lower the file limit to what holds |
+| B4 | The lease-sweep tick runs in the server only, housekeeping in the worker only, each by name in a test; the sweep waits out its grace | W1-09 | A long-running command as one more container |
+| B5 | The unit-of-work bridge: a retry after a deadlock re-runs the operation; the signal is published once, after the outermost commit | W1-07 | Publish from the framework's after-commit hook in the bridge |
+| B6 | Generated SQL code runs on the framework's handle with Ergon's column types | W1-07 | Hand-written queries for the types that fail |
+| B7 | The module path can be the repository's path | W1-06 | Keep the scaffold's module name |
+| B8 | The upgrade drill: a framework bump changes no file under `internal/` | when a release exists (PH-09) | None: the seam is leaking; fix it in the shell or the bridge |
+| B9 | Every route is reached by the instance's name through the TLS proxy; requests by address get the documented 400; health is exempt | W1-17 | A deployment matter (10#4) |
+| R1 | Commit to fresh props within 2 s at the 95th percentile on the LAN | W1-17 | Shorten the queue's polling interval; then publish at once after the commit |
+| R2 | A prop bound to one task's channel reloads only for that task | W1-09 | Bind to the instance channel and filter in the client |
+| R3 | The client can read connection state and reload all live props on demand | W1-09 | A small client store beside live props |
+| R4 | The worker drops a signal job older than 60 s and does not retry a failed publish | W1-09 | Check the job's age in the handler |
+| R5 | The socket stays open past the proxy's idle timeout with the 30 s ping | W1-17 | Lower the ping; set the proxy's timeout on that route |
+
+**Rule.** A failed A item stops the phase and returns the question to the owner; phase 2 does not
+start. A failed B or R item is handled by its fallback and recorded as a decision; it returns to
+the owner only if the fallback also fails or would put framework code under `internal/` (01#13).
+
+### 4.4 The custom checks (03, "script")
+
+| Check | For | What it does | Canary (4.5: W1-10, W1-01) |
+|---|---|---|---|
+| Story-id traceability | DOR-3, DOD-P-1 | Reads the four story files and the traceability table: every story id appears once with a phase; no dependency in a later phase except the listed exception; a phase is "done" only when each of its stories is marked done | A story removed from the table; a story with no phase |
+| Criterion-to-test match | DOD-S-7 | Lists the numbered criteria of every story marked done or in work, and fails when a criterion has no test named with its story id and number (`C04_AC2`) | A done story with one criterion untested |
+| Private-string scan | DOD-S-22, S-21, D-19 | Scans the change (and, on schedule, the tree and history) for entries of a private list that is kept outside the repo and supplied at run time; a finding names file and line, never the value; "could not read the list" is a failure, not a pass | A planted private hostname |
+
+Two more scripts come with the deploy route, in W1-15: "the running image is the released one,
+read from the cluster" (DOD-P-6) and the stability window (DOD-R-8).
+
+### 4.5 Phase 1 cut into tasks
+
+One worker session each. "Lane" is a proposal for the dispatcher's routing guide. Every task's
+brief names the DOD and TS ids in its "Done when", and every task that adds a gate ends by
+running that gate's canaries (09#10) and linking the refused runs.
+
+| Task | Lane | After | Goal | Done when |
+|---|---|---|---|---|
+| **W1-00** | owner | E0 | Outward acts (09#9 step 0): create the public repo or approve its creation; confirm MFA; create the GitHub App for release automation; enable private vulnerability reporting, secret scanning with push protection and Dependabot alerts | The repo exists, empty; the App's credentials are stored as repo secrets |
+| **W1-01** | opus | W1-00 | The private list (kept outside the repo) and the private-string scan as a local command; scrub the public docs with it | The scan fails on a planted private hostname and names file and line only (S-21.1 to S-21.3); the doc set passes |
+| **W1-02** | opus | W1-01 | The bootstrap commit of 09#9 step 1: licence, README draft to the S-01 spec (09#8), security policy, contributing guide, the entry point (`check`, `doctor`), hooks, commit lint, and the scrubbed `docs/` (D-02) | The one direct push to the empty `main`; scan clean over every file |
+| **W1-03** | opus | W1-02 | Rulesets and repo settings from committed JSON (09#9 step 2), per Q5 = A: no required approval, squash only | Canaries G3-direct-push, G3-force-push, G3-merge-commit refused |
+| **W1-04** | opus | W1-03 | `ci.yml` with `check` and `commit-format`; both required (step 3) | Canaries G1-bad-title, G1-hook, G1-edited, G4-red-check, G4-stale |
+| **W1-05** | opus | W1-04 | The `security` job (secrets, dependency audit, licences, the private-string scan in CI), CodeQL, Scorecard, Dependabot (step 4) | Canaries E3-secret, E4-vuln, E5-gpl, E6-unpinned, D19-private; a scanner that cannot run fails as "scan failed" |
+| **W1-06** | opus | W1-04 | The framework scaffold at the pinned version, the role map of 01#4 with its three checks, the front-end dependency rules (step 5); confirm what the front-end checker runs (09#11) | A1, A5, B7; canary D1-core-imports-framework names the rule (S-29.1, S-29.3) |
+| **W1-07** | opus | W1-06 | Skeleton, core side: the probe operation through the pipeline's order, the ports (clock, ids, store, signals, unit of work), the PostgreSQL store with generated SQL, the in-memory store, the store contract suite | A4, B5, B6; TS-1 and TS-3 run on the probe |
+| **W1-08** | opus | W1-07 | Skeleton, surfaces: the REST mount and the MCP mount on bare routes, the bearer check and the limits in `transport`, a 25 MB file in and out | A3 (in process), B1, B2, B3 |
+| **W1-09** | opus | W1-07 | Skeleton, realtime and clock: the signal adapter, the queued broadcast, the signed-in page with one live prop, the two ticks | A2 (locally), R2, R3, R4, B4; the page's tests run with no socket server (starts S-16) |
+| **W1-10** | opus | W1-07 | The test frame: strict runners, coverage and diff-coverage floors, isolation, test lint (03#6); the black-box acceptance package and the harness with their import rules; the scheduled mutation and fuzz jobs; the two story checks of 4.4 | A removed assertion shows as a surviving mutant; coverage under the floor fails; canaries of both story checks fail as expected (03#7) |
+| **W1-11** | opus | W1-06 | Dockerfile and the `image` job; required (step 6) | The image builds from pinned bases, passes lint, scan and the size budget; non-root, read-only root filesystem |
+| **W1-12** | opus | W1-11, W1-00 | `release.yml` (step 7): release PR by the App, binaries, image push, SBOM, signature, provenance. Merge the first release PR | `v0.1.0` exists; both verification commands of 10#6 pass with the exact flags recorded; canaries G6-bump, G6-token, G1-bots |
+| **W1-13** | sonnet | W1-12 | `scheduled.yml` (step 8): full-history secret scan, image rescan, fuzzing, outside links, the Scorecard floor from the first result, the OSPS report, settings drift, the weekly gate self-test | Canary SC-floor on a branch scan; first Scorecard and OSPS Level 1 reports stored |
+| **W1-14** | opus + owner | W1-12 | The cluster side, by the checklist of 10#5 and the private deployment record: name and certificate, database with continuous archiving (starts S-18), secrets (the owner runs the secrets script from a terminal), manifests, network policy, quota | The four processes run from `v0.1.0`'s digest; `/up` is green through the TLS proxy |
+| **W1-15** | opus + owner | W1-14 | The pin poller (10#6), the deploy smoke TS-15 in its skeleton form, the stability-window script and the rollback; the "running image is the released one" script. The owner allows the poller's credential to change the one pin file | A new release is pinned by digest with no hand on the cluster; an unsigned image and a pre-release are not pinned and the failure is reported (S-23.1 to S-23.3); reverting the pin restores the previous digest |
+| **W1-16** | opus | W1-14 | Observability, first part (starts S-19): JSON logs with request id, metric names fixed and served on the separate listener, the alert rules that can already fire (down, error burst, server errors, queue failing, socket server down, backup stale), first runbook entries | Each of those alerts is seen to fire once from an induced condition or a rule test; no token in any log line of the run |
+| **W1-17** | opus | W1-09, W1-15 | The risk check on the cluster: A2 and A3 through the TLS proxy, B9, R1, R5; measure the processes' requests and limits; B8 if a framework release exists | Each result recorded with its numbers; fallbacks taken are decisions |
+| **W1-18** | sonnet | all above | Exit evidence: every canary's link; the control-state table for 09#4; the names marked "(phase 1)" in 01, 06, 09 and 10 confirmed, and the docs corrected where a run disagreed; the README finished | The evidence file is complete; the docs' changes are listed in `decisions.md` |
+| **W1-19** | fable | W1-18 | Exit review by a worker that built none of it: E1 line by line from the evidence, S-01 read against its criteria 1 to 4, no author's notes | A verdict per E1 line; any A failure is written as the owner's question |
+
+W1-05, W1-06 and W1-11 can run in parallel after W1-04; W1-08, W1-09 and W1-10 after W1-07;
+W1-13 and W1-14 after W1-12.
+
+### 4.6 Exit test E1 (fixed 2026-12-11)
+
+- **E1.1 Release route, end to end, untouched by hand.** A pull request titled as a `fix:` is
+  squash-merged onto a linear `main`; the release PR proposes the next patch version and the
+  changelog entry; merging it creates the tag, the release and the image with SBOM, signature and
+  provenance; both verification commands pass; the poller pins the digest; the cluster runs that
+  digest, read from the running pod (DOD-P-6); the deploy smoke and the 15-minute window pass.
+- **E1.2 Refusals on record.** Every canary of 09#10 has a linked refused run with the expected
+  message; the gate self-test passes with each bad input failing on its expected rule id; the
+  bullets of 03#7 that concern gates existing in phase 1 each have a refused run (the parity
+  canary belongs to E2).
+- **E1.3 Risk check.** A1 to A5 pass. B1 to B7, B9 and R1 to R5 pass, or their fallback is in
+  place and recorded. B8 has passed, or no framework release exists yet and PH-09 applies.
+- **E1.4 Rollback.** Reverting the pin returns the previous digest to the cluster and the window
+  passes again. An unsigned image and a pre-release were each offered to the poller and not pinned.
+- **E1.5 Custom checks.** The three checks of 4.4 run inside `check`, and each failed on its canary.
+- **E1.6 Control states.** Every control of 09#4 is gated, ratcheting, advisory with an end date,
+  or absent with a scheduled fix; none is unlisted (03#3, "Phase 1 adds").
+- **E1.7 Scorecard and Baseline.** The result is published; every check is at or above its Day 1
+  target in 09#2.4; the floor file is committed; the OSPS Level 1 report is stored.
+- **E1.8 Stories.** S-01 criteria 1 to 4 hold by W1-19's reading; S-21, S-23 and S-24 are done;
+  S-29 is done on criteria 1 and 3, with criterion 2 under PH-09.
+- **E1.9 Docs.** The public doc set is in the repo and the private-string scan is clean over the
+  tree and the history; every "(phase 1)" marker is resolved; the PostgreSQL version, the metric
+  names and the measured requests and limits are written into 10.
+- **E1.10 No task code.** The repo holds no task table and no catalogue operation except
+  `system.health`.
+
+## 5. Phases 2 to 7
+
+Each phase lists its stories, the operations that first ship in it (from traceability section 2),
+the order of work, and its exit test. "Made-up" means test data invented for the purpose (03#5.3).
+
+### 5.1 Phase 2: task core on both surfaces
+
+**Goal.** A task can be filed, changed, related, marked ready and closed by an identified actor,
+with every change audited, over REST and MCP with the same effect.
+
+**Stories (26).** Identity and access: S-32, S-02, S-03, S-04, S-14. Audit and contract: S-05,
+S-07, S-09, S-12. Producer: P-01, P-02, P-03, P-06, P-07, P-08, P-09, P-10, P-12, P-13, P-14,
+P-16, P-17, P-18, P-20, P-21, P-22. Started here: S-08 (limits other than files), S-13 (the
+signal allow-list), S-20 (no token or owner's words in logs), C-16 (actors, worker label, session
+reference).
+
+**Operations.** `task.create`, `task.update`, `task.move`, `task.tag`, `task.untag`, `task.ready`, `task.unready`, `task.block`, `task.unblock`, `task.decide_approval`, `task.close`, `task.drop`, `task.reopen`, `link.add`, `link.remove`, `comment.add`, `comment.list`, `attachment.add` (references),
+`task.get`, `task.list`, `task.history`, `event.list`, `lane.*`, `tag.*`, `actor.*`, `setting.set`, `meta.describe`, the credential operations.
+
+**Order of work.** (a) In series: delete the probe; the domain and the full pipeline with the
+event store and its sequence (S-05, S-12); actors, lanes and tags (S-32); tokens and refusals
+(S-02, S-03); the error format (S-07); the generated schemas, the MCP adapter and the parity
+harness (S-09); the owner's sign-in and channel authorisation (S-04, S-14). (b) Then in parallel,
+one task per Producer story. P-21 and P-22 ("could") go last and may move to phase 3 by decision.
+
+**Exit test E2** (fixed 2026-12-11):
+
+- **E2.1** The black-box acceptance suite (TS-12) holds a passing test for every criterion of the
+  phase's stories, and drives each operation through REST and through MCP.
+- **E2.2 Parity.** TS-6 covers every operation shipped; the list of gaps is exactly the intended
+  gaps of 05#14. A canary that adds an operation to REST only was refused (03#7).
+- **E2.3 Invariants.** The long property run (TS-2) over the shipped operations has passed on
+  three scheduled runs in a row with no failing seed: no transition outside the table of 02#13,
+  exactly one event per change, none for a refused or replayed call.
+- **E2.4 Two writers, replays, order.** With 8 concurrent writers making 1,000 changes each
+  against real PostgreSQL: every stale-version write is refused and none is lost; a replayed
+  idempotency key returns the first answer and writes no second event; `event.list` read during
+  the run never returns a sequence number below one already returned, and the final sequence has
+  no gap (S-12).
+- **E2.5 Refusals.** The generated refusal suite (TS-14) covers every route and tool: no
+  identity, missing capability, expired and revoked token, oversized body.
+- **E2.6 Contract.** `openapi.yaml` and the MCP tool schemas are generated from the catalogue,
+  committed and served; from this release the contract is locked against the last release (D6),
+  and a canary that removes a response field without a breaking-change commit was refused.
+- **E2.7 The probe is gone.** No operation, route, tool or table named `probe` remains; the page's
+  live prop is the task count and still updates within 2 s of a change made over REST (A2 holds).
+- **E2.8 On the cluster, with made-up tasks.** A script files a task with the owner's words over
+  MCP, enriches it over REST, relates it to a second task, marks it ready and closes it;
+  `task.history` shows one event per change with the actor and the fields before and after.
+- **E2.9 Nothing leaks.** The logs of the E2.8 run contain none of the run's tokens and none of
+  the made-up owner's words (starts S-20).
+- **E2.10 Test strength.** Mutation scores meet the floors of 03#6 on the core and the adapters.
+
+### 5.2 Phase 3: filing
+
+**Goal.** The Producer has everything it needs, MCP is measured in real use, and the dispatcher
+files real tasks in Ergon while its files still dispatch them.
+
+**Stories (9).** P-04, P-05, P-11, P-15, C-06, C-07, S-06, S-08, S-10. Started here: S-26 (the
+journal, for filings).
+
+**Operations.** `task.search`, `task.create_batch`, `attachment.upload`, `attachment.update`, `attachment.remove`, `attachment.list` and the file reads, `task.bundle` with its brief form (F-01),
+`admin.redact`; MCP resources and prompts (05).
+
+**Dispatcher's side** (08#13, stage 1 rows): crew's REST client with the journal, a crew task
+made from an Ergon key, the filing steps of 08#4 in Conductor's skill, the brief template retired
+in favour of Ergon's rendering.
+
+**Exit test E3** (fixed 2026-12-11):
+
+- **E3.1** Acceptance and parity as E2.1 and E2.2, for this phase's stories and operations.
+- **E3.2 MCP budgets measured.** On an instance holding 1,000 made-up tasks, the largest answer
+  of every MCP tool is within its budget in 05#9, or the budget was changed by decision. The
+  budgets and limits of 05#9 and 05#10 stop being provisional.
+- **E3.3 MCP in a real client.** Claude Code, connected to the released instance with a
+  `consume`-only token, lists only the consumer tools; prompts and resources appear as 05 says
+  they will; no tool name passes the client's limit (05#18).
+- **E3.4 Brief round trip.** Golden briefs (TS-7): a task with every contract field set and one
+  with every field empty render as 08#6 says; a rendered brief parsed back gives each field
+  identical, rule B-4's case excepted.
+- **E3.5 Files.** A 25 MB file goes in and out over REST with flat memory in the web process;
+  one byte more is refused with the limit named; over MCP a file above 1 MB is answered with
+  where to fetch it.
+- **E3.6 Stage 1 rehearsal.** With crew set to `register` against a scratch instance: three
+  made-up requests are filed over MCP; each brief file equals Ergon's rendering byte for byte;
+  each result file is attached and the task closed within a minute of crew's finish; with Ergon
+  stopped during one filing, the journal replays it once when Ergon returns.
+
+**Gate G1** follows (section 6).
+
+### 5.3 Phase 4: queue and dispatch
+
+**Goal.** A Consumer can pull, hold, report, ask and finish; the dispatcher's loop runs on
+Ergon; and Ergon is fit to be the source of truth for work in motion.
+
+**Stories (28).** Consumer: C-01 to C-05, C-08 to C-19. Producer: P-19. System: S-11, S-13,
+S-28, S-31, S-25, S-26, S-27, S-18, S-19, S-20.
+
+**Operations.** `queue.claim`, `queue.peek`, `attempt.start`, `attempt.heartbeat`, `attempt.nudge`, `attempt.release`, `attempt.finish`, `attempt.record_usage`, `attempt.get`, `attempt.list`, `question.ask`, `question.answer`, `question.list`, `question.withdraw`, `review.accept`, `review.request_changes`, `actor.hold`, `actor.unhold`, `lease.sweep`.
+
+**Order of work.** (a) Ergon: claim and lease (C-01 to C-05, S-11), progress and results (C-08,
+C-09, S-31), questions (C-10, P-19, C-11), changes under a worker (C-14, S-28), stuck as data
+(C-13, the beat of S-13), then C-12, C-15, C-16, C-17, and last the "could" stories C-18 and
+C-19. (b) Dispatcher (08#13, stage 2 rows): pull, reconcile, heartbeats in the watch loop, the
+event follower, resume, give-up, result parsing (S-25, S-26, S-27). (c) Readiness: the restore
+drill (S-18), the lease series and alert (S-19), the smoke task in the stability window.
+
+**Exit test E4** (fixed 2026-12-11):
+
+- **E4.1** Acceptance and parity as E2.1 and E2.2, for this phase's stories and operations.
+- **E4.2 No task is handed out twice.** 50 parallel claims on 20 ready made-up tasks, repeated
+  100 times against real PostgreSQL: each task is claimed exactly once per round and 30 claims
+  get "nothing ready" (TS-4). With a fake clock: a lease expires on time, the sweep frees the
+  task once, a late heartbeat is refused, an expired attempt nobody took revives, and the sweep
+  ends nothing during the grace after a start (S-11).
+- **E4.3 One whole path** (TS-10), over MCP: the Producer files; a Consumer pulls, reads one
+  bundle, starts, asks a question; the Producer relays the answer; the Consumer finishes; a task
+  with review required waits and is accepted. The bundle of the second attempt holds the first
+  attempt's result and the question with its answer.
+- **E4.4 Stage 2 entry test,** as written in 08#12: in a scratch instance the loop of 08#5 to
+  08#9 runs end to end with a made-up task for each signal of 08#7.1; a forced stop reaches the
+  tab; the four steps of 08#11.4 restore every attempt after Ergon is stopped for longer than a
+  lease, and after the machine sleeps for longer than a lease.
+- **E4.5 Restore drill on record** (10#8): restored to a chosen time on scratch storage; the
+  current image starts against it; task, comment and event counts match; date, restore point,
+  time taken and data gap are recorded, and they are within the targets or the targets were
+  changed by decision.
+- **E4.6 Alerts.** Every alert of 10#7 has fired once from an induced condition or a rule test,
+  the lease alert included; with the only consumer machine asleep and attempts open, the lease
+  alert does not fire (F-07).
+- **E4.7 The window carries a smoke task.** After a deploy, an agent token pulls, claims and
+  completes a smoke task over MCP inside the stability window, and a failed window rolls the pin
+  back (S-22 criteria 1 and 3, and the Consumer half of 2).
+- **E4.8 Stage 1 exit test,** as written in 08#12, has passed on real work (it runs while this
+  phase is built).
+
+**Gate G2** follows (section 6).
+
+### 5.4 Phase 5: dashboard
+
+**Goal.** The Observer watches every task, opens any of them, and steps in.
+
+**Stories (16).** O-01, O-02, O-03, O-04, O-05, O-06, O-07, O-10, O-11, O-14, O-15, O-16; S-15,
+S-16, S-30, S-22. Started here: O-19 (addresses for tasks and filtered views).
+
+**Operations.** No new catalogue operation except `comment.edit` (PH-10). The pages call the
+operations in process (AR-05).
+
+**Order of work.** The frame and the List (O-01, O-02), then in parallel: the detail pane (O-03,
+O-04, O-05), live behaviour and catch-up (O-06, O-11, S-15), the Board (O-07), Waiting on me with
+answering in the pane (O-10; Q-CI-2 = B), comments and edits (O-14, O-15, O-16). S-16 and S-30
+are gates every one of these passes; their stories close last.
+
+**Exit test E5** (fixed 2026-12-11):
+
+- **E5.1** Every criterion of the phase's stories has a passing test at its layer (TS-9 for
+  views, TS-12 where an operation is involved, TS-10 for the Observer path in a browser: sees a
+  task move, opens the pane, makes a break-glass edit, and a stale edit is refused).
+- **E5.2 Accessible.** The automated audit reports no WCAG 2.2 AA violation on any view in its
+  data, empty, loading, error and not-live states; every drag has a keyboard and a menu way; a
+  keyboard-only walk of List, Board, pane and Waiting on me is recorded (S-30, DOD-S-18).
+- **E5.3 Fast enough.** On the cluster with 1,000 open made-up tasks, the List's first screen
+  shows within 1 s; a change made over MCP shows on an open List and Board within 2 s at the
+  95th percentile over 200 changes (O-01, O-06, R1). Either number may be changed only by decision.
+- **E5.4 Socket off.** Every page test runs with no socket server. On the cluster with the
+  socket server stopped: each view loads, an edit succeeds, and the page says it is not live
+  within 3 s; 20 changes made meanwhile all show after it returns, none twice (S-15, S-16).
+- **E5.5 The owner's answer travels.** A question answered in the detail pane reaches a made-up
+  worker by the same path as an answer relayed by the Producer (08#8).
+- **E5.6 Looked at.** The owner's views were checked once on the running build, on a desktop and
+  in a narrow window (DOD-P-7).
+- **E5.7 The skeleton page is gone;** the deploy smoke and the stability window use the List, and
+  S-22 is done.
+
+### 5.5 Phase 6: flow observability
+
+**Goal.** Slow and stuck work shows itself, and the owner can read how work flows.
+
+**Stories (9).** O-08, O-09, O-12, O-13, O-17, O-18, O-19, O-20, S-17.
+
+**Operations.** `flow.summary`, and `view.save`, `view.delete`, `view.list` (F-04).
+
+**Exit test E6** (fixed 2026-12-11):
+
+- **E6.1 The stalled task (R-84's test).** On the cluster, a made-up task is claimed and its
+  holder stops sending heartbeats. With no terminal opened and no reload, the List and the Board
+  show its stuck marker with the reason in words within 10 minutes 30 seconds of the last
+  heartbeat (the late threshold plus one refresh), and the stuck count rises. One heartbeat
+  clears the marker live (measure M2).
+- **E6.2 Flow numbers.** For a fixed made-up event history, throughput, cycle time, lead time
+  and work in progress equal the values worked by hand from the definitions of 07#10 (golden).
+- **E6.3 Take-back.** A task taken back in the pane (O-17) is refused to its holder at the
+  holder's next call, within one heartbeat interval (S-28).
+- **E6.4 Saved views and addresses.** A saved view reopened from its address restores filters,
+  sort, grouping and the open pane; a changed threshold is an audited event and moves the markers.
+- **E6.5** E5.1, E5.2 and E5.4 hold for the views this phase adds (Workers, Flow, Settings).
+
+### 5.6 Phase 7: v1
+
+**Goal.** Ergon has carried real work as the source of truth, and what "production" needs is on
+record. No new story.
+
+**Exit test E7** (fixed 2026-12-11):
+
+- **E7.1 Stage 2 exit test,** as written in 08#12: 50 tasks or two weeks, whichever is later,
+  with no task worked twice; no result or owner's answer lost; every outage replayed with no
+  entry refused for a reason of crew's making; fewer than 1 in 50 attempts flagged late while
+  its worker was alive; Conductor's turns per task no higher than before.
+- **E7.2 Measures M3 to M5** (section 8) are reported from that period; M3 and M4 pass.
+- **E7.3 A second restore drill** is on record, no older than 90 days, within the targets of 10#8.
+- **E7.4 Runbook.** Every row of 10#10 is a full entry that has been run once.
+- **E7.5 Standards.** The OSPS Level 2 report is stored (less what Q5 = A rules out, said in the
+  README); every Scorecard check is at or above its v1 target in 09#2.4.
+- **E7.6 The upgrade drill (B8)** has passed at least once (PH-09).
+- **E7.7 Stage 3 measured.** The stage 3 entry measurement of 08#12 is done and its result is
+  recorded as go or stay. Stage 3 itself is not part of v1.
+- **E7.8 `1.0.0`** is tagged after E7.1 to E7.7, as a deliberate release, with the owner's yes
+  (PH-11).
+
+## 6. Cut-over gates
+
+The stages, their needs and their ways back are 08#12. This section only says when each switch
+may be thrown. A gate is a switch in the dispatcher's configuration, not a build phase.
+
+| Gate | Switch | May be thrown when | Way back |
+|---|---|---|---|
+| **G1** | `off` to `register` | E3 has passed | Set the switch to `off`; nothing depended on Ergon |
+| **G2** | `register` to `pull` | E4 has passed (which includes the stage 1 exit test, the restore drill and the alerts). One lane first (08#12 recommends the most mechanical lane); the other lanes follow when that lane has finished 10 tasks with none worked twice and no result lost | Set the switch to `register` when no attempt is open |
+| Stage 3 | `pull` to `direct` | After v1, when the measurement of E7.7 says go and the owner accepts the token cost | Set the switch to `pull` |
+
+Phases 5 and 6 are built while stage 2 runs, so the soak of E7.1 costs no extra calendar time,
+the dashboard is built against real work, and Ergon's own build tasks are among the tasks it
+hands out. If stage 2 has to be switched back, phases 5 and 6 carry on: they need Ergon's data,
+not the switch.
+
+## 7. Stories by phase
+
+The row-by-row table is `requirements/traceability.md` section 1.
+
+| Phase | Producer | Consumer | Observer | System | Total |
+|---|---|---|---|---|---|
+| 1 | | | | S-01, S-21, S-23, S-24, S-29 | 5 |
+| 2 | P-01, P-02, P-03, P-06 to P-10, P-12, P-13, P-14, P-16, P-17, P-18, P-20, P-21, P-22 | | | S-02, S-03, S-04, S-05, S-07, S-09, S-12, S-14, S-32 | 26 |
+| 3 | P-04, P-05, P-11, P-15 | C-06, C-07 | | S-06, S-08, S-10 | 9 |
+| 4 | P-19 | C-01 to C-05, C-08 to C-19 | | S-11, S-13, S-18, S-19, S-20, S-25, S-26, S-27, S-28, S-31 | 28 |
+| 5 | | | O-01 to O-07, O-10, O-11, O-14, O-15, O-16 | S-15, S-16, S-22, S-30 | 16 |
+| 6 | | | O-08, O-09, O-12, O-13, O-17, O-18, O-19, O-20 | S-17 | 9 |
+| 7 | | | | | 0 |
+| | 22 | 19 | 20 | 32 | 93 |
+
+**Stories that start before their phase (PH-02).**
+
+| Story | Done in | Starts in | What lands early, and what waits |
+|---|---|---|---|
+| S-16 Every page works with the socket off | 5 | 1 | The skeleton page is tested with no socket server from phase 1; the story closes when the phase 5 views pass |
+| S-18 Backups and a proven restore | 4 | 1 | Continuous archiving and the stale-backup alert from the first deploy; the drill needs real tables and is a condition of G2 |
+| S-19 Logs, metrics, alerts | 4 | 1 | Logs, the metrics listener and five alerts in phase 1; the lease series, its alert and F-07 need leases |
+| S-20 No secret or owner content in logs | 4 | 1 | The secret-scan canary in phase 1; the token and owner's-words log checks from phase 2 (E2.9); it depends on S-19 |
+| S-22 Stability window or rollback | 5 | 1 | Health, restarts, new error kinds, error rate and rollback in phase 1; the MCP call in phase 3; the smoke task in phase 4; "an open list page" needs O-01 |
+| S-08 Limits | 3 | 2 | Body, field, list and rate limits in phase 2; file limits need uploads |
+| S-13 Signals carry no content | 4 | 2 | The allow-list and its check in phase 2; the beat needs heartbeats |
+| C-16 Act under my own identity | 4 | 2 | Actors, worker label and session reference in phase 2; its first criterion names claims and results |
+| S-26 Journalled writes replay once, in order | 4 | 3 | The journal for filings in phase 3 (stage 1); "a claim is never journalled" and its dependency S-25 need the queue |
+| O-19 Link straight to a task or a view | 6 | 5 | Addresses for tasks and filtered views in phase 5; saved views are O-12 |
+| S-29 The core stays free of the framework | 1 | | Criterion 2 (the upgrade drill) runs when a framework release exists (PH-09) |
+
+**Operations shipped by rule or by a late owner answer (traceability section 2; PH-10).** `question.withdraw` ships in
+phase 4 with the question tasks, tested against rule Q-7. `comment.edit` ships in phase 5 with
+O-14, whose criterion 5 is the owner editing their own comment with the old text kept (owner,
+2026-12-11). The `view.*` operations, which F-04 put in the catalogue, ship in phase 6 with O-12
+and O-19. Every catalogue operation ships in v1.
+
+## 8. Measures for roadmap item R-84
+
+Fixed here, before any build phase (the item's plan section points to this table).
+
+| Id | Measure | Baseline | Threshold | Read at |
+|---|---|---|---|---|
+| M1 | Lines of the owner's request with a doc, a story and a phase | none | all of them | E0.2 |
+| M2 | Time from a holder's last heartbeat to the stuck marker showing, with no terminal and no reload | today: found by probing tabs | at most 10 min 30 s | E6.1 |
+| M3 | Tasks dispatched in `pull` mode whose brief was written by hand | today: every brief | none, over the stage 2 period | E7.2 |
+| M4 | The stage 2 exit conditions of 08#12 (no task worked twice; nothing lost; late-while-alive under 1 in 50; turns per task no higher) | the last 50 tasks dispatched from files before G2, for turns per task | each holds | E7.1 |
+| M5 | Share of attempts that end without a QUESTION or BLOCKED signal | the same share over the last 50 tasks dispatched from files before G2, read from their result files | reported beside its baseline. A tripwire, not a proof: a drop of more than 15 points opens an investigation of the bundle (C-06) before `1.0.0` | E7.2 |
+
+M5 has no pass mark because two samples of about 50 cannot show a difference smaller than
+roughly 15 points, and "the worker lacked context" cannot be read from a signal without
+someone's judgement. It is kept because the item's hypothesis names it.
+
+## 9. Numbers that a phase settles
+
+| Number (provisional in its doc) | Settled by |
+|---|---|
+| Process requests and limits (10#5); PostgreSQL version; metric and command names | E1.9 |
+| Commit to fresh props, 2 s (06#7) | W1-17 (R1), confirmed at E5.3 |
+| MCP and bundle budgets (05#9, 05#10, 04#8) | E3.2 |
+| Attachment limit 25 MB with flat memory (AT-1; the owner accepted 25 MB) | W1-08 (B3), confirmed at E3.5 |
+| Restore targets: 5 minutes lost, 1 hour to restore (10#8) | E4.5 |
+| Late heartbeat, 10 minutes (DV-01), and the dispatcher's own tab rule | E7.1 ("fewer than 1 in 50") |
+| List speed with 1,000 tasks (07#12) | E5.3 |
+| Test-strength floors (03#6) | Hold from the first commit; raised by ratchet at each exit (DOD-P-4) |
+
+## 10. Fix items and the phase that needs them
+
+All thirteen were applied in phase 0 (traceability section 6, "Status"). The table says which
+phase relies on each, so that the phase's first task re-reads those sections before it cuts tasks.
+
+| Relied on by | Fix items (traceability section 6) |
+|---|---|
+| Phase 1 | F-08 (environment table, alerts), F-09 (role map: `transport`, `harness`; closure check) |
+| Phase 2 | F-04 (`credential` in the entity list), F-10 (where the token guard lives), F-11 (TS-4, TS-6, TS-12 wording) |
+| Phase 3 | F-01 (the bundle's brief form), F-03 (`attachments.max_total_bytes`) |
+| Phase 4 | F-02 (the beat), F-03 (sweep grace, CL-2, I-8), F-05 (STATUS values and REASON), F-07 (lease alert), F-13 (`attempt.list` filters) |
+| Phase 5 | F-12 (`event.list` read in process) |
+| Phase 6 | F-04 (`view` and its operations), F-06 (30 s refresh) |
+
+## 11. What the owner decides, and when
+
+| When | What |
+|---|---|
+| End of phase 0 | Approve the doc set and this roadmap (E0.5), including the two changes to the draft order (PH-05, PH-06) |
+| Start of phase 1 | The outward acts of W1-00. During phase 1: run the secrets script from a terminal (W1-14) and allow the poller's credential to change the one pin file (W1-15) |
+| During phase 1, only on failure | A failed Part A check, or a B or R check whose fallback fails (4.3) |
+| G2 | Nothing to decide: the gate is a test. The owner is told the day of the switch (08#12) |
+| Near v1 | Registering for the best-practices badge (09#2.4: an outward act) |
+| End of phase 7 | The yes for `1.0.0` (E7.8); whether to start stage 3 (E7.7) |
+
+Already decided on 2026-12-11 and used here: Q5 = A (agents merge on green), Q-CI-1 = B, Q-CI-2
+= B, PQ-1 = A, soft delete only, 25 MB per attachment, the owner may edit their own comments,
+the break-glass reason is optional.
+
+## 12. After v1
+
+Not planned in phases, in the order they are likely to be asked for: stage 3 (workers call Ergon
+themselves); agent kinds other than Claude Code (the schema names the kind; D-10); reach from
+outside the LAN (D-16: a public route and OAuth on the MCP server); a second instance or web
+process (06#9); phone notifications; imports from other task lists. Each becomes a roadmap phase
+only by the owner's request.
+
+## 13. Decisions made here
+
+Also in `decisions.md` (PH-01 to PH-16; worker defaults, reversible until the owner approves this
+doc).
+
+| Id | Decision | Reason |
+|---|---|---|
+| PH-01 | Seven build phases after phase 0, in the draft's order and with its numbers | Docs 04 and 05 already cite build phases 2 and 3; the order puts each persona's needs after what they depend on |
+| PH-02 | A story's phase is the one in which its last criterion can hold; a part delivered earlier is listed as "starts in" and is not counted done | DOD-P-1 counts whole stories; ten stories cut across phases and would otherwise be done on paper only |
+| PH-03 | The walking skeleton is a probe that implements no story and is deleted at the start of phase 2 | A thin slice of P-01 would leave a story half done in phase 1 and fail the criterion-to-test check; the risk check needs the seams, not the feature |
+| PH-04 | The skeleton's page stays, signed-in and with no task content, until O-01's list replaces it in phase 5 | Realtime is the check that returns to the owner (A2); it must keep being proven while phases 2 to 4 change the pipeline and bump the framework |
+| PH-05 | The MCP adapter is built at the start of phase 2 and every operation lands on both surfaces in one change; phase 3 is MCP in real use and the rest of filing | D-03 and DOD-S-12 ask for parity per story; REST first would need an exception to the definition of done for a whole phase. Changes the draft, which had MCP in phase 3 |
+| PH-06 | Cut-over stages are gates between phases: G1 after E3, G2 after E4 with one lane first, the stage 2 exit inside E7, stage 3 after v1 | The queue is the riskiest part and should meet real work early; the two-week soak then overlaps phases 5 and 6 instead of following them; the files stay as mirror and outage mode. Changes the draft, which made Ergon the source of truth in phase 7. To undo: move G2 to the start of phase 7; no other line changes |
+| PH-07 | The first restore drill, the alerts and the outage journal are conditions of G2 (stories S-18, S-19, S-25, S-26 in phase 4); a second drill is in E7 | They matter from the day losing Ergon costs work, which is G2, not v1 |
+| PH-08 | S-28 is built in phase 4 although it lists O-17 (phase 6) as a dependency | Its criteria use only forced operations that ship in phase 4, and stage 2's entry test needs a forced stop to reach the tab. The story's dependency line should read C-04, C-05 (section 14) |
+| PH-09 | The upgrade drill (B8, S-29 criterion 2) runs at the first framework release after the skeleton exists and at every bump after it. The phase open at that time cannot exit until it passes, and `1.0.0` is not tagged before it has passed once | It cannot be run before a release exists; 09#2.3 asks that Ergon's 1.0 wait until the risk check has held |
+| PH-10 | Every catalogue operation ships in v1: `question.withdraw` in phase 4, `comment.edit` in phase 5, `view.*` in phase 6 | Traceability section 2 left this to T17; the owner's answer on comments settles `comment.edit` |
+| PH-11 | `1.0.0` is tagged at the exit of phase 7, with the owner's yes; every phase exit before it is a 0.x minor release | 09#2.3 leaves the placing to T17; a public 1.0 is an outward statement |
+| PH-12 | R-84's measures and thresholds are M1 to M5 of section 8; M5 is a tripwire with no pass mark | The item's metrics were provisional until this task; M5's samples are too small for a threshold, and its judgement is not objective |
+| PH-13 | Phase 1 is cut into tasks now; each later phase is cut by its own first task | Later cuts depend on what phase 1's risk check and each phase's lessons change |
+| PH-14 | Each provisional number is settled by the exit line named in section 9 | A number nobody is assigned to measure stays provisional for good |
+| PH-15 | Dispatcher-side work is cut as tasks of phases 3, 4 and 7 but follows its own repository's gates | It is not Ergon's code (08#13) |
+| PH-16 | The first task of each phase re-reads the doc sections its fix items changed (section 10) before it cuts tasks | The fixes landed after the stories were written; a task cut from the older wording would build the wrong thing |
+
+## 14. Notes for other docs (not edited here)
+
+All six applied by the doc review T19 (2026-12-11).
+
+1. `requirements/system.md` S-28: "Depends on" should read C-04, C-05 (PH-08).
+2. `requirements/traceability.md` section 2 still lists `comment.edit` with no story, and RQ-05
+   says it stays without one; since the owner's answer it belongs to O-14 (criterion 5).
+3. `03-definition-of-done.md` TS-15 and DOD-R-8 and `10-hosting-and-deploy.md` section 9 say "the
+   Observer's list"; until phase 5 that is the skeleton page (PH-04).
+4. `03-definition-of-done.md` section 3, "Phase 1 adds": the risk check is 01#13 and 06#11, not
+   only the one in `decisions.md` (Q1).
+5. `09-repo-guard-rails.md` section 9 step 5 points to "plan section 7" for the risk check; it
+   is section 4.3 here.
+6. `00-product-brief.md` item 11 ("The road") can be written from sections 1 and 11 here (T18).

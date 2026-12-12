@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ergon wireframes</title>
+<meta name="claude:search" content="Clickable wireframes of the Ergon task dashboard, filled with made-up tasks. Switch between a task list, a kanban board, a task detail pane, a waiting-on-me queue, a workers and lanes view, flow metrics and settings while a simulation moves tasks through their statuses and flags slow and stuck work. Styled like a Tailwind web app, similar to Linear or Jira boards.">
+<style>
+:root{--bg:#f8fafc;--panel:#fff;--panel2:#f1f5f9;--ink:#0f172a;--ink2:#334155;--muted:#64748b;--line:#e2e8f0;--line2:#cbd5e1;--accent:#4f46e5;--accent-soft:#eef2ff;--accent-ink:#fff;--stuck:#b91c1c;--stuck-bg:#fef2f2;--stuck-line:#fca5a5;--slow:#a16207;--slow-bg:#fefce8;--slow-line:#facc15;--wait:#6d28d9;--wait-bg:#f5f3ff;--wait-line:#c4b5fd;--ok:#15803d;--ok-bg:#f0fdf4;--wf:#0e7490;--wf-bg:#ecfeff;--shadow:0 1px 2px rgba(15,23,42,.06),0 1px 3px rgba(15,23,42,.1);--hd:#0f172a;--hd-ink:#e2e8f0;color-scheme:light}
+html.dark{--bg:#0b1120;--panel:#111827;--panel2:#1e293b;--ink:#f1f5f9;--ink2:#cbd5e1;--muted:#94a3b8;--line:#1f2a3d;--line2:#334155;--accent:#818cf8;--accent-soft:#1e1b4b;--accent-ink:#0b1120;--stuck:#f87171;--stuck-bg:#2a1215;--stuck-line:#991b1b;--slow:#fbbf24;--slow-bg:#271d06;--slow-line:#a16207;--wait:#c4b5fd;--wait-bg:#1f1638;--wait-line:#5b21b6;--ok:#4ade80;--ok-bg:#052e16;--wf:#67e8f9;--wf-bg:#082f35;--shadow:0 1px 3px rgba(0,0,0,.5);--hd:#020617;--hd-ink:#e2e8f0;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--accent)}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}
+.muted{color:var(--muted)}
+.top{background:var(--hd);color:var(--hd-ink);display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 16px;position:sticky;top:0;z-index:20}
+.brand{font-weight:800;letter-spacing:.02em;font-size:18px;display:flex;align-items:center;gap:8px;color:#fff}
+.brand svg{width:22px;height:22px}
+.tabs{display:flex;gap:2px;flex-wrap:wrap}
+.tabs a{color:#cbd5e1;text-decoration:none;padding:6px 10px;border-radius:6px;font-weight:500}
+.tabs a:hover{background:#1e293b;color:#fff}
+.tabs a[aria-current=page]{background:#334155;color:#fff}
+.counts{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
+.count{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 10px;font-weight:600;text-decoration:none;border:1px solid transparent;cursor:pointer;background:#1e293b;color:#e2e8f0}
+.count b{font-variant-numeric:tabular-nums}
+.count.stuck.on{background:#7f1d1d;border-color:#f87171;color:#fff}
+.count.slow.on{background:#713f12;border-color:#facc15;color:#fff}
+.count.wait.on{background:#4c1d95;border-color:#c4b5fd;color:#fff}
+.count.bump{animation:bump .6s}
+@keyframes bump{30%{transform:scale(1.15)}}
+.search{background:#1e293b;border:1px solid #334155;color:#fff;border-radius:6px;padding:5px 9px;width:190px;min-width:0}
+.search::placeholder{color:#94a3b8}
+.hdbtn{background:#1e293b;border:1px solid #334155;color:#e2e8f0;border-radius:6px;padding:5px 9px;cursor:pointer}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#cbd5e1}
+.dot{width:9px;height:9px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.25)}
+.live.rec .dot{background:#f59e0b;box-shadow:0 0 0 3px rgba(245,158,11,.25)}
+.live.off .dot{background:#ef4444;box-shadow:none}
+.wfbar{background:var(--wf-bg);border-bottom:1px dashed var(--wf);color:var(--ink2);display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:6px 16px;font-size:13px}
+.wfbar .tag{color:var(--wf);font-weight:700;text-transform:uppercase;letter-spacing:.06em;font-size:13px}
+.wfbar button,.wfbar select{background:var(--panel);border:1px solid var(--line2);border-radius:6px;padding:3px 8px;cursor:pointer;font-size:13px}
+.wfbar .simclock{font-variant-numeric:tabular-nums;font-weight:600}
+main{padding:14px 16px 90px;max-width:1600px;margin:0 auto}
+.intro{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--wf);border-radius:8px;padding:10px 14px;margin-bottom:12px;display:flex;gap:12px;align-items:flex-start}
+.intro p{margin:0;max-width:110ch}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.toolbar h1{font-size:20px;margin:0 8px 0 0}
+.toolbar label{font-size:13px;color:var(--muted);display:inline-flex;gap:4px;align-items:center}
+select,.inp{background:var(--panel);border:1px solid var(--line2);border-radius:6px;padding:4px 7px}
+.btn{background:var(--panel);border:1px solid var(--line2);border-radius:6px;padding:5px 10px;cursor:pointer;font-weight:500}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.danger{color:var(--stuck);border-color:var(--stuck-line)}
+.btn.small{padding:2px 8px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px;min-height:28px}
+.chip{display:inline-flex;align-items:center;gap:4px;background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:2px 4px 2px 10px;font-size:13px;font-weight:500}
+.chip.unknown{background:var(--slow-bg);color:var(--slow);border:1px dashed var(--slow-line)}
+.chip button{border:0;background:transparent;cursor:pointer;color:inherit;border-radius:50%;width:20px;height:20px;line-height:1}
+.linkbtn{border:0;background:none;color:var(--accent);cursor:pointer;padding:0;font-size:13px;text-decoration:underline}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow)}
+.tablewrap{overflow-x:auto}
+table.rows{width:100%;border-collapse:collapse;min-width:860px}
+table.rows th{text-align:left;font-size:13px;font-weight:600;color:var(--muted);padding:8px 10px;border-bottom:1px solid var(--line);background:var(--panel2);position:sticky;top:0}
+table.rows td{padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+table.rows tr.task{cursor:pointer}
+table.rows tr.task:hover td{background:var(--panel2)}
+table.rows tr.task:focus{outline:2px solid var(--accent);outline-offset:-2px}
+tr.grp td{background:var(--panel2);font-weight:700;font-size:13px}
+tr.sel td{background:var(--accent-soft)!important}
+.flash{animation:flash 3s ease-out}
+@keyframes flash{0%{box-shadow:inset 0 0 0 2px var(--accent);background-color:var(--accent-soft)}100%{box-shadow:inset 0 0 0 2px transparent}}
+td.flash,tr.flash td{animation:flashbg 3s ease-out}
+@keyframes flashbg{0%{background:var(--accent-soft)}100%{background:transparent}}
+.key{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;color:var(--muted);white-space:nowrap}
+.title{font-weight:500}
+.st{display:inline-flex;align-items:center;gap:5px;font-size:13px;white-space:nowrap}
+.st i{width:8px;height:8px;border-radius:2px;display:inline-block}
+.st small{color:var(--muted)}
+.pr{font-size:13px;font-weight:600;white-space:nowrap}
+.pr-urgent{color:var(--stuck)}.pr-high{color:#ea580c}.pr-normal{color:var(--muted)}.pr-low{color:var(--muted);opacity:.75}
+html.dark .pr-high{color:#fb923c}
+.lane{display:inline-block;font-size:13px;border:1px solid var(--line2);border-radius:5px;padding:0 6px;white-space:nowrap}
+.tg{display:inline-block;font-size:13px;color:var(--ink2);background:var(--panel2);border-radius:5px;padding:0 6px;margin-right:3px;white-space:nowrap}
+.mk{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:600;border-radius:5px;padding:1px 6px;margin-right:4px;white-space:nowrap;border:1px solid transparent}
+.mk svg{width:13px;height:13px;flex:none}
+.mk-stuck{color:#fff;background:var(--stuck);}
+html.dark .mk-stuck{color:#1a0505}
+.mk-slow{color:var(--slow);background:var(--slow-bg);border-color:var(--slow-line)}
+.mk-wait{color:var(--wait);background:var(--wait-bg);border-color:var(--wait-line)}
+.mk-over{color:var(--slow);border-color:var(--slow-line)}
+.mk-moved{color:var(--accent);background:var(--accent-soft)}
+.mk-group{color:var(--ink2);border-color:var(--line2)}
+.ls{font-size:13px;white-space:nowrap}
+.ls-live{color:var(--ok)}.ls-late,.ls-expired{color:var(--stuck);font-weight:600}.ls-stopped{color:var(--wait)}
+.handle{cursor:grab;color:var(--muted);user-select:none;padding:0 4px}
+.empty{padding:40px 16px;text-align:center;color:var(--muted)}
+.skel{height:14px;border-radius:4px;background:linear-gradient(90deg,var(--panel2),var(--line),var(--panel2));background-size:200% 100%;animation:sk 1.2s infinite}
+@keyframes sk{to{background-position:-200% 0}}
+.errbox{border:1px solid var(--stuck-line);background:var(--stuck-bg);color:var(--stuck);border-radius:10px;padding:24px;text-align:center}
+.board{display:flex;gap:10px;overflow-x:auto;padding-bottom:8px;align-items:flex-start}
+.swim{margin-bottom:14px}
+.swim h3{margin:4px 0 6px;font-size:14px}
+.col{flex:0 0 250px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;max-height:70vh;transition:opacity .15s}
+.col.collapsed{flex-basis:130px}
+.col h2{font-size:13px;margin:0;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);text-transform:uppercase;letter-spacing:.04em;color:var(--ink2)}
+.col h2 b{font-variant-numeric:tabular-nums;background:var(--panel);border-radius:999px;padding:0 7px;color:var(--ink)}
+.col .cards{padding:8px;display:flex;flex-direction:column;gap:7px;overflow-y:auto;min-height:60px}
+.col.dim{opacity:.35}
+.col.target{outline:2px dashed var(--accent);outline-offset:-2px}
+.col .none{color:var(--muted);font-size:13px;text-align:center;padding:6px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 9px;box-shadow:var(--shadow);cursor:pointer;position:relative}
+.card:focus{outline:2px solid var(--accent)}
+.card.a-stuck{border-color:var(--stuck);box-shadow:0 0 0 1px var(--stuck),var(--shadow)}
+.card.a-slow{border-color:var(--slow-line)}
+.card .t{font-weight:500;margin:2px 0 5px}
+.card .meta{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:13px}
+.card .who{font-size:13px;color:var(--muted);margin-top:4px;display:flex;justify-content:space-between;gap:6px}
+.card .mv{position:absolute;top:5px;right:6px;border:0;background:none;color:var(--muted);cursor:pointer;font-size:15px;line-height:1;padding:2px 4px;border-radius:4px}
+.card .mv:hover{background:var(--panel2)}
+.card.dragging{opacity:.4}
+.dropline{height:3px;background:var(--accent);border-radius:2px}
+.pane{position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:var(--panel);border-left:1px solid var(--line);box-shadow:-8px 0 24px rgba(15,23,42,.18);z-index:30;display:flex;flex-direction:column;transform:translateX(105%);transition:transform .2s}
+.pane.open{transform:none;visibility:visible}
+.pane:not(.open){visibility:hidden}
+body{overflow-x:hidden}
+.pane .phead{padding:12px 16px;border-bottom:1px solid var(--line)}
+.pane .pbody{overflow-y:auto;padding:4px 16px 40px;flex:1}
+.pane h2{font-size:18px;margin:4px 0 6px;line-height:1.25}
+.pane h3{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:18px 0 6px}
+.pane .stale{background:var(--slow-bg);color:var(--slow);border:1px solid var(--slow-line);border-radius:6px;padding:6px 10px;margin-top:8px;font-weight:600;font-size:13px}
+.pane.isstale .pbody{opacity:.55}
+.sentence{font-size:13px;margin:3px 0;display:flex;gap:6px;align-items:baseline}
+.acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.words{border-left:3px solid var(--accent);background:var(--accent-soft);padding:8px 12px;border-radius:0 8px 8px 0;white-space:pre-wrap}
+dl.kv{display:grid;grid-template-columns:150px 1fr;gap:4px 10px;margin:0}
+dl.kv dt{color:var(--muted);font-size:13px}
+dl.kv dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.tl{list-style:none;margin:0;padding:0}
+.tl li{border-left:2px solid var(--line2);padding:2px 0 10px 12px;position:relative}
+.tl li::before{content:"";position:absolute;left:-5px;top:7px;width:8px;height:8px;border-radius:50%;background:var(--line2)}
+.tl li.q::before{background:var(--wait)}
+.tl .who{font-size:13px;color:var(--muted)}
+.kind{font-size:13px;font-weight:600;color:var(--ink2);text-transform:lowercase;border:1px solid var(--line2);border-radius:4px;padding:0 5px;margin-right:4px}
+.bg{font-size:13px;font-weight:700;color:#c2410c;border:1px solid #fdba74;border-radius:4px;padding:0 5px;margin-left:4px}
+html.dark .bg{color:#fdba74;border-color:#9a3412}
+details.att{border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin-bottom:6px}
+details.att summary{cursor:pointer}
+.chg{font-size:13px;margin:2px 0}
+.chg del{color:var(--stuck);text-decoration:line-through;opacity:.8}
+.chg ins{color:var(--ok);text-decoration:none}
+.cbox{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.cbox textarea{width:100%;min-height:60px;border:1px solid var(--line2);border-radius:6px;padding:6px 8px;background:var(--panel)}
+.errline{color:var(--stuck);font-size:13px;font-weight:600}
+.overlay{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px}
+.dialog{background:var(--panel);border-radius:12px;max-width:560px;width:100%;max-height:90vh;overflow:auto;padding:18px 20px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+.dialog h2{margin:0 0 8px;font-size:18px}
+.dialog .row{display:flex;flex-direction:column;gap:4px;margin:10px 0}
+.dialog textarea,.dialog input[type=text],.dialog input[type=number]{width:100%;border:1px solid var(--line2);border-radius:6px;padding:6px 8px;background:var(--panel)}
+.dialog .foot{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;flex-wrap:wrap}
+.warn{background:var(--slow-bg);border:1px solid var(--slow-line);color:var(--ink);border-radius:8px;padding:8px 12px;font-size:13px}
+.danger-note{background:var(--stuck-bg);border:1px solid var(--stuck-line);border-radius:8px;padding:8px 12px;font-size:13px}
+.cmp{display:grid;grid-template-columns:110px 1fr 1fr;gap:4px 10px;font-size:13px;border:1px solid var(--line);border-radius:8px;padding:8px}
+.cmp b{font-size:13px;color:var(--muted)}
+.toasts{position:fixed;right:16px;bottom:16px;display:flex;flex-direction:column;gap:6px;z-index:60;max-width:min(420px,calc(100% - 32px))}
+.toast{background:var(--hd);color:#fff;border-radius:8px;padding:8px 12px;box-shadow:0 6px 20px rgba(0,0,0,.25);font-size:13px}
+.toast.bad{background:#7f1d1d}
+.feed{position:fixed;left:16px;bottom:16px;z-index:25;width:min(380px,calc(100% - 32px))}
+.feed summary{cursor:pointer;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px;box-shadow:var(--shadow);font-size:13px;font-weight:600;list-style:none}
+.feed ol{list-style:none;margin:6px 0 0;padding:6px 10px;background:var(--panel);border:1px solid var(--line);border-radius:8px;max-height:40vh;overflow:auto;box-shadow:var(--shadow)}
+.feed li{font-size:13px;padding:3px 0;border-bottom:1px solid var(--line)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:12px}
+.grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.stat{padding:12px 14px}
+.stat .n{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+.stat .l{font-size:13px;color:var(--muted)}
+.stat a{text-decoration:none;color:inherit}
+.delta-up{color:var(--ok)}.delta-down{color:var(--stuck)}
+.sec{padding:12px 14px}
+.sec h2{font-size:15px;margin:0 0 8px}
+.lanecard{padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.lanecard.nobody{border-color:var(--slow-line);box-shadow:0 0 0 1px var(--slow-line)}
+.wk{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:6px}
+.wk .h{font-weight:700}
+.wcard{padding:12px 14px}
+.wcard.held{opacity:.75;border-style:dashed}
+.attline{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;font-size:13px;border-top:1px solid var(--line);padding-top:6px;margin-top:6px}
+.qcard{padding:14px 16px;margin-bottom:10px}
+.qcard .hd{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.opt{border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin:4px 0}
+.opt.rec{border-color:var(--accent)}
+.bars rect{fill:var(--accent)}
+.bars text{fill:var(--muted);font-size:11px}
+.bars .prev{fill:var(--line2)}
+.tip{font-size:13px;color:var(--muted)}
+.hidden{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (max-width:760px){.counts{margin-left:0}.search{width:120px}dl.kv{grid-template-columns:1fr}.cmp{grid-template-columns:1fr}}
+
+.menu{position:absolute;top:calc(100% + 6px);left:0;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.2);min-width:260px;z-index:40;padding:6px}
+.menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:6px 8px;border-radius:6px;cursor:pointer;color:var(--ink)}
+.menu button:hover{background:var(--panel2)}
+.meta{font-size:13px}
+</style>
+</head>
+<body>
+<header class="top">
+ <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="6" fill="#6366f1"/><path d="M7 8h10M7 12h7M7 16h10" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>Ergon</div>
+ <nav class="tabs" id="tabs" aria-label="Views"><a href="#list">List</a><a href="#board">Board</a><a href="#waiting">Waiting on me</a><a href="#workers">Workers</a><a href="#flow">Flow</a><a href="#settings">Settings</a></nav>
+ <div style="position:relative"><button class="hdbtn" data-act="views-menu" aria-haspopup="true">Saved views ▾</button><div id="viewsMenu" class="menu hidden"></div></div>
+ <input class="search" id="q" type="search" placeholder="Search key or title" aria-label="Search tasks">
+ <div class="counts">
+  <a href="#" class="count stuck" id="c-stuck" data-act="count" data-f="stuck" title="Open tasks marked stuck">▲ Stuck <b>0</b></a>
+  <a href="#" class="count slow" id="c-slow" data-act="count" data-f="slow" title="Open tasks marked slow">◷ Slow <b>0</b></a>
+  <a href="#" class="count wait" id="c-wait" data-act="count" data-f="waiting" title="Tasks waiting on you">✋ Waiting on me <b>0</b></a>
+ </div>
+ <span class="live" id="live" role="status"><span class="dot"></span><span id="liveText">Live</span></span>
+</header>
+<div class="wfbar" role="region" aria-label="Wireframe controls, not part of Ergon">
+ <span class="tag">Wireframe</span><span>made-up tasks · simulated live</span>
+ <span class="simclock" id="simclock"></span>
+ <button id="play">Pause</button>
+ <label>Speed <select id="speed"><option value="1">1× (30 s a second)</option><option value="4">4×</option><option value="10">10×</option></select></label>
+ <button id="quiet">Make a worker go quiet</button>
+ <button id="file">File a task</button>
+ <button id="sock">Drop the live connection</button>
+ <label>Page state <select id="pstate"><option>normal</option><option>loading</option><option>empty</option><option>error</option></select></label>
+ <button id="theme">Light / dark</button>
+ <a href="#guide">Guide</a>
+</div>
+<main><div id="intro"></div><div id="toolbar"></div><div id="chips" class="chips"></div><div id="content"></div></main>
+<aside class="pane" id="pane" aria-label="Task detail"><div class="phead" id="phead"></div><div class="pbody" id="pbody"></div></aside>
+<details class="feed" id="feed"><summary>Activity (live)</summary><ol id="feedList"></ol></details>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<div class="sr" aria-live="polite" id="announce"></div>
+<div id="dlg"></div>
+<script>
+window.addEventListener('error',function(e){document.documentElement.setAttribute('data-js-error',String(e.message)+' @'+e.lineno)});
+(function(){'use strict';
+
+/* ===== Ergon wireframes: made-up data and the simulation engine. Not product code. ===== */
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let seedN=20261214;
+function rnd(){seedN|=0;seedN=seedN+0x6D2B79F5|0;let t=Math.imul(seedN^seedN>>>15,1|seedN);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}
+const pick=a=>a[Math.floor(rnd()*a.length)];
+const hex=n=>Array.from({length:n},()=>'0123456789abcdef'[Math.floor(rnd()*16)]).join('');
+const MIN=6e4,HOUR=60*MIN,DAY=24*HOUR,STEP=30e3;
+const T0=Date.UTC(2026,11,14,14,0);
+let now=T0;
+const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const p2=n=>String(n).padStart(2,'0');
+const clock=ms=>{const d=new Date(ms);return p2(d.getUTCHours())+':'+p2(d.getUTCMinutes())};
+const dateL=ms=>{const d=new Date(ms);return d.getUTCDate()+' '+MONTHS[d.getUTCMonth()]};
+const sameDay=(a,b)=>Math.floor(a/DAY)===Math.floor(b/DAY);
+const when=ms=>ms==null?'—':sameDay(ms,now)?clock(ms):dateL(ms)+' '+clock(ms);
+function dur(ms){ms=Math.max(0,ms);if(ms<MIN)return Math.round(ms/1000)+' s';if(ms<HOUR)return Math.floor(ms/MIN)+' min';if(ms<DAY){const h=Math.floor(ms/HOUR),m=Math.floor(ms%HOUR/MIN);return h+' h'+(m?' '+m+' min':'')}const d=Math.floor(ms/DAY),h=Math.floor(ms%DAY/HOUR);return d+' d'+(h?' '+h+' h':'')}
+const durMin=m=>dur(m*MIN);
+
+const STATUSES=['inbox','ready','claimed','in_progress','needs_owner','blocked','in_review','done','dropped'];
+const SL={inbox:'Inbox',ready:'Ready',claimed:'Claimed',in_progress:'In progress',needs_owner:'Needs owner',blocked:'Blocked',in_review:'In review',done:'Done',dropped:'Dropped'};
+const SCOL={inbox:'#94a3b8',ready:'#3b82f6',claimed:'#06b6d4',in_progress:'#6366f1',needs_owner:'#8b5cf6',blocked:'#f97316',in_review:'#eab308',done:'#22c55e',dropped:'#64748b'};
+const OPEN=s=>s!=='done'&&s!=='dropped';
+const PRI=['urgent','high','normal','low'];
+const prank=p=>PRI.indexOf(p);
+
+const LANES=[
+ {key:'fable',name:'Fable',desc:'Hard design and planning work. Guarded: only the owner moves work in.',guarded:true,accepts:[],pos:1,archived:false},
+ {key:'opus',name:'Opus',desc:'Most build and writing work.',guarded:false,accepts:['sonnet'],pos:2,archived:false},
+ {key:'sonnet',name:'Sonnet',desc:'Small, well-specified changes.',guarded:false,accepts:[],pos:3,archived:false},
+ {key:'haiku',name:'Haiku',desc:'Quick, mechanical chores.',guarded:false,accepts:[],pos:4,archived:false},
+ {key:'any',name:'Any',desc:'Built in: any consumer may take it.',guarded:false,accepts:[],pos:5,archived:false},
+];
+const WORKERS=[
+ {handle:'fable-1',kind:'claude_code',lane:'fable',model:'fable',label:'slot fable-1',held:null,lastSeen:T0-2*MIN,silent:false,offline:false,backAt:null},
+ {handle:'opus-1',kind:'claude_code',lane:'opus',model:'opus',label:'slot opus-1',held:null,lastSeen:T0-MIN,silent:false,offline:false,backAt:null},
+ {handle:'opus-2',kind:'claude_code',lane:'opus',model:'opus',label:'slot opus-2',held:null,lastSeen:T0-7*MIN,silent:true,offline:false,backAt:null},
+ {handle:'sonnet-1',kind:'claude_code',lane:'sonnet',model:'sonnet',label:'slot sonnet-1',held:null,lastSeen:T0-3*MIN,silent:false,offline:false,backAt:null},
+ {handle:'haiku-1',kind:'claude_code',lane:'haiku',model:'haiku',label:'slot haiku-1',held:null,lastSeen:T0-9*MIN,silent:false,offline:false,backAt:null},
+ {handle:'sonnet-2',kind:'claude_code',lane:'sonnet',model:'sonnet',label:'slot sonnet-2',held:null,lastSeen:T0-3*DAY-4*HOUR,silent:false,offline:true,backAt:null},
+];
+/* The pool (made up): Conductor keeps `base` slots per model for routine work and opens more, up to `cap`, only when the head of the lane is urgent or high work; an extra slot left idle is closed. Caps live in the dispatcher, not in Ergon (RV-01, RV-02). */
+const POOL={fable:{base:1,cap:1},opus:{base:2,cap:3},sonnet:{base:1,cap:3},haiku:{base:1,cap:4}};
+const W=h=>WORKERS.find(w=>w.handle===h);
+const TAGS={reliability:'#0ea5e9',perf:'#f97316',ui:'#a855f7',docs:'#22c55e',security:'#ef4444',search:'#6366f1',mobile:'#14b8a6',chore:'#94a3b8',data:'#eab308'};
+
+const S={late:10,notStarted:5,overFactor:1.5,retried:2,lease:30,mode:'adaptive',aging:{inbox:[2880,10080],ready:[1440,4320],in_progress:[120,480],blocked:[1440,4320],in_review:[1440,4320]}};
+const MEASURED={inbox:{n:41,med:610,p85:2300},ready:{n:12,med:95,p85:700},in_progress:{n:58,med:34,p85:71},blocked:{n:7,med:900,p85:2900},in_review:{n:26,med:180,p85:1300}};
+function thresholds(status){const a=S.aging[status];if(!a)return null;let slow=a[0],note='';
+ if(S.mode==='adaptive'){const m=MEASURED[status];if(m&&m.n>=20)slow=Math.min(a[1],Math.max(10,2*m.med));else note=' (default threshold)'}
+ return{slow,stuck:a[1],note,adaptive:S.mode==='adaptive'&&MEASURED[status]&&MEASURED[status].n>=20}}
+
+let SEQ=5000;let QNUM=16;
+const FEED=[];const TASKS=[];const byKey={};let NUM=100;
+const DONE_RECS=[];const DROP_RECS=[];
+function feed(text,t){FEED.unshift({at:now,text,key:t?t.key:null});if(FEED.length>80)FEED.pop()}
+
+const PROG=['reading the brief and the linked docs','writing the change','running the test suite','fixing a failing check','writing tests for the edge cases','updating the docs page','checking the change against the brief','tidying the diff'];
+const SUMMARIES=['Change made and covered by tests; all checks green.','Done as briefed; one follow-up noted under next.','Implemented behind the existing setting; docs updated.','Fixed and verified against the steps in the brief.'];
+const QUESTIONS=[
+ {body:'The brief says to keep the old endpoint, but two callers already use the new one. Keep both for one release, or remove the old one now?',options:[{label:'Keep both for one release',detail:'Safer; adds a removal task'},{label:'Remove now',detail:'Smaller change; the two callers are ours'}],rec:0},
+ {body:'The test data needs a real-looking address format. May I add a small fixture file under tests/, which the brief does not list?',options:[{label:'Yes, add the fixture',detail:'Adds one file under tests/fixtures'},{label:'No, generate it in the test',detail:'More code in the test'}],rec:0},
+ {body:'Two settings pages show this value. Change both, or only the one the brief names?',options:[{label:'Both',detail:'Consistent; slightly wider scope'},{label:'Only the named one',detail:'Stays in scope; the other stays wrong'}],rec:0},
+];
+const NEW_TITLES=[['Fix flaky checkout test','bug','sonnet','billing'],['Add rate limit headers to the public API','task','opus','platform'],['Write a runbook for the queue backlog alert','chore','any','platform'],['Show last login on the account page','task','sonnet','web'],['Speed up the nightly report job','task','opus','billing'],['Translate the billing emails','chore','haiku','billing'],['Add keyboard shortcuts to the editor','task','opus','web'],['Investigate memory growth in the worker','research','opus','platform'],['Check contrast of the new buttons','chore','haiku','web'],['Add an index on events by task','task','sonnet','platform']];
+
+function contractFor(t){return{goal:`${t.title}, with tests, and nothing outside the scope below.`,scope:`${t.repo||'acme/api'}: ${t.area||'the module this touches'}`,allowed_changes:'Source and tests in that module; docs page if behaviour changes',verification:'make check; the new tests pass; no new lint findings',prohibited:'No schema changes, no dependency upgrades, no push',data_handling:'Made-up test data only',known_context:null,deliverable:null,escalation:'Ask the owner if the change needs anything outside scope'}}
+
+function mk(o){const t=Object.assign({num:o.num||++NUM,type:'task',status:'inbox',reason:null,priority:'normal',lane:null,tags:[],project:null,repo:null,area:null,
+ ordinal:0,version:1,createdAt:T0-2*DAY,statusAt:T0-HOUR,lastActivity:T0-HOUR,createdBy:'conductor',source:'conversation',ownerWords:null,description:null,contract:null,
+ effort:null,impact:null,confidence:null,risk:null,reversible:null,expected:null,due:null,notBefore:null,requiresApproval:false,approvedAt:null,reviewRequired:false,
+ attempt:null,attempts:[],questions:[],comments:[],history:[],attachments:[],links:[],parent:null,blockedOn:null,resolution:null,closedAt:null,
+ firstReady:null,readyAt:null,firstClaimed:null,firstStarted:null,movedReal:0,movedDir:0,movedBy:null,changedReal:0,seq:++SEQ,_flags:[],_att:'none',_waiting:false},o);
+ if(o.num)NUM=Math.max(NUM,o.num);t.key='ERG-'+t.num;if(!t.ordinal)t.ordinal=t.num*10;
+ if(t.contract===null&&t.type!=='group')t.contract=contractFor(t);if(!t.contract)t.contract={};
+ TASKS.push(t);byKey[t.key]=t;return t}
+function attemptOf(t,o){const w=W(o.worker);const a=Object.assign({n:t.attempts.length+1,worker:w.handle,label:w.label,model:w.model,lane:t.lane,claimedAt:now,startedAt:null,hbAt:now,leaseUntil:now+S.lease*MIN,
+ state:'claimed',outcome:null,endedAt:null,progress:'reading the brief',nudges:0,startDelay:MIN*(rnd()<0.15?7:1+Math.floor(rnd()*3)),workMin:t.expected?Math.round(t.expected*(0.5+rnd()*1.3)):15+Math.floor(rnd()*40),
+ askAt:rnd()<0.1?MIN*(4+Math.floor(rnd()*14)):null,asked:false,snapshot:JSON.parse(JSON.stringify(t.contract)),result:null,usage:null,staleCalls:0},o);
+ t.attempts.push(a);if(a.state!=='ended')t.attempt=a;return a}
+
+function ev(t,who,action,changes,reason,opts){opts=opts||{};
+ const e={at:opts.at??now,who,surface:opts.surface||(who==='owner'?'ui':who==='system'||who==='Ergon'?'system':'mcp'),action,changes:changes||[],reason:reason||null,seq:++SEQ,stay:opts.stay||null,relay:!!opts.relay,refused:!!opts.refused};
+ if(e.changes.length&&!e.refused)t.version++;e.version=t.version;t.history.push(e);t.seq=SEQ;if(!opts.quiet){t.changedReal=Date.now();t.lastActivity=e.at}
+ if(opts.text!==false&&!opts.seed)feed(opts.text||`${who}: ${action} ${t.key}`,t);return e}
+function setStatus(t,to,reason,who,action,why,opts){opts=opts||{};const from=t.status,ch=[['status',from,to]];
+ if((t.reason||null)!==(reason||null))ch.push(['status_reason',t.reason,reason||null]);
+ const at=opts.at??now;const stay={status:from,ms:at-t.statusAt};t.status=to;t.reason=reason||null;t.statusAt=at;
+ if(to==='ready'){t.readyAt=at;t.firstReady=t.firstReady||at}
+ if(to==='claimed')t.firstClaimed=t.firstClaimed||at;
+ if(to==='in_progress')t.firstStarted=t.firstStarted||at;
+ t.closedAt=OPEN(to)?null:at;if(OPEN(to))t.resolution=null;
+ if(to!=='blocked')t.blockedOn=null;
+ return ev(t,who,action,ch.concat(opts.extra||[]),why,Object.assign({stay},opts))}
+
+/* ----- seed tasks ----- */
+const H=HOUR,M=MIN,D=DAY;
+function seed(o,path){const t=mk(o);const hist=[];
+ ev(t,t.createdBy,'task.create',[['status',null,'inbox']],null,{at:t.createdAt,seed:true,surface:t.source==='dashboard'?'ui':'mcp'});
+ let cur='inbox',curAt=t.createdAt;t.status='inbox';t.statusAt=t.createdAt;
+ for(const [to,at,reason,who,action,why] of (path||[])){setStatus(t,to,reason,who||'conductor',action,why,{at,seed:true});cur=to;curAt=at}
+ t.lastActivity=Math.max(t.lastActivity,curAt);t.changedReal=0;return t}
+
+// Group parent
+const g120=seed({num:120,type:'group',title:'Search relevance overhaul',priority:'high',project:'search',repo:'acme/api',tags:['search'],createdAt:T0-6*D,description:'Make search results match what people mean. Worked through its children.',ownerWords:'search feels dumb lately, results for exact titles are buried. can we fix relevance properly this month?'},[['ready',T0-6*D+20*M,null,'conductor','task.ready']]);
+// Inbox
+seed({num:151,type:'research',title:'Investigate slow export for large accounts',project:'billing',repo:'acme/api',tags:['perf'],createdAt:T0-3*D-2*H,contract:{goal:null},ownerWords:'exports time out for the two biggest accounts'});
+seed({num:152,title:'Add dark mode to the settings page',project:'web',repo:'acme/web',lane:'sonnet',tags:['ui'],createdAt:T0-5*H,effort:2,impact:2,expected:30});
+seed({num:153,type:'decision',title:'Decide the retention period for audit exports',project:'platform',lane:'fable',tags:['data','security'],createdAt:T0-H,effort:3,impact:4});
+seed({num:154,type:'chore',title:'Rename "workspace" to "team" in the mobile app',project:'mobile-app',repo:'acme/mobile',tags:['mobile'],createdAt:T0-20*M,contract:{goal:null},source:'dashboard',createdBy:'owner'});
+// Ready
+seed({num:131,title:'Add retry with backoff to the webhook sender',priority:'high',lane:'opus',project:'billing',repo:'acme/api',area:'webhooks',tags:['reliability'],createdAt:T0-26*H,expected:40,effort:3,impact:4,ordinal:1000,
+ ownerWords:'webhooks just give up after one failure, customers miss invoices. add proper retries.',description:'Failed webhook deliveries are dropped after one try. Retry with exponential backoff, cap the attempts, and record each try.'},[['ready',T0-25*H,null,'conductor','task.ready']]);
+seed({num:132,title:'Paginate the invoices endpoint',lane:'opus',project:'billing',repo:'acme/api',tags:['perf'],createdAt:T0-2*D,due:T0-20*H,expected:45,effort:3,ordinal:1100},[['ready',T0-2*D+H,null,'conductor','task.ready']]);
+seed({num:133,type:'bug',title:'Fix the date picker off-by-one in week view',priority:'high',lane:'sonnet',project:'web',repo:'acme/web',tags:['ui'],createdAt:T0-9*H,expected:25,ordinal:1200},[['ready',T0-8*H,null,'conductor','task.ready']]);
+seed({num:134,type:'chore',title:'Write upgrade notes for v2.4',priority:'low',lane:'sonnet',project:'docs-site',repo:'acme/docs',tags:['docs'],createdAt:T0-30*H,expected:20,ordinal:1300},[['ready',T0-29*H,null,'conductor','task.ready']]);
+seed({num:135,type:'chore',title:'Bump the image library and fix deprecations',lane:'any',project:'web',repo:'acme/web',tags:['chore'],createdAt:T0-20*H,expected:30,ordinal:1400},[['ready',T0-19*H,null,'conductor','task.ready']]);
+seed({num:136,title:'Draft the data model for saved filters',lane:'fable',project:'web',tags:['data'],createdAt:T0-2*D,expected:90,ordinal:1500},[['ready',T0-38*H,null,'owner','task.ready',null]]);
+seed({num:137,title:'Add an index for order lookup by email',lane:'sonnet',project:'platform',repo:'acme/api',tags:['perf'],createdAt:T0-H,expected:20,ordinal:1600},[['ready',T0-30*M,null,'conductor','task.ready']]);
+seed({num:138,type:'chore',title:'Remove unused feature flags',priority:'low',lane:'any',project:'web',repo:'acme/web',tags:['chore'],createdAt:T0-3*D,expected:30,ordinal:1700},[['ready',T0-50*H,null,'conductor','task.ready']]);
+const t139=seed({num:139,title:'Load test the search API at twice today\'s traffic',lane:'opus',project:'search',repo:'acme/api',tags:['search','perf'],parent:'ERG-120',createdAt:T0-5*D,expected:60,ordinal:1800},[['ready',T0-20*H,null,'conductor','task.ready']]);
+t139.links.push({kind:'depends_on',to:'ERG-141'});
+seed({num:140,title:'Tidy error messages on the signup form',lane:'sonnet',project:'web',repo:'acme/web',tags:['ui'],createdAt:T0-4*H,expected:20,ordinal:1900},[['ready',T0-3*H,null,'conductor','task.ready']]);
+// In progress
+const t141=seed({num:141,title:'Tune ranking weights for title matches',priority:'high',lane:'opus',project:'search',repo:'acme/api',area:'ranking',tags:['search'],parent:'ERG-120',createdAt:T0-4*D,expected:45,reviewRequired:true,ordinal:900},[['ready',T0-4*D+H,null,'conductor','task.ready'],['claimed',T0-22*M,null,'opus-1','task.claim'],['in_progress',T0-20*M,null,'opus-1','attempt.start']]);
+now=T0-22*M;attemptOf(t141,{worker:'opus-1',claimedAt:T0-22*M,startedAt:T0-20*M,hbAt:T0-2*M,leaseUntil:T0+28*M,state:'running',progress:'comparing two weight sets on the eval queries',workMin:29,askAt:null});
+const t142=seed({num:142,title:'Add a synonyms table for search',lane:'opus',project:'search',repo:'acme/api',area:'query parsing',tags:['search','data'],parent:'ERG-120',createdAt:T0-3*D,expected:60,ordinal:950,
+ description:'Queries for "invoice" should also find "bill".\nStore synonym pairs in a table.\nExpand the query at parse time.'},[['ready',T0-3*D+H,null,'conductor','task.ready'],['claimed',T0-52*M,null,'opus-2','task.claim'],['in_progress',T0-50*M,null,'opus-2','attempt.start']]);
+attemptOf(t142,{worker:'opus-2',claimedAt:T0-52*M,startedAt:T0-50*M,hbAt:T0-7*M,leaseUntil:T0+23*M,state:'running',progress:'writing the migration for the synonyms table',workMin:80,askAt:null});
+ev(t142,'owner','task.update',[['description','Queries for "invoice" should also find "bill".\nStore synonym pairs in a table.','Queries for "invoice" should also find "bill".\nStore synonym pairs in a table.\nExpand the query at parse time.']],'the expansion step was missing',{at:T0-2*D,seed:true});
+t142.comments.push({at:T0-2*D,who:'owner',kind:'decision',body:'Synonyms are one-way for now: "bill" finds "invoice", not the reverse.',surface:'ui'});
+t142.comments.push({at:T0-40*M,who:'opus-2',kind:'tried',body:'Tried a JSON column for the pairs; querying it was slow. Going with a two-column table.',surface:'mcp'});
+const t143=seed({num:143,title:'Plan the v3 permissions model',priority:'high',lane:'fable',project:'platform',tags:['security'],createdAt:T0-2*D,expected:60,ordinal:800},[['ready',T0-30*H,null,'owner','task.ready'],['claimed',T0-37*M,null,'fable-1','task.claim'],['in_progress',T0-35*M,null,'fable-1','attempt.start']]);
+attemptOf(t143,{worker:'fable-1',claimedAt:T0-37*M,startedAt:T0-35*M,hbAt:T0-3*M,leaseUntil:T0+27*M,state:'running',progress:'comparing role-based and per-resource grants',workMin:70,askAt:null});
+const t144=seed({num:144,type:'bug',title:'Fix the crash when a photo upload is cancelled',priority:'urgent',lane:'sonnet',project:'mobile-app',repo:'acme/mobile',tags:['mobile'],createdAt:T0-2*H,expected:30,ordinal:700},[['ready',T0-110*M,null,'conductor','task.ready'],['claimed',T0-17*M,null,'sonnet-1','task.claim'],['in_progress',T0-15*M,null,'sonnet-1','attempt.start']]);
+attemptOf(t144,{worker:'sonnet-1',claimedAt:T0-17*M,startedAt:T0-15*M,hbAt:T0-4*M,leaseUntil:T0+26*M,state:'running',progress:'reproducing the crash in the simulator',workMin:40,askAt:27*M});
+// Needs owner
+const t146=seed({num:146,type:'research',title:'Choose a provider for SMS one-time codes',lane:'opus',project:'platform',tags:['security'],createdAt:T0-D,expected:45,ordinal:1050},[['ready',T0-20*H,null,'conductor','task.ready'],['claimed',T0-3*H,null,'opus-1','task.claim'],['in_progress',T0-3*H+2*M,null,'opus-1','attempt.start'],['needs_owner',T0-100*M,'question','opus-1','question.ask']]);
+attemptOf(t146,{worker:'opus-1',claimedAt:T0-3*H,startedAt:T0-3*H+2*M,hbAt:T0-100*M,leaseUntil:T0+10*H,state:'waiting',progress:'waiting for the owner',workMin:30,askAt:null,asked:true});
+t146.questions.push({id:'q1',key:'Q-16',body:'Two providers meet the brief. One is cheaper per message; the other has better delivery in the countries we care about. Which matters more?',options:[{label:'Cheaper per message',detail:'About 30% lower cost'},{label:'Better delivery',detail:'Fewer failed codes, higher cost'},{label:'Run both for a month',detail:'Adds a follow-up task'}],rec:1,asker:'opus-1',attempt:1,blocking:true,createdAt:T0-100*M,state:'open'});
+t146.resumeStatus='in_progress';
+const t147=seed({num:147,title:'Delete accounts inactive for three years',lane:'opus',project:'platform',repo:'acme/api',tags:['data','security'],createdAt:T0-5*H,requiresApproval:true,risk:'high',reversible:false,effort:3,impact:3,expected:60,ordinal:1150,
+ contract:{goal:'Delete accounts with no login for three years, after a 30-day warning email, keeping invoices.',scope:'acme/api: accounts module and the nightly job',allowed_changes:'A new job, its tests, one migration',verification:'Dry run lists the accounts and their count; tests for the warning and the deletion',prohibited:'No deletion without the dry run reviewed',data_handling:'Real accounts: the dry run output stays in the job log',escalation:'Stop and ask before the first real run'}},[['needs_owner',T0-3*H,'approval','conductor','task.ready','requires approval']]);
+// Blocked
+const t148=seed({num:148,title:'Migrate cron jobs to the job runner',lane:'opus',project:'platform',repo:'acme/infra',tags:['reliability'],createdAt:T0-3*D,expected:60,ordinal:1250},[['ready',T0-3*D+H,null,'conductor','task.ready'],['claimed',T0-30*H,null,'opus-2','task.claim'],['in_progress',T0-30*H+M,null,'opus-2','attempt.start'],['ready',T0-29*H,'released','opus-2','attempt.finish'],['claimed',T0-6*H,null,'opus-1','task.claim'],['in_progress',T0-6*H+M,null,'opus-1','attempt.start'],['blocked',T0-5*H,'attempt_failed','opus-1','attempt.finish']]);
+attemptOf(t148,{worker:'opus-2',claimedAt:T0-30*H,startedAt:T0-30*H+M,state:'ended',outcome:'released',endedAt:T0-29*H,result:{summary:'Released: the brief needed access the slot did not have.'}});
+attemptOf(t148,{worker:'opus-1',claimedAt:T0-6*H,startedAt:T0-6*H+M,state:'ended',outcome:'failed',endedAt:T0-5*H,result:{summary:'Failed: two jobs depend on a shared lock the runner does not support.',verified:'make check: 3 failures in job tests',changed:'none kept',findings:'The runner has no shared locks; see its issue tracker',next:'Decide: add locks to the runner or keep those two jobs on cron'}});
+t148.attempt=null;
+seed({num:149,title:'Connect the payments sandbox',lane:'opus',project:'billing',tags:['reliability'],createdAt:T0-4*D,blockedOn:'Waiting for the sandbox API key from the payment provider',ordinal:1350},[['ready',T0-4*D+H,null,'conductor','task.ready'],['blocked',T0-62*H,'manual','owner','task.block','provider has not sent the key']]);
+byKey['ERG-149'].blockedOn='Waiting for the sandbox API key from the payment provider';
+const t150=seed({num:150,type:'chore',title:'Fix broken links in the API reference',lane:'sonnet',project:'docs-site',repo:'acme/docs',tags:['docs'],createdAt:T0-D,ordinal:1450},[['ready',T0-20*H,null,'conductor','task.ready'],['claimed',T0-2*H,null,'sonnet-1','task.claim'],['in_progress',T0-2*H+M,null,'sonnet-1','attempt.start'],['blocked',T0-70*M,'attempt_partial','sonnet-1','attempt.finish']]);
+attemptOf(t150,{worker:'sonnet-1',claimedAt:T0-2*H,startedAt:T0-2*H+M,state:'ended',outcome:'partial',endedAt:T0-70*M,result:{summary:'Fixed 41 of 48 links; 7 point at pages that no longer exist.',verified:'link checker: 7 failures left',changed:'acme/docs: 12 pages',findings:'7 pages were removed in v2.2 with no redirects',next:'Decide redirects or removal for the 7'}});t150.attempt=null;
+// In review
+const t155=seed({num:155,title:'Add CSV export to the reports page',lane:'opus',project:'web',repo:'acme/web',tags:['data'],createdAt:T0-2*D,reviewRequired:true,expected:50,ordinal:1550},[['ready',T0-2*D+H,null,'conductor','task.ready'],['claimed',T0-4*H,null,'opus-1','task.claim'],['in_progress',T0-4*H+M,null,'opus-1','attempt.start'],['in_review',T0-3*H,null,'opus-1','attempt.finish']]);
+attemptOf(t155,{worker:'opus-1',claimedAt:T0-4*H,startedAt:T0-4*H+M,state:'ended',outcome:'done',endedAt:T0-3*H,result:{summary:'Export button added; CSV matches the table, including filters.',verified:'make check green; 6 new tests; exported a 10,000-row report in 2 s',changed:'acme/web: reports page, export helper, tests',findings:'Dates export in UTC; the table shows local time',next:'Decide whether the CSV should use local time'}});t155.attempt=null;
+const t156=seed({num:156,type:'chore',title:'Update the onboarding emails copy',lane:'sonnet',project:'web',tags:['docs'],createdAt:T0-3*D,reviewRequired:true,ordinal:1650},[['ready',T0-3*D+H,null,'conductor','task.ready'],['claimed',T0-33*H,null,'sonnet-1','task.claim'],['in_progress',T0-33*H+M,null,'sonnet-1','attempt.start'],['in_review',T0-31*H,null,'sonnet-1','attempt.finish']]);
+attemptOf(t156,{worker:'sonnet-1',claimedAt:T0-33*H,startedAt:T0-33*H+M,state:'ended',outcome:'done',endedAt:T0-31*H,result:{summary:'Five emails rewritten to the new tone guide.',verified:'Rendered all five in the preview tool',changed:'acme/web: 5 email templates',findings:null,next:null}});t156.attempt=null;
+// Done and dropped
+for(const [n,title,lane,ago,proj,parent] of [[157,'Cache the pricing table','sonnet',D,'billing'],[158,'Upgrade the test runner','any',2*D,'platform'],[145,'Collect relevance eval queries','opus',3*D,'search','ERG-120'],[159,'Fix the timezone in invoice PDFs','sonnet',5*D,'billing'],[160,'Write a README for the CLI','sonnet',6*D,'docs-site'],[161,'Remove the legacy login page','opus',9*D,'web']]){
+ const at=T0-ago;const t=seed({num:n,title,lane,project:proj,parent:parent||null,createdAt:at-2*D,tags:[]},[['ready',at-2*D+H,null,'conductor','task.ready'],['claimed',at-HOUR,null,lane==='sonnet'?'sonnet-1':'opus-1','task.claim'],['in_progress',at-55*M,null,lane==='sonnet'?'sonnet-1':'opus-1','attempt.start'],['done',at,null,lane==='sonnet'?'sonnet-1':'opus-1','attempt.finish']]);
+ t.resolution='completed';attemptOf(t,{worker:lane==='sonnet'?'sonnet-1':'opus-1',claimedAt:at-H,startedAt:at-55*M,state:'ended',outcome:'done',endedAt:at,result:{summary:pick(SUMMARIES),verified:'make check green',changed:(t.repo||'acme/api')+': 3 files'}});t.attempt=null}
+const t162=seed({num:162,type:'research',title:'Try a second search engine in parallel',lane:'opus',project:'search',parent:'ERG-120',createdAt:T0-8*D,tags:['search']},[['dropped',T0-4*D,null,'owner','task.drop','the ranking work makes it unnecessary']]);t162.resolution='superseded';
+const t163=seed({num:163,title:'Signup form error copy',lane:'sonnet',project:'web',createdAt:T0-30*H,tags:['ui']},[['dropped',T0-D,null,'conductor','task.drop','same as ERG-140']]);t163.resolution='duplicate';t163.links.push({kind:'duplicate_of',to:'ERG-140'});
+t141.attachments.push({kind:'knowledge',role:'context',label:'Relevance eval set (made-up queries)',removed:false},{kind:'file',role:'context',label:'weights-draft.csv',removed:true});
+t142.attachments.push({kind:'link',role:'context',label:'Design note: query expansion',removed:false});
+now=T0;
+
+/* ----- history for flow (made-up, deterministic) ----- */
+for(let d=90;d>=1;d--){const day=Math.floor((T0-d*DAY)/DAY)*DAY;const wd=new Date(day).getUTCDay();const n=(wd===0||wd===6)?Math.floor(rnd()*2):1+Math.floor(rnd()*5);
+ for(let i=0;i<n;i++){const r=rnd();const lane=r<0.06?'fable':r<0.5?'opus':r<0.86?'sonnet':'any';const at=day+(8+rnd()*10)*HOUR;
+  DONE_RECS.push({at,lane,lead:(2+rnd()*60)*HOUR,cycle:(15+rnd()*200)*MIN,wait:(5+rnd()*600)*MIN,started:rnd()>0.06})}
+ if(rnd()<0.15)DROP_RECS.push({at:day+12*HOUR,lane:pick(['opus','sonnet','any'])})}
+for(const t of TASKS)if(t.status==='done')DONE_RECS.push({at:t.closedAt,lane:t.lane,lead:t.closedAt-t.createdAt,cycle:t.firstStarted?t.closedAt-t.firstStarted:null,wait:t.firstClaimed&&t.firstReady?t.firstClaimed-t.firstReady:null,started:!!t.firstStarted,key:t.key});
+
+/* ----- derived values ----- */
+function leaseState(a){if(!a||a.state==='ended')return'none';if(a.state==='waiting')return'stopped';if(now>a.leaseUntil)return'expired';if(now-a.hbAt>S.late*MIN)return'late';return'live'}
+function computeFlags(t){const f=[];const a=t.attempt;
+ if(OPEN(t.status)){
+  if(a&&(a.state==='claimed'||a.state==='running')){const ls=leaseState(a);
+   if(ls==='expired')f.push({code:'lease_expired',level:'stuck',text:`lease expired at ${clock(a.leaseUntil)}; last heartbeat from ${a.worker} at ${clock(a.hbAt)}`});
+   else if(ls==='late')f.push({code:'heartbeat_late',level:'stuck',text:`no heartbeat from ${a.worker} for ${dur(now-a.hbAt)} (late after ${S.late} min)`})}
+  if(t.status==='claimed'&&a&&now-a.claimedAt>S.notStarted*MIN)f.push({code:'not_started',level:'slow',text:`claimed ${dur(now-a.claimedAt)} ago and not started (slow after ${S.notStarted} min)`});
+  if(t.status==='in_progress'&&a&&a.startedAt&&t.expected&&now-a.startedAt>t.expected*S.overFactor*MIN)f.push({code:'over_expected',level:'slow',text:`this attempt has run ${dur(now-a.startedAt)}; expected ${t.expected} min (slow after ${S.overFactor}×)`});
+  const th=thresholds(t.status);
+  if(th&&!(t.type==='group')){let start=t.statusAt,label=SL[t.status].toLowerCase();
+   if(t.status==='blocked'){start=Math.max(t.statusAt,t.lastActivity,...t.links.filter(l=>l.kind==='depends_on').map(l=>byKey[l.to]?byKey[l.to].lastActivity:0));label='blocked and quiet'}
+   const age=now-start;
+   if(age>th.stuck*MIN)f.push({code:'aging',level:'stuck',text:`${label} ${dur(age)}, stuck after ${durMin(th.stuck)}`});
+   else if(age>th.slow*MIN)f.push({code:'aging',level:'slow',text:`${label} ${dur(age)}, slow after ${durMin(th.slow)}${th.note}`})}
+  if(t.reason==='attempts_exhausted')f.push({code:'attempts_exhausted',level:'stuck',text:'blocked: every allowed attempt has failed'});
+  if(t.links.some(l=>l.kind==='depends_on'&&byKey[l.to]&&byKey[l.to].status==='dropped'))f.push({code:'dependency_dropped',level:'stuck',text:'a task it depends on was dropped'});
+  const lastEnded=[...t.attempts].reverse().find(x=>x.state==='ended');
+  if(lastEnded&&lastEnded.staleCalls>0)f.push({code:'stale_calls',level:'stuck',text:`${lastEnded.worker} is still calling after losing the task (${lastEnded.staleCalls} refused calls)`});
+  if(t.attempts.length>=S.retried)f.push({code:'retried',level:'slow',text:`${t.attempts.length} attempts so far`});
+  if(t.due&&now>t.due)f.push({code:'overdue',level:'slow',text:`was due ${when(t.due)}`})}
+ t._flags=f;t._att=f.some(x=>x.level==='stuck')?'stuck':f.some(x=>x.level==='slow')?'slow':'none';
+ t._waiting=OPEN(t.status)&&(t.status==='needs_owner'||t.status==='in_review'||t.questions.some(q=>q.state==='open'))}
+const byOrder=(a,b)=>prank(a.priority)-prank(b.priority)||a.ordinal-b.ordinal||a.num-b.num;
+function children(t){return TASKS.filter(x=>x.parent===t.key)}
+function isParent(t){return t.type==='group'||children(t).length>0}
+function eligible(t){return t.status==='ready'&&!isParent(t)&&!(t.notBefore&&t.notBefore>now)&&!t.links.some(l=>l.kind==='depends_on'&&byKey[l.to]&&byKey[l.to].status!=='done')&&!(LANES.find(l=>l.key===t.lane)||{}).archived}
+function readyMissing(t){const m=[];if(isParent(t))return m;if(!t.lane)m.push('lane');if(!t.contract.goal)m.push('goal');if(t.requiresApproval&&!t.approvedAt)m.push('owner approval');return m}
+function openOrder(){return TASKS.filter(t=>OPEN(t.status)).sort(byOrder)}
+
+/* ----- the engine: what consumers, producers and the sweep do ----- */
+function nextFor(w){const pool=TASKS.filter(eligible);let c=pool.filter(t=>t.lane===w.lane||t.lane==='any').sort(byOrder);
+ if(!c.length){const acc=(LANES.find(l=>l.key===w.lane)||{}).accepts||[];c=pool.filter(t=>acc.includes(t.lane)).sort(byOrder)}return c[0]}
+function activeOf(w){return TASKS.filter(t=>t.attempt&&t.attempt.worker===w.handle&&(t.attempt.state==='claimed'||t.attempt.state==='running'))}
+function claim(w,t){attemptOf(t,{worker:w.handle});w.lastSeen=now;setStatus(t,'claimed',null,w.handle,'task.claim',null,{text:`${w.handle} claimed ${t.key} from the ${t.lane} lane`})}
+function start(t){const a=t.attempt;a.state='running';a.startedAt=now;a.hbAt=now;a.leaseUntil=now+S.lease*MIN;a.progress=pick(PROG);W(a.worker).lastSeen=now;setStatus(t,'in_progress',null,a.worker,'attempt.start',null,{text:`${a.worker} started ${t.key}`})}
+function recordDone(t){DONE_RECS.push({at:now,lane:t.lane,lead:now-t.createdAt,cycle:t.firstStarted?now-t.firstStarted:null,wait:t.firstClaimed&&t.firstReady?t.firstClaimed-t.firstReady:null,started:!!t.firstStarted,key:t.key})}
+function finish(t,outcome){const a=t.attempt,w=W(a.worker);a.state='ended';a.outcome=outcome;a.endedAt=now;w.lastSeen=now;
+ a.usage={input_tokens:40000+Math.floor(rnd()*200000),output_tokens:4000+Math.floor(rnd()*30000),minutes:Math.round((now-a.startedAt)/MIN)};t.attempt=null;
+ if(outcome==='done'){a.result={summary:pick(SUMMARIES),verified:'make check green; '+(2+Math.floor(rnd()*8))+' new tests',changed:(t.repo||'acme/api')+': '+(1+Math.floor(rnd()*6))+' files',findings:rnd()<0.4?'One related bug noticed and left alone':null,next:rnd()<0.3?'A follow-up is worth filing':null};
+  t.attachments.push({kind:'commit',role:'evidence',label:'commit '+hex(7),removed:false});
+  if(t.reviewRequired)setStatus(t,'in_review',null,w.handle,'attempt.finish',null,{text:`${w.handle} handed in ${t.key} for review`});
+  else{setStatus(t,'done',null,w.handle,'attempt.finish',null,{extra:[['resolution',null,'completed']],text:`${w.handle} finished ${t.key}`});t.resolution='completed';recordDone(t)}}
+ else if(outcome==='partial'){a.result={summary:'Did most of it; one part needs a decision.',verified:'make check: 1 failure left',changed:(t.repo||'acme/api')+': 2 files',findings:'The last part needs access outside the scope',next:'Decide whether to widen the scope'};setStatus(t,'blocked','attempt_partial',w.handle,'attempt.finish',null,{text:`${w.handle} handed back ${t.key} partly done`})}
+ else{const ex=t.attempts.length>=3;a.result={summary:'Could not make the tests pass.',verified:'make check: failures',changed:'none kept',findings:'The approach in the brief does not fit the code as it is',next:'Rethink the approach'};setStatus(t,'blocked',ex?'attempts_exhausted':'attempt_failed',w.handle,'attempt.finish',null,{text:`${w.handle} failed ${t.key}`})}}
+function ask(t){const a=t.attempt;a.asked=true;a.state='waiting';const Q=pick(QUESTIONS);
+ t.questions.push({id:'q'+(++SEQ),key:'Q-'+(++QNUM),body:Q.body,options:Q.options,rec:Q.rec,asker:a.worker,attempt:a.n,blocking:true,createdAt:now,state:'open'});t.resumeStatus='in_progress';
+ setStatus(t,'needs_owner','question',a.worker,'question.ask',null,{text:`${a.worker} asked the owner a question on ${t.key}`})}
+function sweep(t){const a=t.attempt;a.state='ended';a.outcome='expired';a.endedAt=now;t.attempt=null;
+ setStatus(t,'ready','lease_expired','Ergon','attempt.expire','the lease ran out with no heartbeat',{text:`Ergon freed ${t.key}: ${a.worker}'s lease expired`})}
+function heartbeat(t){const a=t.attempt;a.hbAt=now;a.leaseUntil=now+S.lease*MIN;W(a.worker).lastSeen=now;if(rnd()<0.5)a.progress=pick(PROG)}
+function moveNear(t,nb,where,who,opts){opts=opts||{};if(t===nb)return;const before=openOrder().indexOf(t);const ch=[];
+ if(nb.priority!==t.priority){ch.push(['priority',t.priority,nb.priority]);t.priority=nb.priority}
+ const L=TASKS.filter(x=>x!==t&&x.priority===nb.priority).sort(byOrder);const i=L.indexOf(nb);
+ if(where==='before'){const lo=i>0?L[i-1].ordinal:nb.ordinal-20;t.ordinal=(lo+nb.ordinal)/2}else{const hi=i<L.length-1?L[i+1].ordinal:nb.ordinal+20;t.ordinal=(nb.ordinal+hi)/2}
+ const after=openOrder().indexOf(t);t.movedReal=Date.now();t.movedDir=after<before?-1:1;t.movedBy=who;
+ ch.push(['place in order',before>=0?'#'+(before+1):'—','#'+(after+1)]);
+ ev(t,who,'task.move',ch,opts.reason||null,{text:`${who} moved ${t.key} ${where} ${nb.key}${ch.length>1?' (now '+t.priority+')':''}`})}
+function slotsOf(lane){return WORKERS.filter(w=>!w.closed&&!w.offline&&w.lane===lane)}
+function holds(w){return TASKS.some(t=>t.attempt&&t.attempt.worker===w.handle)}
+function poolStep(){for(const l of LANES){const P=POOL[l.key];if(!P)continue;const slots=slotsOf(l.key);
+  const head=TASKS.filter(t=>eligible(t)&&t.lane===l.key).sort(byOrder)[0];const free=slots.filter(w=>!w.held&&!w.silent&&!holds(w));
+  if(head&&!free.length&&slots.length<P.cap&&['urgent','high'].includes(head.priority)){let n=1;while(WORKERS.some(w=>!w.closed&&w.handle===l.key+'-'+n))n++;const hd=l.key+'-'+n;let w=WORKERS.find(x=>x.handle===hd);
+   if(w)Object.assign(w,{closed:false,offline:false,silent:false,held:null,lastSeen:now,extra:true});else{w={handle:hd,kind:'claude_code',lane:l.key,model:l.key,label:'slot '+hd,held:null,lastSeen:now,silent:false,offline:false,backAt:null,extra:true};WORKERS.push(w)}
+   feed(`Conductor opened ${hd} for ${head.priority} ${head.key} (${l.key} pool ${slots.length+1} of ${P.cap})`,head);claim(w,head)}
+  else if(slots.length>P.base){const idle=slots.find(w=>w.extra&&!holds(w)&&now-w.lastSeen>10*MIN);if(idle){idle.closed=true;feed(`Conductor closed idle ${idle.handle}; ${l.key} pool back to ${slots.length-1} of ${P.cap}`)}}}}
+function fileNew(who){const [title,type,lane,project]=NEW_TITLES[(NUM)%NEW_TITLES.length];
+ const t=mk({title,type,lane,project,priority:rnd()<0.25?'high':rnd()<0.08?'urgent':'normal',repo:'acme/'+(project==='web'||project==='billing'?'web':'api'),tags:[],createdAt:now,statusAt:now,lastActivity:now,createdBy:who,expected:20+Math.floor(rnd()*40),ownerWords:rnd()<0.5?title.toLowerCase()+' when you get a chance':null,ordinal:(TASKS.reduce((m,x)=>Math.max(m,x.ordinal),0))+10});
+ t.history=[];ev(t,who,'task.create',[['status',null,'inbox']],null,{text:`${who} filed ${t.key}: ${t.title}`});return t}
+function makeReady(t,who){setStatus(t,'ready',t.status==='inbox'&&t.reason==='reopened'?'reopened':null,who,'task.ready',null,{text:`${who} made ${t.key} ready`})}
+
+const SCRIPT=[
+ {at:2,run(){const t=byKey['ERG-133'];const top=TASKS.filter(x=>x.status==='ready'&&x.priority==='high').sort(byOrder)[0];if(t.status==='ready'&&top&&top!==t)moveNear(t,top,'before','conductor',{reason:'the owner said this one blocks the demo'})}},
+ {at:4,run(){fileNew('conductor')}},
+ {at:6,run(){const t=byKey['ERG-152'];if(t.status==='inbox')makeReady(t,'conductor')}},
+ {at:11,run(){const t=byKey['ERG-137'];const top=TASKS.filter(x=>x.status==='ready'&&x.priority==='high').sort(byOrder)[0];if(t.status==='ready'&&top)moveNear(t,top,'before','conductor',{reason:'the owner raised it in conversation'})}},
+ {at:16,run(){fileNew('conductor')}},
+];
+let scriptAt=0;
+function tick(){now+=STEP;const mins=(now-T0)/MIN;
+ for(const s of SCRIPT)if(!s.done&&mins>=s.at){s.done=true;s.run()}
+ for(const w of WORKERS){if(w.silent&&w.backAt&&now>=w.backAt){w.silent=false;w.backAt=null;w.lastSeen=now;feed(`${w.handle} is back (slot restarted)`)}}
+ for(const t of TASKS){const a=t.attempt;if(!a)continue;const w=W(a.worker);
+  if(a.state==='claimed'){if(!w.silent&&now-a.claimedAt>=a.startDelay)start(t);else if(w.silent&&now>a.leaseUntil+2*MIN)sweep(t);continue}
+  if(a.state!=='running')continue;
+  if(w.silent){if(now>a.leaseUntil+2*MIN){sweep(t);if(!w.backAt)w.backAt=now+(6+Math.floor(rnd()*6))*MIN}continue}
+  if(now-a.hbAt>=5*MIN)heartbeat(t);
+  if(a.askAt&&!a.asked&&now-a.startedAt>=a.askAt){ask(t);continue}
+  if(now-a.startedAt>=a.workMin*MIN){const r=rnd();finish(t,r<0.86?'done':r<0.95?'partial':'failed')}}
+ for(const w of WORKERS){if(w.closed||w.offline||w.held||w.silent)continue;if(activeOf(w).length)continue;if(rnd()<0.3){const t=nextFor(w);if(t)claim(w,t)}}
+  poolStep();
+ if(mins>20){
+  if(rnd()<0.02)fileNew(pick(['conductor','conductor','owner-relay']).replace('owner-relay','conductor'));
+  if(rnd()<0.04){const t=TASKS.filter(x=>x.status==='inbox'&&!readyMissing(x).length).sort(byOrder)[0];if(t)makeReady(t,'conductor')}
+  if(rnd()<0.025){const r=TASKS.filter(x=>x.status==='ready').sort(byOrder);if(r.length>2){const t=r[r.length-1-Math.floor(rnd()*2)];moveNear(t,r[0],'before','conductor',{reason:'reprioritised in conversation'})}}
+  if(rnd()<0.006){const busy=WORKERS.filter(w=>!w.silent&&!w.offline&&activeOf(w).some(t=>t.attempt.state==='running'));if(busy.length){const w=pick(busy);w.silent=true;feed(`(simulation) ${w.handle} went quiet`)}}
+  if(rnd()<0.02){const t=TASKS.find(x=>x.status==='blocked'&&x.reason==='attempt_partial');if(t)setStatus(t,'ready','unblocked','conductor','task.unblock','scope widened',{text:`conductor unblocked ${t.key}`})}}
+ for(const t of TASKS)computeFlags(t)}
+for(const t of TASKS)computeFlags(t);
+
+
+/* ===== Ergon wireframes: views, pane, dialogs. Not product code. ===== */
+const IC={
+ stuck:'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2 15.2 14.3H.8z" fill="currentColor"/><path d="M8 5.8v4.1M8 11.8v.3" style="stroke:var(--stuck)" stroke-width="1.7" stroke-linecap="round"/></svg>',
+ slow:'<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 4.5V8l2.4 1.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+ cal:'<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" stroke="currentColor" stroke-width="1.5"/></svg>'};
+const LSW={live:'live',late:'late',expired:'lease expired',stopped:'waiting (lease stopped)',none:'ended'};
+const ACTW={'task.create':'filed the task','task.ready':'made it ready','task.claim':'claimed it','attempt.start':'started work','attempt.finish':'handed in a result','question.ask':'asked the owner a question','question.answer':'answered the question','task.move':'moved it in the order','task.update':'edited fields','attempt.expire':'freed it: the lease expired','attempt.release':'released the claim','task.block':'stopped it','task.drop':'dropped it','task.reopen':'reopened it','review.accept':'accepted the work','review.request_changes':'asked for changes','task.decide_approval':'decided the approval','task.unready':'moved it back to the inbox','task.unblock':'unblocked it','comment.add':'commented','admin.redact':'redacted a field'};
+const TYPES=['task','bug','research','chore','decision','group'];
+const FLAGCODES=['heartbeat_late','lease_expired','not_started','over_expected','aging','retried','overdue','attempts_exhausted','dependency_dropped','stale_calls'];
+const UI={view:'list',filters:[],sort:'order',group:'none',swim:'none',q:'',openKey:null,paneStack:[],paneSeq:null,socket:'live',lostAt:null,mode:'normal',speed:1,paused:false,saved:null,showOlder:false,droppedOpen:false,flowP:7,flowL:'all',optionB:false,showRemoved:false,histN:15,dragging:null,dlgOk:null,lastStuck:new Set(),waitSig:'',flowMin:-1,offTicks:0,returnKey:null};
+const SAVED=[
+ {slug:'stuck',name:'Stuck',builtin:true,view:'list',st:{filters:[{field:'attention',value:'stuck'}],sort:'time',group:'none',swim:'none'}},
+ {slug:'active',name:'Active',builtin:true,view:'board',st:{filters:['claimed','in_progress','needs_owner','blocked','in_review'].map(v=>({field:'status',value:v})),sort:'order',group:'none',swim:'lane'}},
+ {slug:'all-open',name:'All open',builtin:true,isDefault:true,view:'list',st:{filters:[],sort:'order',group:'none',swim:'none'}},
+ {slug:'billing-work',name:'Billing work',view:'list',st:{filters:[{field:'project',value:'billing'},{field:'tag',value:'legacy-api'},{field:'tag',value:'reliability'},{field:'tag',value:'perf'}],sort:'order',group:'status',swim:'none'}}];
+
+/* ---------- helpers ---------- */
+const statusHTML=t=>`<span class="st"><i style="background:${SCOL[t.status]}"></i>${SL[t.status]}${t.reason?` <small>· ${esc(t.reason)}</small>`:''}${t.resolution&&!OPEN(t.status)?` <small>· ${esc(t.resolution)}</small>`:''}</span>`;
+const prHTML=t=>`<span class="pr pr-${t.priority}">${t.priority}</span>`;
+const laneHTML=t=>t.lane?`<span class="lane">${esc(t.lane)}</span>`:'<span class="muted" style="font-size:13px">no lane</span>';
+const tagsHTML=(t,n)=>{n=n||3;const s=t.tags.slice(0,n).map(g=>`<span class="tg" style="box-shadow:inset 3px 0 0 ${TAGS[g]||'#94a3b8'}">${esc(g)}</span>`).join('');return s+(t.tags.length>n?`<span class="tg">+${t.tags.length-n}</span>`:'')};
+function holderHTML(t){const a=t.attempt;if(!a)return'';const ls=leaseState(a);return`${esc(a.worker)} <span class="ls ls-${ls}">${LSW[ls]}</span>`}
+function markersHTML(t){let h='';const f=t._flags,st=f.filter(x=>x.level==='stuck'),sl=f.filter(x=>x.level==='slow'&&x.code!=='overdue');const tip=a=>esc(a.map(x=>x.text).join(' · '));
+ if(st.length)h+=`<span class="mk mk-stuck" tabindex="0" title="${tip(st)}">${IC.stuck}stuck</span>`;else if(sl.length)h+=`<span class="mk mk-slow" tabindex="0" title="${tip(sl)}">${IC.slow}slow</span>`;
+ if(t._waiting)h+='<span class="mk mk-wait" title="waiting on you">✋ waiting on you</span>';
+ if(f.some(x=>x.code==='overdue'))h+=`<span class="mk mk-over" title="${tip(f.filter(x=>x.code==='overdue'))}">${IC.cal}overdue</span>`;
+ if(Date.now()-t.movedReal<60000)h+=`<span class="mk mk-moved" title="priority or order changed">${t.movedDir<0?'↑':'↓'} moved · ${esc(t.movedBy)}</span>`;
+ if(isParent(t))h+='<span class="mk mk-group">group</span>';return h}
+function flashAttr(t){const e=Date.now()-t.changedReal;return e<3000?` style="animation-delay:-${e}ms"`:''}
+const flashCls=t=>Date.now()-t.changedReal<3000?' flash':'';
+function childSummary(t){const c=children(t);if(!c.length)return'';const act=c.filter(x=>['claimed','in_progress','needs_owner','blocked','in_review'].includes(x.status)).length,done=c.filter(x=>x.status==='done').length;return`${act} active · ${done} done of ${c.length}`}
+function toast(msg,bad){const el=document.createElement('div');el.className='toast'+(bad?' bad':'');el.textContent=msg;$('#toasts').appendChild(el);setTimeout(()=>el.remove(),bad?6000:3500)}
+function known(field,v){switch(field){case'status':return STATUSES.includes(v);case'lane':return LANES.some(l=>l.key===v&&!l.archived);case'priority':return PRI.includes(v);case'type':return TYPES.includes(v);case'tag':return v in TAGS;case'project':return TASKS.some(t=>t.project===v);case'holder':return WORKERS.some(w=>w.handle===v);case'attention':return['stuck','slow','none'].includes(v);case'flag':return FLAGCODES.includes(v);case'waiting':return v==='yes'}return false}
+function valuesFor(field){switch(field){case'status':return STATUSES;case'lane':return LANES.filter(l=>!l.archived).map(l=>l.key);case'priority':return PRI;case'type':return TYPES;case'tag':return Object.keys(TAGS);case'project':return[...new Set(TASKS.map(t=>t.project).filter(Boolean))].sort();case'holder':return WORKERS.map(w=>w.handle);case'attention':return['stuck','slow','none'];case'flag':return FLAGCODES;case'waiting':return['yes']}return[]}
+function fieldMatch(t,f,v){switch(f){case'status':return t.status===v;case'lane':return t.lane===v;case'priority':return t.priority===v;case'type':return t.type===v;case'tag':return t.tags.includes(v);case'project':return t.project===v;case'holder':return!!t.attempt&&t.attempt.worker===v;case'attention':return t._att===v;case'flag':return t._flags.some(x=>x.code===v);case'waiting':return t._waiting}return true}
+function matches(t,ignoreStatus){if(UI.q){const q=UI.q.toLowerCase();if(!(t.key.toLowerCase().includes(q)||t.title.toLowerCase().includes(q)||(t.description||'').toLowerCase().includes(q)))return false}
+ const by={};UI.filters.forEach(f=>(by[f.field]=by[f.field]||[]).push(f.value));
+ for(const[field,vals]of Object.entries(by)){if(field==='status'&&ignoreStatus)continue;if(!vals.some(v=>fieldMatch(t,field,v)))return false}
+ if(!ignoreStatus&&!by.status&&!OPEN(t.status))return false;return true}
+const snap=()=>JSON.stringify({v:UI.view,f:UI.filters,s:UI.sort,g:UI.group,w:UI.swim});
+const modified=()=>UI.saved&&UI.saved.snap!==snap();
+
+/* ---------- frame ---------- */
+function renderCounts(){const open=TASKS.filter(t=>OPEN(t.status));const n={stuck:open.filter(t=>t._att==='stuck').length,slow:open.filter(t=>t._att==='slow').length,wait:open.filter(t=>t._waiting).length};
+ for(const k of['stuck','slow','wait']){const el=$('#c-'+k);const b=el.querySelector('b');if(b.textContent!==String(n[k])){b.textContent=n[k];el.classList.remove('bump');void el.offsetWidth;el.classList.add('bump')}el.classList.toggle('on',n[k]>0)}
+ const st=new Set(open.filter(t=>t._att==='stuck').map(t=>t.key));for(const k of st)if(!UI.lastStuck.has(k)){const t=byKey[k];$('#announce').textContent=`${k} is stuck: ${t._flags.filter(f=>f.level==='stuck').map(f=>f.text).join('; ')}`}UI.lastStuck=st;
+ const d=new Date(now);$('#simclock').textContent=`Ergon time: ${DAYS[d.getUTCDay()]} ${dateL(now)} ${clock(now)}`;
+ const lv=$('#live');lv.className='live'+(UI.socket==='rec'?' rec':UI.socket==='off'?' off':'');$('#liveText').textContent=UI.socket==='live'?'Live':UI.socket==='rec'?'Reconnecting…':'Not live — reload to refresh';
+ $$('#tabs a').forEach(a=>a.setAttribute('aria-current',a.getAttribute('href')==='#'+UI.view?'page':'false'))}
+function renderFeed(){$('#feedList').innerHTML=FEED.slice(0,40).map(f=>`<li><span class="muted">${clock(f.at)}</span> ${f.key?esc(f.text).replace(f.key,`<a href="#" data-act="open" data-key="${f.key}">${f.key}</a>`):esc(f.text)}</li>`).join('')||'<li class="muted">Nothing yet.</li>'}
+
+function filterAdder(){return`<span style="display:inline-flex;gap:4px;align-items:center"><select id="fField" aria-label="Filter field">${['status','lane','priority','type','tag','project','holder','attention','flag','waiting'].map(f=>`<option>${f}</option>`).join('')}</select><select id="fVal" aria-label="Filter value">${valuesFor('status').map(v=>`<option>${v}</option>`).join('')}</select><button class="btn small" data-act="add-filter">+ Filter</button></span>`}
+function renderToolbar(){const v=UI.view;let h='';
+ if(v==='list')h=`<div class="toolbar"><h1>Tasks</h1>${filterAdder()}<label>Sort <select id="sort">${[['order','Pull order (priority, then rank)'],['updated','Last change'],['time','Time in status'],['created','Created'],['due','Due']].map(([k,l])=>`<option value="${k}" ${UI.sort===k?'selected':''}>${l}</option>`).join('')}</select></label><label>Group <select id="group">${['none','status','lane','holder','project','parent'].map(k=>`<option ${UI.group===k?'selected':''}>${k}</option>`).join('')}</select></label></div>`;
+ else if(v==='board')h=`<div class="toolbar"><h1>Board</h1>${filterAdder()}<label>Swimlanes <select id="swim">${['none','lane','holder','project'].map(k=>`<option ${UI.swim===k?'selected':''}>${k}</option>`).join('')}</select></label><label><input type="checkbox" id="older" ${UI.showOlder?'checked':''}> Show closed older than 7 days</label><span class="tip">Drag a card, or use ⋯ on it. Columns that would refuse dim while you drag.</span></div>`;
+ else if(v==='waiting')h=`<div class="toolbar"><h1>Waiting on me</h1><span class="tip">Questions, approvals and reviews, oldest first. Answering removes the item live.</span></div>`;
+ else if(v==='workers')h=`<div class="toolbar"><h1>Workers and lanes</h1><span class="tip">A worker is a slot in its model's pool (opus-2). Conductor scales a pool out to its cap only for urgent or high work; routine work queues.</span></div>`;
+ else if(v==='flow')h=`<div class="toolbar"><h1>Flow</h1><label>Period <select id="flowP">${[7,30,90].map(p=>`<option value="${p}" ${UI.flowP===p?'selected':''}>last ${p} days</option>`).join('')}</select></label><label>Lane <select id="flowL">${['all',...LANES.map(l=>l.key)].map(k=>`<option ${UI.flowL===k?'selected':''}>${k}</option>`).join('')}</select></label><span class="tip">Refreshes once a minute, not on every change. Try lane = fable for “too few”.</span></div>`;
+ else if(v==='settings')h=`<div class="toolbar"><h1>Settings</h1><span class="tip">Every save is <span class="mono">setting.set</span>, an audited event; open views apply it on their next refresh.</span></div>`;
+ else h=`<div class="toolbar"><h1>About these wireframes</h1></div>`;
+ $('#toolbar').innerHTML=h;renderChips()}
+function renderChips(){const el=$('#chips');if(!['list','board'].includes(UI.view)){el.innerHTML='';el.classList.add('hidden');return}el.classList.remove('hidden');
+ let h=UI.filters.map((f,i)=>{const k=known(f.field,f.value);return`<span class="chip ${k?'':'unknown'}" title="${k?'':'This value no longer exists; it matches nothing. Remove it to tidy the view.'}">${esc(f.field)}: ${esc(f.value)}${k?'':' (unknown)'}<button aria-label="Remove filter" data-act="rm-filter" data-i="${i}">×</button></span>`}).join('');
+ if(UI.q)h+=`<span class="chip">search: “${esc(UI.q)}”<button data-act="clear-q" aria-label="Clear search">×</button></span>`;
+ if(UI.filters.length||UI.q)h+=`<button class="linkbtn" data-act="clear-filters">clear all</button>`;else h+='<span class="tip">Showing every open task. Add a filter, or click a count in the top bar.</span>';
+ if(UI.saved)h+=`<span style="margin-left:auto" class="tip">View: <b>${esc(UI.saved.name)}</b>${modified()?' · modified <button class="btn small" data-act="save-view">Save</button> <button class="btn small" data-act="save-as">Save as…</button>':''}</span>`;
+ else h+=`<span style="margin-left:auto"><button class="btn small" data-act="save-as">Save view as…</button></span>`;
+ el.innerHTML=h}
+
+function stateGate(kind){if(UI.mode==='loading')return kind==='board'?`<div class="board">${STATUSES.slice(0,6).map(()=>`<div class="col"><h2><span class="skel" style="width:80px"></span></h2><div class="cards">${'<div class="card"><div class="skel" style="width:60%"></div><div class="skel" style="margin-top:8px"></div></div>'.repeat(3)}</div></div>`).join('')}</div>`:`<div class="panel" style="padding:14px">${'<div class="skel" style="margin:12px 0"></div>'.repeat(8)}</div>`;
+ if(UI.mode==='error')return`<div class="errbox"><b>Ergon could not be reached.</b><p>No rows are shown, so nothing stale passes for current.</p><button class="btn" data-act="retry">Retry</button></div>`;return null}
+
+/* ---------- list ---------- */
+const SORTS={order:byOrder,updated:(a,b)=>b.seq-a.seq,time:(a,b)=>a.statusAt-b.statusAt||a.num-b.num,created:(a,b)=>b.createdAt-a.createdAt,due:(a,b)=>(a.due||9e15)-(b.due||9e15)||a.num-b.num};
+function groupKey(t){switch(UI.group){case'status':return SL[t.status];case'lane':return t.lane||'no lane';case'holder':return t.attempt?t.attempt.worker:'nobody';case'project':return t.project||'no project';case'parent':return t.parent?t.parent+' '+(byKey[t.parent]?byKey[t.parent].title:''):'top level'}return''}
+function listRows(){return TASKS.filter(t=>matches(t)).sort(SORTS[UI.sort])}
+function listHTML(){const g=stateGate('list');if(g)return g;let rows=UI.mode==='empty'?[]:listRows();
+ if(!rows.length)return UI.mode==='empty'?'<div class="panel empty"><b>No tasks yet.</b><br>Producers file tasks through the API or MCP.</div>':'<div class="panel empty"><b>No tasks match these filters.</b><br><button class="btn" data-act="clear-filters" style="margin-top:8px">Clear filters</button></div>';
+ const drag=UI.sort==='order'&&['none','lane','project'].includes(UI.group);
+ const groups=new Map();rows.forEach(t=>{const k=groupKey(t);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(t)});
+ const cols=drag?10:9;let body='';
+ for(const[k,ts]of groups){if(UI.group!=='none')body+=`<tr class="grp"><td colspan="${cols}">${esc(k)} · ${ts.length}</td></tr>`;
+  for(const t of ts){const sel=UI.openKey===t.key?' sel':'';const a=t.attempt;
+   body+=`<tr class="task${flashCls(t)}${sel}"${flashAttr(t)} tabindex="0" data-key="${t.key}" data-act="open" ${drag?'draggable="true"':''}>${drag?'<td class="handle" title="Drag, or Alt+↑ / Alt+↓">⠿</td>':''}<td class="key">${t.key}</td><td class="title">${esc(t.title)}${isParent(t)?` <span class="muted" style="font-size:13px">(${childSummary(t)})</span>`:''}</td><td>${statusHTML(t)}</td><td>${prHTML(t)}</td><td>${laneHTML(t)}</td><td>${tagsHTML(t)}</td><td>${holderHTML(t)}${a&&a.state==='running'?`<div class="muted" style="font-size:13px">beat ${dur(now-a.hbAt)} ago</div>`:''}</td><td class="muted" style="white-space:nowrap">${dur(now-t.statusAt)}</td><td>${markersHTML(t)}</td></tr>`}}
+ return`<div class="panel tablewrap"><table class="rows"><thead><tr>${drag?'<th aria-label="Reorder"></th>':''}<th>Key</th><th>Title</th><th>Status</th><th>Priority</th><th>Lane</th><th>Tags</th><th>Holder</th><th>In status</th><th>Markers</th></tr></thead><tbody>${body}</tbody></table></div><p class="tip">${rows.length} tasks · all rows shown (pages of 50 load as you reach the end) ${drag?'· drag ⠿ or press Alt+↑ / Alt+↓ on a row to reorder':'· reorder works in pull order with no grouping, or grouped by lane or project'}</p>`}
+
+/* ---------- board ---------- */
+function dragTargets(t){const s=t.status,T=new Set([s]);
+ if(s==='inbox')T.add('ready');if(s==='ready')T.add('inbox');if(s==='blocked'){T.add('ready');T.add('inbox')}
+ if(s==='in_review'){T.add('done');T.add('ready')}if(s==='needs_owner'&&t.reason==='approval')T.add('ready');
+ if(s==='claimed'||s==='in_progress')T.add('ready');if(OPEN(s)){T.add('dropped');if(s!=='blocked')T.add('blocked')}else T.add('inbox');return T}
+function cardHTML(t){const a=t.attempt;return`<div class="card a-${t._att}${flashCls(t)}"${flashAttr(t)} draggable="true" tabindex="0" data-key="${t.key}" data-act="open">
+ <button class="mv" data-act="moveto" data-key="${t.key}" aria-label="Move ${t.key} to…" title="Move to…">⋯</button>
+ <div class="meta"><span class="key">${t.key}</span>${prHTML(t)}${laneHTML(t)}</div><div class="t">${esc(t.title)}</div>
+ ${isParent(t)?`<div class="tip">${childSummary(t)} · never claimable</div>`:''}<div class="meta">${tagsHTML(t,3)}</div>
+ <div class="who"><span>${a?holderHTML(t):''}</span><span>${dur(now-t.statusAt)}</span></div><div class="meta" style="margin-top:4px">${markersHTML(t)}</div></div>`}
+function boardHTML(){const g=stateGate('board');if(g)return g;const all=UI.mode==='empty'?[]:TASKS.filter(t=>matches(t,true));
+ const sf=UI.filters.filter(f=>f.field==='status').map(f=>f.value);const cols=sf.length?STATUSES.filter(s=>sf.includes(s)):STATUSES;
+ let lanesOf;if(UI.swim==='none')lanesOf=[['',all]];else{const m=new Map();
+  if(UI.swim==='lane')LANES.filter(l=>!l.archived).forEach(l=>m.set(l.key,[]));
+  all.forEach(t=>{const k=UI.swim==='lane'?(t.lane||'no lane'):UI.swim==='holder'?(t.attempt?t.attempt.worker:'nobody'):(t.project||'no project');if(!m.has(k))m.set(k,[]);m.get(k).push(t)});lanesOf=[...m]}
+ if(!all.length&&UI.mode==='empty')return'<div class="panel empty"><b>No tasks yet.</b><br>Producers file tasks through the API or MCP.</div>';
+ return lanesOf.map(([lk,ts])=>`<div class="swim">${lk?`<h3>${esc(UI.swim)}: ${esc(lk)} <span class="muted">· ${ts.filter(t=>OPEN(t.status)).length} open</span></h3>`:''}<div class="board">${cols.map(s=>{
+  let cs=ts.filter(t=>t.status===s).sort(byOrder);const total=cs.length;let older=0;
+  if(!OPEN(s)&&!UI.showOlder){const keep=cs.filter(t=>now-t.closedAt<=7*DAY);older=total-keep.length;cs=keep}
+  const collapsed=s==='dropped'&&!UI.droppedOpen;
+  return`<section class="col${collapsed?' collapsed':''}" data-status="${s}" aria-label="${SL[s]}"><h2><span>${SL[s]}</span><b title="count from the server">${total}</b></h2>${collapsed?`<div class="cards"><button class="linkbtn" data-act="toggle-dropped">show ${total}</button></div>`:`<div class="cards" data-id="${esc(lk)}|${s}">${cs.map(cardHTML).join('')||'<div class="none">none</div>'}${older?`<button class="linkbtn" data-act="show-older">show older (${older})</button>`:''}${s==='dropped'?'<button class="linkbtn" data-act="toggle-dropped">collapse</button>':''}</div>`}</section>`}).join('')}</div></div>`).join('')}
+
+/* ---------- waiting ---------- */
+function answerForm(t,q,pre){return`<div class="cbox"><label class="tip" for="${pre}ans-${q.id}">Your answer to ${q.key} (question.answer, as you; it reaches the worker by the same path as an answer given to Conductor)</label><select id="${pre}opt-${q.id}" aria-label="Option">${q.options.map((o,i)=>`<option value="${i}" ${i===q.rec?'selected':''}>${esc(o.label)}</option>`).join('')}</select><textarea id="${pre}ans-${q.id}" placeholder="Your words, passed to the worker as they are"></textarea><div class="acts"><button class="btn primary" data-act="answer" data-pre="${pre}" data-key="${t.key}" data-q="${q.id}">Answer</button><button class="btn" data-act="withdraw" data-key="${t.key}" data-q="${q.id}">Withdraw…</button></div></div>`}
+function waitingItems(){const items=[];for(const t of TASKS){if(!OPEN(t.status))continue;
+ for(const q of t.questions)if(q.state==='open')items.push({kind:'question',t,q,since:q.createdAt,blocking:q.blocking});
+ if(t.status==='needs_owner'&&t.reason==='approval')items.push({kind:'approval',t,since:t.statusAt,blocking:true});
+ if(t.status==='in_review')items.push({kind:'review',t,since:t.statusAt,blocking:false})}
+ return items.sort((a,b)=>Math.abs(a.since-b.since)<MIN?(b.blocking-a.blocking):a.since-b.since)}
+function waitingHTML(){const g=stateGate('list');if(g)return g;const items=UI.mode==='empty'?[]:waitingItems();
+ if(!items.length)return'<div class="panel empty"><b>Nothing is waiting on you.</b><br>Waiting on me: 0</div>';
+ return items.map(it=>{const t=it.t;const hd=`<div class="hd"><span class="mk mk-wait">✋ ${it.kind}${it.q?' '+it.q.key:''}</span>${it.blocking?'<span class="mk mk-slow">blocking</span>':''}<a href="#" class="key" data-act="open" data-key="${t.key}">${t.key}</a><b>${esc(t.title)}</b><span class="muted" style="margin-left:auto">waiting ${dur(now-it.since)}</span></div>`;
+  if(it.kind==='question'){const q=it.q;return`<div class="panel qcard">${hd}<p style="margin:4px 0 8px">${esc(q.body)}</p>${q.options.map((o,i)=>`<div class="opt${i===q.rec?' rec':''}"><b>${esc(o.label)}</b>${i===q.rec?' <span class="mk mk-moved">recommended</span>':''}<div class="tip">${esc(o.detail)}</div></div>`).join('')}<p class="tip">Asked by ${esc(q.asker)} during attempt ${q.attempt}, at ${when(q.createdAt)}.</p>
+   ${answerForm(t,q,'')}</div>`}
+  if(it.kind==='approval'){const c=t.contract;return`<div class="panel qcard">${hd}<dl class="kv"><dt>Goal</dt><dd>${esc(c.goal)}</dd><dt>Scope</dt><dd>${esc(c.scope)}</dd><dt>Allowed changes</dt><dd>${esc(c.allowed_changes)}</dd><dt>Lane</dt><dd>${laneHTML(t)}</dd><dt>Estimates</dt><dd>effort ${t.effort??'—'} · impact ${t.impact??'—'} · risk ${esc(t.risk||'—')} · ${t.reversible===false?'<b>not reversible</b>':'reversible'}</dd></dl><div class="acts"><button class="btn primary" data-act="approve" data-key="${t.key}">Approve</button><button class="btn" data-act="decline" data-key="${t.key}">Decline…</button></div></div>`}
+  const r=(t.attempts.filter(a=>a.state==='ended').slice(-1)[0]||{}).result||{};
+  return`<div class="panel qcard">${hd}<dl class="kv"><dt>Summary</dt><dd>${esc(r.summary||'—')}</dd><dt>Verified</dt><dd>${esc(r.verified||'—')}</dd><dt>Changed</dt><dd>${esc(r.changed||'—')}</dd>${r.findings?`<dt>Findings</dt><dd>${esc(r.findings)}</dd>`:''}</dl><div class="acts"><button class="btn primary" data-act="accept" data-key="${t.key}">Accept</button><button class="btn" data-act="changes" data-key="${t.key}">Request changes…</button></div></div>`}).join('')}
+
+/* ---------- workers ---------- */
+function workersHTML(){const g=stateGate('list');if(g)return g;if(UI.mode==='empty')return'<div class="panel empty"><b>No agents yet.</b></div>';
+ const lanes=LANES.filter(l=>!l.archived).sort((a,b)=>a.pos-b.pos);
+ const laneRows=lanes.map(l=>{const elig=TASKS.filter(t=>eligible(t)&&t.lane===l.key).sort(byOrder);const open=TASKS.filter(t=>t.attempt&&t.lane===l.key);
+  const byLs={};open.forEach(t=>{const s=leaseState(t.attempt);byLs[s]=(byLs[s]||0)+1});
+  const nobody=elig.length>0&&!open.some(t=>['claimed','running'].includes(t.attempt.state));
+  const tabs=slotsOf(l.key),P=POOL[l.key];
+  return`<div class="panel lanecard${nobody?' nobody':''}"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="font-size:16px">${esc(l.name)}</b><span class="lane">${l.key}</span>${l.guarded?'<span class="tg">guarded</span>':''}${l.accepts.length?`<span class="tip">also takes ${l.accepts.join(', ')} work when asked</span>`:''}${nobody?'<span class="mk mk-slow" style="margin-left:auto">⚑ waiting — nobody pulling</span>':''}</div>
+  <div class="tip">${P?`pool: ${tabs.length} of ${P.cap} slots open · routine work uses ${P.base}, more only for urgent or high work · `:'no pool of its own · '}${elig.length} eligible${elig[0]?` · next to pull: <a href="#" data-act="open" data-key="${elig[0].key}">${elig[0].key}</a> ${esc(elig[0].title)}`:''} · open attempts: ${Object.entries(byLs).map(([k,v])=>`<span class="ls ls-${k}">${v} ${LSW[k]}</span>`).join(', ')||'none'}</div>
+  ${tabs.length?tabs.map(w=>{const ts=TASKS.filter(t=>t.attempt&&t.attempt.worker===w.handle);return`<div class="wk"><span class="h">${w.handle}</span><span class="tip">${w.label} · ${w.model}</span>${w.held?'<span class="mk mk-slow">held</span>':''}${ts.length?ts.map(t=>`<a href="#" data-act="open" data-key="${t.key}" class="key">${t.key}</a> ${statusHTML(t)} <span class="ls ls-${leaseState(t.attempt)}">${LSW[leaseState(t.attempt)]}</span>${t._att==='stuck'?markersHTML(t):''}`).join(' · '):'<span class="muted">idle</span>'}</div>`}).join(''):`<div class="tip">${P?'No slot open; Conductor opens one when work arrives.':'Any worker may take its tasks when its own lane is empty.'}</div>`}</div>`}).join('');
+ const active=WORKERS.filter(w=>!w.offline&&!w.closed),gone=WORKERS.filter(w=>w.offline);
+ const wcards=active.map(w=>{const ts=TASKS.filter(t=>t.attempt&&t.attempt.worker===w.handle);const state=w.held?'held':ts.some(t=>['claimed','running'].includes(t.attempt.state))?'working':ts.length?'waiting on the owner':'idle';
+  return`<div class="panel wcard${w.held?' held':''}"><div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><b style="font-size:16px">${w.handle}</b><span class="tip">${w.kind} · ${w.label} · ${w.model} lane${w.extra?' · opened for priority work':''}</span><span class="mk ${state==='working'?'mk-moved':state==='held'?'mk-slow':'mk-group'}" style="margin-left:auto">${state}</span></div>
+  ${w.held?`<div class="warn" style="margin-top:6px">Held by you: ${esc(w.held)}</div>`:''}
+  ${ts.map(t=>{const a=t.attempt,ls=leaseState(a);return`<div class="attline"><span>Task</span><span><a href="#" data-act="open" data-key="${t.key}" class="key">${t.key}</a> ${esc(t.title)}</span><span>Status</span><span>${statusHTML(t)} · attempt ${a.n}</span><span>Lease</span><span class="ls ls-${ls}">${LSW[ls]}${a.state!=='waiting'?` · last heartbeat ${dur(now-a.hbAt)} ago · lease until ${clock(a.leaseUntil)}`:''}</span><span>Progress</span><span>${esc(a.progress)}</span><span>Nudges</span><span>${a.nudges}</span></div>`}).join('')}
+  <div class="tip" style="margin-top:6px">Last seen ${dur(now-w.lastSeen)} ago</div><div class="acts">${w.held?`<button class="btn small" data-act="unhold" data-w="${w.handle}">Unhold</button>`:`<button class="btn small" data-act="hold" data-w="${w.handle}">Hold…</button>`}</div></div>`}).join('');
+ return`<h2 style="font-size:15px;margin:4px 0 8px">Lanes and pools by model</h2><div class="grid2">${laneRows}</div><h2 style="font-size:15px;margin:18px 0 8px">Workers</h2><div class="grid2">${wcards}</div>
+ <h2 style="font-size:15px;margin:18px 0 8px">Not seen recently</h2><div class="panel sec">${gone.map(w=>`<div><b>${w.handle}</b> <span class="tip">${w.label} · ${w.model} · last seen ${dateL(w.lastSeen)} ${clock(w.lastSeen)} (${dur(now-w.lastSeen)} ago); no attempt in the last 24 h</span></div>`).join('')||'<span class="muted">none</span>'}</div>`}
+
+/* ---------- flow ---------- */
+function pct(arr,p){if(arr.length<5)return null;const s=[...arr].sort((a,b)=>a-b);return s[Math.ceil(p*s.length)-1]}
+function flowHTML(){const g=stateGate('list');if(g)return g;const P=UI.flowP,L=UI.flowL;const end=now,start=end-P*DAY,ps=start-P*DAY;const inL=r=>L==='all'||r.lane===L;
+ const cur=DONE_RECS.filter(r=>r.at>start&&r.at<=end&&inL(r)),prev=DONE_RECS.filter(r=>r.at>ps&&r.at<=start&&inL(r));
+ const dropped=DROP_RECS.filter(r=>r.at>start&&r.at<=end&&inL(r)).length;
+ const delta=(a,b)=>{if(!b)return'<span class="tip">no previous period</span>';const d=Math.round((a-b)/b*100);return`<span class="${d>=0?'delta-up':'delta-down'}">${d>=0?'▲':'▼'} ${Math.abs(d)}%</span> <span class="tip">vs previous ${P} days (${b})</span>`};
+ const num=(arr,lbl,prevArr,lowerBetter)=>{const m=pct(arr,0.5),p=pct(arr,0.85);if(m==null)return`<div class="n">too few</div><div class="l">${lbl} (n = ${arr.length})</div>`;const pm=pct(prevArr,0.5);let dl='';if(pm!=null){const d=Math.round((m-pm)/pm*100);dl=`<div class="tip"><span class="${(d<=0)===lowerBetter?'delta-up':'delta-down'}">${d>=0?'▲':'▼'} ${Math.abs(d)}%</span> median vs previous period</div>`}return`<div class="n">${dur(m)}</div><div class="l">${lbl}: median · 85th ${dur(p)} · n = ${arr.length}</div>${dl}`};
+ const dayN=Math.min(P,90);const buckets=Array.from({length:dayN},(_,i)=>{const ds=Math.floor(now/DAY)*DAY-(dayN-1-i)*DAY;return{ds,n:cur.filter(r=>r.at>=ds&&r.at<ds+DAY).length}});
+ const max=Math.max(1,...buckets.map(b=>b.n));const bw=Math.max(3,Math.floor(640/dayN)-2);const W=dayN*(bw+2);
+ const bars=`<svg class="bars" viewBox="0 0 ${W} 130" width="100%" role="img" aria-label="Tasks done per day">${buckets.map((b,i)=>`<rect x="${i*(bw+2)}" y="${110-b.n/max*100}" width="${bw}" height="${Math.max(1,b.n/max*100)}" rx="2"><title>${dateL(b.ds)}: ${b.n} done</title></rect>${(dayN<=7||i%Math.ceil(dayN/8)===0)?`<text x="${i*(bw+2)+bw/2}" y="126" text-anchor="middle">${dateL(b.ds)}</text>`:''}`).join('')}</svg>`;
+ const open=TASKS.filter(t=>OPEN(t.status)&&!isParent(t)&&(L==='all'||t.lane===L));const wip={};STATUSES.filter(OPEN).forEach(s=>wip[s]=open.filter(t=>t.status===s).length);const wmax=Math.max(1,...Object.values(wip));
+ const flags={};open.forEach(t=>t._flags.forEach(f=>flags[f.code]=(flags[f.code]||0)+1));
+ return`<div class="grid4">
+ <div class="panel stat"><a href="#" data-act="flow-go" data-f="status:done"><div class="n">${cur.length}</div><div class="l">done in ${P} days · ${(cur.length/P).toFixed(1)} a day</div></a><div class="tip">${delta(cur.length,prev.length)}</div></div>
+ <div class="panel stat"><a href="#" data-act="flow-go" data-f="status:done">${num(cur.filter(r=>r.started&&r.cycle!=null).map(r=>r.cycle),'cycle time',prev.filter(r=>r.started&&r.cycle!=null).map(r=>r.cycle),true)}</a></div>
+ <div class="panel stat"><a href="#" data-act="flow-go" data-f="status:done">${num(cur.map(r=>r.lead),'lead time',prev.map(r=>r.lead),true)}</a></div>
+ <div class="panel stat"><a href="#" data-act="flow-go" data-f="status:ready">${num(cur.filter(r=>r.wait!=null).map(r=>r.wait),'wait before work',prev.filter(r=>r.wait!=null).map(r=>r.wait),true)}</a></div>
+ <div class="panel stat"><a href="#" data-act="flow-go" data-f="status:in_progress"><div class="n">${wip.claimed+wip.in_progress}</div><div class="l">active WIP now (claimed + in progress)</div></a></div>
+ <div class="panel stat"><a href="#" data-act="flow-go" data-f="status:dropped"><div class="n">${dropped}</div><div class="l">dropped (not throughput) · ${cur.filter(r=>!r.started).length} closed without an attempt</div></a></div></div>
+ <div class="grid2" style="margin-top:12px"><div class="panel sec"><h2>Throughput: tasks done per day</h2>${bars}</div>
+ <div class="panel sec"><h2>Work in progress now, by status</h2>${Object.entries(wip).map(([s,n])=>`<a href="#" data-act="flow-go" data-f="status:${s}" style="display:grid;grid-template-columns:110px 1fr 30px;gap:8px;align-items:center;text-decoration:none;color:inherit;margin:4px 0"><span style="font-size:13px">${SL[s]}</span><span style="height:12px;border-radius:3px;background:${SCOL[s]};width:${n/wmax*100}%;min-width:2px"></span><b style="font-size:13px">${n}</b></a>`).join('')}</div>
+ <div class="panel sec"><h2>Time in status (completed stays, last 30 days)</h2><div class="tablewrap"><table class="rows" style="min-width:0"><thead><tr><th>Status</th><th>Median</th><th>85th</th><th>n</th></tr></thead><tbody>${Object.entries(MEASURED).map(([s,m])=>`<tr><td>${SL[s]}</td><td>${m.n<5?'too few':durMin(m.med)}</td><td>${m.n<5?'—':durMin(m.p85)}</td><td>${m.n}</td></tr>`).join('')}</tbody></table></div></div>
+ <div class="panel sec"><h2>Open tasks by flag</h2>${FLAGCODES.map(c=>`<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:3px 0"><a href="#" data-act="flow-go" data-f="flag:${c}" class="mono">${c}</a><b>${flags[c]||0}</b></div>`).join('')}</div></div>
+ <p class="tip">Leaf tasks only; parents are left out. Numbers link to the List filtered to the tasks behind them. Throughput history before today is made up.</p>`}
+
+/* ---------- settings ---------- */
+function settingsHTML(){const rows=Object.keys(S.aging).map(s=>{const th=thresholds(s),m=MEASURED[s];return`<tr><td>${SL[s]}${s==='blocked'?' <span class="tip">(quiet time)</span>':''}</td><td><input class="inp" style="width:90px" id="set-${s}-slow" value="${S.aging[s][0]}" inputmode="numeric" aria-label="${SL[s]} slow after, minutes"></td><td><input class="inp" style="width:90px" id="set-${s}-stuck" value="${S.aging[s][1]}" inputmode="numeric" aria-label="${SL[s]} stuck after, minutes"></td><td>${th.adaptive?`<b>${durMin(th.slow)}</b> <span class="tip">adaptive: 2 × median</span>`:`${durMin(th.slow)} <span class="tip">${S.mode==='adaptive'?'default threshold (n < 20)':'fixed'}</span>`}</td><td>${durMin(m.med)} · ${durMin(m.p85)} <span class="tip">n = ${m.n}</span></td><td class="errline" id="err-${s}"></td></tr>`}).join('');
+ const one=(id,label,val,unit)=>`<tr><td>${label}</td><td colspan="2"><input class="inp" style="width:90px" id="set-${id}" value="${val}" aria-label="${label}"> ${unit}</td><td colspan="2"></td><td class="errline" id="err-${id}"></td></tr>`;
+ return`<div class="panel sec"><h2>Slow and stuck thresholds (minutes)</h2><div class="tablewrap"><table class="rows"><thead><tr><th>Status</th><th>Slow after</th><th>Stuck after</th><th>Slow in use</th><th>Measured median · 85th (30 days)</th><th></th></tr></thead><tbody>${rows}
+ ${one('late','Heartbeat late after',S.late,'min (stuck)')}${one('notStarted','Not started after a claim',S.notStarted,'min (slow)')}${one('overFactor','Over expected factor',S.overFactor,'× expected minutes (slow)')}${one('retried','Retried after attempts',S.retried,'attempts (slow)')}</tbody></table></div>
+ <div class="acts"><label>Slow mode <select id="set-mode"><option value="adaptive" ${S.mode==='adaptive'?'selected':''}>adaptive (2 × median, needs 20 stays)</option><option value="fixed" ${S.mode==='fixed'?'selected':''}>fixed</option></select></label><button class="btn primary" data-act="save-settings">Save thresholds</button></div><p class="tip">Stuck thresholds are never adaptive. Try a value like “90.5” or “-3” to see the refusal.</p></div>
+ <div class="grid2" style="margin-top:12px"><div class="panel sec"><h2>Lanes</h2>${LANES.map(l=>`<div style="border-bottom:1px solid var(--line);padding:6px 0;${l.archived?'opacity:.5':''}"><b>${esc(l.name)}</b> <span class="lane">${l.key}</span> ${l.guarded?'<span class="tg">guarded</span>':''} ${l.archived?'<span class="tg">archived</span>':''}<div class="tip">${esc(l.desc)}${l.accepts.length?' · accepts from '+l.accepts.join(', '):''}</div>${l.key!=='any'?`<button class="btn small" data-act="${l.archived?'unarchive':'archive'}" data-l="${l.key}">${l.archived?'Restore':'Archive…'}</button>`:''}</div>`).join('')}</div>
+ <div class="panel sec"><h2>Tag colours</h2>${Object.entries(TAGS).map(([k,c])=>`<label style="display:inline-flex;gap:6px;align-items:center;margin:4px 12px 4px 0"><input type="color" value="${c}" data-tag="${k}" aria-label="Colour of ${k}"> ${k}</label>`).join('')}</div></div>`}
+
+/* ---------- guide ---------- */
+function guideHTML(){return`<div class="panel sec" style="max-width:900px"><p><b>These are wireframes, not Ergon.</b> Every task, worker and number is made up, and nothing is stored or sent anywhere. A small simulation plays the parts of Conductor (filing and reordering), the worker slots of each model's pool (claiming, heartbeating, finishing, asking; Conductor opens an extra slot only for urgent or high work and closes it when idle) and Ergon's sweep (freeing expired leases). Time runs 30 times faster at 1×: one second is 30 seconds of Ergon time.</p>
+ <h2>The views</h2><ul><li><a href="#list">List</a>: every open task as a row; filters, sort, grouping, reorder by drag or Alt+↑/↓.</li><li><a href="#board">Board</a>: a column per status; drag cards (allowed columns stay bright), or use ⋯ for the same moves by keyboard.</li><li>Detail pane: click any row or card. Header, the owner's words, the work contract, facts, relations, timeline with comments, attempts, history (break-glass labels), attachments.</li><li><a href="#waiting">Waiting on me</a>: questions, approvals and reviews, oldest first.</li><li><a href="#workers">Workers</a>: lanes by model with their pool of slots, each slot's leases, idle lanes.</li><li><a href="#flow">Flow</a>: throughput, cycle and lead time, WIP, time in status, flags.</li><li><a href="#settings">Settings</a>: thresholds beside measured times, lanes, tag colours.</li></ul>
+ <h2>Things to try</h2><ol><li>Watch <b>ERG-142</b>: opus-2 stops sending heartbeats. It turns <b>stuck</b> within seconds, its lease expires, Ergon frees it, and another opus slot picks it up.</li><li>Watch the top bar counts move, and the Activity log (bottom left).</li><li>Board: drag ERG-155 from In review to Done (asks for an optional note), or ERG-141 from In progress to Ready (a forced release with a required reason).</li><li>Open a held task, click <b>Edit</b>, then “have conductor change this task now” before saving: you get the stale-edit comparison.</li><li>In a force dialog, use the wireframe link that ends the attempt first: you get “someone got there first”.</li><li>Drop the live connection in the wireframe bar: the indicator changes, views refresh only every 60 s (6 s here), and an open pane greys out.</li><li>Set Page state to loading, empty or error on any view.</li><li>Saved views ▾ → Billing work: one of its tags no longer exists and shows as an unknown chip. Save a view under the name “Stuck” to see the duplicate-name refusal.</li><li>Open <a href="#task-erg-999">#task-erg-999</a>: a task that does not exist.</li><li>Waiting on me: answer a question (or withdraw it) here or in the task's detail pane; the owner chose this (Q-CI-2 = B). Questions carry a short key such as Q-16.</li><li>Workers: each model's pool shows its open slots against its cap; when urgent or high work tops a full lane, Conductor opens one more slot (see the Activity log).</li></ol>
+ <h2>Not shown on purpose</h2><p>Real data, real names, the API, MCP and the realtime channel. Addresses use <span class="mono">#board</span>-style anchors because this page is a static file; the product uses the paths in 07-dashboard-views.md section 8 (<span class="mono">/board?…</span>, <span class="mono">/t/ERG-142</span>).</p></div>`}
+
+const VIEWFN={list:listHTML,board:boardHTML,waiting:waitingHTML,workers:workersHTML,flow:flowHTML,settings:settingsHTML,guide:guideHTML};
+function render(force){if(UI.dragging)return;const c=$('#content');
+ if(!force){if(UI.view==='settings'||UI.view==='guide')return;
+  if(UI.view==='flow'){const m=Math.floor(now/MIN);if(m===UI.flowMin)return;UI.flowMin=m}
+  if(UI.view==='waiting'){const sig=waitingItems().map(i=>i.kind+i.t.key+(i.q?i.q.id:'')).join()+'|'+Math.floor(now/(5*MIN));const typing=c.contains(document.activeElement)&&/TEXTAREA|SELECT/.test(document.activeElement.tagName);if(sig===UI.waitSig||typing)return;UI.waitSig=sig}}
+ const ae=document.activeElement,fk=ae&&c.contains(ae)&&ae.dataset?ae.dataset.key:null;const sc=$$('.cards',c).map(x=>[x.dataset.id,x.scrollTop]);
+ c.innerHTML=VIEWFN[UI.view]();
+ sc.forEach(([id,top])=>{const el=c.querySelector(`.cards[data-id="${CSS.escape(id||'')}"]`);if(el)el.scrollTop=top});
+ if(fk){const el=c.querySelector(`.task[data-key="${fk}"],.card[data-key="${fk}"]`);if(el)el.focus({preventScroll:true})}}
+
+/* ---------- pane ---------- */
+function paneActions(t){const b=[];const a=t.attempt;
+ b.push(`<button class="btn small" data-act="edit" data-key="${t.key}">Edit…</button>`,`<button class="btn small" data-act="moveto" data-key="${t.key}">Move to…</button>`);
+ if(t.status==='needs_owner'&&t.reason==='approval')b.push(`<button class="btn small primary" data-act="approve" data-key="${t.key}">Approve</button>`,`<button class="btn small" data-act="decline" data-key="${t.key}">Decline…</button>`);
+ if(t.status==='in_review')b.push(`<button class="btn small primary" data-act="accept" data-key="${t.key}">Accept</button>`,`<button class="btn small" data-act="changes" data-key="${t.key}">Request changes…</button>`);
+ if(a)b.push(`<button class="btn small danger" data-act="release" data-key="${t.key}">Release…</button>`);
+ if(OPEN(t.status)&&t.status!=='blocked')b.push(`<button class="btn small danger" data-act="stop" data-key="${t.key}">Stop…</button>`);
+ if(OPEN(t.status))b.push(`<button class="btn small danger" data-act="drop" data-key="${t.key}">Drop…</button>`);else b.push(`<button class="btn small" data-act="reopen" data-key="${t.key}">Reopen…</button>`);
+ return b.join('')}
+function paneHead(t){const close='<button class="btn small" data-act="pane-close" aria-label="Close (Escape)">✕</button>';const back=UI.paneStack.length>1?'<button class="btn small" data-act="pane-back">← Back</button> ':'';
+ if(!t)return`<div style="display:flex;justify-content:space-between">${back}<span></span>${close}</div><h2>No task ${esc(UI.openKey)}</h2><p>There is no task with that key. <a href="#list" data-act="pane-close">Go to the List</a></p>`;
+ const a=t.attempt,ls=leaseState(a);
+ return`<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><div>${back}<span class="key">${t.key}</span> <span class="tip">${t.type}${isParent(t)?' · group':''} · version ${t.version}</span></div>${close}</div>
+ <h2>${esc(t.title)}</h2><div class="meta" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">${statusHTML(t)} ${prHTML(t)} ${laneHTML(t)} <span class="tip">in status ${dur(now-t.statusAt)}</span></div>
+ ${a?`<div class="tip" style="margin-top:4px">Held by <b>${a.worker}</b> (${a.label}, ${a.model}) · attempt ${a.n} · <span class="ls ls-${ls}">${LSW[ls]}</span>${a.state!=='waiting'?` · last heartbeat ${dur(now-a.hbAt)} ago · lease until ${clock(a.leaseUntil)}`:''}<br>Progress: ${esc(a.progress)}</div>`:''}
+ <div style="margin-top:6px">${markersHTML(t).replace(/<span class="mk mk-(stuck|slow)"[\s\S]*?<\/span>/,'')}</div>${t._flags.map(f=>`<div class="sentence"><span class="mk mk-${f.level==='stuck'?'stuck':'slow'}">${f.level==='stuck'?IC.stuck:IC.slow}${f.level}</span><span>${esc(f.text)}</span></div>`).join('')}
+ ${UI.socket==='off'?`<div class="stale">Not current — connection lost at ${clock(UI.lostAt)}</div>`:''}<div class="acts">${paneActions(t)}</div>`}
+function lineDiff(a,b){const A=String(a??'').split('\n'),B=String(b??'').split('\n');return A.filter(x=>!B.includes(x)).map(x=>`<div><del>− ${esc(x)}</del></div>`).join('')+B.filter(x=>!A.includes(x)).map(x=>`<div><ins>+ ${esc(x)}</ins></div>`).join('')}
+function paneBody(t){if(!t)return'';const empty=[];const kv=pairs=>{const r=pairs.filter(([k,v])=>{if(v==null||v===''){empty.push(k);return false}return true});return r.length?`<dl class="kv">${r.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`:''};
+ const e=s=>s==null||s===''?null:esc(s);const c=t.contract||{};let h='';
+ h+='<h3>The owner\'s words</h3>'+(t.ownerWords?`<div class="words">${esc(t.ownerWords)}</div>`:'<p class="tip">None recorded.</p>');
+ if(t.description)h+=`<h3>Description</h3><p style="white-space:pre-wrap;margin:0">${esc(t.description)}</p>`;else empty.push('description');
+ const contract=kv([['Goal',e(c.goal)],['Scope',e(c.scope)],['Allowed changes',e(c.allowed_changes)],['Verification',e(c.verification)],['Prohibited',e(c.prohibited)],['Data handling',e(c.data_handling)],['Known context',e(c.known_context)],['Deliverable',e(c.deliverable)],['Escalation',e(c.escalation)]]);
+ if(contract)h+='<h3>Work contract</h3>'+contract;
+ h+='<h3>Facts</h3>'+kv([['Type',esc(t.type)],['Project',e(t.project)],['Repo',e(t.repo)],['Area',e(t.area)],['Tags',t.tags.length?tagsHTML(t,30):null],['Effort · impact',t.effort||t.impact?`${t.effort??'—'} · ${t.impact??'—'}`:null],['Risk',e(t.risk)],['Reversible',t.reversible==null?null:t.reversible?'yes':'<b>no</b>'],['Expected',t.expected?t.expected+' min a attempt':null],['Requires approval',t.requiresApproval?(t.approvedAt?'yes · approved '+when(t.approvedAt):'yes · not approved'):null],['Review required',t.reviewRequired?'yes':null],['Blocked on',e(t.blockedOn)],['Due',t.due?when(t.due):null],['Not before',t.notBefore?when(t.notBefore):null],['Created',`${when(t.createdAt)} by ${esc(t.createdBy)} via ${esc(t.source)}`],['First ready',t.firstReady?when(t.firstReady):null],['First started',t.firstStarted?when(t.firstStarted):null],['Closed',t.closedAt?when(t.closedAt)+' · '+esc(t.resolution||''):null]]).replace('a attempt','an attempt');
+ const kids=children(t),parent=t.parent&&byKey[t.parent];const rel=(parent?`<div>Parent: <a href="#" data-act="pane-nav" data-key="${parent.key}">${parent.key}</a> ${esc(parent.title)} ${statusHTML(parent)}</div>`:'')+(kids.length?`<div style="margin-top:4px">Children (${childSummary(t)}):</div>`+kids.map(k=>`<div style="margin-left:12px"><a href="#" data-act="pane-nav" data-key="${k.key}">${k.key}</a> ${esc(k.title)} ${statusHTML(k)}</div>`).join(''):'')+t.links.map(l=>{const o=byKey[l.to];return`<div>${esc(l.kind.replace('_',' '))}: <a href="#" data-act="pane-nav" data-key="${l.to}">${l.to}</a> ${o?esc(o.title)+' '+statusHTML(o):''}</div>`}).join('')+TASKS.filter(x=>x.links.some(l=>l.to===t.key&&l.kind==='depends_on')).map(x=>`<div>blocks: <a href="#" data-act="pane-nav" data-key="${x.key}">${x.key}</a> ${esc(x.title)} ${statusHTML(x)}</div>`).join('');
+ if(rel)h+='<h3>Relations</h3>'+rel;else empty.push('relations');
+ const tl=[...t.comments.map(c=>({at:c.at,html:`<li><div class="who">${when(c.at)} · ${c.who==='owner'?'you':esc(c.who)}${c.who==='owner'&&c.surface==='ui'?'<span class="bg">break-glass</span>':''}</div><span class="kind">${esc(c.kind)}</span>${esc(c.body)}</li>`})),
+  ...t.questions.map(q=>({at:q.createdAt,html:`<li class="q"><div class="who">${q.key} · ${when(q.createdAt)} · ${esc(q.asker)} asked (attempt ${q.attempt}, ${q.blocking?'blocking':'not blocking'}) · ${q.state}</div>${esc(q.body)}${q.answer?`<div style="margin-top:4px"><span class="kind">answer</span>${esc(q.options[q.answer.option].label)}${q.answer.words?': '+esc(q.answer.words):''} <span class="tip">(${when(q.answer.at)})</span></div>`:''}${q.state==='open'?answerForm(t,q,'p'):''}</li>`}))].sort((a,b)=>a.at-b.at);
+ h+=`<h3>Timeline</h3><ul class="tl">${tl.map(x=>x.html).join('')||'<li class="muted">No comments or questions yet.</li>'}</ul><div class="cbox"><label class="tip" for="cbody">Add a comment (comment.add, as you)</label><textarea id="cbody" placeholder="Write a comment…"></textarea><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><select id="ckind" aria-label="Comment kind">${['note','decision','tried','failed','worked','learned','next'].map(k=>`<option>${k}</option>`).join('')}</select><button class="btn small primary" data-act="comment" data-key="${t.key}">Comment</button><span class="errline" id="cerr"></span></div></div>`;
+ h+=`<h3>Attempts (${t.attempts.length})</h3>`+([...t.attempts].reverse().map(a=>{const ls=leaseState(a);const r=a.result||{};return`<details class="att" data-id="att-${a.n}"><summary><b>#${a.n}</b> ${esc(a.worker)} · ${esc(a.label)} · ${esc(a.model)} · claimed ${when(a.claimedAt)}${a.startedAt?' · started '+when(a.startedAt):''}${a.endedAt?' · ended '+when(a.endedAt):''} · <b>${a.state==='ended'?esc(a.outcome):'running'}</b>${a.state!=='ended'?` <span class="ls ls-${ls}">${LSW[ls]}</span>`:''}</summary>
+  ${a.state!=='ended'?`<p class="tip">Last heartbeat ${when(a.hbAt)} · progress: ${esc(a.progress)} · no result yet</p>`:a.outcome==='expired'?`<p class="errline">Lease expired at ${clock(a.leaseUntil)}; no result.</p>`:''}
+  ${r.summary?`<dl class="kv"><dt>Summary</dt><dd>${esc(r.summary)}</dd>${r.verified?`<dt>Verified</dt><dd>${esc(r.verified)}</dd>`:''}${r.changed?`<dt>Changed</dt><dd>${esc(r.changed)}</dd>`:''}${r.findings?`<dt>Findings</dt><dd>${esc(r.findings)}</dd>`:''}${r.next?`<dt>Next</dt><dd>${esc(r.next)}</dd>`:''}</dl>`:''}
+  ${a.usage?`<p class="tip">Usage: ${a.usage.input_tokens.toLocaleString()} in · ${a.usage.output_tokens.toLocaleString()} out · ${a.usage.minutes} min · nudges ${a.nudges}</p>`:''}
+  <details><summary class="tip">What it was told (contract snapshot)</summary><dl class="kv">${Object.entries(a.snapshot||{}).filter(([k,v])=>v).map(([k,v])=>`<dt>${esc(k.replace(/_/g,' '))}</dt><dd>${esc(v)}</dd>`).join('')}</dl></details></details>`}).join('')||'<p class="tip">No attempts yet.</p>');
+ const hist=[...t.history].reverse();h+=`<h3>History (${hist.length} events)</h3><ul class="tl">${hist.slice(0,UI.histN).map(ev=>`<li><div class="who">${when(ev.at)} · ${ev.who==='owner'?'you':esc(ev.who)} · ${ev.surface}${ev.who==='owner'&&ev.surface==='ui'?'<span class="bg">break-glass</span>':''}</div><div>${esc(ACTW[ev.action]||ev.action)} <span class="mono muted">${esc(ev.action)}</span></div>
+  ${ev.changes.map(([f,a,b])=>(typeof a==='string'&&(a.includes('\n')||a.length>80))||(typeof b==='string'&&(b.includes('\n')||b.length>80))?`<div class="chg">${esc(f)}:${lineDiff(a,b)}</div>`:`<div class="chg">${esc(f)}: ${a==null?'<span class="muted">none</span>':`<del>${esc(a)}</del>`} → ${b==null?'<span class="muted">none</span>':`<ins>${esc(b)}</ins>`}</div>`).join('')}
+  ${ev.stay&&ev.stay.status&&ev.stay.ms>0&&ev.changes.some(c=>c[0]==='status')?`<div class="tip">after ${dur(ev.stay.ms)} in ${SL[ev.stay.status]||ev.stay.status}</div>`:''}${ev.reason?`<div class="tip">why: ${esc(ev.reason)}</div>`:''}</li>`).join('')}</ul>${hist.length>UI.histN?`<button class="linkbtn" data-act="more-hist">show ${Math.min(100,hist.length-UI.histN)} more</button>`:''}`;
+ const att=t.attachments.filter(x=>UI.showRemoved||!x.removed),removed=t.attachments.filter(x=>x.removed).length;
+ if(t.attachments.length)h+=`<h3>Attachments</h3>${['context','evidence','other'].map(r=>{const xs=att.filter(x=>x.role===r);return xs.length?`<div class="tip">${r}</div>`+xs.map(x=>`<div>${x.removed?'<del>':''}<span class="kind">${esc(x.kind)}</span>${esc(x.label)}${x.removed?'</del> <span class="tip">removed</span>':''}</div>`).join(''):''}).join('')}${removed?`<button class="linkbtn" data-act="toggle-removed">${UI.showRemoved?'hide':'show'} removed (${removed})</button>`:''}`;else empty.push('attachments');
+ if(empty.length)h+=`<p class="tip" style="margin-top:16px">Empty fields: ${empty.map(esc).join(', ')}</p>`;return h}
+function renderPane(full){const p=$('#pane');if(!UI.openKey){p.classList.remove('open');return}const t=byKey[UI.openKey];
+ p.classList.add('open');p.classList.toggle('isstale',UI.socket==='off');
+ if(UI.socket==='off'&&!full){const s=$('#phead .stale');if(!s)$('#phead').insertAdjacentHTML('beforeend',`<div class="stale">Not current — connection lost at ${clock(UI.lostAt)}</div>`);return}
+ $('#phead').innerHTML=paneHead(t);
+ if(full||(t&&t.seq!==UI.paneSeq)){const b=$('#pbody');const ta=$('#cbody'),val=ta?ta.value:'',foc=document.activeElement===ta,kind=$('#ckind')?$('#ckind').value:'note';const st=b.scrollTop;const openD=$$('details[open]',b).map(d=>d.dataset.id).filter(Boolean);
+  b.innerHTML=paneBody(t);UI.paneSeq=t?t.seq:null;if(!full){b.scrollTop=st;openD.forEach(id=>{const d=b.querySelector(`details[data-id="${id}"]`);if(d)d.open=true})}else b.scrollTop=0;
+  const nt=$('#cbody');if(nt&&val){nt.value=val;$('#ckind').value=kind;if(foc)nt.focus()}}}
+function openTask(key,silent){if(!UI.openKey){const ae=document.activeElement;UI.returnKey=ae&&ae.dataset?ae.dataset.key:null}UI.paneStack=[key];UI.openKey=key;UI.histN=15;renderPane(true);render(true);if(!silent)setHash();setTimeout(()=>{const b=$('#pane .btn');b&&b.focus({preventScroll:true})},50)}
+function closePane(){UI.openKey=null;UI.paneStack=[];renderPane();render(true);setHash();if(UI.returnKey){const el=$(`#content [data-key="${UI.returnKey}"]`);el&&el.focus()}}
+
+/* ---------- dialogs ---------- */
+function dialog(html){$('#dlg').innerHTML=`<div class="overlay" data-act="dlg-bg"><div class="dialog" role="dialog" aria-modal="true">${html}</div></div>`;const d=$('#dlg .dialog');const f=d.querySelector('textarea,input[type=text],select');(f||d.querySelector('button.primary')||d).focus();return d}
+function closeDlg(){$('#dlg').innerHTML='';UI.dlgOk=null}
+function refused(t,g){const a=g.att;const code=a&&t.attempt!==a?'attempt_ended':'invalid_transition';
+ $('#dlg .dialog').innerHTML=`<h2>Someone got there first</h2><div class="danger-note">Refused (<span class="mono">${code}</span>): ${a&&a.state==='ended'?`${esc(a.worker)}'s attempt ended at ${clock(a.endedAt)} (${esc(a.outcome)}). `:''}${t.key} is now <b>${SL[t.status]}</b>${t.reason?' · '+esc(t.reason):''}.</div><p>Nothing was changed. Here is the task as it is now; try again if it still needs doing.</p><div class="foot"><button class="btn primary" data-act="dlg-cancel">Close</button></div>`;render(true);renderPane(true);return'shown'}
+function reasonDlg(t,o){const g={status:t.status,att:t.attempt};const held=!!t.attempt&&o.force;
+ dialog(`<h2>${esc(o.title)}</h2><p class="tip">Calls <span class="mono">${o.op}</span> as you (surface ui${held?', force':''}). The history labels it break-glass.</p>${held?`<div class="danger-note">This takes <b>${t.key}</b> from <b>${esc(t.attempt.worker)}</b> (lease until ${clock(t.attempt.leaseUntil)}). They will be told.</div><p><button class="linkbtn" data-act="wf-end-attempt" data-key="${t.key}">(wireframe) make the attempt end while this dialog is open</button></p>`:''}${o.extraHTML||''}<div class="row"><label for="dReason">Reason ${o.required?'<b>(required)</b>':'(optional)'}</label><textarea id="dReason"></textarea></div><div class="errline" id="dErr"></div><div class="foot"><button class="btn" data-act="dlg-cancel">Cancel</button><button class="btn primary" data-act="dlg-ok">${esc(o.confirm||'Confirm')}</button></div>`);
+ UI.dlgOk=d=>{const why=$('#dReason',d).value.trim();if(o.required&&!why)return'A reason is required for this action.';if(t.status!==g.status||t.attempt!==g.att)return refused(t,g);
+  const x=o.readExtra?o.readExtra(d):null;const r=o.ok(why,x);if(r!==true)return r;toast(`${o.op} recorded on ${t.key}`);render(true);renderPane(true);return true}}
+const OPS={
+ ready(t,why){const m=readyMissing(t);if(m.length)return`Refused (not_ready): ${t.key} is missing ${m.join(', ')}`;setStatus(t,'ready',t.reason==='reopened'?'reopened':null,'owner','task.ready',why,{text:`you made ${t.key} ready`});return true},
+ unready(t,why){setStatus(t,'inbox','unreadied','owner','task.unready',why,{text:`you moved ${t.key} back to the inbox`});return true},
+ unblock(t,why){const m=readyMissing(t);if(m.length){setStatus(t,'inbox','unreadied','owner','task.unblock',why,{text:`you unblocked ${t.key}; it went to the inbox`});toast(`${t.key} went to the inbox: missing ${m.join(', ')}`)}else setStatus(t,'ready','unblocked','owner','task.unblock',why,{text:`you unblocked ${t.key}`});return true},
+ accept(t,why){t.resolution='completed';setStatus(t,'done',null,'owner','review.accept',why,{extra:[['resolution',null,'completed']],text:`you accepted ${t.key}`});t.resolution='completed';recordDone(t);return true},
+ changes(t,why){setStatus(t,'ready','changes_requested','owner','review.request_changes',why,{text:`you asked for changes on ${t.key}`});return true},
+ approve(t,why){t.approvedAt=now;setStatus(t,'ready','approved','owner','task.decide_approval',why,{extra:[['approved',null,'yes']],text:`you approved ${t.key}`});return true},
+ decline(t,why){setStatus(t,'inbox','approval_declined','owner','task.decide_approval',why,{text:`you declined ${t.key}`});return true},
+ end(t,outcome){const a=t.attempt;if(!a)return;a.state='ended';a.outcome=outcome;a.endedAt=now;t.attempt=null},
+ release(t,why){OPS.end(t,'released');setStatus(t,'ready','released','owner','attempt.release',why,{text:`you released ${t.key}`});return true},
+ block(t,why,on){OPS.end(t,'cancelled');setStatus(t,'blocked','manual','owner','task.block',why,{text:`you stopped ${t.key}`});t.blockedOn=on||why;return true},
+ drop(t,why,res){if(isParent(t)&&children(t).some(c=>OPEN(c.status)))return'Refused (open_children): drop or close its open children first, or drop with cascade.';OPS.end(t,'cancelled');setStatus(t,'dropped',null,'owner','task.drop',why,{extra:[['resolution',null,res]],text:`you dropped ${t.key}`});t.resolution=res;DROP_RECS.push({at:now,lane:t.lane});return true},
+ reopen(t,why){setStatus(t,'inbox','reopened','owner','task.reopen',why,{text:`you reopened ${t.key}`});return true},
+ withdraw(t,q,note){q.state='withdrawn';q.withdrawnNote=note||null;UI.waitSig='';if(t.status==='needs_owner'&&!t.questions.some(x=>x.state==='open'&&x.blocking)){const a=t.attempt;if(a){a.state='running';a.hbAt=now;a.leaseUntil=now+S.lease*MIN;setStatus(t,'in_progress','answered','owner','question.withdraw',note||null,{text:`you withdrew ${q.key}; ${a.worker} carries on with ${t.key}`})}else setStatus(t,'ready','answered','owner','question.withdraw',note||null,{text:`you withdrew ${q.key} on ${t.key}`})}else ev(t,'owner','question.withdraw',[],note||null,{text:`you withdrew ${q.key} on ${t.key}`});return true},
+  answer(t,q,opt,words){q.state='answered';q.answer={option:opt,words,at:now};const a=t.attempt;if(a){a.state='running';a.hbAt=now;a.leaseUntil=now+S.lease*MIN;setStatus(t,'in_progress','answered','owner','question.answer',words||null,{text:`you answered ${a.worker}'s question on ${t.key}`})}else setStatus(t,'ready','answered','owner','question.answer',words||null,{text:`you answered the question on ${t.key}`});return true}};
+function doTarget(t,to){const s=t.status;if(to===s)return;
+ if(!dragTargets(t).has(to)){toast(['claimed','in_progress','needs_owner'].includes(to)?`Not by drag: claiming, starting and asking are the worker's acts.`:`${SL[s]} → ${SL[to]} is not offered.`,true);render(true);return}
+ if(s==='inbox'&&to==='ready'){const r=OPS.ready(t);if(r!==true)toast(r,true);render(true);renderPane(true);return}
+ if(s==='ready'&&to==='inbox')return reasonDlg(t,{title:`Move ${t.key} back to the inbox`,op:'task.unready',ok:w=>OPS.unready(t,w)});
+ if(s==='blocked'&&(to==='ready'||to==='inbox'))return reasonDlg(t,{title:`Unblock ${t.key}`,op:'task.unblock',ok:w=>OPS.unblock(t,w)});
+ if(s==='in_review'&&to==='done')return reasonDlg(t,{title:`Accept ${t.key}`,op:'review.accept',confirm:'Accept',ok:w=>OPS.accept(t,w)});
+ if(s==='in_review'&&to==='ready')return reasonDlg(t,{title:`Request changes on ${t.key}`,op:'review.request_changes',required:true,confirm:'Request changes',ok:w=>OPS.changes(t,w)});
+ if(s==='needs_owner'&&to==='ready')return reasonDlg(t,{title:`Approve ${t.key}`,op:'task.decide_approval',confirm:'Approve',ok:w=>OPS.approve(t,w)});
+ if(to==='dropped')return reasonDlg(t,{title:`Drop ${t.key}`,op:'task.drop',required:true,force:true,confirm:'Drop',extraHTML:`<div class="row"><label for="dRes">Resolution</label><select id="dRes">${['wont_do','duplicate','superseded','obsolete'].map(r=>`<option>${r}</option>`).join('')}</select></div>`,readExtra:d=>$('#dRes',d).value,ok:(w,res)=>OPS.drop(t,w,res)});
+ if(!OPEN(s)&&to==='inbox')return reasonDlg(t,{title:`Reopen ${t.key}`,op:'task.reopen',required:true,confirm:'Reopen',ok:w=>OPS.reopen(t,w)});
+ if((s==='claimed'||s==='in_progress')&&to==='ready')return reasonDlg(t,{title:`Release ${t.key}`,op:'attempt.release',required:true,force:true,confirm:'Release',ok:w=>OPS.release(t,w)});
+ if(to==='blocked')return reasonDlg(t,{title:`Stop ${t.key}`,op:'task.block',required:true,force:true,confirm:'Stop',extraHTML:'<div class="row"><label for="dOn">Blocked on (in words)</label><input type="text" id="dOn"></div>',readExtra:d=>$('#dOn',d).value,ok:(w,on)=>OPS.block(t,w,on)})}
+function moveMenu(t){const T=dragTargets(t);dialog(`<h2>Move ${t.key} to…</h2><p class="tip">The same moves as dragging the card. Claimed, in progress and needs owner are never offered: those are the worker's acts.</p><div style="display:flex;flex-direction:column;gap:6px">${STATUSES.filter(s=>s!==t.status).map(s=>`<button class="btn" ${T.has(s)?'':'disabled'} data-act="move-pick" data-key="${t.key}" data-s="${s}" style="text-align:left">${SL[s]}${T.has(s)?'':' — not offered from '+SL[t.status]}</button>`).join('')}</div><div class="foot"><button class="btn" data-act="dlg-cancel">Cancel</button></div>`)}
+const EDITF=[['title','Title','input'],['priority','Priority','select'],['lane','Lane','select'],['description','Description','textarea'],['goal','Goal (work contract)','textarea'],['scope','Scope (work contract)','textarea']];
+const getF=(t,f)=>f==='goal'||f==='scope'?t.contract[f]:t[f];
+const setF=(t,f,v)=>{if(f==='goal'||f==='scope')t.contract[f]=v;else t[f]=v};
+function editDlg(t){const ver=t.version,loaded={};EDITF.forEach(([f])=>loaded[f]=getF(t,f));const a=t.attempt;
+ dialog(`<h2>Edit ${t.key}</h2><p class="tip">Saves with <span class="mono">task.update</span> and expected_version ${ver}.</p>${a?`<div class="warn">${t.key} is held by ${esc(a.worker)}; they will be told.</div>`:''}${t.approvedAt&&!a?'<div class="warn">Approved and unclaimed: changing goal, scope or lane clears the approval.</div>':''}
+ ${EDITF.map(([f,l,k])=>`<div class="row"><label for="e-${f}">${l}</label>${k==='input'?`<input type="text" id="e-${f}" value="${esc(loaded[f]||'')}">`:k==='textarea'?`<textarea id="e-${f}">${esc(loaded[f]||'')}</textarea>`:`<select id="e-${f}">${(f==='priority'?PRI:['',...LANES.filter(x=>!x.archived).map(x=>x.key)]).map(v=>`<option value="${v}" ${v===(loaded[f]||'')?'selected':''}>${v||'(none)'}${f==='lane'&&LANES.find(x=>x.key===v&&x.guarded)?' (guarded)':''}</option>`).join('')}</select>`}</div>`).join('')}
+ <div class="row"><label for="dReason">Reason (optional)</label><textarea id="dReason"></textarea></div><div class="errline" id="dErr"></div>
+ <p><button class="linkbtn" data-act="wf-concurrent" data-key="${t.key}">(wireframe) have conductor change this task now</button> · <button class="linkbtn" data-act="redact" data-key="${t.key}">Redact a field…</button></p>
+ <div class="foot"><button class="btn" data-act="dlg-cancel">Cancel</button><button class="btn primary" data-act="dlg-ok">Save</button></div>`);
+ const apply=(mine,why)=>{const ch=mine.map(([f,v])=>[f,getF(t,f)??null,v||null]);mine.forEach(([f,v])=>setF(t,f,v||null));
+  if(t.approvedAt&&!t.attempt&&mine.some(([f])=>['goal','scope','lane'].includes(f))){ch.push(['approved','yes',null]);t.approvedAt=null}
+  ev(t,'owner','task.update',ch,why,{text:`you edited ${t.key}`});if(t.attempt)t.comments.push({at:now,who:'Ergon',kind:'note',body:`Notice to ${t.attempt.worker}: the owner changed ${mine.map(m=>m[0]).join(', ')}.`});render(true);renderPane(true);toast(`task.update saved on ${t.key} (version ${t.version})`)};
+ UI.dlgOk=d=>{const mine=EDITF.map(([f])=>[f,$('#e-'+f,d).value]).filter(([f,v])=>(v||'')!==(loaded[f]||''));const why=$('#dReason',d).value.trim();if(!mine.length)return'Nothing changed.';
+  if(t.version!==ver){const theirs=t.history.filter(e=>e.version>ver).flatMap(e=>e.changes.map(c=>[c[0],c[2],e.who]));
+   d.innerHTML=`<h2>${t.key} changed while you were editing</h2><p class="tip">version_conflict: you loaded version ${ver}; it is now version ${t.version}. Nothing was saved. Your edit is kept below.</p><div class="cmp"><b>Field</b><b>Changed since (by)</b><b>Your edit</b>${[...new Set([...theirs.map(x=>x[0]),...mine.map(x=>x[0])])].map(f=>{const th=theirs.filter(x=>x[0]===f).slice(-1)[0];const my=mine.find(x=>x[0]===f);return`<span>${esc(f)}</span><span>${th?esc(String(th[1]??'none'))+' <span class="tip">('+esc(th[2])+')</span>':'<span class="tip">unchanged</span>'}</span><span>${my?esc(my[1]||'none'):'<span class="tip">not edited</span>'}</span>`}).join('')}</div><div class="foot"><button class="btn" data-act="dlg-cancel">Discard mine</button><button class="btn primary" data-act="dlg-ok">Apply mine on top</button></div>`;
+   UI.dlgOk=()=>{apply(mine,why);return true};return'shown'}
+  apply(mine,why);return true}}
+function viewSaveAs(){dialog(`<h2>Save view as</h2><p class="tip">view.save: the address of this ${UI.view} view under a name.</p><div class="row"><label for="vName">Name</label><input type="text" id="vName" value="${esc(UI.saved?UI.saved.name+' copy':'')}"></div><div class="errline" id="dErr"></div><div class="foot"><button class="btn" data-act="dlg-cancel">Cancel</button><button class="btn primary" data-act="dlg-ok">Save</button></div>`);
+ UI.dlgOk=d=>{const name=$('#vName',d).value.trim();if(!name)return'A name is required.';if(name.length>80)return'At most 80 characters.';const slug=name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');const dup=SAVED.find(v=>v.name.toLowerCase()===name.toLowerCase());
+  const st={filters:JSON.parse(JSON.stringify(UI.filters)),sort:UI.sort,group:UI.group,swim:UI.swim};
+  if(dup){if(dup.builtin)return`Refused (duplicate): “${dup.name}” is a built-in view. Choose another name.`;$('#dErr',d).innerHTML=`Refused (duplicate): a view named “${esc(dup.name)}” exists. <button class="btn small" data-act="dlg-replace">Replace it</button> or choose another name.`;UI.dlgReplace=()=>{dup.st=st;dup.view=UI.view;UI.saved={slug:dup.slug,name:dup.name,snap:snap()};closeDlg();renderChips();toast(`view.save replaced “${dup.name}”`)};return'shown'}
+  SAVED.push({slug,name,view:UI.view,st});UI.saved={slug,name,snap:snap()};renderChips();toast(`view.save: “${name}” saved at #view-${slug}`);setHash();return true}}
+function applySaved(slug,silent){const v=SAVED.find(x=>x.slug===slug);if(!v){UI.view='list';renderToolbar();$('#content').innerHTML=`<div class="panel empty"><b>No saved view named “${esc(slug)}”.</b><br><a href="#list">Go to the List</a></div>`;return}
+ UI.filters=JSON.parse(JSON.stringify(v.st.filters));UI.sort=v.st.sort;UI.group=v.st.group;UI.swim=v.st.swim;UI.view=v.view;UI.saved={slug:v.slug,name:v.name,snap:snap()};renderToolbar();render(true);renderCounts();if(!silent)setHash()}
+function hashFor(){let b=UI.saved&&!modified()?'view-'+UI.saved.slug:UI.view;if(UI.openKey)b+='-'+UI.openKey.toLowerCase();return b}
+let settingHash=false;function setHash(){const h=hashFor();if(location.hash.slice(1)!==h){settingHash=true;try{history.replaceState(null,'','#'+h)}catch(e){location.hash=h}settingHash=false}}
+function go(view){if(UI.saved&&UI.saved.snap&&JSON.parse(UI.saved.snap).v!==view)UI.saved=null;UI.view=view;UI.flowMin=-1;UI.waitSig='';renderToolbar();render(true);renderCounts()}
+function route(){if(settingHash)return;let h=decodeURIComponent(location.hash.slice(1)).toLowerCase();let key=null;const m=h.match(/^(.*?)-?(erg-\d+)$/);if(m){key=m[2].toUpperCase();h=m[1]||'list';if(h==='task')h='list'}
+ if(!h)h='list';
+ if(h.startsWith('view-'))applySaved(h.slice(5),true);else if(VIEWFN[h])go(h);else{go('list');toast(`No page “${h}” — showing the List`,true)}
+ if(key&&key!==UI.openKey)openTask(key,true);else if(!key&&UI.openKey){UI.openKey=null;UI.paneStack=[];renderPane()}}
+
+/* ---------- events ---------- */
+function onClick(e){const el=e.target.closest('[data-act]');if(!el)return;const act=el.dataset.act;const t=el.dataset.key?byKey[el.dataset.key]:null;
+ if(act==='dlg-bg'){if(e.target===el)closeDlg();return}
+ if(el.tagName==='A'||act!=='open')e.preventDefault();
+ switch(act){
+ case'open':if(e.target.closest('.mv,.handle'))return;if(el.dataset.key)openTask(el.dataset.key);break;
+ case'pane-close':closePane();break;case'pane-back':UI.paneStack.pop();UI.openKey=UI.paneStack[UI.paneStack.length-1];renderPane(true);setHash();break;
+ case'pane-nav':UI.paneStack.push(el.dataset.key);UI.openKey=el.dataset.key;renderPane(true);setHash();break;
+ case'add-filter':{const f=$('#fField').value,v=$('#fVal').value;if(!UI.filters.some(x=>x.field===f&&x.value===v))UI.filters.push({field:f,value:v});renderChips();render(true);setHash();break}
+ case'rm-filter':UI.filters.splice(+el.dataset.i,1);renderChips();render(true);setHash();break;
+ case'clear-filters':UI.filters=[];UI.q='';$('#q').value='';renderChips();render(true);setHash();break;
+ case'clear-q':UI.q='';$('#q').value='';renderChips();render(true);break;
+ case'count':{UI.filters=[el.dataset.f==='waiting'?{field:'waiting',value:'yes'}:{field:'attention',value:el.dataset.f}];if(!['list','board'].includes(UI.view))UI.view='list';UI.saved=null;go(UI.view);setHash();break}
+ case'retry':UI.mode='normal';$('#pstate').value='normal';render(true);break;
+ case'moveto':e.stopPropagation();moveMenu(t);break;case'move-pick':closeDlg();doTarget(t,el.dataset.s);break;
+ case'show-older':UI.showOlder=true;renderToolbar();render(true);break;case'toggle-dropped':UI.droppedOpen=!UI.droppedOpen;render(true);break;
+ case'approve':reasonDlg(t,{title:`Approve ${t.key}`,op:'task.decide_approval',confirm:'Approve',ok:w=>OPS.approve(t,w)});break;
+ case'decline':reasonDlg(t,{title:`Decline ${t.key}`,op:'task.decide_approval',required:true,confirm:'Decline',ok:w=>OPS.decline(t,w)});break;
+ case'accept':reasonDlg(t,{title:`Accept ${t.key}`,op:'review.accept',confirm:'Accept',ok:w=>OPS.accept(t,w)});break;
+ case'changes':reasonDlg(t,{title:`Request changes on ${t.key}`,op:'review.request_changes',required:true,confirm:'Request changes',ok:w=>OPS.changes(t,w)});break;
+ case'release':doTarget(t,'ready');if(!t.attempt||!['claimed','in_progress'].includes(t.status))reasonDlg(t,{title:`Release ${t.key}`,op:'attempt.release',required:true,force:true,confirm:'Release',ok:w=>OPS.release(t,w)});break;
+ case'stop':doTarget(t,'blocked');break;case'drop':doTarget(t,'dropped');break;case'reopen':doTarget(t,'inbox');break;
+ case'edit':editDlg(t);break;
+  case'withdraw':{const q=t.questions.find(x=>x.id===el.dataset.q);reasonDlg(t,{title:`Withdraw ${q.key} on ${t.key}`,op:'question.withdraw',confirm:'Withdraw',ok:w=>OPS.withdraw(t,q,w)});break}
+ case'optb':UI.optionB=true;UI.waitSig='';render(true);break;
+ case'answer':{const q=t.questions.find(x=>x.id===el.dataset.q),pre=el.dataset.pre||'';OPS.answer(t,q,+$('#'+pre+'opt-'+q.id).value,$('#'+pre+'ans-'+q.id).value.trim());UI.waitSig='';render(true);renderPane(true);toast(`question.answer sent; ${t.key} goes back to its worker`);break}
+ case'comment':{const ta=$('#cbody');const body=ta.value.trim();if(!body){$('#cerr').textContent='Write something first.';break}
+  if(UI.socket!=='live'||UI.mode==='error'){$('#cerr').innerHTML='Not sent: Ergon could not be reached. Your text is kept. <button class="btn small" data-act="comment" data-key="'+t.key+'">Retry</button>';break}
+  t.comments.push({at:now,who:'owner',kind:$('#ckind').value,body,surface:'ui'});ev(t,'owner','comment.add',[],null,{text:`you commented on ${t.key}`});ta.value='';renderPane(true);break}
+ case'more-hist':UI.histN+=100;renderPane(true);break;case'toggle-removed':UI.showRemoved=!UI.showRemoved;renderPane(true);break;
+ case'dlg-cancel':closeDlg();break;
+ case'dlg-ok':{const d=$('#dlg .dialog');const r=UI.dlgOk?UI.dlgOk(d):true;if(r===true)closeDlg();else if(r!=='shown'){const er=$('#dErr',d);if(er)er.textContent=r}break}
+ case'dlg-replace':UI.dlgReplace&&UI.dlgReplace();break;
+ case'wf-concurrent':{t.priority=t.priority==='urgent'?'high':'urgent';ev(t,'conductor','task.update',[['priority',t.priority==='urgent'?'high':'urgent',t.priority],['tags',t.tags.join(', ')||null,[...t.tags,'needs-check'].join(', ')]],'relayed from the owner in conversation',{text:`conductor edited ${t.key}`});t.tags.push('needs-check');TAGS['needs-check']=TAGS['needs-check']||'#94a3b8';toast(`conductor changed ${t.key} (now version ${t.version}). Press Save.`);render(true);renderPane(true);break}
+ case'wf-end-attempt':{if(t.attempt){const w=t.attempt.worker;finish(t,'done');toast(`${w} finished ${t.key} just now. Press Confirm.`);render(true)}break}
+ case'redact':closeDlg();reasonDlg(t,{title:`Redact a field of ${t.key}`,op:'admin.redact',required:true,confirm:'Redact',extraHTML:`<div class="row"><label for="dField">Field</label><select id="dField"><option value="ownerWords">owner_words</option><option value="description">description</option></select></div><div class="danger-note">The field's text is removed from the task and from its history. This cannot be undone.</div>`,readExtra:d=>$('#dField',d).value,ok:(w,f)=>{const old=t[f];t[f]='[redacted]';t.history.forEach(e=>e.changes.forEach(c=>{if(c[0]===(f==='ownerWords'?'owner_words':f)){c[1]=c[1]&&'[redacted]';c[2]=c[2]&&'[redacted]'}}));ev(t,'owner','admin.redact',[[f==='ownerWords'?'owner_words':f,old?'[redacted]':null,'[redacted]']],w,{text:`you redacted a field of ${t.key}`});return true}});break;
+ case'hold':{const w=W(el.dataset.w);dialog(`<h2>Hold ${w.handle}</h2><p class="tip">actor.hold: ${w.handle} gets no new claims until you unhold it. Its open attempts carry on.</p><div class="row"><label for="dReason">Reason (required)</label><textarea id="dReason"></textarea></div><div class="errline" id="dErr"></div><div class="foot"><button class="btn" data-act="dlg-cancel">Cancel</button><button class="btn primary" data-act="dlg-ok">Hold</button></div>`);UI.dlgOk=d=>{const why=$('#dReason',d).value.trim();if(!why)return'A reason is required.';w.held=why;feed(`you held ${w.handle}: ${why}`);render(true);return true};break}
+ case'unhold':{const w=W(el.dataset.w);w.held=null;feed(`you unheld ${w.handle}`);render(true);break}
+ case'flow-go':{const[f,v]=el.dataset.f.split(':');UI.filters=[{field:f,value:v}];UI.saved=null;go('list');setHash();break}
+ case'save-settings':saveSettings();break;
+ case'archive':{const l=LANES.find(x=>x.key===el.dataset.l);dialog(`<h2>Archive the ${l.name} lane</h2><p>lane.archive: it takes no new tasks and gives no claims. Its tasks stay where they are and show “lane archived”.</p><div class="row"><label for="dReason">Reason (optional)</label><textarea id="dReason"></textarea></div><div class="foot"><button class="btn" data-act="dlg-cancel">Cancel</button><button class="btn primary" data-act="dlg-ok">Archive</button></div>`);UI.dlgOk=()=>{l.archived=true;toast(`lane.archive: ${l.key}`);render(true);return true};break}
+ case'unarchive':{const l=LANES.find(x=>x.key===el.dataset.l);l.archived=false;render(true);break}
+ case'save-view':{const v=SAVED.find(x=>x.slug===UI.saved.slug);if(v.builtin){viewSaveAs();break}v.st={filters:JSON.parse(JSON.stringify(UI.filters)),sort:UI.sort,group:UI.group,swim:UI.swim};v.view=UI.view;UI.saved.snap=snap();renderChips();toast(`view.save updated “${v.name}”`);setHash();break}
+ case'save-as':viewSaveAs();break;
+ case'views-menu':{const m=$('#viewsMenu');m.classList.toggle('hidden');m.innerHTML=SAVED.map(v=>`<button data-act="apply-view" data-slug="${v.slug}">${esc(v.name)} <span class="tip">${v.view}${v.builtin?' · built in':''}${v.isDefault?' · default':''}</span></button>`).join('')+'<hr style="border:0;border-top:1px solid var(--line)"><button data-act="save-as">Save current view as…</button>';break}
+ case'apply-view':$('#viewsMenu').classList.add('hidden');applySaved(el.dataset.slug);break;
+ case'dismiss-intro':$('#intro').innerHTML='';try{localStorage.setItem('ergon-wf-intro','off')}catch(_){}break}
+ if(act!=='views-menu'&&!e.target.closest('#viewsMenu'))$('#viewsMenu').classList.add('hidden')}
+function saveSettings(){let ok=true;const next=JSON.parse(JSON.stringify(S.aging));const whole=v=>/^\d+$/.test(v.trim())&&+v>0;
+ for(const s of Object.keys(S.aging)){const a=$('#set-'+s+'-slow').value,b=$('#set-'+s+'-stuck').value;$('#err-'+s).textContent='';
+  if(!whole(a)||!whole(b)){$('#err-'+s).textContent=`Refused: a positive whole number of minutes. Kept ${S.aging[s][0]} / ${S.aging[s][1]}.`;ok=false;continue}if(+a>+b){$('#err-'+s).textContent='Refused: slow must not be after stuck.';ok=false;continue}next[s]=[+a,+b]}
+ const one={late:'whole',notStarted:'whole',retried:'whole',overFactor:'num'};const vals={};
+ for(const[k,kind]of Object.entries(one)){const v=$('#set-'+k).value;$('#err-'+k).textContent='';if(kind==='whole'?!whole(v):!(+v>1)){$('#err-'+k).textContent=`Refused: ${kind==='whole'?'a positive whole number':'a number above 1'}. Kept ${S[k]}.`;ok=false}else vals[k]=+v}
+ S.aging=next;Object.assign(S,vals);S.mode=$('#set-mode').value;TASKS.forEach(computeFlags);renderCounts();toast(ok?'setting.set recorded (audited). Views apply it on their next refresh.':'Some values were refused; the rest were saved.',!ok);if(ok)render(true)}
+function onChange(e){const id=e.target.id;
+ if(id==='fField'){$('#fVal').innerHTML=valuesFor(e.target.value).map(v=>`<option>${v}</option>`).join('')}
+ else if(id==='sort'){UI.sort=e.target.value;render(true);renderChips();setHash()}else if(id==='group'){UI.group=e.target.value;render(true);renderChips();setHash()}
+ else if(id==='swim'){UI.swim=e.target.value;render(true);renderChips();setHash()}else if(id==='older'){UI.showOlder=e.target.checked;render(true)}
+ else if(id==='flowP'){UI.flowP=+e.target.value;UI.flowMin=-1;render(true)}else if(id==='flowL'){UI.flowL=e.target.value;UI.flowMin=-1;render(true)}
+ else if(id==='pstate'){UI.mode=e.target.value;render(true)}else if(id==='speed'){UI.speed=+e.target.value;startLoop()}
+ else if(e.target.dataset.tag){TAGS[e.target.dataset.tag]=e.target.value;toast(`tag.update: ${e.target.dataset.tag}`)}}
+function onKey(e){if(e.key==='Escape'){if($('#dlg').innerHTML){closeDlg();return}if(!$('#viewsMenu').classList.contains('hidden')){$('#viewsMenu').classList.add('hidden');return}if(UI.openKey){closePane();return}}
+ const a=document.activeElement;
+ if(e.key==='Enter'&&a&&(a.classList.contains('task')||a.classList.contains('card'))){openTask(a.dataset.key);e.preventDefault();return}
+ if(e.altKey&&(e.key==='ArrowUp'||e.key==='ArrowDown')&&a&&a.classList.contains('task')&&UI.view==='list'){const rows=$$('#content tr.task');const i=rows.indexOf(a);const j=e.key==='ArrowUp'?i-1:i+1;if(!rows[j]||!a.draggable)return;e.preventDefault();
+  const t=byKey[a.dataset.key],nb=byKey[rows[j].dataset.key];moveNear(t,nb,e.key==='ArrowUp'?'before':'after','owner');computeFlags(t);render(true);toast(`task.move: ${t.key} ${e.key==='ArrowUp'?'up':'down'}`)}}
+/* drag and drop */
+function onDragStart(e){const el=e.target.closest('.card,.task');if(!el)return;const t=byKey[el.dataset.key];UI.dragging={key:t.key};e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',t.key)}catch(_){}
+ el.classList.add('dragging');if(el.classList.contains('card')){const T=dragTargets(t);$$('.col').forEach(c=>c.classList.toggle('dim',!T.has(c.dataset.status)))}}
+function onDragOver(e){if(!UI.dragging)return;const t=byKey[UI.dragging.key];const col=e.target.closest('.col'),row=e.target.closest('tr.task');
+ if(col){if(!dragTargets(t).has(col.dataset.status))return;e.preventDefault();$$('.col.target').forEach(c=>c!==col&&c.classList.remove('target'));col.classList.add('target')}
+ else if(row&&row.draggable){e.preventDefault();$$('tr.task').forEach(r=>r.style.boxShadow='');const r=row.getBoundingClientRect();row.style.boxShadow=e.clientY<r.top+r.height/2?'inset 0 3px 0 var(--accent)':'inset 0 -3px 0 var(--accent)'}}
+function endDrag(){UI.dragging=null;$$('.col').forEach(c=>c.classList.remove('dim','target'));$$('.dragging').forEach(c=>c.classList.remove('dragging'));$$('tr.task').forEach(r=>r.style.boxShadow='')}
+function onDrop(e){if(!UI.dragging)return;e.preventDefault();const t=byKey[UI.dragging.key];const col=e.target.closest('.col'),row=e.target.closest('tr.task'),card=e.target.closest('.card');endDrag();
+ if(col){const to=col.dataset.status;if(to===t.status){if(card&&card.dataset.key!==t.key){const nb=byKey[card.dataset.key];const r=card.getBoundingClientRect();const pr=t.priority;moveNear(t,nb,e.clientY<r.top+r.height/2?'before':'after','owner');if(pr!==t.priority)toast(`${t.key} took the priority of its new neighbours: ${t.priority}`)}render(true);renderPane(true);return}doTarget(t,to);render(true);return}
+ if(row&&row.dataset.key!==t.key){const nb=byKey[row.dataset.key];const r=row.getBoundingClientRect();const pr=t.priority;moveNear(t,nb,e.clientY<r.top+r.height/2?'before':'after','owner');if(pr!==t.priority)toast(`${t.key} took the priority of its new neighbours: ${t.priority}`);render(true);return}render(true)}
+
+/* ---------- loop and boot ---------- */
+let loopId=null;
+function step(){if(UI.paused)return;tick();UI.offTicks++;renderCounts();renderFeed();
+ if(UI.socket==='live'||UI.offTicks%6===0)render(false);renderPane(false)}
+function startLoop(){if(loopId)clearInterval(loopId);loopId=setInterval(step,1000/UI.speed)}
+function applyTheme(){const r=document.documentElement,t=r.dataset.theme;const dark=t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches;r.classList.toggle('dark',dark)}
+function boot(){applyTheme();new MutationObserver(applyTheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme)}catch(_){}
+ let introOff=false;try{introOff=localStorage.getItem('ergon-wf-intro')==='off'}catch(_){}
+ if(!introOff)$('#intro').innerHTML=`<div class="intro"><p><b>Wireframes with made-up tasks.</b> Nothing here is real or connected. Time runs fast (one second is 30 seconds), so tasks get claimed, finish, ask questions and reorder while you watch, and <b>ERG-142</b> goes red when its worker stops sending heartbeats. Click any row or card for the detail pane. <a href="#guide">What to try</a>.</p><button class="btn small" data-act="dismiss-intro" aria-label="Dismiss">✕</button></div>`;
+ document.addEventListener('click',onClick);document.addEventListener('change',onChange);document.addEventListener('keydown',onKey);
+ document.addEventListener('dragstart',onDragStart);document.addEventListener('dragover',onDragOver);document.addEventListener('drop',onDrop);document.addEventListener('dragend',()=>{endDrag();render(true)});
+ $('#q').addEventListener('input',e=>{UI.q=e.target.value;renderChips();render(true)});
+ $('#play').addEventListener('click',()=>{UI.paused=!UI.paused;$('#play').textContent=UI.paused?'Play':'Pause'});
+ $('#quiet').addEventListener('click',()=>{const busy=WORKERS.filter(w=>!w.silent&&!w.offline&&activeOf(w).some(t=>t.attempt.state==='running'));if(!busy.length){toast('No worker is mid-task right now; try again in a moment.',true);return}const w=busy[0];w.silent=true;toast(`${w.handle} stopped sending heartbeats. Watch ${activeOf(w).map(t=>t.key).join(', ')} turn stuck after ${S.late} min (Ergon time).`)});
+ $('#file').addEventListener('click',()=>{const t=fileNew('conductor');computeFlags(t);render(true);toast(`conductor filed ${t.key} into the inbox`)});
+ $('#sock').addEventListener('click',()=>{if(UI.socket==='live'){UI.socket='rec';UI.lostAt=now;UI.offTicks=0;$('#sock').textContent='Restore the live connection';renderCounts();setTimeout(()=>{if(UI.socket==='rec'){UI.socket='off';renderCounts();renderPane(false)}},10000)}else{const missed=FEED.filter(f=>f.at>UI.lostAt).length;UI.socket='live';$('#sock').textContent='Drop the live connection';renderCounts();render(true);renderPane(true);toast(`Reconnected: read ${missed} events after the last seq, nothing missed`)}});
+ $('#theme').addEventListener('click',()=>{const r=document.documentElement;r.dataset.theme=r.classList.contains('dark')?'light':'dark'});
+ window.addEventListener('hashchange',route);
+ route();renderCounts();renderFeed();startLoop()}
+boot();
+
+})();
+</script>
+</body>
+</html>

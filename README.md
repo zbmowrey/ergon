@@ -1,0 +1,97 @@
+# Ergon
+
+[![CI](https://github.com/zbmowrey/ergon/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/zbmowrey/ergon/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/zbmowrey/ergon?include_prereleases&sort=semver)](https://github.com/zbmowrey/ergon/releases)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/zbmowrey/ergon/badge)](https://scorecard.dev/viewer/?uri=github.com/zbmowrey/ergon)
+[![License: MIT](https://img.shields.io/github/license/zbmowrey/ergon)](LICENSE)
+
+*Ergon* is Greek for "the work", and it is the word Aristotle used for a thing's proper
+function: what it is for, and what it does when it does it well. This service has one function,
+and it is work: Ergon **holds it, hands it out, shows it moving, and records it done.**
+
+Ergon is a small, self-hosted task service built for Claude first. Agents file work into it
+and take work out of it through a REST API and an MCP server, and a person watches all of it on
+a live dashboard and steps in when something needs a human.
+
+## Who it is for
+
+**The Producer** turns a conversation into work. It takes what was agreed and files it as tasks,
+each with a stated goal, a scope and how it will be verified, and with the order the work must
+happen in.
+
+**The Consumer** takes the work its lane is for and does it. It claims a task, reads everything
+the task needs in one bundle, keeps its claim alive while it works, and finishes with evidence or
+with a question.
+
+**The Observer** watches the work move and steps in when it stalls. It sees what is running,
+what waits on a human, and what is stuck, and it answers, nudges, reorders or drops.
+
+The three are described in full in [docs/requirements/](docs/requirements/README.md).
+
+## How the name shapes the design
+
+- **Every task states its function.** A task carries its goal, its scope and how it will be
+  verified, not just a title ([domain model](docs/02-domain-model.md)).
+- **Every agent has a function.** A worker serves a lane, and the queue hands each lane only the
+  work it is for, in order and with its dependencies met ([domain model](docs/02-domain-model.md),
+  [Conductor integration](docs/08-conductor-integration.md)).
+- **Done means the work is verified.** A task is done when its stated check passes, not when
+  someone says so ([definition of done](docs/03-definition-of-done.md)).
+- **Everything that happens to a task is recorded.** Each change is an event: when, who, what and,
+  where given, why ([domain model](docs/02-domain-model.md)).
+- **The core does the work; the web shell only presents it.** The task core, the REST API and the
+  MCP server are plain Go; the dashboard is a thin shell around them
+  ([architecture](docs/01-architecture.md), [ADR-001](docs/adr/ADR-001-stack.md)).
+
+## Quick start
+
+Nothing runs yet: the walking skeleton is being built (see [the roadmap](docs/11-roadmap.md)).
+Once it lands, one command starts Ergon locally:
+
+```sh
+just run
+```
+
+To deploy it on your own infrastructure, follow the [hosting and deploy guide](docs/10-hosting-and-deploy.md).
+
+## Interfaces
+
+**REST API.** Described in [docs/04-api.md](docs/04-api.md), with the full contract in
+[docs/openapi.yaml](docs/openapi.yaml). A worker claiming the next task in its lane:
+
+```sh
+curl -X POST https://ergon.example.com/api/v1/queue/claim \
+  -H "Authorization: Bearer $ERGON_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"lane": "opus"}'
+```
+
+**MCP server.** Described in [docs/05-mcp.md](docs/05-mcp.md). The same claim as an MCP tool
+call to `/mcp`:
+
+```json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+ "params": {"name": "queue_claim", "arguments": {"lane": "opus"}}}
+```
+
+## Status
+
+Ergon is **pre-1.0** and under construction. It is built on Laravel Go, which is itself in beta.
+Version 1 is meant for a private network only: it is not hardened for exposure to the internet.
+
+## Guard rails and Scorecard
+
+Every change reaches `main` through a pull request that passes the same gates: Conventional
+Commits, linear history, formatting, linting, import boundaries that keep the core free of the
+framework, tests with coverage and mutation floors, secret, dependency and licence scans, and a
+check that no private detail enters the repository. Releases, versions and the changelog are
+produced from the commits by automation, and release artifacts are signed. The full map is in
+[docs/09-repo-guard-rails.md](docs/09-repo-guard-rails.md). The OpenSSF Scorecard will score
+Code-Review and Branch-Protection low, on purpose: the project has one human maintainer, agents
+merge on green checks, and an AI review is not counted as a review.
+
+## Contributing, security and licence
+
+- How to build, test and propose a change: [CONTRIBUTING.md](CONTRIBUTING.md).
+- How to report a vulnerability: [SECURITY.md](SECURITY.md).
+- Ergon is released under the [MIT licence](LICENSE).
