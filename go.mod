@@ -10,6 +10,8 @@ tool (
 	github.com/suzuki-shunsuke/pinact/v5/cmd/pinact
 )
 
+require github.com/denis-tingaikin/go-header v0.5.0
+
 require (
 	al.essio.dev/pkg/shellescape v1.6.1 // indirect
 	charm.land/lipgloss/v2 v2.1.0 // indirect
