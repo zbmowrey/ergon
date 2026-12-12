@@ -38,6 +38,10 @@ func Options() laravel.Options {
 			// parameter or a form field, and the dashboard sends real methods through Inertia.
 			m.Remove(middleware.HandleCORS{}, middleware.SpoofMethods{})
 
+			// 10#7: the framework's own routes are counted here; REST and MCP in services.
+			m.Web.Prepend(services.PageMetrics{})
+			m.API.Prepend(services.PageMetrics{})
+
 			m.Web.Append(auth.Session[models.User]{})
 
 			m.Web.Append(inertia.Middleware{

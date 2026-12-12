@@ -69,7 +69,7 @@ which process needs it, and leaves out the ones whose default is right.
 | `REVERB_SERVER_HOST`, `REVERB_SERVER_PORT` | reverb | no | Where Reverb listens. Must differ from web's port when both share a pod |
 | `REVERB_HOST`, `REVERB_PORT`, `REVERB_SCHEME` | web, worker, browsers | no | Where publishers and browsers reach Reverb |
 | `LOG_FORMAT=json` | all | no | One JSON object per line on stderr (the default is text) |
-| `METRICS_ADDR` (Ergon's own) | web | no | Separate listener for `/metrics`, never routed publicly (section 7) |
+| `METRICS_ADDR` (Ergon's own) | web, worker | no | Separate listener for `/metrics`, never routed publicly (section 7); one address per process (W1-16c) |
 
 Reverb itself runs with a ping interval of 30 seconds, shorter than every proxy's idle timeout on
 the path, and client events `none`: the socket carries only subscriptions and pings (ping: RT-13;
@@ -180,6 +180,31 @@ Every stable release deploys (D-34); pre-releases never do. Rollback is revertin
   - Database pool in use and wait time.
   - Attachment bytes stored (gauge), beside the cap `attachments.max_total_bytes` (5 GiB,
     provisional; AR-09).
+
+  **Names (fixed by W1-16).** Each long-running process with `METRICS_ADDR` set (web and worker)
+  serves its own series in the Prometheus text format; the collector adds the process (container)
+  label. "Phase 2" names are fixed now and exported once the tables that feed them exist.
+
+  | Series | Type | Labels | From |
+  |---|---|---|---|
+  | `ergon_http_requests_total` | counter | `surface` (page, api, mcp), `route` (pattern, or `unmatched`), `status_class` | web |
+  | `ergon_http_request_duration_seconds` | histogram | `surface` | web |
+  | `ergon_mcp_tool_calls_total` | counter | `tool` (catalogue names, else `unknown`), `outcome` (ok, refused, error) | web |
+  | `ergon_queue_jobs_total` | counter | `job`, `outcome` (succeeded, released, deleted, debounced, missing_models, retrying, failed) | worker |
+  | `ergon_queue_jobs_waiting`, `ergon_queue_oldest_waiting_seconds` | gauge | none | web, worker (read at scrape) |
+  | `ergon_signal_pickup_age_seconds` | histogram | none | worker |
+  | `ergon_signal_publish_failures_total`, `ergon_signals_dropped_total` | counter | none | worker |
+  | `ergon_broadcasts_published_total` | counter | none | worker |
+  | `ergon_reverb_up` | gauge | none | web, worker (a connection to the publishers' Reverb address at scrape) |
+  | `ergon_db_pool_in_use`, `ergon_db_pool_open` | gauge | none | web, worker |
+  | `ergon_db_pool_wait_seconds_total` | counter | none | web, worker |
+  | `ergon_tasks` | gauge | `status` | phase 2 |
+  | `ergon_claims_total`, `ergon_heartbeats_total` | counter | none | phase 2 |
+  | `ergon_lease_expiries_total` | counter | `lane_state` (lane_live, lane_quiet) | phase 2 |
+  | `ergon_oldest_heartbeat_age_seconds` | gauge | none | phase 2 |
+  | `ergon_attachment_bytes`, `ergon_attachment_cap_bytes` | gauge | none | phase 2 |
+
+  Reverb connections have no series: the framework's Reverb server exposes no count (W1-16g).
 - **Traces.** Laravel Go's tracing and Ergon's own core spans (ADR-001 section 12, watch item) export
   over OTLP when an endpoint is configured; off by default. Without a trace store, the trace id in
   every log line is the join key.
@@ -263,3 +288,30 @@ database to the point before the deploy (section 8) and accept losing the change
 | Restore needed | Section 8, steps 1 to 3 against production instead of scratch, with the owner's go-ahead |
 
 Each row becomes a full runbook entry when phase 1 has run it once.
+
+### 10.1 First runbook entries (W1-16)
+
+Each alert of section 7 that phase 1 can fire, with what to check first. The rule tests that make
+each one fire are kept with the deployment's evidence.
+
+- **Ergon down** (critical). The web process's metrics target is down or gone, or web is not
+  Ready. Check the pod's status and events; the `migrate` init container's log (a failed
+  migration keeps the pod from starting: fix forward or roll the pin back, section 9); the web
+  container's last JSON lines; that the database answers.
+- **Error log burst.** More than 5 `"level":"error"` lines in 10 minutes. Read the lines: each
+  carries `request_id` (also the `X-Request-Id` the caller saw) and, after the bearer check,
+  `context.actor_id`. One cause repeating is usually the database or Reverb; a REST or MCP
+  internal error names the operation's path.
+- **Server errors.** 5xx above 2% of answers over 10 minutes. Split
+  `ergon_http_requests_total{status_class="5xx"}` by `surface` and `route`, then read the error
+  lines of those requests.
+- **Queue failing.** A job failed for good in 15 minutes, or a ready job has waited more than
+  5 minutes. A failed `ergon.signal.publish` with `ergon_reverb_up` at 0 is Reverb; jobs waiting
+  with no failures mean the worker is stopped or stuck: check its container and its last lines.
+  Signals are one try (RT-12): nothing to replay; pages resync.
+- **Socket server down.** `ergon_reverb_up` at 0 for 5 minutes: the reverb container is down or
+  not listening on the publishers' address. Pages work; live updates stop until it is back.
+- **Database backup stale** (critical). No successful base backup in 26 hours. This is the
+  database cluster's own backup alert: check the backup tool's last run and the object store,
+  then section 8.
+

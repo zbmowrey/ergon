@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/queue"
 
 	"github.com/zbmowrey/ergon/internal/core/ops"
+	"github.com/zbmowrey/ergon/services/metrics"
 )
 
 // EventName is the one broadcast event's name (06#4.1). A change to the envelope is a new name
@@ -113,12 +114,17 @@ func (Publish) JobOptions() queue.Options {
 
 // Handle drops a signal older than MaxAge and publishes any other once (R4).
 func (j Publish) Handle(ctx context.Context) error {
-	if age := date.Now(ctx).Sub(j.QueuedAt); age > MaxAge {
+	age := date.Now(ctx).Sub(j.QueuedAt)
+	metrics.SignalPickupAge.Observe(age.Seconds())
+	if age > MaxAge {
+		metrics.SignalsDropped.Inc()
 		slog.InfoContext(ctx, "signal dropped as too old", "action", j.Envelope.Action, "age", age.String())
 		return queue.Delete()
 	}
 	if err := broadcast.From(ctx).Event(ctx, Signal{Envelope: j.Envelope}); err != nil {
+		metrics.SignalPublishFailures.Inc()
 		return queue.Fail(err)
 	}
+	metrics.BroadcastsPublished.Inc()
 	return nil
 }
