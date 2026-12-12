@@ -1,0 +1,2 @@
+# hadolint (A6, 09#4). Every rule is on; any finding, style included, fails the image job.
+failure-threshold: style

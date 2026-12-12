@@ -1,0 +1,53 @@
+# H7 artifact verification (09#4): container-structure-test on the built image.
+# Run by `just image-test`; the read-only start and the module versions are checked there too.
+schemaVersion: 2.0.0
+
+metadataTest:
+  user: "65532:65532"
+  workdir: /app
+  exposedPorts: ["8000"]
+  entrypoint: ["/app/ergon"]
+  cmd: []
+  envVars:
+    - key: APP_BASE_PATH
+      value: /app
+    - key: APP_ENV
+      value: production
+    - key: APP_DEBUG
+      value: "false"
+    - key: SERVER_HOST
+      value: 0.0.0.0
+    - key: SERVER_PORT
+      value: "8000"
+
+fileExistenceTests:
+  - name: no shell
+    path: /bin/sh
+    shouldExist: false
+  - name: no bash
+    path: /bin/bash
+    shouldExist: false
+  - name: no busybox
+    path: /bin/busybox
+    shouldExist: false
+  - name: the binary, owned by root and not writable by the app user
+    path: /app/ergon
+    shouldExist: true
+    uid: 0
+    gid: 0
+    permissions: "-rwxr-xr-x"
+  - name: the front-end manifest
+    path: /app/public/build/manifest.json
+    shouldExist: true
+  - name: storage belongs to the app user (mount a writable volume here)
+    path: /app/storage
+    shouldExist: true
+    uid: 65532
+    gid: 65532
+
+commandTests:
+  - name: the wiring resolves and lists its routes
+    command: /app/ergon
+    args: [route:list]
+    expectedOutput: ["/up", "/api/version", "/broadcasting/auth"]
+    exitCode: 0

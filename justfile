@@ -277,3 +277,101 @@ settings-check:
       cmp "ruleset $name" "$(jq "$norm" "$f")" "$(gh api "$r/rulesets/$id" | jq "$norm")"
     done
     exit $fail
+
+# The image job (09#9 step 6): hadolint (A6), trivy config (E7), the build, container-structure-test
+# with the module versions and a read-only start (H7), the size budget (F6) and trivy image (E8).
+# Every check runs, so one run shows every finding; a tool that could not run is "scan failed".
+image_tag := env("ERGON_IMAGE", "ergon:local")
+
+# F6: the most the image may weigh, uncompressed (docker image inspect .Size), in MB of 10^6 bytes.
+image_budget_mb := "60"
+
+image: image-tools
+    #!/usr/bin/env bash
+    set -uo pipefail
+    fail=0
+    just image-lint || fail=1
+    just image-config-scan || fail=1
+    just image-build || exit 1
+    for check in image-test image-size image-scan; do just "$check" || fail=1; done
+    exit $fail
+
+# hadolint, trivy and container-structure-test, by version and checksum, into .tools/image.
+image-tools:
+    bash tools/image/install.sh
+
+image-build:
+    docker build --tag {{image_tag}} .
+
+# A6: hadolint with every rule on (.hadolint.yaml), and E6: every FROM pins a digest.
+image-lint:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    fail=0
+    .tools/image/hadolint Dockerfile || fail=1
+    unpinned="$(grep -n -i -E '^[[:space:]]*FROM[[:space:]]' Dockerfile | grep -v -E '@sha256:[0-9a-f]{64}' || true)"
+    if [ -n "$unpinned" ]; then echo "$unpinned"; echo "E6: every FROM must pin a digest (@sha256:...)"; fail=1; fi
+    exit $fail
+
+# E7: trivy's misconfiguration checks on the Dockerfile (and any manifests added later).
+image-config-scan:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    .tools/image/trivy config --quiet --exit-code 3 --skip-dirs node_modules,.tools .
+    case $? in
+      0) echo "image-config: clean" ;;
+      3) echo "image-config: findings (trivy config)"; exit 1 ;;
+      *) echo "image-config: scan failed (trivy could not run)"; exit 2 ;;
+    esac
+
+# E8: trivy on the built image: OS packages and the Go binary, every severity that has a fix.
+image-scan:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    .tools/image/trivy image --quiet --exit-code 3 --ignore-unfixed --cache-dir .tools/image/trivy-cache {{image_tag}}
+    case $? in
+      0) echo "image-scan: clean" ;;
+      3) echo "image-scan: findings (trivy image)"; exit 1 ;;
+      *) echo "image-scan: scan failed (trivy could not run)"; exit 2 ;;
+    esac
+
+# H7: the structure test (non-root, no shell, expected files, port, routes listed), the binary's
+# Go and framework versions, then a start with a read-only root filesystem, no capabilities and
+# only /app/storage writable: /up answers 200 and the page's built assets are served.
+image-test:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    .tools/image/container-structure-test test --image {{image_tag}} --config tools/image/structure-test.yaml
+    t="$(mktemp -d)"; cid=""
+    trap 'rm -rf "$t"; [ -z "$cid" ] || docker rm -f "$cid" >/dev/null' EXIT
+    cid="$(docker create {{image_tag}})"; docker cp -q "$cid:/app/ergon" "$t/ergon"; docker rm "$cid" >/dev/null; cid=""
+    info="$(go version -m "$t/ergon")"
+    want_go="$(sed -n 's/^toolchain //p' go.mod)"
+    want_fw="$(go list -m -f '{{"{{"}}.Version{{"}}"}}' go.laravel.com)"
+    have_go="$(awk 'NR == 1 {print $2}' <<<"$info")"
+    have_fw="$(awk '$1 == "dep" && $2 == "go.laravel.com" {print $3}' <<<"$info")"
+    if [ "$have_go" != "$want_go" ] || [ "$have_fw" != "$want_fw" ]; then
+      echo "H7: the binary has $have_go and go.laravel.com $have_fw; go.mod wants $want_go and $want_fw"; exit 1
+    fi
+    echo "H7: binary built with $have_go, go.laravel.com $have_fw"
+    key="base64:$(head -c 32 /dev/urandom | base64)"
+    cid="$(docker run --detach --read-only --cap-drop ALL --security-opt no-new-privileges \
+      --tmpfs /app/storage:uid=65532,gid=65532 --env APP_KEY="$key" --env APP_URL=http://localhost:8000 \
+      --publish 127.0.0.1::8000 {{image_tag}})"
+    port="$(docker port "$cid" 8000 | head -1 | sed 's/.*://')"
+    get() { curl -s -o "$t/body" -w '%{http_code}' -H 'Host: localhost:8000' "http://127.0.0.1:$port$1" || true; }
+    for _ in $(seq 30); do [ "$(get /up)" = 200 ] && break; sleep 1; done
+    if [ "$(get /up)" != 200 ]; then docker logs "$cid"; echo "H7: /up did not answer 200 with a read-only root"; exit 1; fi
+    [ "$(get /)" = 200 ] || { echo "H7: / did not answer 200"; exit 1; }
+    asset="$(grep -o '/build/assets/[^"]*\.js' "$t/body" | head -1)"
+    [ -n "$asset" ] && [ "$(get "$asset")" = 200 ] || { echo "H7: the page's built assets are not served (${asset:-none})"; exit 1; }
+    echo "H7: read-only start ok: /up 200, / 200, $asset 200"
+
+# F6: fail when the image is over budget.
+image-size:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    size="$(docker image inspect {{image_tag}} --format '{{"{{"}}.Size{{"}}"}}')"
+    mb=$(( (size + 999999) / 1000000 ))
+    echo "F6: image {{image_tag}} is $mb MB ($size bytes); budget {{image_budget_mb}} MB"
+    [ "$mb" -le {{image_budget_mb}} ] || { echo "F6: over the image size budget"; exit 1; }
