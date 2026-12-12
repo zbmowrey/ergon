@@ -132,8 +132,7 @@ jobs:
       - name: just settings-check
         run: just settings-check
 
-  # Links to the outside world in the docs and the root files. Advisory (B7) until 2027-01-31: by
-  # then this job is made a gate or the control is dropped (control-states B7).
+  # Links to the outside world in the docs and the root files.
   links:
     name: links
     if: github.event.schedule != '43 3 * * *'
@@ -143,16 +142,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+        with:
+          just-version: 1.59.0
+      # lychee by exact version and checksum (tools/lychee/install.sh); the run logs the version.
+      - name: just links
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        with:
-          args: >-
-            --no-progress --scheme https --scheme http --max-retries 2 --accept 200,204,206,429 --exclude-loopback
-            --exclude 'example\.(com|org|net)' --exclude '^https://github\.com/zbmowrey/ergon/(pull|issues)/'
-            --exclude 'api\.scorecard\.dev|scorecard\.dev/viewer'
-            README.md CONTRIBUTING.md SECURITY.md MAINTAINERS.md CODE_OF_CONDUCT.md docs
-          fail: true
+        run: just links
 
   # The Scorecard floor (09#2.4, G10): the scan of this commit, every check against
   # .github/scorecard-floor.json. Run it on a branch (workflow_dispatch) to see canary SC-floor.
@@ -208,12 +205,14 @@ jobs:
           path: osps.json
           retention-days: 90
 
-  # G11: every tool-level gate is run on its bad and good canary inputs (10).
+  # G11: every tool-level gate is run on its bad and good canary inputs (10). The second step runs
+  # the canaries of the gated controls that had not been seen to refuse (DOD-P-5); it needs the
+  # front-end tools, the image tools and docker.
   gates-selftest:
     name: gates-selftest
     if: github.event.schedule != '43 3 * * *'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -221,9 +220,26 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-          cache-dependency-path: tools/scanners/go.sum
+          cache-dependency-path: |
+            go.sum
+            tools/scanners/go.sum
+            tools/lint/go.sum
+            tools/sqlc/go.sum
+      # The D3 cases run dependency-cruiser and TypeScript from node_modules (decision PW-2a).
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - name: Install the front-end tools
+        run: pnpm install --frozen-lockfile
       - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
         with:
           just-version: 1.59.0
       - name: just gates-selftest
         run: just gates-selftest
+      - name: Install the image tools
+        if: ${{ !cancelled() }}
+        run: just image-tools
+      - name: just gates-selftest-controls
+        if: ${{ !cancelled() }}
+        run: just gates-selftest-controls
