@@ -251,14 +251,14 @@ commit to fresh props on screen, at the 95th percentile on the LAN:
 | Step | Budget | Set by |
 |---|---|---|
 | Commit to job enqueued | 10 ms | The signal adapter, after commit |
-| Job enqueued to picked up by the worker | 500 ms | The database queue's polling interval (phase 1 measures; section 11) |
+| Job enqueued to picked up by the worker | 500 ms | The database queue's polling interval (1 s as built, `queue:work --sleep=1`, W1-17c; this row is 1,000 ms, not 500) |
 | Worker to Reverb to browser | 50 ms | Loopback, then the LAN |
 | Live prop throttle | up to 1,000 ms | Live props' default (one reload a second per prop) |
 | Partial reload | 300 ms | The read operations; O-01 criterion 3 sets 1 s for a first screen of 1,000 tasks |
 | **Total** | **under 2 s** | |
 
 The throttle is the largest step and is deliberately kept: it is what turns a burst of signals
-into one reload. If phase 1 measures more than 2 seconds, the order of remedies is: shorten the
+into one reload. If it measured more than 2 seconds, the order of remedies was (phase 1 measured p95 1.02 s with the first remedy taken, W1-17c): shorten the
 queue's polling interval; throttle to 500 ms on the list and board props only; then the
 fallback of section 11.
 
@@ -341,8 +341,8 @@ What the signal path should report (where instruments attach: `01-architecture.m
 what is alerted on: `10-hosting-and-deploy.md`): signals published by action class and outcome;
 the age of a signal job when the worker picks it up; publishes that failed; signal jobs dropped
 as too old; channel authorisations allowed and refused. Reverb's own connection count is
-available only with its debug log (ADR section 8); phase 1 decides whether a TCP probe is all it
-gets.
+available only with its debug log (ADR section 8); phase 1 decided that a TCP probe is all it
+gets (`ergon_reverb_up`, W1-16g).
 
 ## 13. Notes for other docs (for T16 or the doc's owner; not edited here)
 
