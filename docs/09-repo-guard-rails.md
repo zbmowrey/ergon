@@ -373,7 +373,7 @@ and where they run; this doc only guarantees that CI runs whatever T05 names ins
 | `codeql.yml` | pull request, push to main, weekly | `codeql` | `security-events: write` on the job |
 | `release.yml` | push to main | release-please; on `release_created`: GoReleaser, SBOM, cosign, provenance, image push | App token for release-please; `contents: write`, `packages: write`, `id-token: write`, `attestations: write` on the release job only |
 | `scorecard.yml` | push to main, weekly, `branch_protection_rule` | `scorecard` (publish, SARIF) | `security-events: write`, `id-token: write` on the job |
-| `scheduled.yml` | daily and weekly | full-history E3, E8 on the latest release, fuzzing, outside links, Scorecard floor, OSPS report, settings drift | `contents: read` |
+| `scheduled.yml` | daily and weekly | full-history E3, E8 on the latest release, fuzzing, outside links, Scorecard floor, OSPS report, settings drift, the long property run (daily, E2.3) | `contents: read` |
 
 Every workflow: `permissions: contents: read` at the top, actions pinned by full SHA with the
 version in a comment, no `pull_request_target`, untrusted values through `env:`, runners
@@ -553,6 +553,7 @@ A gate is done when it has been seen to refuse something, not when it is wired.
 | `D19-private`: a private address in a doc | the D-19 check fails |
 | `D19-private-message`: a pull request with a listed private string in a commit message or the title | the security job's private-strings step fails, naming the commit or the title and the line (tool level: `gates-selftest-controls`) |
 | `D19-private-history`: a commit after the accepted one with a listed string in its message, author or added lines | `just scan-private-history` fails naming the commit and the line; a commit before the boundary passes; a boundary not in the history is "scan failed" (tool level: `gates-selftest-controls`) |
+| `TS2-property-long`: a property that breaks, planted in a scratch module | `just property-long` fails, printing rapid's fail file; a holding property passes; no property is exit 2 (tool level: `gates-selftest-controls`; the job: a dispatched `scheduled.yml` run on a canary branch) |
 | `SC-floor`: lower a floor's actual by removing `SECURITY.md` on a branch scan | the floor job fails (run on a fork or a branch scan, never on `main`) |
 | `G10-floor-lowered`: a pull request that lowers a value in `.github/scorecard-floor.json` | `floor-guard` fails naming the check and both values (tool level: `gates-selftest`) |
 | `G10-floor-removed`: a pull request that removes a check from the floor file | `floor-guard` fails, naming the check as removed |

@@ -92,6 +92,24 @@ fuzz fuzz_time="60s" root=".":
     done
     [ "$found" = 1 ] || { echo "fuzz: no fuzz target found"; exit 2; }
 
+# E2.3 and TS-2 (P2-k): every property (pgregory.net/rapid) with `checks` cases instead of rapid's
+# default 100, which `just test` uses. The packages are those whose test binary links rapid, so a
+# new property is picked up with no list to keep. Daily in scheduled.yml (job property-long, with
+# PostgreSQL for the store's tests). A failure prints rapid's fail file (testdata/rapid/<test>/),
+# which replays the case with -rapid.failfile; no property at all fails as exit 2.
+property-long checks="10000" timeout="45m" root=".":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cd "{{root}}"
+    pkgs="$(go list -test -f '{{{{.ImportPath}} {{{{join .Deps " "}}' ./... | awk '$1 ~ /\.test$/ && / pgregory\.net\/rapid( |$)/ { print substr($1, 1, length($1) - 5) }')"
+    [ -n "$pkgs" ] || { echo "property-long: no property found (no test links pgregory.net/rapid)"; exit 2; }
+    echo "property-long: {{checks}} checks per property in:"; sed 's/^/  /' <<<"$pkgs"
+    # shellcheck disable=SC2086 # one package per word
+    if ! go test -count=1 -shuffle=on -timeout={{timeout}} $pkgs -rapid.checks={{checks}}; then
+      git status --porcelain --untracked-files=all -- '*testdata/rapid/*' | while read -r _ f; do echo "--- $f"; cat "$f"; echo; done
+      exit 1
+    fi
+
 # The store's generated SQL code (docs/01-architecture.md 7.1, AR-06), from sqlc pinned in its
 # own module. Regenerate after changing internal/store/postgres/{schema,queries}/*.sql.
 sqlc_run := "go tool -modfile=tools/sqlc/go.mod sqlc -f internal/store/postgres/sqlc.yaml"
