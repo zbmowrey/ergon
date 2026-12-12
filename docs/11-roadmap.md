@@ -23,9 +23,9 @@ each, the phase of every story, and the task cut of phase 1. It moves into the p
 |---|---|---|---|---|
 | 0 | Docs | The doc set, reviewed, and the owner's approval | none | Build may start |
 | 1 | Foundations | A public repo with every guard rail proven to bite, automated releases, a signed image running on a cluster, and a walking skeleton that has passed the framework risk check | 5 | |
-| 2 | Task core on both surfaces | The task record with its audit events, state machine, identities and tokens, reachable over REST and MCP in step | 26 | |
-| 3 | Filing | Everything the Producer needs: search, batches, files, the context bundle and the brief. The dispatcher files real tasks in Ergon | 9 | **G1**: cut-over stage 1 (register) |
-| 4 | Queue and dispatch | Claim, lease, heartbeat, results, questions, review; the dispatcher's pull loop, outage journal and reconcile; backups drilled and alerts live | 28 | **G2**: cut-over stage 2 (pull), one lane first |
+| 2 | Task core on both surfaces | The task record with its audit events, state machine, identities and tokens, reachable over REST and MCP in step | 24 | |
+| 3 | Filing | Everything the Producer needs: search, batches, files, the context bundle and the brief. The dispatcher files real tasks in Ergon | 10 | **G1**: cut-over stage 1 (register) |
+| 4 | Queue and dispatch | Claim, lease, heartbeat, results, questions, review; the dispatcher's pull loop, outage journal and reconcile; backups drilled and alerts live | 29 | **G2**: cut-over stage 2 (pull), one lane first |
 | 5 | Dashboard | List, board, detail pane, waiting-on-me, live updates, break-glass edits, accessible | 16 | |
 | 6 | Flow observability | Stuck and slow markers, workers view, flow numbers, saved views, thresholds | 9 | |
 | 7 | v1 | Stage 2 has held under real work; hardening is on record; `1.0.0` is tagged | none | Stage 3 (direct) by its own measurement, after v1 |
@@ -233,11 +233,12 @@ the order of work, and its exit test. "Made-up" means test data invented for the
 **Goal.** A task can be filed, changed, related, marked ready and closed by an identified actor,
 with every change audited, over REST and MCP with the same effect.
 
-**Stories (26).** Identity and access: S-32, S-02, S-03, S-04, S-14. Audit and contract: S-05,
-S-07, S-09, S-12. Producer: P-01, P-02, P-03, P-06, P-07, P-08, P-09, P-10, P-12, P-13, P-14,
-P-16, P-17, P-18, P-20, P-21, P-22. Started here: S-08 (limits other than files), S-13 (the
+**Stories (24).** Identity and access: S-32, S-02, S-03, S-04, S-14. Audit and contract: S-05,
+S-07, S-09, S-12. Producer: P-01, P-02, P-03, P-06, P-07, P-08, P-10, P-12, P-13, P-14,
+P-16, P-17, P-20, P-21, P-22. Started here: S-08 (limits other than files), S-13 (the
 signal allow-list), S-20 (no token or owner's words in logs), C-16 (actors, worker label, session
-reference).
+reference), P-09 (criteria 1 and 4; done in phase 3) and P-18 (criteria 1 to 3; done in phase 4)
+(P2-d). P-17 depends on P-09 criterion 1 only, a listed exception.
 
 **Operations.** `task.create`, `task.update`, `task.move`, `task.tag`, `task.untag`, `task.ready`, `task.unready`, `task.block`, `task.unblock`, `task.decide_approval`, `task.close`, `task.drop`, `task.reopen`, `link.add`, `link.remove`, `comment.add`, `comment.list`, `attachment.add` (references),
 `task.get`, `task.list`, `task.history`, `event.list`, `lane.*`, `tag.*`, `actor.*`, `setting.set`, `meta.describe`, the credential operations.
@@ -475,8 +476,8 @@ in phase 2. DCO sign-off stays in phase 7 unless pulled earlier (CO-b).
 **Goal.** The Producer has everything it needs, MCP is measured in real use, and the dispatcher
 files real tasks in Ergon while its files still dispatch them.
 
-**Stories (9).** P-04, P-05, P-11, P-15, C-06, C-07, S-06, S-08, S-10. Started here: S-26 (the
-journal, for filings).
+**Stories (10).** P-04, P-05, P-09, P-11, P-15, C-06, C-07, S-06, S-08, S-10. Started here: S-26
+(the journal, for filings). P-09 starts in phase 2 and closes here, with the rendered brief (P2-d).
 
 **Operations.** `task.search`, `task.create_batch`, `attachment.upload`, `attachment.update`, `attachment.remove`, `attachment.list` and the file reads, `task.bundle` with its brief form (F-01),
 `admin.redact`; MCP resources and prompts (05).
@@ -512,7 +513,7 @@ in favour of Ergon's rendering.
 **Goal.** A Consumer can pull, hold, report, ask and finish; the dispatcher's loop runs on
 Ergon; and Ergon is fit to be the source of truth for work in motion.
 
-**Stories (28).** Consumer: C-01 to C-05, C-08 to C-19. Producer: P-19. System: S-11, S-13,
+**Stories (29).** Consumer: C-01 to C-05, C-08 to C-19. Producer: P-18, P-19. System: S-11, S-13,
 S-28, S-31, S-25, S-26, S-27, S-18, S-19, S-20.
 
 **Operations.** `queue.claim`, `queue.peek`, `attempt.start`, `attempt.heartbeat`, `attempt.nudge`, `attempt.release`, `attempt.finish`, `attempt.record_usage`, `attempt.get`, `attempt.list`, `question.ask`, `question.answer`, `question.list`, `question.withdraw`, `review.accept`, `review.request_changes`, `actor.hold`, `actor.unhold`, `lease.sweep`.
@@ -659,9 +660,9 @@ The row-by-row table is `requirements/traceability.md` section 1.
 | Phase | Producer | Consumer | Observer | System | Total |
 |---|---|---|---|---|---|
 | 1 | | | | S-01, S-21, S-23, S-24, S-29 | 5 |
-| 2 | P-01, P-02, P-03, P-06 to P-10, P-12, P-13, P-14, P-16, P-17, P-18, P-20, P-21, P-22 | | | S-02, S-03, S-04, S-05, S-07, S-09, S-12, S-14, S-32 | 26 |
-| 3 | P-04, P-05, P-11, P-15 | C-06, C-07 | | S-06, S-08, S-10 | 9 |
-| 4 | P-19 | C-01 to C-05, C-08 to C-19 | | S-11, S-13, S-18, S-19, S-20, S-25, S-26, S-27, S-28, S-31 | 28 |
+| 2 | P-01, P-02, P-03, P-06 to P-08, P-10, P-12, P-13, P-14, P-16, P-17, P-20, P-21, P-22 | | | S-02, S-03, S-04, S-05, S-07, S-09, S-12, S-14, S-32 | 24 |
+| 3 | P-04, P-05, P-09, P-11, P-15 | C-06, C-07 | | S-06, S-08, S-10 | 10 |
+| 4 | P-18, P-19 | C-01 to C-05, C-08 to C-19 | | S-11, S-13, S-18, S-19, S-20, S-25, S-26, S-27, S-28, S-31 | 29 |
 | 5 | | | O-01 to O-07, O-10, O-11, O-14, O-15, O-16 | S-15, S-16, S-22, S-30 | 16 |
 | 6 | | | O-08, O-09, O-12, O-13, O-17, O-18, O-19, O-20 | S-17 | 9 |
 | 7 | | | | | 0 |
@@ -676,6 +677,8 @@ The row-by-row table is `requirements/traceability.md` section 1.
 | S-19 Logs, metrics, alerts | 4 | 1 | Logs, the metrics listener and five alerts in phase 1; the lease series, its alert and F-07 need leases |
 | S-20 No secret or owner content in logs | 4 | 1 | The secret-scan canary in phase 1; the token and owner's-words log checks from phase 2 (E2.9); it depends on S-19 |
 | S-22 Stability window or rollback | 5 | 1 | Health, restarts, new error kinds, error rate and rollback in phase 1; the MCP call in phase 3; the smoke task in phase 4; "an open list page" needs O-01 |
+| P-09 Write the work contract | 3 | 2 | Criteria 1 and 4 (the fields stored as written) in phase 2, W2-30; criteria 2 and 3 need the rendered brief (`task.bundle`, F-01, E3.4). P-17 depends on criterion 1 only (P2-d) |
+| P-18 Close a task that will not be worked | 4 | 2 | Criteria 1 to 3 in phase 2, W2-36; criterion 4 needs a held task (phase 4) |
 | S-08 Limits | 3 | 2 | Body, field, list and rate limits in phase 2; file limits need uploads |
 | S-13 Signals carry no content | 4 | 2 | The allow-list and its check in phase 2; the beat needs heartbeats |
 | C-16 Act under my own identity | 4 | 2 | Actors, worker label and session reference in phase 2; its first criterion names claims and results |
