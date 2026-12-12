@@ -316,7 +316,11 @@ rule in the E3 config denies private address ranges (RFC 1918, link-local) and p
 host suffixes in tracked files, with the documentation ranges and `example.com` allowed. The
 owner's own names cannot be listed in a public file, so a second pattern list lives in a repository
 secret and a CI step greps the tree with it; the same list is applied locally before the first
-push of the doc set (section 9, step 1).
+push of the doc set (section 9, step 1). The same step scans every pull request's title,
+description and commit messages (PS-c), and `just scan-private-history` scans the history after
+the commit the owner accepted: messages, authors and committers, added lines (PS-d, on schedule).
+The public exceptions, GitHub noreply addresses and that accepted history, are in
+`tools/privatescan/exceptions.txt` (PS-a, PS-b).
 
 ### F. Budgets and release checks
 
@@ -547,6 +551,8 @@ A gate is done when it has been seen to refuse something, not when it is wired.
 | `E5-gpl`: add a GPL-licensed module | go-licenses fails |
 | `E6-unpinned`: an action used by tag | pinact and zizmor fail |
 | `D19-private`: a private address in a doc | the D-19 check fails |
+| `D19-private-message`: a pull request with a listed private string in a commit message or the title | the security job's private-strings step fails, naming the commit or the title and the line (tool level: `gates-selftest-controls`) |
+| `D19-private-history`: a commit after the accepted one with a listed string in its message, author or added lines | `just scan-private-history` fails naming the commit and the line; a commit before the boundary passes; a boundary not in the history is "scan failed" (tool level: `gates-selftest-controls`) |
 | `SC-floor`: lower a floor's actual by removing `SECURITY.md` on a branch scan | the floor job fails (run on a fork or a branch scan, never on `main`) |
 | `G10-floor-lowered`: a pull request that lowers a value in `.github/scorecard-floor.json` | `floor-guard` fails naming the check and both values (tool level: `gates-selftest`) |
 | `G10-floor-removed`: a pull request that removes a check from the floor file | `floor-guard` fails, naming the check as removed |
