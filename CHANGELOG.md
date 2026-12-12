@@ -1,0 +1,11 @@
+# Changelog
+
+## 0.1.0 (2026-12-12)
+
+
+### Features
+
+* add the framework scaffold and the import rule checks ([#15](https://github.com/zbmowrey/ergon/issues/15)) ([c1f6843](https://github.com/zbmowrey/ergon/commit/c1f68431ca0e6bce433fb1e530dca915c342d082))
+* **api:** mount REST and MCP on bare routes behind a bearer ([#29](https://github.com/zbmowrey/ergon/issues/29)) ([59487c5](https://github.com/zbmowrey/ergon/commit/59487c517d16b1f4b5a5f4f8e8a27cce5452b237))
+* **core:** add the core skeleton: probe, ports and stores ([#23](https://github.com/zbmowrey/ergon/issues/23)) ([d57c887](https://github.com/zbmowrey/ergon/commit/d57c887ee91d12a3d5f6f7d9a83b48e87fc55073))
+* **realtime:** add the signal adapter, live page and ticks ([#26](https://github.com/zbmowrey/ergon/issues/26)) ([b6b0349](https://github.com/zbmowrey/ergon/commit/b6b0349875eb1bc45c24c03b801be388a35a83e6))
