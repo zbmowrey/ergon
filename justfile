@@ -17,7 +17,7 @@ bootstrap:
     go tool lefthook install
 
 # Everything CI runs as the check job.
-check: fmt-check vet lint astgrep shell-lint hygiene config-lint spell deadcode sqlc-check sqlc-vet test coverage isolation stories tidy-check lint-workflows arch frontend test-frontend build-repro deploy-test floor-guard threshold-guard diff-budget links-offline
+check: fmt-check vet lint astgrep shell-lint hygiene config-lint spell deadcode sqlc-check sqlc-vet migration-files test coverage isolation stories tidy-check lint-workflows arch frontend test-frontend build-repro deploy-test floor-guard threshold-guard diff-budget links-offline
 
 # Fail when a Go file is not gofumpt- and goimports-formatted (A1, W2-03a): `golangci-lint fmt` with
 # the formatters of .golangci.yml, which only reports (--diff) and never rewrites. `just fmt` fixes.
@@ -148,6 +148,25 @@ sqlc-check:
 # store's queries. The rules need no database.
 sqlc-vet:
     {{sqlc_run}} vet
+
+# squawk (09#4 F8), installed from tools/squawk/requirements.txt (version and hashes) into .tools/squawk.
+squawk-tools:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    v=.tools/squawk
+    if [ ! -x "$v/bin/squawk" ] || ! cmp -s tools/squawk/requirements.txt "$v/requirements.txt"; then
+      rm -rf "$v"
+      python3 -m venv "$v"
+      "$v/bin/pip" install --quiet --disable-pip-version-check --require-hashes --no-deps -r tools/squawk/requirements.txt
+      cp tools/squawk/requirements.txt "$v/requirements.txt"
+    fi
+
+# F8 and G8 (09#4; W2-07a) against the last release, origin's newest v* tag (fetched alone when it is
+# missing; tag names another): the schema files it carries are unchanged, new store SQL files sort
+# after its last one, and squawk (tools/squawk/squawk.toml) lints the new ones for locking.
+# tools/migrations/files.sh names each finding; exit 2 is "scan failed".
+migration-files root="." tag="": squawk-tools
+    bash tools/migrations/files.sh "{{root}}" "{{tag}}"
 
 # go.mod and go.sum match the code.
 tidy-check:
