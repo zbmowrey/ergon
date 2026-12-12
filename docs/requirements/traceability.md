@@ -21,7 +21,7 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | P-06 | Classify a task | must | S | 02#4.3, 02#5, 02#6 |  | 2 |  |
 | P-07 | Set priority and place a task in the list | must | M | 02#13.5, 04#5 |  | 2 |  |
 | P-08 | Estimate effort, impact, confidence and reversibility | should | S | 02#4.5 |  | 2 |  |
-| P-09 | Write the work contract on a task | must | M | 02#4.7, 02#19, 08#6 |  | 2 |  |
+| P-09 | Write the work contract on a task | must | M | 02#4.7, 02#19, 08#6 |  | 3 (from 2) |  |
 | P-10 | Add a note while the work is discussed | must | S | 02#8 |  | 2 |  |
 | P-11 | Attach a file | must | M | 02#9, 01#8, 04#9, 05#10 | answered 2026-12-11 | 3 |  |
 | P-12 | Link a task to things outside Ergon | must | S | 02#9 |  | 2 |  |
@@ -30,7 +30,7 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | P-15 | Split a task into smaller ones | should | M | 02#13.6 |  | 3 |  |
 | P-16 | Route a task to the right worker | must | S | 02#4.6, 02#6, 02#11, 08#4.3 |  | 2 |  |
 | P-17 | Mark a task ready to be pulled | must | S | 02#13.2 | answered 2026-12-11 | 2 |  |
-| P-18 | Close a task that will not be worked | must | S | 02#5, 02#13.3, 02#13.7 | answered 2026-12-11 | 2 |  |
+| P-18 | Close a task that will not be worked | must | S | 02#5, 02#13.3, 02#13.7 | answered 2026-12-11 | 4 (from 2) |  |
 | P-19 | Record the owner's answer to a question | must | S | 02#11, 08#8 |  | 4 |  |
 | P-20 | Confirm to the owner what was filed | must | S | 02#16.3, 05#8, 07#8, 01#10 |  | 2 |  |
 | P-21 | Set when work may start and when it is due | could | S | 02#4.9, 02#14 |  | 2 |  |
@@ -74,7 +74,7 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | O-18 | See who is working on what | should | S | 07#3.4 |  | 6 |  |
 | O-19 | Link straight to a task or a view | should | S | 07#8 |  | 6 (from 5) |  |
 | O-20 | Read the flow numbers | could | M | 07#3.5, 07#10 |  | 6 |  |
-| S-01 | The README says what Ergon is by saying what the name means | must | S | 09#8 |  | 1 |  |
+| S-01 | The README says what Ergon is by saying what the name means | must | S | 09#8 |  | 1 | done |
 | S-21 | Nothing private in the public repo | must | S | 03#2, 09#4, 10#3 |  | 1 | done |
 | S-24 | The repo refuses bad commits and keeps history linear | must | M | 09#2, 09#5, 09#9 | answered 2026-12-11 | 1 | done |
 | S-29 | The core stays free of the framework | must | S | 01#5.3, 09#3 |  | 1 | done |
@@ -99,7 +99,7 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | S-19 | Logs, metrics and alerts for the service | must | M | 10#7, 01#12 |  | 4 (from 1) |  |
 | S-20 | No secret or owner content in logs, fixtures or diffs | must | S | 03#2, 10#7, 04#3.1 |  | 4 (from 1) |  |
 | S-22 | A deploy proves itself in a stability window, or rolls back | must | S | 10#9 |  | 5 (from 1) |  |
-| S-23 | Only a signed release reaches the cluster | must | M | 10#6 |  | 1 | in work |
+| S-23 | Only a signed release reaches the cluster | must | M | 10#6 |  | 1 | done |
 | S-25 | The dispatcher reconciles before it pulls | must | S | 08#11.4 |  | 4 |  |
 | S-26 | A journalled write is replayed once and in order | must | S | 08#11.2, 04#4 |  | 4 (from 3) |  |
 | S-27 | A filing replayed after its key expired is refused as a duplicate | should | S | 08#11.2, 04#4, 02#4.1 |  | 4 |  |
@@ -267,7 +267,7 @@ The story checks of `11-roadmap.md` section 4.4 (`tools/stories`, run by `just s
 - **Phase status** is the table below: `open` or `done`. A phase may be marked `done` only when
   every story whose phase it is, is `done` (DOD-P-1).
 - **Dependency exceptions** are the only stories allowed to depend on a story of a later phase
-  (DOR-4). Each row names the decision that allows it. None is open: PH-08's exception ended when
+  (DOR-4). Each row names the decision that allows it. P-17 on P-09 is open (P2-d: P-17 needs only P-09 criterion 1, which phase 2 builds). PH-08's exception ended when
   S-28's dependency line was corrected to C-04, C-05.
 
 Rule ids the checks report: TR-1 a story missing from section 1; TR-2 a row for an unknown story,
@@ -286,3 +286,4 @@ a story in work or done with no test; CT-2 a test that names a criterion that do
 
 | Story | Depends on | Decision |
 |---|---|---|
+| P-17 | P-09 | P2-d |

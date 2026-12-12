@@ -1,4 +1,6 @@
 # pnpm settings (pnpm no longer reads the "pnpm" field of package.json).
+# engineStrict makes an install refuse a Node or pnpm that "engines" excludes (H1; canary H1-node).
+engineStrict: true
 # The scaffold's Vite Plus build replaces vite everywhere in the tree, as its npm overrides did.
 overrides:
   vite: npm:@voidzero-dev/vite-plus-core@8.4.0
