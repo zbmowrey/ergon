@@ -75,7 +75,7 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | O-19 | Link straight to a task or a view | should | S | 07#8 |  | 6 (from 5) |  |
 | O-20 | Read the flow numbers | could | M | 07#3.5, 07#10 |  | 6 |  |
 | S-01 | The README says what Ergon is by saying what the name means | must | S | 09#8 |  | 1 |  |
-| S-21 | Nothing private in the public repo | must | S | 03#2, 09#4, 10#3 |  | 1 |  |
+| S-21 | Nothing private in the public repo | must | S | 03#2, 09#4, 10#3 |  | 1 | done |
 | S-24 | The repo refuses bad commits and keeps history linear | must | M | 09#2, 09#5, 09#9 | answered 2026-12-11 | 1 |  |
 | S-29 | The core stays free of the framework | must | S | 01#5.3, 09#3 |  | 1 |  |
 | S-02 | Issue, rotate and revoke tokens | must | M | 04#3.1, 05#4 |  | 2 |  |
