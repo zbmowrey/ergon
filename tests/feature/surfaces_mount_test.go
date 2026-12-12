@@ -23,6 +23,16 @@ import (
 // B1 and the REST mount: a request under /api/v1 reaches the core that services.New built at
 // start, through the request's context, behind the bearer check.
 
+// field returns m[key] as a T, failing the test when the key is missing or of another type.
+func field[T any](t *testing.T, m map[string]any, key string) T {
+	t.Helper()
+	v, ok := m[key].(T)
+	if !ok {
+		t.Fatalf("%q is %T (%v), want %T", key, m[key], m[key], v)
+	}
+	return v
+}
+
 func authed(client *laraveltest.Client) *laraveltest.Client {
 	return client.WithHeader("Authorization", "Bearer "+probeToken)
 }
@@ -161,14 +171,18 @@ func TestA3MCPAnswersInitializeAndAToolCall(t *testing.T) {
 		"clientInfo": map[string]any{"name": "a3-test", "version": "1"},
 	}, nil)
 	ir := result(t, init)
-	if ir["protocolVersion"] != "2025-11-25" || ir["serverInfo"].(map[string]any)["name"] != "ergon" {
+	if ir["protocolVersion"] != "2025-11-25" || field[map[string]any](t, ir, "serverInfo")["name"] != "ergon" {
 		t.Fatalf("initialize: %v", ir)
 	}
 
 	_, list := c.call("tools/list", map[string]any{}, map[string]string{"Mcp-Protocol-Version": "2025-11-25"})
 	var names []string
-	for _, tool := range result(t, list)["tools"].([]any) {
-		names = append(names, tool.(map[string]any)["name"].(string))
+	for _, tool := range field[[]any](t, result(t, list), "tools") {
+		toolMap, ok := tool.(map[string]any)
+		if !ok {
+			t.Fatalf("tools/list: a tool is %T, not an object", tool)
+		}
+		names = append(names, field[string](t, toolMap, "name"))
 	}
 	if strings.Join(names, ",") != "probe_read,probe_write" && strings.Join(names, ",") != "probe_write,probe_read" {
 		t.Errorf("tools/list: %v (the file pair is REST only, MCP-14)", names)
@@ -182,8 +196,8 @@ func TestA3MCPAnswersInitializeAndAToolCall(t *testing.T) {
 	if wr["isError"] == true {
 		t.Fatalf("probe_write: %v", wr)
 	}
-	probe := wr["structuredContent"].(map[string]any)
-	id := probe["id"].(string)
+	probe := field[map[string]any](t, wr, "structuredContent")
+	id := field[string](t, probe, "id")
 	client.AssertDatabaseHas("probes", db.Values{"id": id, "label": "over mcp"})
 
 	// A tool call in the 2026-07-28 protocol: no initialize at all; version and capabilities in
@@ -197,7 +211,7 @@ func TestA3MCPAnswersInitializeAndAToolCall(t *testing.T) {
 		},
 	}, map[string]string{"Mcp-Protocol-Version": "2026-07-28", "Mcp-Method": "tools/call", "Mcp-Name": "probe_read"})
 	rr := result(t, read)
-	if got := rr["structuredContent"].(map[string]any); got["label"] != "over mcp" || got["bytes"] != "AAH/" {
+	if got := field[map[string]any](t, rr, "structuredContent"); got["label"] != "over mcp" || got["bytes"] != "AAH/" {
 		t.Errorf("probe_read: %v", rr)
 	}
 
@@ -205,7 +219,7 @@ func TestA3MCPAnswersInitializeAndAToolCall(t *testing.T) {
 	_, refused := c.call("tools/call", map[string]any{"name": "probe_write", "arguments": map[string]any{"label": ""}},
 		map[string]string{"Mcp-Protocol-Version": "2025-11-25"})
 	fr := result(t, refused)
-	if fr["isError"] != true || fr["structuredContent"].(map[string]any)["code"] != "validation_failed" {
+	if fr["isError"] != true || field[map[string]any](t, fr, "structuredContent")["code"] != "validation_failed" {
 		t.Errorf("refusal: %v", fr)
 	}
 }
@@ -249,8 +263,15 @@ func TestB3TransportsLimitsHoldOnTheMounts(t *testing.T) {
 		wantProblem(t, client.Do(req), http.StatusRequestEntityTooLarge, "limit_exceeded")
 	})
 
+	fileLimitSubtests(t, client)
+}
+
+// fileLimitSubtests holds the 25 MB file limit on the upload route: refused over it, declared or
+// not, and accepted at exactly the limit, in and out.
+func fileLimitSubtests(t *testing.T, client *laraveltest.Client) {
+	t.Helper()
 	probe := decode(t, client.PostJSON("/api/v1/probes", map[string]any{"label": "file holder"}))
-	upload := "/api/v1/probes/" + probe["id"].(string) + "/files/upload"
+	upload := "/api/v1/probes/" + field[string](t, probe, "id") + "/files/upload"
 	t.Run("file over 25 MB, declared", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, upload, strings.NewReader("short"))
 		req.ContentLength = 25_000_001
@@ -291,11 +312,11 @@ func TestB3TransportsLimitsHoldOnTheMounts(t *testing.T) {
 }
 
 // pattern is an endless body of bytes that do not repeat at a power-of-two period.
-type pattern struct{ n int }
+type pattern struct{}
 
 func (p pattern) Read(b []byte) (int, error) {
 	for i := range b {
-		b[i] = byte((i*31 + i/253) ^ 0x5a)
+		b[i] = byte(((i*31 + i/253) ^ 0x5a) & 0xff)
 	}
 	return len(b), nil
 }

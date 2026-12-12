@@ -21,20 +21,22 @@ import (
 // The unit of work may run body more than once (a deadlock retry, PL-3); only the run that
 // committed decides the result and the signals. Idempotency (4.1), the task-row lock (4.2) and
 // the audit event (4.5) arrive with the task tables in phase 2.
-func write[I, O any](
-	ctx context.Context,
-	c *Core,
-	caller domain.Caller,
-	op string,
-	in I,
-	validate func(I) error,
-	body func(ctx context.Context, in I) (O, []Signal, error),
-) (O, error) {
+// writeOp names what one write operation does: its catalogue name, its input, the pure
+// validation of that input, and the body that decides inside the unit of work.
+type writeOp[I, O any] struct {
+	op       string
+	in       I
+	validate func(I) error
+	body     func(ctx context.Context, in I) (O, []Signal, error)
+}
+
+func write[I, O any](ctx context.Context, c *Core, caller domain.Caller, w writeOp[I, O]) (O, error) {
 	var zero O
-	if err := c.authorize(caller, op); err != nil {
+	if err := c.authorize(caller, w.op); err != nil {
 		return zero, err
 	}
-	if err := validate(in); err != nil {
+	in, body := w.in, w.body
+	if err := w.validate(in); err != nil {
 		return zero, err
 	}
 	var (
@@ -76,7 +78,7 @@ func (c *Core) authorize(caller domain.Caller, op string) error {
 		return fmt.Errorf("ops: operation %q is not in the catalogue", op)
 	}
 	if caller.ActorID == uuid.Nil {
-		return &domain.Refusal{Code: domain.CodeForbidden, Detail: op + " needs a known actor"}
+		return &domain.RefusalError{Code: domain.CodeForbidden, Detail: op + " needs a known actor"}
 	}
 	return nil
 }

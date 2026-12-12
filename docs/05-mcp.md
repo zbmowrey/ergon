@@ -149,6 +149,7 @@ Every other entity is named by its uuid (`attempt`, `question`, `comment`, `atta
 `link`); actors and lanes by handle and key.
 
 ### 5.3 Arguments every write accepts
+
 | Argument | Type | Use |
 |---|---|---|
 | **`idempotency_key`** | string, at most 200; **required on every write** | OP-4, with REST's rules (`04-api.md` section 4, API-07, API-08): one key space per actor shared by both surfaces, kept 24 h. Same key and same arguments: the first answer comes back and nothing is done twice. Same key, different arguments: `idempotency_conflict`. Same key while the first call still runs: `idempotency_in_progress` |
@@ -724,7 +725,7 @@ bytes returned; never arguments or results, which hold the owner's words (DOD-S-
 | Source | Read |
 |---|---|
 | `github.com/modelcontextprotocol/go-sdk` v1.9.1 module source (`mcp/streamable.go`, `mcp/shared.go`, `mcp/server.go`, `mcp/tool.go`, `mcp/protocol.go`, `auth/auth.go`, `docs/protocol.md`, `docs/server.md`), via the Go module proxy | 2026-12-11 |
-| https://github.com/modelcontextprotocol/modelcontextprotocol/pull/2575 (SEP-2575), /pull/2243 (SEP-2243), /pull/2567 (SEP-2567): cited by the SDK, not opened | not read |
+| <https://github.com/modelcontextprotocol/modelcontextprotocol/pull/2575> (SEP-2575), /pull/2243 (SEP-2243), /pull/2567 (SEP-2567): cited by the SDK, not opened | not read |
 | `adr/ADR-001-stack.md` sections 2, 3, 4, 12, 13 | 2026-12-11 |
 | `02-domain-model.md` (all), `03-definition-of-done.md`, `09-repo-guard-rails.md` (D6, D1), `10-hosting-and-deploy.md`, `requirements/` (C-06, C-07, P-19, P-20) | 2026-12-11 |
 | The maintainers' internal notes on tool surfaces, on what Laravel Go lacks, and on sizing listings (not published; RF-10) | 2026-12-11 |

@@ -382,7 +382,7 @@ func TestS29_AC3_APlantedForbiddenImportFailsARequiredCheck(t *testing.T) {
 		`for check in rolemap-check depguard arch-lint arch-closure; do just "$check" || fail=1; done`,
 		"exit $fail")
 	for name, want := range map[string]string{
-		"depguard":     "golangci-lint run ./...",
+		"depguard":     "golangci-lint run --enable-only depguard ./...",
 		"arch-lint":    "go-arch-lint check",
 		"arch-closure": "D1 closure: these packages under internal/ reach go.laravel.com:",
 	} {

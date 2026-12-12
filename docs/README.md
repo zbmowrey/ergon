@@ -12,12 +12,12 @@ Decisions and their reasons are in [decisions.md](decisions.md).
 | [04-api.md](04-api.md), [openapi.yaml](openapi.yaml) | The REST API |
 | [05-mcp.md](05-mcp.md) | The MCP server |
 | [06-realtime.md](06-realtime.md) | Live updates on the dashboard |
-| [07-dashboard-views.md](07-dashboard-views.md), [wireframes/](wireframes/README.md) | The dashboard's views |
+| [07-dashboard-views.md](07-dashboard-views.md), [wireframes/](wireframes/index.html) | The dashboard's views |
 | [08-conductor-integration.md](08-conductor-integration.md) | How an agent dispatcher works with Ergon |
 | [09-repo-guard-rails.md](09-repo-guard-rails.md) | The repository's gates and open-source standards |
 | [10-hosting-and-deploy.md](10-hosting-and-deploy.md) | Hosting and deploying Ergon |
 | [11-roadmap.md](11-roadmap.md) | The build phases |
-| [requirements/](requirements/README.md) | Producer, Consumer, Observer and system requirements, with traceability |
+| [requirements/](requirements/traceability.md) | Producer, Consumer, Observer and system requirements, with traceability |
 
 Some docs refer to planning files and a deployment record that were kept outside this repository
 because they name private infrastructure; those references are historical.

@@ -97,7 +97,7 @@ func (Media) Detect(head []byte) string {
 }
 
 // Epoch is where the test clock starts.
-var Epoch = time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC)
+var Epoch = time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC) //nolint:gochecknoglobals // the fixed test epoch; time.Time cannot be a const
 
 // Core is a core over the memory store with a test clock, counting ids and a recorder: what
 // TS-1 starts (01#11).

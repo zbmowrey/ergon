@@ -1,3 +1,4 @@
+// Package migrations holds the framework's schema migrations, in the order All lists them.
 package migrations
 
 import (

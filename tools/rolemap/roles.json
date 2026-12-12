@@ -45,6 +45,7 @@
       ],
       "testVendors": [
         "github.com/jackc/pgx/v5",
+        "pgregory.net/rapid",
         "go.uber.org/goleak"
       ],
       "components": [

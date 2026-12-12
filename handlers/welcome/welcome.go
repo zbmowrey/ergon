@@ -1,3 +1,4 @@
+// Package welcome is the public landing page.
 package welcome
 
 import (
@@ -6,6 +7,7 @@ import (
 	"go.laravel.com/web"
 )
 
-func Show(r *web.Request) *web.Response {
+// Show renders the landing page with the framework version.
+func Show(*web.Request) *web.Response {
 	return inertia.Render("Welcome", inertia.Props{"laravelVersion": laravel.Version})
 }

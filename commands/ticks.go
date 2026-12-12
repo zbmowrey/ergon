@@ -25,7 +25,7 @@ const (
 )
 
 // Ticks run lease-sweep in the server only and housekeeping in the worker only (B4).
-var Ticks = []laravel.Tick{
+var Ticks = []laravel.Tick{ //nolint:gochecknoglobals // the tick list is the registration the Laravel Go scaffold reads; it is never written after init
 	{Name: "lease-sweep", Every: SweepEvery, When: laravel.Host.IsServer, Run: LeaseSweep},
 	{Name: "housekeeping", Every: HousekeepingEvery, When: laravel.Host.IsWorker, Run: Housekeeping},
 }

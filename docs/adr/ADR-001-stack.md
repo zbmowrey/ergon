@@ -5,7 +5,7 @@
 | Status | **Accepted.** Evidence recorded by T06 and closed by T13 on 2026-12-11 (section 15). The structure built on it is `01-architecture.md` |
 | Decides | Nothing new. Records what Laravel Go v0.3.0 and the MCP Go SDK provide, so that Q1 = B (D-21), realtime (T12), architecture (T13) and hosting (T15) build on checked facts |
 | Owner decisions it serves | D-14 public GitHub repo, D-15 Laravel Go with Inertia, D-16 LAN-only v1, D-21 Laravel Go shell around a plain-Go core |
-| Read | The complete Markdown guides bundled in module `go.laravel.com@v0.3.0` (`docs/`, the same guides as https://laravel.com/go/docs), plus source files where the guides were silent. All read 2026-12-11 |
+| Read | The complete Markdown guides bundled in module `go.laravel.com@v0.3.0` (`docs/`, the same guides as <https://laravel.com/go/docs>), plus source files where the guides were silent. All read 2026-12-11 |
 
 Every claim below carries the guide it comes from. `<guide>` means
 `https://laravel.com/go/docs/<guide>` (also `docs/<guide>.md` inside the module). "Source" means a
@@ -14,8 +14,8 @@ file in the module, read at v0.3.0. Anything marked **not verified** was not run
 ## 1. Version and pinning
 
 - **Current version: v0.3.0**, tagged 2026-12-08 (module proxy `go.laravel.com/@latest`; tags v0.1.0,
-  v0.1.1, v0.1.2, v0.2.0, v0.3.0). Repo: https://github.com/laravel/go-framework (framework);
-  starter app: https://github.com/laravel/go. Licence MIT (`LICENSE.md` in the module).
+  v0.1.1, v0.1.2, v0.2.0, v0.3.0). Repo: <https://github.com/laravel/go-framework> (framework);
+  starter app: <https://github.com/laravel/go>. Licence MIT (`LICENSE.md` in the module).
 - **Beta.** "Releases before 1.0 may include breaking changes to APIs and configuration"
   (`installation`, `upgrading`). v0.3.0 alone broke: CSRF mismatch now 403 with
   `middleware.ErrCSRFTokenMismatch` (was 419); maintenance mode removed; the user type implements
@@ -303,9 +303,9 @@ Facts T13 read in the same v0.3.0 guides and relies on, beyond the sections abov
 
 | Source | Read |
 |---|---|
-| https://laravel.com/go/docs (sitemap: https://laravel.com/go/docs/sitemap.xml); same guides bundled in module `go.laravel.com@v0.3.0/docs/` (guides used: installation, upgrading, upgrade, development, deployment, structure, lifecycle, context, routing, handlers, middleware, authentication, authorization, rate-limiting, inertia, broadcasting, websockets, queues, migrations, database, models, queries, tracing, testing, responses) | 2026-12-11 |
-| https://proxy.golang.org/go.laravel.com/@v/list and `@latest` (v0.3.0, 2026-12-08) | 2026-12-11 |
+| <https://laravel.com/go/docs> (sitemap: <https://laravel.com/go/docs/sitemap.xml>); same guides bundled in module `go.laravel.com@v0.3.0/docs/` (guides used: installation, upgrading, upgrade, development, deployment, structure, lifecycle, context, routing, handlers, middleware, authentication, authorization, rate-limiting, inertia, broadcasting, websockets, queues, migrations, database, models, queries, tracing, testing, responses) | 2026-12-11 |
+| <https://proxy.golang.org/go.laravel.com/@v/list> and `@latest` (v0.3.0, 2026-12-08) | 2026-12-11 |
 | The same module's guides read by T13 for section 15: tasks, console, configuration, session, logging, and again structure, lifecycle, context, database, broadcasting, handlers, middleware, routing, deployment, testing | 2026-12-11 |
-| https://github.com/laravel/go-framework, source files `reverb.go`, `internal/reverb/server.go`, `go.mod`, `LICENSE.md` at v0.3.0 | 2026-12-11 |
-| https://github.com/modelcontextprotocol/go-sdk v1.9.1 (`mcp/streamable.go`, `mcp/shared.go`, `auth/auth.go`) | 2026-12-11 |
-| https://proxy.golang.org/github.com/coder/websocket/@latest, https://proxy.golang.org/github.com/gorilla/websocket/@latest | 2026-12-11 |
+| <https://github.com/laravel/go-framework>, source files `reverb.go`, `internal/reverb/server.go`, `go.mod`, `LICENSE.md` at v0.3.0 | 2026-12-11 |
+| <https://github.com/modelcontextprotocol/go-sdk> v1.9.1 (`mcp/streamable.go`, `mcp/shared.go`, `auth/auth.go`) | 2026-12-11 |
+| <https://proxy.golang.org/github.com/coder/websocket/@latest>, <https://proxy.golang.org/github.com/gorilla/websocket/@latest> | 2026-12-11 |

@@ -79,8 +79,8 @@ func scratchSchema(t *testing.T) *sql.DB {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = admin.Close() })
-	if _, err := admin.ExecContext(ctx, "CREATE SCHEMA "+schema); err != nil {
-		t.Fatalf("create schema: %v", err)
+	if _, cerr := admin.ExecContext(ctx, "CREATE SCHEMA "+schema); cerr != nil {
+		t.Fatalf("create schema: %v", cerr)
 	}
 	pool, err := sql.Open("pgx", withParam(scratchDB, "search_path", schema))
 	if err != nil {

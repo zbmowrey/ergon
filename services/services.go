@@ -23,10 +23,10 @@ import (
 // ProbeTokenEnv names the environment variable that holds phase 1's one bearer value
 // (docs/11-roadmap.md section 4.2). Unset or empty refuses every REST and MCP request. Real
 // tokens are S-02 in phase 2, which deletes this with the probe.
-const ProbeTokenEnv = "ERGON_PROBE_TOKEN"
+const ProbeTokenEnv = "ERGON_PROBE_TOKEN" //nolint:gosec // G101: this is the name of an environment variable, not a credential
 
 // ProbeActor is the actor a request with the probe token speaks as (phase 1 has no actors table).
-var ProbeActor = uuid.NewSHA1(uuid.NameSpaceURL, []byte("urn:ergon:actor:probe"))
+var ProbeActor = uuid.NewSHA1(uuid.NameSpaceURL, []byte("urn:ergon:actor:probe")) //nolint:gochecknoglobals // a constant-like value derived once; a Go array or UUID cannot be a const
 
 // Services is the composition root's result (01#2): the core, built once, the ports it was
 // built with (so a shell test can rebuild it with one port replaced), and the two plain
@@ -81,6 +81,7 @@ type sniffer struct{}
 
 func (sniffer) Detect(head []byte) string { return http.DetectContentType(head) }
 
+// From returns the services built for the request's application.
 func From(ctx context.Context) *Services {
 	return laravel.ServicesOf[*Services](ctx)
 }

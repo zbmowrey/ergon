@@ -107,23 +107,29 @@ func TestS29_AC1_ACoreImportOutsideItsRoleIsRefusedByName(t *testing.T) {
 		}
 		for _, c := range r.Components {
 			checked++
-			rule := "D1 role core (" + c.Name + ") may not import "
-			wants := []string{
-				c.Name + ":\n          list-mode: strict",
-				"- pkg: " + q(m.Framework) + "\n              desc: \"" + rule + "the framework (" + docRef + ")\"",
-			}
-			for _, std := range r.StdDeny {
-				wants = append(wants, "- pkg: "+q(std)+"\n              desc: \""+rule+strings.TrimSuffix(std, "$"))
-			}
-			for _, want := range wants {
-				if !strings.Contains(block, want) {
-					t.Errorf("the depguard rules lack %q", want)
-				}
-			}
+			checkCoreRules(t, m, r, c, block)
 		}
 	}
 	if checked == 0 {
 		t.Fatalf("%s has no core component", mapPath)
+	}
+}
+
+// checkCoreRules fails t for each rule text the generated block lacks for one core component.
+func checkCoreRules(t *testing.T, m roleMap, r role, c component, block string) {
+	t.Helper()
+	rule := "D1 role core (" + c.Name + ") may not import "
+	wants := []string{
+		c.Name + ":\n          list-mode: strict",
+		"- pkg: " + q(m.Framework) + "\n              desc: \"" + rule + "the framework (" + docRef + ")\"",
+	}
+	for _, std := range r.StdDeny {
+		wants = append(wants, "- pkg: "+q(std)+"\n              desc: \""+rule+strings.TrimSuffix(std, "$"))
+	}
+	for _, want := range wants {
+		if !strings.Contains(block, want) {
+			t.Errorf("the depguard rules lack %q", want)
+		}
 	}
 }
 

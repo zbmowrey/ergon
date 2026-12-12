@@ -13,3 +13,9 @@ pre-commit:
       run: just fmt-check-files {staged_files}
     private-strings:
       run: just scan-private-staged {staged_files}
+    # G2 (09#4): editor baseline, large files, conflict markers, binaries, private keys, and E3 on
+    # what is staged. CI's check and security jobs are the binding checks.
+    hygiene:
+      run: just hygiene-staged {staged_files}
+    secrets:
+      run: just secrets-staged

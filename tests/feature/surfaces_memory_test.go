@@ -53,31 +53,52 @@ func TestB3A25MBFileGoesInAndOutWithFlatMemory(t *testing.T) {
 	app, server := serve(t, url)
 
 	probe := postJSON(t, server.URL+"/api/v1/probes", map[string]any{"label": "b3 memory"})
-	probeID := probe["id"].(string)
+	probeID := field[string](t, probe, "id")
 	var fileID string
 	t.Cleanup(func() { forget(t, app, probeID, fileID) })
 
-	sum := sha256.New()
+	upBase, upPeak, id, want := uploadBigFile(t, server.URL, probeID)
+	fileID = id
+	downBase, downPeak := downloadBigFile(t, server.URL, fileID, want)
+
+	t.Logf("B3 memory: upload heap %d KiB -> peak %d KiB (+%d KiB); download %d KiB -> peak %d KiB (+%d KiB); file %d bytes",
+		upBase>>10, upPeak>>10, (upPeak-upBase)>>10, downBase>>10, downPeak>>10, (downPeak-downBase)>>10, fileSize)
+	if upPeak-upBase > flatBudget || downPeak-downBase > flatBudget {
+		t.Errorf("memory did not stay flat: rise of %d and %d bytes, budget %d", upPeak-upBase, downPeak-downBase, flatBudget)
+	}
+}
+
+// uploadBigFile streams a fileSize-byte file to the probe, returning the heap before and at its
+// peak, the new file's id and its checksum.
+func uploadBigFile(t *testing.T, base, probeID string) (heapBase, heapPeak uint64, fileID, sum string) {
+	t.Helper()
+	h := sha256.New()
 	var uploaded map[string]any
-	upBase, upPeak := peakHeap(t, func() {
-		req, err := http.NewRequest(http.MethodPost, server.URL+"/api/v1/probes/"+probeID+"/files/upload",
-			io.TeeReader(io.LimitReader(pattern{}, fileSize), sum))
+	heapBase, heapPeak = peakHeap(t, func() {
+		req, err := http.NewRequest(http.MethodPost, base+"/api/v1/probes/"+probeID+"/files/upload",
+			io.TeeReader(io.LimitReader(pattern{}, fileSize), h))
 		if err != nil {
 			t.Fatal(err)
 		}
 		req.ContentLength = fileSize
 		uploaded = do(t, req, http.StatusCreated)
 	})
-	want := hex.EncodeToString(sum.Sum(nil))
+	sum = hex.EncodeToString(h.Sum(nil))
 	fileID, _ = uploaded["id"].(string)
-	if uploaded["size"] != float64(fileSize) || uploaded["sha256"] != want {
-		t.Fatalf("uploaded %v, want sha256 %s", uploaded, want)
+	if uploaded["size"] != float64(fileSize) || uploaded["sha256"] != sum {
+		t.Fatalf("uploaded %v, want sha256 %s", uploaded, sum)
 	}
+	return heapBase, heapPeak, fileID, sum
+}
 
+// downloadBigFile streams the file back and checks its size and checksum, returning the heap
+// before and at its peak.
+func downloadBigFile(t *testing.T, base, fileID, want string) (heapBase, heapPeak uint64) {
+	t.Helper()
 	got := sha256.New()
 	var n int64
-	downBase, downPeak := peakHeap(t, func() {
-		req, err := http.NewRequest(http.MethodGet, server.URL+"/api/v1/probe-files/"+fileID+"/content", nil)
+	heapBase, heapPeak = peakHeap(t, func() {
+		req, err := http.NewRequest(http.MethodGet, base+"/api/v1/probe-files/"+fileID+"/content", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -97,12 +118,7 @@ func TestB3A25MBFileGoesInAndOutWithFlatMemory(t *testing.T) {
 	if n != fileSize || hex.EncodeToString(got.Sum(nil)) != want {
 		t.Fatalf("downloaded %d bytes with another checksum", n)
 	}
-
-	t.Logf("B3 memory: upload heap %d KiB -> peak %d KiB (+%d KiB); download %d KiB -> peak %d KiB (+%d KiB); file %d bytes",
-		upBase>>10, upPeak>>10, (upPeak-upBase)>>10, downBase>>10, downPeak>>10, (downPeak-downBase)>>10, fileSize)
-	if upPeak-upBase > flatBudget || downPeak-downBase > flatBudget {
-		t.Errorf("memory did not stay flat: rise of %d and %d bytes, budget %d", upPeak-upBase, downPeak-downBase, flatBudget)
-	}
+	return heapBase, heapPeak
 }
 
 // serve builds the application again, as tests.New does, on the database at url, and serves

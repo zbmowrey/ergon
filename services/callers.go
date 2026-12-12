@@ -1,3 +1,5 @@
+// Package services is the composition root of the shell: it builds the core with its ports
+// and hands the shell what it needs (callers, REST and MCP handlers, metrics).
 package services
 
 import (
@@ -11,7 +13,7 @@ import (
 // The callers the shell hands the core in phase 1, before the actors table (S-02) and the
 // login-to-actor mapping (SP-10). Actor ids are name-based UUIDs, so each is stable (W1-09d).
 
-var actorSpace = uuid.MustParse("6f1c7f0e-2d0b-5c43-9a55-6b0d8b7e5a21")
+var actorSpace = uuid.MustParse("6f1c7f0e-2d0b-5c43-9a55-6b0d8b7e5a21") //nolint:gochecknoglobals // a constant-like namespace UUID derived once; it cannot be a const
 
 // UserCaller is a signed-in dashboard user's caller.
 func UserCaller(userID int64, requestID string) domain.Caller {

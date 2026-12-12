@@ -38,7 +38,7 @@ func write(t *testing.T, dir, name, body string) {
 
 func git(t *testing.T, dir string, args ...string) {
 	t.Helper()
-	cmd := exec.Command("git", args...)
+	cmd := exec.Command("git", args...) //nolint:gosec // test helper runs fixed git subcommands in a temp repo
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("git %v: %v\n%s", args, err, out)
@@ -46,15 +46,15 @@ func git(t *testing.T, dir string, args ...string) {
 }
 
 const cfg = `{"_comment": "test", "module": "example.com/m", "packageFloor": 80, "diffFloor": 90,
- "testSupport": ["support"], "exempt": [], "isolationExempt": [{"package": "black", "why": "black box"}]}`
+	"testSupport": ["support"], "exempt": [], "isolationExempt": [{"package": "black", "why": "black box"}]}`
 
-// profile writes a coverage profile in which A ran a times and B ran b times; each block is
+// profile writes a coverage profile in which A ran once and B ran b times; each block is
 // listed twice, once per test binary, as -coverpkg does.
-func profile(t *testing.T, dir string, a, b int) string {
+func profile(t *testing.T, dir string, b int) {
 	t.Helper()
 	var p strings.Builder
 	p.WriteString("mode: atomic\n")
-	for _, n := range []int{0, a} {
+	for _, n := range []int{0, 1} {
 		p.WriteString(mod + "/p/p.go:3.14,5.2 1 " + itoa(n) + "\n")
 	}
 	for _, n := range []int{b, 0} {
@@ -63,7 +63,6 @@ func profile(t *testing.T, dir string, a, b int) string {
 	p.WriteString(mod + "/gen/g.go:5.11,5.13 0 0\n")
 	p.WriteString("other.example/x.go:1.1,2.2 1 0\n")
 	write(t, dir, "cover.out", p.String())
-	return filepath.Join(dir, "cover.out")
 }
 
 func itoa(n int) string {
@@ -84,7 +83,7 @@ func coverage(t *testing.T, dir string, extra ...string) (int, string) {
 
 func TestAFullyCoveredChangePasses(t *testing.T) {
 	dir := repo(t, cfg)
-	profile(t, dir, 1, 1)
+	profile(t, dir, 1)
 	if code, out := coverage(t, dir); code != 0 || !strings.Contains(out, "1 packages measured") {
 		t.Fatalf("want a pass, got exit %d:\n%s", code, out)
 	}
@@ -93,7 +92,7 @@ func TestAFullyCoveredChangePasses(t *testing.T) {
 // The canary of 03#7: coverage under the floor in a package fails, the way CI runs it.
 func TestCoverageUnderThePackageFloorFails(t *testing.T) {
 	dir := repo(t, cfg)
-	profile(t, dir, 1, 0)
+	profile(t, dir, 0)
 	code, out := coverage(t, dir)
 	if code != 1 || !strings.Contains(out, "T2-package p: 50.0% of 2 statements covered, under the floor of 80%") {
 		t.Fatalf("want T2-package, got exit %d:\n%s", code, out)
@@ -102,7 +101,7 @@ func TestCoverageUnderThePackageFloorFails(t *testing.T) {
 
 func TestAnExemptPackageSkipsTheFloorButNotDiffCoverage(t *testing.T) {
 	dir := repo(t, strings.Replace(cfg, `"exempt": []`, `"exempt": [{"package": "p", "why": "scaffold"}, {"package": "gone", "why": "old"}]`, 1))
-	profile(t, dir, 1, 0)
+	profile(t, dir, 0)
 	write(t, dir, "p/p.go", "package p\n\nfunc A() int {\n\treturn 1\n}\n\nfunc B() int {\n\treturn 3\n}\n")
 	code, out := coverage(t, dir)
 	for _, want := range []string{"T2-exempt gone", "T2-diff: 0.0%", "p/p.go:8"} {
@@ -118,7 +117,7 @@ func TestAnExemptPackageSkipsTheFloorButNotDiffCoverage(t *testing.T) {
 // The second half of T2: changed lines that no test runs fail the diff floor, and name the lines.
 func TestUncoveredChangedLinesFailTheDiffFloor(t *testing.T) {
 	dir := repo(t, cfg)
-	profile(t, dir, 1, 1)
+	profile(t, dir, 1)
 	write(t, dir, "p/p.go", "package p\n\nfunc A() int {\n\treturn 1\n}\n\nfunc B() int {\n\treturn 2\n}\n")
 	write(t, dir, "p/new.go", "package p\n\nfunc C() int { return 4 }\n")
 	write(t, dir, "cover.out", "mode: atomic\n"+mod+"/p/p.go:3.14,5.2 1 1\n"+mod+"/p/p.go:7.14,9.2 1 1\n"+mod+"/p/new.go:3.14,3.26 1 0\n")
@@ -130,7 +129,7 @@ func TestUncoveredChangedLinesFailTheDiffFloor(t *testing.T) {
 
 func TestCoverageThatCannotRunFailsAsCheckFailed(t *testing.T) {
 	dir := repo(t, cfg)
-	profile(t, dir, 1, 1)
+	profile(t, dir, 1)
 	cases := map[string][]string{
 		"no profile":    {"-profile", filepath.Join(dir, "absent")},
 		"bad base":      {"-base", "no-such-revision"},
