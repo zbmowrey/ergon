@@ -725,21 +725,25 @@ gates-selftest:
     out="$(just d3 "$t/d3-empty" 2>&1)"; rc=$?
     if [ "$rc" -eq 2 ] && grep -q 'scan failed (0 modules cruised' <<<"$out"; then echo "ok    D3: a run that cruises 0 modules is 'scan failed' (exit 2)"; else echo "FAIL  D3: 0 modules gave exit $rc, want 2: $out"; fail=1; fi
     # G10 floor guard (PW-7a): a lowered or removed floor fails naming the check; equal or raised passes.
-    jq '.floor.SAST = 10' .github/scorecard-floor.json > "$t/fg-up.json"
-    jq '.floor.SAST = 8' .github/scorecard-floor.json > "$t/fg-down.json"
-    jq 'del(.floor.SAST)' .github/scorecard-floor.json > "$t/fg-gone.json"
+    # The check and its value are read from the committed file, so raising or lowering a floor there
+    # does not break these cases: the first check whose floor is above 0.
+    k="$(jq -r '[.floor | to_entries[] | select(.value > 0)][0].key' .github/scorecard-floor.json)"
+    v="$(jq -r --arg k "$k" '.floor[$k]' .github/scorecard-floor.json)"
+    jq --arg k "$k" '.floor[$k] += 1' .github/scorecard-floor.json > "$t/fg-up.json"
+    jq --arg k "$k" '.floor[$k] -= 1' .github/scorecard-floor.json > "$t/fg-down.json"
+    jq --arg k "$k" 'del(.floor[$k])' .github/scorecard-floor.json > "$t/fg-gone.json"
     fg() {
       local name="$1" want="$2" file="$3" out rc
       out="$(bash tools/floorguard/floorguard.sh "$file" .github/scorecard-floor.json 2>&1)"; rc=$?
       if [ "$want" = pass ]; then
         if [ "$rc" -eq 0 ]; then echo "ok    G10-floor: $name passes"; else echo "FAIL  G10-floor: $name gave exit $rc: $out"; fail=1; fi
-      elif [ "$rc" -eq 1 ] && grep -q "^SAST: $want" <<<"$out"; then echo "ok    G10-floor: $name fails, naming SAST"
-      else echo "FAIL  G10-floor: $name gave exit $rc, want 1 naming SAST: $out"; fail=1; fi
+      elif [ "$rc" -eq 1 ] && grep -qF "$k: $want" <<<"$out"; then echo "ok    G10-floor: $name fails, naming $k"
+      else echo "FAIL  G10-floor: $name gave exit $rc, want 1 naming $k: $out"; fail=1; fi
     }
     fg "an unchanged floor" pass .github/scorecard-floor.json
     fg "a raised floor" pass "$t/fg-up.json"
-    fg "a lowered floor" "lowered from 9 to 8" "$t/fg-down.json"
-    fg "a removed check" "removed (was 9)" "$t/fg-gone.json"
+    fg "a lowered floor" "lowered from $v to $((v - 1))" "$t/fg-down.json"
+    fg "a removed check" "removed (was $v)" "$t/fg-gone.json"
     echo '{"floor": "none"}' > "$t/fg-bad.json"
     bash tools/floorguard/floorguard.sh "$t/fg-bad.json" .github/scorecard-floor.json >/dev/null 2>&1; rc=$?
     if [ "$rc" -eq 2 ]; then echo "ok    G10-floor: an unreadable floor file is 'scan failed' (exit 2)"; else echo "FAIL  G10-floor: an unreadable floor file gave exit $rc, want 2"; fail=1; fi
