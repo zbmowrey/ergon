@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"hash"
 	"io"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -36,7 +37,8 @@ func (c *Core) ProbeUpload(ctx context.Context, caller domain.Caller, in domain.
 	consumed := false
 	return write(ctx, c, caller, writeOp[domain.ProbeUploadInput, domain.ProbeFile]{
 		op: OpProbeUpload, in: in, validate: domain.ValidateProbeUpload,
-		body: func(ctx context.Context, in domain.ProbeUploadInput) (domain.ProbeFile, []Signal, error) {
+		keyless: true,
+		body: func(ctx context.Context, in domain.ProbeUploadInput, now time.Time) (domain.ProbeFile, []effect, error) {
 			if consumed {
 				return domain.ProbeFile{}, nil, ErrBodyConsumed
 			}
@@ -61,13 +63,13 @@ func (c *Core) ProbeUpload(ctx context.Context, caller domain.Caller, in domain.
 			}
 			f := domain.ProbeFile{
 				ID: id, ProbeID: in.ProbeID, Size: n, MediaType: c.ports.Media.Detect(body.head),
-				CreatedAt: c.now(),
+				CreatedAt: now,
 			}
 			copy(f.SHA256[:], body.sum.Sum(nil))
 			if err := c.ports.ProbeFiles.InsertProbeFile(ctx, f); err != nil {
 				return domain.ProbeFile{}, nil, err
 			}
-			return f, []Signal{{Action: SignalProbeUploaded, ID: f.ID}}, nil
+			return f, []effect{{probe: &Signal{Action: SignalProbeUploaded, TaskID: &f.ID}}}, nil
 		},
 	})
 }

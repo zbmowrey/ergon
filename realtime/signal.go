@@ -91,11 +91,15 @@ func (Adapter) Committed(ctx context.Context, signals []ops.Signal) {
 	}
 }
 
-// EnvelopeOf maps a core signal to the envelope. In phase 1 the probe stands in for a task: its
-// id is the task_id, and seq and task_version stay null until the events table (W1-09a).
+// EnvelopeOf maps a core signal to the envelope, field by field (RT-E1). The probe's signals
+// name the probe row as the task and carry no seq (W1-09a; the probe goes in W2-12).
 func EnvelopeOf(s ops.Signal) Envelope {
-	id := s.ID.String()
-	return Envelope{TaskID: &id, Action: s.Action}
+	e := Envelope{Action: s.Action, Seq: s.Seq, TaskVersion: s.TaskVersion}
+	if s.TaskID != nil {
+		id := s.TaskID.String()
+		e.TaskID = &id
+	}
+	return e
 }
 
 // Publish is the queued job that publishes one signal to Reverb (06#3).

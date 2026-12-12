@@ -32,11 +32,30 @@ type UnitOfWork interface {
 	Do(ctx context.Context, fn func(ctx context.Context) error) error
 }
 
-// Signal tells listeners that something was committed (SP-6). The probe's signal names the
-// action and the row; the real ones carry task_id, action, seq and task_version (RT-03).
+// Signal tells listeners that something was committed (SP-6): the four fields of rule E-8 and
+// nothing else (RT-03). It is an allow-list, filled from a committed event by SignalOf; a field
+// added here is a change of the envelope (RT-E4). The probe's signals name the probe row as the
+// task and carry no seq (it writes no event; deleted with it, W2-12).
 type Signal struct {
-	Action string
-	ID     uuid.UUID
+	TaskID      *uuid.UUID
+	Action      string
+	Seq         *int64
+	TaskVersion *int64
+}
+
+// SignalOf is the signal of one committed event (E-8): its task, action, seq and the task's
+// version after it, and nothing else of the event.
+func SignalOf(e domain.Event) Signal {
+	s := Signal{Action: e.Action, Seq: &e.Seq}
+	if e.TaskID != nil {
+		id := *e.TaskID
+		s.TaskID = &id
+	}
+	if e.TaskVersion != nil {
+		v := *e.TaskVersion
+		s.TaskVersion = &v
+	}
+	return s
 }
 
 // Signals receives the signals of one committed unit of work, once, after the commit (PL-3).

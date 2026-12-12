@@ -115,6 +115,7 @@ func NewCore(t testing.TB, change ...func(*ops.Ports)) Core {
 	h := Core{Clock: NewClock(Epoch), IDs: &CountingIDs{}, Signals: &Recorder{}, Store: memory.New()}
 	ports := ops.Ports{
 		Clock: h.Clock, IDs: h.IDs, Unit: h.Store, Signals: h.Signals,
+		Tasks: h.Store, Events: h.Store, Idempotency: h.Store, Settings: h.Store,
 		Probes: h.Store, ProbeFiles: h.Store, Blobs: h.Store, Media: Media{},
 	}
 	for _, c := range change {
