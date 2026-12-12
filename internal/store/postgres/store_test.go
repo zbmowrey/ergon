@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	_ "github.com/jackc/pgx/v5/stdlib" // the driver, in tests only (role map)
+	"go.uber.org/goleak"
 
 	"github.com/zbmowrey/ergon/internal/store/postgres"
 	"github.com/zbmowrey/ergon/internal/store/storetest"
@@ -32,9 +33,17 @@ func TestPostgresStorePassesTheContract(t *testing.T) {
 // need not exist: the framework's tests use copies of it) and dropped when the tests end.
 var scratchDB string
 
+// TestMain runs the tests inside the scratch database's set-up and tear-down, and then fails the
+// package when a test left a goroutine running (03#6 T6), once the scratch pool is closed.
 func TestMain(m *testing.M) {
-	os.Exit(run(m))
+	goleak.VerifyTestMain(withScratchDB{m})
 }
+
+// withScratchDB is the test run wrapped in run's set-up and tear-down.
+type withScratchDB struct{ m *testing.M }
+
+// Run runs the tests between creating and dropping the scratch database.
+func (w withScratchDB) Run() int { return run(w.m) }
 
 func run(m *testing.M) int {
 	base := os.Getenv("DATABASE_URL")

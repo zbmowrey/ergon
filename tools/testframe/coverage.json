@@ -1,0 +1,48 @@
+{
+  "_comment": "T2 coverage floors (docs/03-definition-of-done.md section 6), read by tools/testframe. Floors only move toward their target (G10). An exemption leaves a package out of the package floor only, never out of diff coverage, and gives its reason and when it ends.",
+  "module": "github.com/zbmowrey/ergon",
+  "packageFloor": 80,
+  "diffFloor": 90,
+  "testSupport": [
+    "acceptance",
+    "internal/harness",
+    "internal/store/storetest",
+    "tests"
+  ],
+  "exempt": [
+    {
+      "package": ".",
+      "why": "main only calls bootstrap; the image test starts the binary (H7)"
+    },
+    {
+      "package": "commands",
+      "why": "the scaffold's inspire example (untested) keeps the package under the floor; Ergon's ticks are tested (W1-09). Ends when inspire is deleted"
+    },
+    {
+      "package": "database/migrations",
+      "why": "runs only when the framework builds its template database, so its coverage depends on whether that database exists already; TS-11 runs every migration from empty"
+    },
+    {
+      "package": "database/factories",
+      "why": "framework scaffold for the users table; untouched until phase 2 (S-04)"
+    },
+    {
+      "package": "database/seeders",
+      "why": "framework scaffold; untouched until phase 2 (S-04)"
+    },
+    {
+      "package": "listeners",
+      "why": "framework scaffold with no Ergon code yet"
+    },
+    {
+      "package": "models",
+      "why": "framework scaffold (the User model); phase 2 (S-04) brings it under test"
+    }
+  ],
+  "isolationExempt": [
+    {
+      "package": "acceptance",
+      "why": "black-box suite: may import only the standard library and an HTTP and MCP client (D-23); the server runs in its own process"
+    }
+  ]
+}
