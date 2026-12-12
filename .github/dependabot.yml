@@ -4,7 +4,7 @@
 version: 2
 updates:
   - package-ecosystem: gomod
-    directories: ["/", "/tools/scanners", "/tools/lint", "/tools/archlint", "/tools/sqlc"]
+    directories: ["/", "/tools/scanners", "/tools/lint", "/tools/archlint", "/tools/sqlc", "/tools/gremlins", "/tools/hygiene"]
     schedule:
       interval: weekly
     cooldown:
@@ -40,6 +40,15 @@ updates:
 
   - package-ecosystem: pip
     directory: /tools/zizmor
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: build(deps)
+
+  - package-ecosystem: pip
+    directory: /tools/pytools
     schedule:
       interval: weekly
     cooldown:

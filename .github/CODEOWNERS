@@ -1,0 +1,11 @@
+# Code owners (control G11). Gate config and the release path need the admin's review.
+*                          @zbmowrey
+/.github/                  @zbmowrey
+/.golangci.yml             @zbmowrey
+/.go-arch-lint.yml         @zbmowrey
+/.dependency-cruiser.cjs   @zbmowrey
+/.gitleaks.toml            @zbmowrey
+/commitlint.config.js      @zbmowrey
+/osv-scanner.toml          @zbmowrey
+/release-please-config.json @zbmowrey
+/tools/                    @zbmowrey
