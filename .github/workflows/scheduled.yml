@@ -207,12 +207,14 @@ jobs:
           path: osps.json
           retention-days: 90
 
-  # G11: every tool-level gate is run on its bad and good canary inputs (10).
+  # G11: every tool-level gate is run on its bad and good canary inputs (10). The second step runs
+  # the canaries of the gated controls that had not been seen to refuse (DOD-P-5); it needs the
+  # front-end tools, the image tools and docker.
   gates-selftest:
     name: gates-selftest
     if: github.event.schedule != '43 3 * * *'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -220,9 +222,25 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-          cache-dependency-path: tools/scanners/go.sum
+          cache-dependency-path: |
+            go.sum
+            tools/scanners/go.sum
+            tools/lint/go.sum
+            tools/sqlc/go.sum
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - name: Install the front-end tools
+        run: pnpm install --frozen-lockfile
       - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
         with:
           just-version: 1.59.0
       - name: just gates-selftest
         run: just gates-selftest
+      - name: Install the image tools
+        if: ${{ !cancelled() }}
+        run: just image-tools
+      - name: just gates-selftest-controls
+        if: ${{ !cancelled() }}
+        run: just gates-selftest-controls
