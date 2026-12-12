@@ -1,0 +1,14 @@
+id: suppression-reason-go
+valid:
+  - "f, err := os.Open(p) // #nosec G304 -- a file in this run's own temporary folder"
+  - "// ast-grep-ignore: pl2-clock-port -- the connection's read deadline is wall time"
+  - "const k = \"x\" // gitleaks:allow -- a made-up value the test needs"
+  - "x := 1 //nolint:gosec // nolintlint audits this form"
+  - "// Every #nosec needs a reason; this sentence only mentions it."
+invalid:
+  - "f, err := os.Open(p) // #nosec G304"
+  - "f, err := os.Open(p) //#nosec"
+  - "// ast-grep-ignore: pl2-clock-port"
+  - "x := time.Now() // ast-grep-ignore"
+  - "const k = \"x\" // gitleaks:allow"
+  - "f, err := os.Open(p) /* #nosec G304 */"

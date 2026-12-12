@@ -1,0 +1,19 @@
+# G9 (09#4): a suppression names its reason, in shell scripts. shellcheck takes its reason as a
+# second comment ("# shellcheck disable=SC2086 # why"); " -- " would break its directive.
+id: suppression-reason-bash
+language: bash
+severity: error
+message: "G9: a suppression without a reason"
+note: |
+  # shellcheck disable=SC2086 # <why>
+  # ast-grep-ignore: <rule> -- <why>
+  # gitleaks:allow -- <why>
+rule:
+  kind: comment
+  any:
+    - all:
+        - regex: ^#\s*shellcheck\s+disable=
+        - not: {regex: '^#\s*shellcheck\s+disable=\S+\s+#\s*\S'}
+    - all:
+        - regex: ^#\s*(ast-grep-ignore|gitleaks:allow)
+        - not: {regex: ' -- \S'}

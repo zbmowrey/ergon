@@ -1,0 +1,25 @@
+# PL-2 (docs/01-architecture.md section 6) and 03#5.2: every time the core writes or compares
+# comes from the clock port (ops.Clock), and tests move a fake clock. So nothing under internal/,
+# tests included, reads the system clock. Go 1.26's new(time.Now()) parses as a type, hence the
+# second form.
+id: pl2-clock-port
+language: go
+severity: error
+message: "PL-2: read the time from the clock port, not from time.$F"
+note: |
+  The core takes "now" from ops.Clock (the composition root passes the system clock; tests pass
+  harness.Clock or a fixed time). A deadline the operating system keeps (a network read deadline)
+  is not core time: mark that one line with
+  // ast-grep-ignore: pl2-clock-port -- <why>
+files:
+  - internal/**/*.go
+rule:
+  any:
+    - kind: selector_expression
+      all:
+        - has: {field: operand, kind: identifier, regex: '^time$'}
+        - has: {field: field, pattern: $F, regex: '^(Now|Since|Until)$'}
+    - kind: qualified_type
+      all:
+        - has: {field: package, regex: '^time$'}
+        - has: {field: name, pattern: $F, regex: '^(Now|Since|Until)$'}

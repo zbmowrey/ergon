@@ -2,7 +2,6 @@ package domain_test
 
 import (
 	"testing"
-	"time"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
 )
@@ -37,7 +36,7 @@ func TestReadyRuleListsWhatIsMissing(t *testing.T) {
 }
 
 func TestApprovalLapsesWhenTheApprovedContractChanges(t *testing.T) {
-	approved := with(readyTask("ready"), func(t *domain.Task) { t.ApprovedAt = new(time.Now()) })
+	approved := with(readyTask("ready"), func(t *domain.Task) { t.ApprovedAt = new(fixedNow()) })
 	claimedOnce := with(approved, func(t *domain.Task) { t.AttemptCount = 1 })
 	cases := []struct {
 		task    domain.Task
@@ -61,7 +60,7 @@ func TestApprovalPendingIsItemFourOfTheRule(t *testing.T) {
 	needs := readyTask("inbox")
 	needs.RequiresApproval = true
 	approved := needs
-	approved.ApprovedAt = new(time.Now())
+	approved.ApprovedAt = new(fixedNow())
 	for _, c := range []struct {
 		task domain.Task
 		want bool

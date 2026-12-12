@@ -1,0 +1,16 @@
+# G9 (09#4): a suppression names its reason, in TypeScript and JavaScript (the TSX grammar reads
+# both: sgconfig.yml languageGlobs). Vue files are not read; oxlint's unused-directive report
+# covers them in phase 5 (CO-a).
+id: suppression-reason-ts
+language: tsx
+severity: error
+message: "G9: a suppression without a reason; end the marker with \" -- <why>\""
+note: |
+  eslint-disable, oxlint-disable, @ts-expect-error, @ts-ignore, @ts-nocheck, c8 / v8 / istanbul
+  ignore, ast-grep-ignore and gitleaks:allow each take a reason after " -- ", as in
+  // oxlint-disable-next-line no-console -- the one place the CLI prints
+rule:
+  kind: comment
+  regex: ^(//|/\*)\s*(eslint-disable|oxlint-disable|@ts-ignore|@ts-expect-error|@ts-nocheck|(c8|v8|istanbul)\s+ignore|ast-grep-ignore|gitleaks:allow)
+  not:
+    regex: ' -- \S'

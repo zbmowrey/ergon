@@ -1,0 +1,13 @@
+id: caller-not-from-context
+valid:
+  - "func (s *Store) inUnit(ctx context.Context) bool { return ctx.Value(unitKey{}) == s }"
+  - "func tx(ctx context.Context) (*sql.Tx, bool) { t, ok := ctx.Value(txKey{}).(*sql.Tx); return t, ok }"
+  - "func f(r *http.Request) domain.Caller { return transport.Caller(r, domain.SurfaceAPI) }"
+  - "func f(in pgarray.Text) (driver.Value, error) { return in.Value() }"
+  - "func f(c *Counter) int { return c.Value(\"api\", \"/a\") }"
+invalid:
+  - "func f(ctx context.Context) uuid.UUID { a, _ := ctx.Value(actorKey{}).(uuid.UUID); return a }"
+  - "func f(ctx context.Context) any { return ctx.Value(\"caller\") }"
+  - "func f(r *http.Request) uuid.UUID { a, _ := transport.ActorFrom(r.Context()); return a }"
+  - "func f(r *http.Request) string { return transport.RequestIDFrom(r.Context()) }"
+  - "func f(ctx context.Context) (uuid.UUID, bool) { return ActorFrom(ctx) }"

@@ -1,0 +1,13 @@
+id: suppression-reason-ts
+valid:
+  - "// oxlint-disable-next-line no-console -- the one place the CLI prints\nconsole.log(x);"
+  - "// @ts-expect-error -- the old type is tested on purpose\nconst n: number = 'x';"
+  - "/* v8 ignore next -- unreachable after the guard */\nthrow e;"
+  - "// eslint rules come from vite.config.ts"
+invalid:
+  - "// oxlint-disable-next-line no-console\nconsole.log(x);"
+  - "/* eslint-disable */"
+  - "// @ts-ignore\nconst n: number = 'x';"
+  - "// @ts-expect-error the reason must follow two hyphens\nconst n: number = 'x';"
+  - "/* istanbul ignore next */\nthrow e;"
+  - "const k = 'x'; // gitleaks:allow"
