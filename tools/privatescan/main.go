@@ -46,18 +46,30 @@ type rules struct {
 	allows   []*regexp.Regexp
 }
 
-// hit reports whether a line holds an entry once the allowed text is taken out.
+// hit reports whether a line holds an entry once the allowed text is taken out. Every allow
+// pattern is matched against the line as it was read, so the patterns do not depend on their
+// order in the file (PS-g: the name rule needs the noreply address the PS-b rule would remove).
 func (r rules) hit(line []byte) bool {
 	lower := bytes.ToLower(line)
+	masked := bytes.Clone(lower)
 	for _, allow := range r.allows {
-		lower = allow.ReplaceAll(lower, []byte(" "))
+		blank(masked, allow.FindAllIndex(lower, -1))
 	}
 	for _, m := range r.matchers {
-		if m.matches(lower) {
+		if m.matches(masked) {
 			return true
 		}
 	}
 	return false
+}
+
+// blank overwrites each span of line with spaces.
+func blank(line []byte, spans [][]int) {
+	for _, span := range spans {
+		for i := span[0]; i < span[1]; i++ {
+			line[i] = ' '
+		}
+	}
 }
 
 // matcher reports whether a lower-cased line holds one private entry.

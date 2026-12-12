@@ -118,6 +118,57 @@ func TestExceptionsAllowTakesTextOutBeforeMatching(t *testing.T) {
 	}
 }
 
+// PS-g: the name next to a noreply address is allowed in an identity line or a trailer, whatever
+// the order of the allow lines; the same name in message text or next to another address is not.
+func TestExceptionsAllowNameNextToNoreplyInIdentityAndTrailers(t *testing.T) {
+	const (
+		name     = "Planted Person"
+		noreply  = "<123+planted-login@users.noreply.github.com>"
+		address  = `[0-9]+\+[a-z0-9-]+@users\.noreply\.github\.com`
+		nameRule = `^\s*(author|committer|co-authored-by:|signed-off-by:)\s+[^<>@]*<` + address + `>\s*$`
+	)
+	list, dir := setup(t, "planted person\nplanted-login@\n", map[string]string{
+		"ok/identity":   "author " + name + " " + noreply + "\ncommitter GitHub <noreply@github.com>\n",
+		"ok/trailers":   "fix: x\n\nCo-authored-by: " + name + " " + noreply + "\nSigned-off-by: " + name + " " + noreply + "\n",
+		"bad/text":      "thanks to " + name + "\n",
+		"bad/other":     "author " + name + " <someone@example.test>\n",
+		"bad/prefix":    "see " + name + " " + noreply + "\n",
+		"bad/two":       "Co-authored-by: " + name + " " + noreply + " and " + name + "\n",
+		"name-first":    "allow " + nameRule + "\nallow " + address + "\n",
+		"address-first": "allow " + address + "\nallow " + nameRule + "\n",
+	})
+	for _, order := range []string{"name-first", "address-first"} {
+		exc := filepath.Join(dir, order)
+		if code, out, _ := scan([]string{"-list", list, "-exceptions", exc, filepath.Join(dir, "ok")}, ""); code != exitClean {
+			t.Errorf("%s: allowed lines: exit %d out %q", order, code, out)
+		}
+		code, out, errOut := scan([]string{"-list", list, "-exceptions", exc, filepath.Join(dir, "bad")}, "")
+		if code != exitFindings || strings.Count(out, "private string") != 4 {
+			t.Errorf("%s: name elsewhere: exit %d out %q", order, code, out)
+		}
+		if strings.Contains(strings.ToLower(out+errOut), "planted") {
+			t.Fatal("output reveals the private value")
+		}
+	}
+}
+
+// PS-g: the committed exceptions file allows the name next to a noreply address in a squash
+// merge's author line and trailers, and nothing else of the name.
+func TestCommittedExceptionsAllowSquashIdentity(t *testing.T) {
+	list, dir := setup(t, "planted person\n", map[string]string{
+		"ok/identity": "author Planted Person <9+login@users.noreply.github.com>\n",
+		"ok/trailer":  "Co-authored-by: Planted Person <9+login@users.noreply.github.com>\n",
+		"bad/text":    "by Planted Person\n",
+	})
+	exc := "exceptions.txt"
+	if code, out, _ := scan([]string{"-list", list, "-exceptions", exc, filepath.Join(dir, "ok")}, ""); code != exitClean {
+		t.Fatalf("allowed lines: exit %d out %q", code, out)
+	}
+	if code, out, _ := scan([]string{"-list", list, "-exceptions", exc, filepath.Join(dir, "bad")}, ""); code != exitFindings {
+		t.Fatalf("name in text: exit %d out %q", code, out)
+	}
+}
+
 func TestExceptionsFileThatCannotBeReadFails(t *testing.T) {
 	list, dir := setup(t, "planted\n", map[string]string{
 		"a.md":    "x\n",
