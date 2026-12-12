@@ -154,6 +154,25 @@ const (
 	CapAdmin    Capability = "admin"
 )
 
+// Entity is what kind of row an audit event is about (02#5, 02#12).
+type Entity string
+
+// The entities.
+const (
+	EntityTask       Entity = "task"
+	EntityComment    Entity = "comment"
+	EntityAttachment Entity = "attachment"
+	EntityLink       Entity = "link"
+	EntityAttempt    Entity = "attempt"
+	EntityQuestion   Entity = "question"
+	EntityActor      Entity = "actor"
+	EntityLane       Entity = "lane"
+	EntityTag        Entity = "tag"
+	EntitySetting    Entity = "setting"
+	EntityView       Entity = "view"
+	EntityCredential Entity = "credential"
+)
+
 // ReasonsFor returns the status reasons a task in status s may carry (02#5), and whether it may
 // carry none. Inbox also takes unblocked, approved and answered: T-21 and T-13 fall back to inbox
 // with the reason of their operation when the ready rule fails (13.3 binds; decision W2-10a).
@@ -235,7 +254,8 @@ func Enums() []Enum {
 		words("attempt_outcome", "done partial blocked failed released expired cancelled"),
 		words("question_state", "open answered withdrawn"),
 		enum("surface", SurfaceAPI, SurfaceMCP, SurfaceUI, SurfaceSystem),
-		words("entity", "task comment attachment link attempt question actor lane tag setting view credential"),
+		enum("entity", EntityTask, EntityComment, EntityAttachment, EntityLink, EntityAttempt, EntityQuestion,
+			EntityActor, EntityLane, EntityTag, EntitySetting, EntityView, EntityCredential),
 	}
 }
 
