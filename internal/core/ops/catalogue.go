@@ -24,6 +24,7 @@ type Entry struct {
 const (
 	OpProbeWrite = "probe.write"
 	OpProbeRead  = "probe.read"
+	OpProbeCount = "probe.count"
 )
 
 var catalogue = []Entry{
@@ -36,6 +37,11 @@ var catalogue = []Entry{
 		Name: OpProbeRead, Kind: KindRead,
 		Surfaces: []domain.Surface{domain.SurfaceAPI, domain.SurfaceMCP},
 		Summary:  "Read one probe row (walking skeleton)",
+	},
+	{
+		Name: OpProbeCount, Kind: KindRead,
+		Surfaces: []domain.Surface{domain.SurfaceUI, domain.SurfaceSystem},
+		Summary:  "Count the probe rows: the live page's prop and the ticks' query (walking skeleton)",
 	},
 }
 

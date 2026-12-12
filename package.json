@@ -23,10 +23,13 @@
   "dependencies": {
     "@inertiajs/react": "3.11.0",
     "@inertiajs/vite": "3.11.0",
+    "@laravel/echo-react": "2.6.3",
     "@tailwindcss/vite": "4.3.5",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
+    "laravel-echo": "2.6.3",
+    "pusher-js": "8.6.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "tailwindcss": "4.3.5",

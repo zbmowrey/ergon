@@ -50,6 +50,12 @@ func (s *Store) InsertProbe(ctx context.Context, p domain.Probe) error {
 	})
 }
 
+// CountProbes returns the number of probe rows.
+func (s *Store) CountProbes(ctx context.Context) (int, error) {
+	n, err := s.q(ctx).CountProbes(ctx)
+	return int(n), err
+}
+
 // Probe reads one probe row, or returns ops.ErrNotFound.
 func (s *Store) Probe(ctx context.Context, id uuid.UUID) (domain.Probe, error) {
 	row, err := s.q(ctx).GetProbe(ctx, id)

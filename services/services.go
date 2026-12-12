@@ -2,7 +2,6 @@ package services
 
 import (
 	"context"
-	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
@@ -13,6 +12,7 @@ import (
 	"github.com/zbmowrey/ergon/database/bridge"
 	"github.com/zbmowrey/ergon/internal/core/ops"
 	"github.com/zbmowrey/ergon/internal/store/postgres"
+	"github.com/zbmowrey/ergon/realtime"
 )
 
 // Services is the composition root's result (01#2): the core, built once, and the ports it was
@@ -20,6 +20,8 @@ import (
 type Services struct {
 	Core  *ops.Core
 	Ports ops.Ports
+	// StartedAt is when this process built its services: the lease sweep's grace counts from it.
+	StartedAt time.Time
 }
 
 // New builds the core and fills its ports (SP-3, SP-4, SP-6, SP-7).
@@ -29,7 +31,7 @@ func New(env *config.Env, app *laravel.App) Services {
 	if err != nil {
 		panic(err) // every port is set above; a missing one is a wiring bug
 	}
-	return Services{Core: core, Ports: ports}
+	return Services{Core: core, Ports: ports, StartedAt: time.Now()}
 }
 
 // Ports returns the production ports.
@@ -39,7 +41,7 @@ func Ports() ops.Ports {
 		Clock:   systemClock{},
 		IDs:     uuidV7{},
 		Unit:    bridge.Unit{Attempts: bridge.DefaultAttempts},
-		Signals: logSignals{},
+		Signals: realtime.Adapter{},
 		Probes:  store,
 	}
 }
@@ -55,13 +57,3 @@ func (systemClock) Now() time.Time { return time.Now() }
 type uuidV7 struct{}
 
 func (uuidV7) New() uuid.UUID { return uuid.Must(uuid.NewV7()) }
-
-// logSignals stands in for the signal adapter until W1-09 builds it (SP-6): it logs each
-// committed signal and sends nothing.
-type logSignals struct{}
-
-func (logSignals) Committed(ctx context.Context, signals []ops.Signal) {
-	for _, s := range signals {
-		slog.DebugContext(ctx, "signal committed", "action", s.Action, "id", s.ID.String())
-	}
-}

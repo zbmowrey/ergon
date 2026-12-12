@@ -88,6 +88,13 @@ func (s *Store) Probe(_ context.Context, id uuid.UUID) (domain.Probe, error) {
 	return clone(p), nil
 }
 
+// CountProbes returns the number of rows.
+func (s *Store) CountProbes(context.Context) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.probes), nil
+}
+
 func clone(p domain.Probe) domain.Probe {
 	p.Tags = append([]string{}, p.Tags...)
 	p.Payload = append([]byte(nil), p.Payload...)

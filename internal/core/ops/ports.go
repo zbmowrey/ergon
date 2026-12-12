@@ -50,4 +50,5 @@ var ErrNotFound = errors.New("store: no such row")
 type ProbeStore interface {
 	InsertProbe(ctx context.Context, p domain.Probe) error
 	Probe(ctx context.Context, id uuid.UUID) (domain.Probe, error)
+	CountProbes(ctx context.Context) (int, error)
 }
