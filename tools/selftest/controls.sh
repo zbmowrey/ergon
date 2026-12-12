@@ -167,8 +167,20 @@ mkdir -p "$t/h1-bad"; printf 'module canary\n\ngo 1.99.0\n' >"$t/h1-bad/go.mod";
 gomod "$t/h1-good"; printf 'package canary\n' >"$t/h1-good/f.go"
 expect H1-go bad 1 'requires go >= 1.99.0' -- in_dir "$t/h1-bad" env GOTOOLCHAIN=local go build ./...
 expect H1-go good 0 '' -- in_dir "$t/h1-good" env GOTOOLCHAIN=local go build ./...
-# No Node half: pnpm 12 does not read engine-strict from .npmrc (only engineStrict in
-# pnpm-workspace.yaml), so engines in package.json only warn. Recorded for a decision (task 20261212-102).
+# H1 Node half (CO-c): pnpm 12 reads engineStrict from pnpm-workspace.yaml (not engine-strict from
+# .npmrc). A scratch project with the repository's setting, pnpm pin and an engines range that excludes
+# the running Node must be refused by name; the same project with a range that admits it installs.
+pnpm_pin="$(sed -n 's/^ *"packageManager": "\(.*\)",$/\1/p' package.json)"
+for k in bad good; do
+  mkdir -p "$t/h1-node-$k"
+  range=">=99"; [ "$k" = good ] && range=">=1"
+  printf '{"name":"canary","private":true,"packageManager":"%s","engines":{"node":"%s"}}\n' "$pnpm_pin" "$range" >"$t/h1-node-$k/package.json"
+  # The repository's overrides name packages the scratch project does not have; keep only the setting.
+  printf 'engineStrict: true\n' >"$t/h1-node-$k/pnpm-workspace.yaml"
+done
+expect H1-node bad 1 'ERR_PNPM_UNSUPPORTED_ENGINE.*\{"node":">=99"\}|Unsupported engine' -- in_dir "$t/h1-node-bad" pnpm install
+expect H1-node good 0 '' -- in_dir "$t/h1-node-good" pnpm install
+grep -q '^engineStrict: true$' pnpm-workspace.yaml || { echo "FAIL  H1-node: pnpm-workspace.yaml no longer sets engineStrict: true"; fail=1; }
 
 # --- deploy-test: just deploy-test <dir> over a copy of deploy/ with the pre-release refusal removed ---
 for k in bad good; do mkdir -p "$t/deploy-$k"; cp deploy/*.py deploy/*.sh "$t/deploy-$k/"; done
