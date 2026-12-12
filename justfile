@@ -52,9 +52,9 @@ stories:
 
 # The deploy route's scripts (deploy/README.md; docs/10-hosting-and-deploy.md sections 6 and 9):
 # Python standard library only, run by its unittest suite; verify.sh is parsed by sh -n.
-deploy-test:
-    sh -n deploy/verify.sh
-    cd deploy && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -p 'test_*.py'
+deploy-test dir="deploy":
+    sh -n "{{dir}}/verify.sh"
+    cd "{{dir}}" && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -p 'test_*.py'
 
 # T1 for the front end: Vitest, shuffled, no focused test, every test asserts (vite.config.ts).
 # The Laravel plugin refuses to load under CI without the bypass; tests start no dev server.
@@ -72,9 +72,10 @@ mutation:
 
 # E9 and TS-13: run every fuzz target for fuzz_time each. The seed corpora already run in test.
 # A failure leaves the failing input under the package's testdata/fuzz and prints it.
-fuzz fuzz_time="60s":
+fuzz fuzz_time="60s" root=".":
     #!/usr/bin/env bash
     set -euo pipefail
+    cd "{{root}}"
     found=0
     for pkg in $(go list ./...); do
       for target in $(go test -list '^Fuzz' "$pkg" | grep '^Fuzz' || true); do
@@ -415,20 +416,20 @@ image-build:
     docker build --tag {{image_tag}} .
 
 # A6: hadolint with every rule on (.hadolint.yaml), and E6: every FROM pins a digest.
-image-lint:
+image-lint dockerfile="Dockerfile":
     #!/usr/bin/env bash
     set -uo pipefail
     fail=0
-    .tools/image/hadolint Dockerfile || fail=1
-    unpinned="$(grep -n -i -E '^[[:space:]]*FROM[[:space:]]' Dockerfile | grep -v -E '@sha256:[0-9a-f]{64}' || true)"
+    .tools/image/hadolint "{{dockerfile}}" || fail=1
+    unpinned="$(grep -n -i -E '^[[:space:]]*FROM[[:space:]]' "{{dockerfile}}" | grep -v -E '@sha256:[0-9a-f]{64}' || true)"
     if [ -n "$unpinned" ]; then echo "$unpinned"; echo "E6: every FROM must pin a digest (@sha256:...)"; fail=1; fi
     exit $fail
 
 # E7: trivy's misconfiguration checks on the Dockerfile (and any manifests added later).
-image-config-scan:
+image-config-scan dir=".":
     #!/usr/bin/env bash
     set -uo pipefail
-    .tools/image/trivy config --quiet --exit-code 3 --skip-dirs node_modules,.tools .
+    .tools/image/trivy config --quiet --exit-code 3 --skip-dirs node_modules,.tools "{{dir}}"
     case $? in
       0) echo "image-config: clean" ;;
       3) echo "image-config: findings (trivy config)"; exit 1 ;;
@@ -617,3 +618,9 @@ gates-selftest:
     if [ "$rc" -eq 2 ] && grep -q 'scan failed (0 modules cruised' <<<"$out"; then echo "ok    D3: a run that cruises 0 modules is 'scan failed' (exit 2)"; else echo "FAIL  D3: 0 modules gave exit $rc, want 2: $out"; fail=1; fi
     if [ "$fail" -eq 0 ]; then echo "gates-selftest: every canary behaved"; else echo "gates-selftest: a gate did not behave as its canary says"; fi
     exit $fail
+
+# DOD-P-5: a bad and a good input for every gated control that had not been seen to refuse
+# (A6, B1, B3 TS, B8, C6, D6, E7, E8, E9, F6, G8, G9, H1, H2, H7, T1, T6, T7, build-repro, deploy-test).
+# Needs docker, node_modules (pnpm install) and the image tools (just image-tools).
+gates-selftest-controls:
+    bash tools/selftest/controls.sh
