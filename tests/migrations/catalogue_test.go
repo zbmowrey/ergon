@@ -3,6 +3,9 @@ package migrations_test
 import (
 	"slices"
 	"testing"
+
+	"go.laravel.com/db"
+	"go.laravel.com/db/postgres"
 )
 
 // catalogue lists every object of the public schema, one line each: "<kind> <name>: <definition>".
@@ -82,10 +85,27 @@ var catalogue = []string{
 // schemaOf returns the catalogue lines of the database at dbURL, sorted.
 func schemaOf(t *testing.T, dbURL string) []string {
 	t.Helper()
-	pool := open(t, dbURL)
+	return lines(t, dbURL, catalogue...)
+}
+
+// historyOf returns the migrations the database at dbURL has run, sorted.
+func historyOf(t *testing.T, dbURL string) []string {
+	t.Helper()
+	return lines(t, dbURL, "SELECT migration FROM migrations")
+}
+
+// lines runs each query's one text column on the database at dbURL and returns every row, sorted.
+// Its pool is closed before it returns, so the database can be copied as a template.
+func lines(t *testing.T, dbURL string, queries ...string) []string {
+	t.Helper()
+	conn, err := db.Open(db.Config{URL: dbURL}, postgres.Driver)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
 	var out []string
-	for _, q := range catalogue {
-		out = append(out, query(t, pool, q)...)
+	for _, q := range queries {
+		out = append(out, query(t, conn.Pool(), q)...)
 	}
 	slices.Sort(out)
 	return out

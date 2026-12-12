@@ -32,7 +32,8 @@ func storeFiles(t *testing.T) map[string]string {
 // an empty database, and the schema it builds holds every object, unchanged, that the store's SQL
 // files build when applied in order as the store's tests apply them (docs/01-architecture.md
 // section 11: two schemas must be the same one). A store file that migrate does not run, or runs
-// differently, is F8-migration-list.
+// differently, is F8-migration-list. Last, every table takes a made-up row, so a table the upgrade
+// test could not fill fails here, before a release carries it.
 func TestMigrateBuildsTheStoreSchema(t *testing.T) {
 	t.Parallel()
 	migrated := newDatabase(t, "migrated")
@@ -48,7 +49,7 @@ func TestMigrateBuildsTheStoreSchema(t *testing.T) {
 		}
 	}
 
-	ran := query(t, open(t, migrated), "SELECT migration FROM migrations")
+	ran := historyOf(t, migrated)
 	for _, name := range names {
 		if !hasSuffix(ran, "_store_"+name) {
 			t.Errorf("F8-migration-list: no migration ran the store's SQL file %s.sql; migrate said:\n%s", name, said)
@@ -58,6 +59,7 @@ func TestMigrateBuildsTheStoreSchema(t *testing.T) {
 		t.Errorf("F8-migration-list: migrate builds a schema without these objects of the store's SQL files "+
 			"(a file missing from the migration list, or run differently):\n%s", strings.Join(lost, "\n"))
 	}
+	madeUpRows(t, migrated, root)
 }
 
 func sortedKeys(m map[string]string) []string {
