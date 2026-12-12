@@ -192,6 +192,43 @@ expect SF-osv-scanner bad 2 'vulns: scan failed \(osv-scanner could not run\)' -
 expect SF-trivy-config bad 2 'image-config: scan failed \(trivy could not run\)' -- just image-config-scan "$t/no-such-directory"
 expect SF-trivy-image bad 2 'image-scan: scan failed \(trivy could not run\)' -- just --set image_tag "localhost:1/ergon-canary/absent:none" image-scan
 
+# --- D-19 over messages and history (decisions PS-c, PS-d): the private list over a pull
+# request's title, description and commit messages, and over every commit after the accepted one
+# (its message, author and committer, added lines). A made-up list and a scratch repository. ---
+ps="$t/ps"; mkdir -p "$ps"
+printf 'planted-host.example-private.test\n' >"$ps/list"
+noreply="canary <1+canary@users.noreply.github.com>"
+psgit() { git -C "$ps/repo" -c user.name=canary -c user.email=1+canary@users.noreply.github.com -c commit.gpgsign=false "$@"; }
+psjust() { ERGON_PRIVATE_LIST="$ps/list" just "$@"; }
+psevent() { jq -n --arg b "$1" --arg h "$2" --arg title "$3" --arg body "Signed-off-by: $noreply" \
+  '{pull_request: {base: {sha: $b}, head: {sha: $h}, title: $title, body: $body}}' >"$4"; }
+git init -q -b main "$ps/repo"
+psgit commit -q --allow-empty -m "chore: accepted as it is, planted-host.example-private.test"
+accepted="$(psgit rev-parse HEAD)"
+psgit commit -q --allow-empty -m "docs: a clean change" -m "Signed-off-by: $noreply"
+clean="$(psgit rev-parse HEAD)"
+{ printf 'history-through %s\n' "$accepted"; grep '^allow ' tools/privatescan/exceptions.txt; } >"$ps/exceptions"
+psevent "$accepted" "$clean" "docs: a clean change" "$ps/good.json"
+expect D19-private-message good 0 '' -- psjust scan-private-messages "$ps/good.json" "$ps/repo" "$ps/exceptions"
+expect D19-private-history good 0 '' -- psjust scan-private-history "$ps/repo" "$ps/exceptions"
+psgit commit -q --allow-empty -m "docs: name planted-host.example-private.test"
+bad="$(psgit rev-parse HEAD)"
+psevent "$clean" "$bad" "docs: a clean title" "$ps/bad-commit.json"
+expect D19-private-message bad 1 "commit/$bad:1: private string" -- psjust scan-private-messages "$ps/bad-commit.json" "$ps/repo" "$ps/exceptions"
+psevent "$accepted" "$clean" "docs: name planted-host.example-private.test" "$ps/bad-title.json"
+expect D19-private-title bad 1 'pull-request/title:1: private string' -- psjust scan-private-messages "$ps/bad-title.json" "$ps/repo" "$ps/exceptions"
+echo '{}' >"$ps/no-pr.json"
+expect D19-private-message unreadable 2 'scan failed \(the event names no pull request\)' -- psjust scan-private-messages "$ps/no-pr.json" "$ps/repo" "$ps/exceptions"
+expect D19-private-history bad 1 "$bad/message:1: private string" -- psjust scan-private-history "$ps/repo" "$ps/exceptions"
+psgit reset -q --hard "$clean"
+printf 'host: planted-host.example-private.test\n' >"$ps/repo/notes.md"
+psgit add notes.md
+git -C "$ps/repo" -c user.name=x -c user.email=x@planted-host.example-private.test -c commit.gpgsign=false commit -q -m "docs: add notes"
+expect D19-private-identity bad 1 '/identity:1: private string' -- psjust scan-private-history "$ps/repo" "$ps/exceptions"
+expect D19-private-added bad 1 '/added:2: private string' -- psjust scan-private-history "$ps/repo" "$ps/exceptions"
+printf 'history-through %040d\n' 0 >"$ps/exceptions-gone"
+expect D19-private-history unreadable 2 'scan failed \(history-through is not in this history\)' -- psjust scan-private-history "$ps/repo" "$ps/exceptions-gone"
+
 # The controls wired by task 20261212-108 (09#4 Go linter set, A2-A5, G2, T4).
 # shellcheck source=tools/selftest/linters.sh
 . "$here/tools/selftest/linters.sh"

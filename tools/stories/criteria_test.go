@@ -202,8 +202,11 @@ func TestS21_AC3_APlantedPrivateStringFailsARequiredCheck(t *testing.T) {
 	_, body := recipe(t, "scan-private")
 	wantAll(t, "recipe scan-private", body,
 		`.tools/privatescan -list "{{private_list}}" "${files[@]}"`,
-		`1) echo "private-strings: findings"; exit 1 ;;`,
-		`*) echo "private-strings: scan failed (no readable private list, or a file could not be read)"; exit 2 ;;`)
+		`1) echo "private-strings: findings"; rc=1 ;;`,
+		`*) echo "private-strings: scan failed (no readable private list, or a file could not be read)"; exit 2 ;;`,
+		// PS-c: on a pull request the same step scans the title, description and commit messages.
+		`just scan-private-messages "${GITHUB_EVENT_PATH:-}"; m=$?`,
+		`exit "$rc"`)
 }
 
 // S-24 criterion 1: a squash title that is not a Conventional Commit fails commitlint, the

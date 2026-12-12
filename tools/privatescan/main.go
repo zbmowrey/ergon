@@ -6,10 +6,15 @@
 //
 // Usage:
 //
-//	privatescan [-list path] [path ...]
+//	privatescan [-list path] [-exceptions path] [path ...]
 //
 // The list path comes from -list, else from ERGON_PRIVATE_LIST. Paths default to
 // ".". Directories are walked; .git is skipped. Exit 0 clean, 1 findings, 2 error.
+//
+// The exceptions file is public (it is committed). Its "allow <regexp>" lines name
+// text that is taken out of a line before the list is matched, such as GitHub's
+// noreply addresses (decision PS-b). Its "history-through" line is read by the
+// history recipe, not here.
 package main
 
 import (
@@ -31,7 +36,29 @@ const (
 	exitError    = 2
 	regexPrefix  = "re:"
 	listEnvVar   = "ERGON_PRIVATE_LIST"
+	allowKey     = "allow"
+	historyKey   = "history-through"
 )
+
+// rules are the list's entries and the public allow patterns.
+type rules struct {
+	matchers []matcher
+	allows   []*regexp.Regexp
+}
+
+// hit reports whether a line holds an entry once the allowed text is taken out.
+func (r rules) hit(line []byte) bool {
+	lower := bytes.ToLower(line)
+	for _, allow := range r.allows {
+		lower = allow.ReplaceAll(lower, []byte(" "))
+	}
+	for _, m := range r.matchers {
+		if m.matches(lower) {
+			return true
+		}
+	}
+	return false
+}
 
 // matcher reports whether a lower-cased line holds one private entry.
 type matcher struct {
@@ -54,6 +81,7 @@ func run(args []string, envList string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("privatescan", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	listPath := flags.String("list", envList, "path to the private list (default $"+listEnvVar+")")
+	exceptionsPath := flags.String("exceptions", "", "path to the public exceptions file (optional)")
 	if err := flags.Parse(args); err != nil {
 		return exitError
 	}
@@ -62,12 +90,17 @@ func run(args []string, envList string, stdout, stderr io.Writer) int {
 		_, _ = fmt.Fprintf(stderr, "privatescan: could not read the private list: %v\n", err)
 		return exitError
 	}
+	allows, err := loadExceptions(*exceptionsPath)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "privatescan: could not read the exceptions: %v\n", err)
+		return exitError
+	}
 	roots := flags.Args()
 	if len(roots) == 0 {
 		roots = []string{"."}
 	}
 	skip := absOrEmpty(*listPath)
-	findings, files, err := scanRoots(roots, skip, matchers, stdout)
+	findings, files, err := scanRoots(roots, skip, rules{matchers: matchers, allows: allows}, stdout)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "privatescan: scan failed: %v\n", err)
 		return exitError
@@ -111,6 +144,38 @@ func loadList(path string) ([]matcher, error) {
 	return matchers, nil
 }
 
+// loadExceptions reads the allow patterns of the exceptions file; no path means none.
+func loadExceptions(path string) ([]*regexp.Regexp, error) {
+	if path == "" {
+		return nil, nil
+	}
+	data, err := os.ReadFile(path) //nolint:gosec // the path is the repository's own file
+	if err != nil {
+		return nil, errors.New("cannot open the exceptions file")
+	}
+	var allows []*regexp.Regexp
+	for n, raw := range strings.Split(string(data), "\n") {
+		line := strings.TrimSpace(raw)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		key, value, _ := strings.Cut(line, " ")
+		value = strings.TrimSpace(value)
+		switch {
+		case key == historyKey && value != "":
+		case key == allowKey && value != "":
+			re, compileErr := regexp.Compile("(?i)" + value)
+			if compileErr != nil {
+				return nil, fmt.Errorf("line %d is not a valid regular expression", n+1)
+			}
+			allows = append(allows, re)
+		default:
+			return nil, fmt.Errorf("line %d is neither %q nor %q with a value", n+1, allowKey, historyKey)
+		}
+	}
+	return allows, nil
+}
+
 // absOrEmpty returns the absolute form of path, or "" when it cannot be made absolute.
 func absOrEmpty(path string) string {
 	abs, err := filepath.Abs(path)
@@ -122,9 +187,9 @@ func absOrEmpty(path string) string {
 
 // scanRoots scans every regular file under roots except skip, and returns the number of
 // findings and of files scanned.
-func scanRoots(roots []string, skip string, matchers []matcher, out io.Writer) (findings, files int, err error) {
+func scanRoots(roots []string, skip string, list rules, out io.Writer) (findings, files int, err error) {
 	for _, root := range roots {
-		f, n, walkErr := scanTree(root, skip, matchers, out)
+		f, n, walkErr := scanTree(root, skip, list, out)
 		findings += f
 		files += n
 		if walkErr != nil {
@@ -135,7 +200,7 @@ func scanRoots(roots []string, skip string, matchers []matcher, out io.Writer) (
 }
 
 // scanTree scans every regular file under one root, leaving out .git and the skip path.
-func scanTree(root, skip string, matchers []matcher, out io.Writer) (findings, files int, err error) {
+func scanTree(root, skip string, list rules, out io.Writer) (findings, files int, err error) {
 	err = filepath.WalkDir(root, func(path string, entry fs.DirEntry, walk error) error {
 		if walk != nil {
 			return walk
@@ -149,7 +214,7 @@ func scanTree(root, skip string, matchers []matcher, out io.Writer) (findings, f
 		if !entry.Type().IsRegular() || absOrEmpty(path) == skip {
 			return nil
 		}
-		found, scanErr := scanFile(path, matchers, out)
+		found, scanErr := scanFile(path, list, out)
 		if scanErr != nil {
 			return scanErr
 		}
@@ -161,20 +226,16 @@ func scanTree(root, skip string, matchers []matcher, out io.Writer) (findings, f
 }
 
 // scanFile prints one "path:line" per line that holds any entry.
-func scanFile(path string, matchers []matcher, out io.Writer) (int, error) {
+func scanFile(path string, list rules, out io.Writer) (int, error) {
 	data, err := os.ReadFile(path) //nolint:gosec // scanning the given tree is the point
 	if err != nil {
 		return 0, err
 	}
 	found := 0
 	for n, line := range bytes.Split(data, []byte("\n")) {
-		lower := bytes.ToLower(line)
-		for _, m := range matchers {
-			if m.matches(lower) {
-				_, _ = fmt.Fprintf(out, "%s:%d: private string\n", path, n+1)
-				found++
-				break
-			}
+		if list.hit(line) {
+			_, _ = fmt.Fprintf(out, "%s:%d: private string\n", path, n+1)
+			found++
 		}
 	}
 	return found, nil

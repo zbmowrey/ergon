@@ -94,3 +94,46 @@ func TestBadRegexNamesLineNotValue(t *testing.T) {
 		t.Fatalf("exit %d err %q", code, errOut)
 	}
 }
+
+// PS-b: an allowed form (a GitHub noreply address) is taken out before the list is matched, so
+// a list entry inside it does not count, while the same entry elsewhere on the line still does.
+func TestExceptionsAllowTakesTextOutBeforeMatching(t *testing.T) {
+	const noreply = "Co-authored-by: someone <123+planted-login@users.noreply.github.com>"
+	list, dir := setup(t, "planted-login@\n", map[string]string{
+		"msg/clean":  noreply + "\n",
+		"msg/leak":   noreply + " and planted-login@home.example.test\n",
+		"exceptions": "# public\nallow [0-9]+\\+[a-z0-9-]+@users\\.noreply\\.github\\.com\nhistory-through 0123abc\n",
+	})
+	exc := filepath.Join(dir, "exceptions")
+	msg := filepath.Join(dir, "msg")
+	if code, out, _ := scan([]string{"-list", list, msg}, ""); code != exitFindings || strings.Count(out, "private string") != 2 {
+		t.Fatalf("without exceptions: exit %d out %q", code, out)
+	}
+	code, out, errOut := scan([]string{"-list", list, "-exceptions", exc, msg}, "")
+	if code != exitFindings || out != filepath.Join(msg, "leak")+":1: private string\n" {
+		t.Fatalf("with exceptions: exit %d out %q", code, out)
+	}
+	if strings.Contains(out+errOut, "planted-login") {
+		t.Fatal("output reveals the private value")
+	}
+}
+
+func TestExceptionsFileThatCannotBeReadFails(t *testing.T) {
+	list, dir := setup(t, "planted\n", map[string]string{
+		"a.md":    "x\n",
+		"unknown": "deny something\n",
+		"badre":   "allow (\n",
+		"novalue": "allow\n",
+	})
+	for name, exc := range map[string]string{
+		"missing": filepath.Join(dir, "absent"),
+		"unknown": filepath.Join(dir, "unknown"),
+		"badre":   filepath.Join(dir, "badre"),
+		"novalue": filepath.Join(dir, "novalue"),
+	} {
+		code, _, errOut := scan([]string{"-list", list, "-exceptions", exc, filepath.Join(dir, "a.md")}, "")
+		if code != exitError || !strings.Contains(errOut, "exceptions") {
+			t.Errorf("%s: exit %d err %q", name, code, errOut)
+		}
+	}
+}

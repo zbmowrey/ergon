@@ -5,6 +5,9 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 # The private list is kept outside the repository (D-19); see tools/privatescan.
 private_list := env("ERGON_PRIVATE_LIST", env("HOME", "") / ".config/ergon/private-list")
 
+# The public exceptions to the private-list scan: allowed forms and the accepted history (PS-a, PS-b).
+private_exceptions := justfile_directory() / "tools/privatescan/exceptions.txt"
+
 default:
     @just --list
 
@@ -301,6 +304,8 @@ lint-commit file="":
     @if [ -n "{{file}}" ]; then pnpm exec commitlint --edit "{{file}}"; else pnpm exec commitlint --last; fi
 
 # Scan the tracked tree for private strings (D-19). An unreadable or empty list is "scan failed".
+# On a pull request in CI it scans the messages too: the title and description, which become the
+# squash commit, and every commit of the branch (PS-c).
 scan-private:
     #!/usr/bin/env bash
     set -uo pipefail
@@ -309,9 +314,75 @@ scan-private:
     go build -o .tools/privatescan ./tools/privatescan || { echo "private-strings: scan failed (could not build)"; exit 2; }
     .tools/privatescan -list "{{private_list}}" "${files[@]}"
     case $? in
-      0) echo "private-strings: clean" ;;
-      1) echo "private-strings: findings"; exit 1 ;;
+      0) echo "private-strings: clean"; rc=0 ;;
+      1) echo "private-strings: findings"; rc=1 ;;
       *) echo "private-strings: scan failed (no readable private list, or a file could not be read)"; exit 2 ;;
+    esac
+    if [ "${GITHUB_EVENT_NAME:-}" = pull_request ]; then
+      just scan-private-messages "${GITHUB_EVENT_PATH:-}"; m=$?
+      [ "$m" -eq 2 ] && exit 2
+      [ "$m" -eq 1 ] && rc=1
+    fi
+    exit "$rc"
+
+# PS-c: the messages of a pull request, read from its event file (GITHUB_EVENT_PATH): the title and
+# description, and the message of every commit between the base and the head. A shallow checkout
+# is deepened from origin. A finding names the message and the line, never the value.
+scan-private-messages event repo="." exceptions=private_exceptions:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    go build -o .tools/privatescan ./tools/privatescan || { echo "private-messages: scan failed (could not build)"; exit 2; }
+    scan="$PWD/.tools/privatescan"
+    [ -r "{{event}}" ] || { echo "private-messages: scan failed (no readable event file)"; exit 2; }
+    base="$(jq -r '.pull_request.base.sha // empty' "{{event}}")"; head="$(jq -r '.pull_request.head.sha // empty' "{{event}}")"
+    [ -n "$base" ] && [ -n "$head" ] || { echo "private-messages: scan failed (the event names no pull request)"; exit 2; }
+    t="$(mktemp -d)"; trap 'rm -rf "$t"' EXIT
+    mkdir -p "$t/pull-request" "$t/commit"
+    jq -r '.pull_request.title // ""' "{{event}}" > "$t/pull-request/title"
+    jq -r '.pull_request.body // ""' "{{event}}" > "$t/pull-request/description"
+    exc="$(cd "$(dirname "{{exceptions}}")" && pwd)/$(basename "{{exceptions}}")"
+    cd "{{repo}}" || exit 2
+    if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+      git fetch --quiet --no-tags --unshallow origin "$base" "$head" || { echo "private-messages: scan failed (could not fetch the branch)"; exit 2; }
+    fi
+    commits="$(git rev-list "$base..$head")" || { echo "private-messages: scan failed (the branch is not in the checkout)"; exit 2; }
+    n=0
+    for c in $commits; do git log -1 --format=%B "$c" > "$t/commit/$c" || exit 2; n=$((n + 1)); done
+    "$scan" -list "{{private_list}}" -exceptions "$exc" "$t" 2>/dev/null | sed "s|^$t/||"
+    case "${PIPESTATUS[0]}" in
+      0) echo "private-messages: clean (title, description and $n commit message(s))" ;;
+      1) echo "private-messages: findings"; exit 1 ;;
+      *) echo "private-messages: scan failed (no readable private list, or a message could not be read)"; exit 2 ;;
+    esac
+
+# PS-d: the private list over the history: the message, the author and committer, and the added
+# lines of every commit after the accepted one (history-through in the exceptions file). Needs a
+# full-depth checkout. A finding names the commit and the line, never the value.
+scan-private-history repo="." exceptions=private_exceptions:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    go build -o .tools/privatescan ./tools/privatescan || { echo "private-history: scan failed (could not build)"; exit 2; }
+    scan="$PWD/.tools/privatescan"
+    exc="$(cd "$(dirname "{{exceptions}}")" && pwd)/$(basename "{{exceptions}}")"
+    through="$(awk '$1 == "history-through" { print $2 }' "$exc")"
+    cd "{{repo}}" || exit 2
+    [ "$(git rev-parse --is-shallow-repository)" = false ] || { echo "private-history: scan failed (shallow checkout; fetch the full history)"; exit 2; }
+    [ -n "$through" ] && git merge-base --is-ancestor "$through" HEAD 2>/dev/null || { echo "private-history: scan failed (history-through is not in this history)"; exit 2; }
+    t="$(mktemp -d)"; trap 'rm -rf "$t"' EXIT
+    n=0
+    for c in $(git rev-list "$through..HEAD"); do
+      mkdir -p "$t/$c"
+      git log -1 --format=%B "$c" > "$t/$c/message" || exit 2
+      git log -1 --format='author %an <%ae>%ncommitter %cn <%ce>' "$c" > "$t/$c/identity" || exit 2
+      git show --no-color --no-ext-diff --format= --unified=0 "$c" | grep '^+' > "$t/$c/added"
+      n=$((n + 1))
+    done
+    echo "private-history: $(git rev-list --count "$through") commit(s) up to $(git rev-parse --short "$through") accepted (PS-a); $n after it scanned"
+    "$scan" -list "{{private_list}}" -exceptions "$exc" "$t" 2>/dev/null | sed "s|^$t/||"
+    case "${PIPESTATUS[0]}" in
+      0) echo "private-history: clean" ;;
+      1) echo "private-history: findings"; exit 1 ;;
+      *) echo "private-history: scan failed (no readable private list, or a commit could not be read)"; exit 2 ;;
     esac
 
 # The pre-commit form: scans only the staged files, and skips (loudly) when this machine has no
