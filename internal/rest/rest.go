@@ -114,8 +114,8 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 			Detail: "The request ran out of time and was rolled back; retry it with the same idempotency key.",
 		})
 	default:
-		slog.ErrorContext(r.Context(), "rest: internal error", "request_id", transport.RequestIDFrom(r.Context()),
-			"method", r.Method, "path", r.URL.Path, "error", err)
+		// The log handler adds request_id from the context (W1-16b), so it is not repeated here.
+		slog.ErrorContext(r.Context(), "rest: internal error", "method", r.Method, "path", r.URL.Path, "error", err)
 		transport.WriteProblem(w, r, transport.Problem{
 			Status: http.StatusInternalServerError, Code: transport.CodeInternal,
 			Detail: "Something failed inside Ergon; retry with the same idempotency key, or report the request id.",

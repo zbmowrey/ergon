@@ -17,6 +17,13 @@ type Config struct {
 	Token string
 	// Actor is the actor a request with that token speaks as.
 	Actor uuid.UUID
+	// OnActor, when set, is called with the actor the guard let through; the context it
+	// returns is the one the request goes on with. The shell uses it to put the actor id on
+	// every log line of the request (S-19 criterion 1), so transport needs no logger.
+	OnActor func(ctx context.Context, actor uuid.UUID) context.Context
+	// OnTool, when set, is told of each MCP tool call: the tool's name (or "unknown" for a
+	// name the server does not offer) and its outcome, ok, refused or error (10#7).
+	OnTool func(tool, outcome string)
 }
 
 type (
@@ -28,14 +35,24 @@ type (
 // not take the caller's.
 const RequestIDHeader = "X-Request-Id"
 
-// RequestID gives every request a new id, sets it on the answer and puts it in the context.
-// It goes outermost, so even a 401 carries it.
+// RequestID gives every request an id, sets it on the answer and puts it in the context. It
+// goes outermost, so even a 401 carries it. An id the shell already put in the context (with
+// WithRequestID: the framework's, which its log lines carry) is kept, so the answer, the log
+// lines and the caller record share one id (W1-16b); otherwise a new one is made.
 func RequestID(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		id := uuid.Must(uuid.NewV7()).String()
+		id := RequestIDFrom(r.Context())
+		if id == "" {
+			id = uuid.Must(uuid.NewV7()).String()
+		}
 		w.Header().Set(RequestIDHeader, id)
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), requestIDKey{}, id)))
 	})
+}
+
+// WithRequestID returns ctx carrying id as the request id, for RequestID to keep.
+func WithRequestID(ctx context.Context, id string) context.Context {
+	return context.WithValue(ctx, requestIDKey{}, id)
 }
 
 // RequestIDFrom returns the id RequestID gave the request, or "".

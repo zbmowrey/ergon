@@ -231,3 +231,43 @@ func TestReadDeadlineEndsASlowBodyOnARealConnection(t *testing.T) {
 		t.Fatal("the read deadline did not end a stalled body")
 	}
 }
+
+// W1-16b: an id the shell put in the context (the framework's) is the one the answer carries.
+func TestRequestIDKeepsTheIDTheShellJoined(t *testing.T) {
+	var inner string
+	h := transport.RequestID(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		inner = transport.RequestIDFrom(r.Context())
+	}))
+	req := httptest.NewRequest(http.MethodGet, "/x", nil)
+	req = req.WithContext(transport.WithRequestID(req.Context(), "framework-id"))
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if got := rec.Header().Get("X-Request-Id"); got != "framework-id" || inner != "framework-id" {
+		t.Errorf("answer %q, context %q; want the joined id", got, inner)
+	}
+}
+
+// S-19 criterion 1: the guard hands the actor it let through to OnActor, and the request goes
+// on with the context OnActor returns; a refused request never reaches it.
+type loggedKey struct{}
+
+func TestS19_AC1TheGuardHandsTheActorToOnActor(t *testing.T) {
+	var got []uuid.UUID
+	c := cfg
+	c.OnActor = func(ctx context.Context, actor uuid.UUID) context.Context {
+		got = append(got, actor)
+		return context.WithValue(ctx, loggedKey{}, actor.String())
+	}
+	var seen any
+	h := transport.Guard(c)(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		seen = r.Context().Value(loggedKey{})
+	}))
+	for _, auth := range []string{"Bearer wrong", "Bearer the-token"} {
+		req := httptest.NewRequest(http.MethodGet, "/x", nil)
+		req.Header.Set("Authorization", auth)
+		h.ServeHTTP(httptest.NewRecorder(), req)
+	}
+	if len(got) != 1 || got[0] != cfg.Actor || seen != cfg.Actor.String() {
+		t.Errorf("OnActor saw %v and the handler %v; want the actor once", got, seen)
+	}
+}

@@ -155,7 +155,7 @@ func (a *api) probeDownload(w http.ResponseWriter, r *http.Request) {
 	n, err := io.Copy(w, d.Body)
 	if err != nil || n != d.File.Size {
 		// The status is sent; the client sees a short body against Content-Length.
-		slog.ErrorContext(r.Context(), "rest: download cut short", "request_id", transport.RequestIDFrom(r.Context()),
+		slog.ErrorContext(r.Context(), "rest: download cut short",
 			"file", id.String(), "sent", n, "size", d.File.Size, "error", err)
 	}
 }

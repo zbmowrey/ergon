@@ -17,6 +17,7 @@ import (
 	"github.com/zbmowrey/ergon/internal/store/postgres"
 	"github.com/zbmowrey/ergon/internal/transport"
 	"github.com/zbmowrey/ergon/realtime"
+	"github.com/zbmowrey/ergon/services/metrics"
 )
 
 // ProbeTokenEnv names the environment variable that holds phase 1's one bearer value
@@ -47,10 +48,15 @@ func New(env *config.Env, app *laravel.App) Services {
 	if err != nil {
 		panic(err) // every port is set above; a missing one is a wiring bug
 	}
-	cfg := transport.Config{Token: env.String(ProbeTokenEnv, ""), Actor: ProbeActor}
+	cfg := transport.Config{Token: env.String(ProbeTokenEnv, ""), Actor: ProbeActor, OnActor: logActor, OnTool: countTool}
+	// The failed counter of each job starts at 0, so the queue-failing alert sees the first
+	// failure as an increase (10#7).
+	metrics.QueueJobs.Add(0, realtime.Publish{}.JobName(), "failed")
+	startMetrics(env, app)
 	return Services{
 		Core: core, Ports: ports, StartedAt: time.Now(),
-		REST: rest.New(core, cfg), MCP: mcp.New(core, cfg),
+		REST: joinRequestID(observed(SurfaceAPI, restRoute(), rest.New(core, cfg))),
+		MCP:  joinRequestID(observed(SurfaceMCP, fixedRoute(mcp.Path), mcp.New(core, cfg))),
 	}
 }
 

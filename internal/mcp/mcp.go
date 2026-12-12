@@ -35,6 +35,9 @@ var Versions = []string{"2026-07-28", "2025-11-25"}
 // W1-17.
 func New(core *ops.Core, cfg transport.Config) http.Handler {
 	server := NewServer(core)
+	if cfg.OnTool != nil {
+		server.AddReceivingMiddleware(observeTools(cfg.OnTool))
+	}
 	h := sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return server }, &sdk.StreamableHTTPOptions{
 		Stateless:                    true,
 		JSONResponse:                 true,
@@ -151,7 +154,7 @@ func toolError(ctx context.Context, c domain.Caller, err error) *sdk.CallToolRes
 		te = ToolError{Code: "unavailable", Retryable: true, Message: "The call ran out of time and was rolled back; retry it with the same idempotency key.",
 			Details: map[string]any{"request_id": c.RequestID}}
 	} else {
-		slog.ErrorContext(ctx, "mcp: internal error", "request_id", c.RequestID, "error", err)
+		slog.ErrorContext(ctx, "mcp: internal error", "error", err) // request_id comes from the context (W1-16b)
 	}
 	text, _ := json.Marshal(te) // a ToolError always encodes
 	return &sdk.CallToolResult{IsError: true, StructuredContent: te, Content: []sdk.Content{&sdk.TextContent{Text: string(text)}}}

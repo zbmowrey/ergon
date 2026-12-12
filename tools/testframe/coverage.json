@@ -31,10 +31,6 @@
       "why": "framework scaffold; untouched until phase 2 (S-04)"
     },
     {
-      "package": "listeners",
-      "why": "framework scaffold with no Ergon code yet"
-    },
-    {
       "package": "models",
       "why": "framework scaffold (the User model); phase 2 (S-04) brings it under test"
     }

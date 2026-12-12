@@ -24,7 +24,11 @@ func Guard(cfg Config) func(http.Handler) http.Handler {
 			case cfg.Token == "" || subtle.ConstantTimeCompare(got[:], want[:]) != 1:
 				unauthenticated(w, r, "The bearer token is not valid.")
 			default:
-				next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), actorKey{}, cfg.Actor)))
+				ctx := context.WithValue(r.Context(), actorKey{}, cfg.Actor)
+				if cfg.OnActor != nil {
+					ctx = cfg.OnActor(ctx, cfg.Actor)
+				}
+				next.ServeHTTP(w, r.WithContext(ctx))
 			}
 		})
 	}
