@@ -19,6 +19,10 @@
       "why": "framework scaffold (the inspire example); W1-09 registers Ergon's ticks here and removes this exemption"
     },
     {
+      "package": "database/migrations",
+      "why": "runs only when the framework builds its template database, so its coverage depends on whether that database exists already; TS-11 runs every migration from empty"
+    },
+    {
       "package": "database/factories",
       "why": "framework scaffold for the users table; untouched until phase 2 (S-04)"
     },
