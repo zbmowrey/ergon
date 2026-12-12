@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/zbmowrey/ergon/compare/v0.1.0...v0.2.0) (2026-12-12)
+
+
+### Features
+
+* **deploy:** add the pin poller, smoke, window and rollback ([#37](https://github.com/zbmowrey/ergon/issues/37)) ([75c98d7](https://github.com/zbmowrey/ergon/commit/75c98d7145aa4bdda6dc8430fda01caefd6ae3af))
+
 ## 0.1.0 (2026-12-12)
 
 
