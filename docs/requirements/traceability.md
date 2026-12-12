@@ -89,7 +89,6 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | S-10 | MCP shows each caller only its tools and keeps answers small | must | M | 05#4, 05#9 |  | 3 |  |
 | S-11 | Expired leases end on their own, but not because Ergon restarted | must | S | 02#14, 01#3 |  | 4 |  |
 | S-28 | A forced stop reaches the holder within one heartbeat interval | must | S | 02#14, 08#10 |  | 4 |  |
-| S-12 | Read the events after a sequence number, with no gaps | must | S | 04#7.5, 01#7.4, 06#6.3 |  | 2 |  |
 | S-13 | Realtime signals carry no content | must | S | 06#4 |  | 4 (from 2) |  |
 | S-14 | Only the owner's session may listen | must | S | 06#5 |  | 2 |  |
 | S-15 | Catch up after a gap or a reconnect | must | S | 06#6.3 |  | 5 |  |
