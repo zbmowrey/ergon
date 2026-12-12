@@ -1,0 +1,7 @@
+id: suppression-form-go
+valid:
+  - "switch s { //nolint:exhaustive // only open has a name here\ncase Open:\n}"
+  - "// the exhaustive linter checks every switch"
+invalid:
+  - "//exhaustive:ignore\nswitch s {\ncase Open:\n}"
+  - "// exhaustive:ignore -- a reason it cannot read\nswitch s {\ncase Open:\n}"

@@ -60,6 +60,9 @@ type roleMap struct {
 	Module    string `json:"module"`
 	Framework string `json:"framework"`
 	Roles     []role `json:"roles"`
+	// ReflectAllow lists the file globs that may import reflect: every other file is refused
+	// (09#4 D7). "$test" stands for every _test.go file.
+	ReflectAllow []string `json:"reflectAllow"`
 }
 
 func main() {
@@ -300,8 +303,18 @@ func depguardBlock(m roleMap) string {
 			writeComponentRules(&b, m, r, c)
 		}
 	}
+	writeReflectRule(&b, m)
 	b.WriteString(endMarker + "\n")
 	return b.String()
+}
+
+// writeReflectRule writes the D7 rule: package reflect is refused in every file but the allow-list.
+func writeReflectRule(b *strings.Builder, m roleMap) {
+	files := []string{"**/*.go"}
+	for _, f := range m.ReflectAllow {
+		files = append(files, "!"+f)
+	}
+	writeRule(b, ruleSpec{"reflect-allow-list", "lax", files, nil, []deny{{"reflect", "D7 (09#4): package reflect only in tests and the store test kit; see reflectAllow in tools/rolemap/roles.json"}}})
 }
 
 func spliceDepguard(cfg, block string) (string, error) {

@@ -1,0 +1,12 @@
+# ast-grep (09#4 B6, G9; W2-05): the house rules that no stock linter knows. Each rule in rules/ has
+# its test in rule-tests/ (a bad example it must report, a good one it must pass); `just astgrep` runs
+# the tests, then the rules over the tree. Rule ids that start with "suppression-" audit suppression
+# markers. ast-grep has no grammar for TOML, SQL or Dockerfile: see decision W2-05a.
+ruleDirs:
+  - rules
+testConfigs:
+  - testDir: rule-tests
+# One rule file serves TypeScript and JavaScript: the TSX grammar reads both, and the suppression
+# rule only looks at comments.
+languageGlobs:
+  tsx: ["*.ts", "*.mts", "*.cts", "*.js", "*.mjs", "*.cjs"]

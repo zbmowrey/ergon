@@ -55,8 +55,10 @@ func toProbe(p domain.Probe) Probe {
 }
 
 func invalid(field, problem string) error {
-	return &domain.RefusalError{Code: domain.CodeValidationFailed, Detail: "the arguments are not valid",
-		Fields: []domain.FieldProblem{{Field: field, Problem: problem}}}
+	return &domain.RefusalError{
+		Code: domain.CodeValidationFailed, Detail: "the arguments are not valid",
+		Fields: []domain.FieldProblem{{Field: field, Problem: problem}},
+	}
 }
 
 func tools(core *ops.Core) map[string]func(*sdk.Server, ops.Entry) {

@@ -167,6 +167,7 @@ func TestLimitedPassesABodyAtTheLimitAndSetsTheDeadline(t *testing.T) {
 		read = string(b)
 		deadline, _ = r.Context().Deadline()
 	}))
+	// ast-grep-ignore: pl2-clock-port -- the deadline under test is wall time, set from the system clock by Limited
 	start := time.Now()
 	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/x", strings.NewReader("0123456789")))
 	if read != "0123456789" {

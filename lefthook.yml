@@ -11,6 +11,10 @@ pre-commit:
     gofmt:
       glob: "*.go"
       run: just fmt-check-files {staged_files}
+    # A6: shfmt and shellcheck on the staged scripts.
+    shell:
+      glob: "*.sh"
+      run: just shell-lint-files {staged_files}
     private-strings:
       run: just scan-private-staged {staged_files}
     # G2 (09#4): editor baseline, large files, conflict markers, binaries, private keys, and E3 on

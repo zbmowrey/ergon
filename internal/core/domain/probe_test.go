@@ -69,7 +69,7 @@ func TestNewProbeStoresEmptyValuesAsEmptyAndTimesInUTCMicroseconds(t *testing.T)
 
 func TestNewProbeCopiesItsInput(t *testing.T) {
 	in := domain.ProbeInput{Label: "l", Tags: []string{"a"}, Bytes: []byte{1}}
-	p := domain.NewProbe(uuid.Nil, time.Now(), in)
+	p := domain.NewProbe(uuid.Nil, fixedNow(), in)
 	in.Tags[0], in.Bytes[0] = "changed", 9
 	if p.Tags[0] != "a" || p.Bytes[0] != 1 {
 		t.Fatal("NewProbe shares memory with its input")

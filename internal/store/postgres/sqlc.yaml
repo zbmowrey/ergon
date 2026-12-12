@@ -5,6 +5,11 @@ sql:
   - engine: postgresql
     schema: schema
     queries: queries
+    # A6: `sqlc vet` (just sqlc-vet) runs these CEL rules over every query; none needs a database.
+    rules:
+      - no-ddl-in-queries
+      - update-needs-where
+      - delete-needs-where
     gen:
       go:
         package: sqlcdb
@@ -18,3 +23,17 @@ sql:
             go_type:
               import: github.com/zbmowrey/ergon/internal/store/postgres/pgarray
               type: Text
+rules:
+  # (SELECT * needs no rule: sqlc writes out the columns before it vets, so the text never shows it.)
+  - name: no-ddl-in-queries
+    message: "A6: schema changes live in schema/, not in a query"
+    rule: >
+      query.sql.matches("(?is)^\\s*(create|alter|drop|truncate)\\b")
+  - name: update-needs-where
+    message: "A6: an UPDATE without WHERE rewrites every row"
+    rule: >
+      query.sql.matches("(?is)^\\s*update\\b") && !query.sql.matches("(?is)\\bwhere\\b")
+  - name: delete-needs-where
+    message: "A6: a DELETE without WHERE removes every row"
+    rule: >
+      query.sql.matches("(?is)^\\s*delete\\b") && !query.sql.matches("(?is)\\bwhere\\b")

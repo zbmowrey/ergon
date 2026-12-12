@@ -22,7 +22,11 @@ func roundTrip(t testing.TB, in pgarray.Text) pgarray.Text {
 
 func TestTextRoundTrips(t *testing.T) {
 	for _, in := range []pgarray.Text{
-		{}, {"a"}, {"a", "b c"}, {"", "NULL", "null"}, {"quote\"", "back\\slash", "{brace}", "comma,", " lead", "trail "},
+		{},
+		{"a"},
+		{"a", "b c"},
+		{"", "NULL", "null"},
+		{"quote\"", "back\\slash", "{brace}", "comma,", " lead", "trail "},
 		{"ünïcödé", "日本語", "emoji 🙂"},
 	} {
 		if got := roundTrip(t, in); !reflect.DeepEqual(got, in) {

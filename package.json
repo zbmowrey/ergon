@@ -39,6 +39,7 @@
   "devDependencies": {
     "@commitlint/cli": "21.3.0",
     "@commitlint/config-conventional": "21.3.0",
+    "@redocly/cli": "2.91.0",
     "@types/node": "26.6.11",
     "concurrently": "10.1.0",
     "dependency-cruiser": "18.9.1",

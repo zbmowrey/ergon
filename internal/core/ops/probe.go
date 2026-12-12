@@ -14,14 +14,16 @@ const SignalProbeWritten = "probe.written"
 
 // ProbeWrite stores one probe row and, once it is committed, signals it.
 func (c *Core) ProbeWrite(ctx context.Context, caller domain.Caller, in domain.ProbeInput) (domain.Probe, error) {
-	return write(ctx, c, caller, writeOp[domain.ProbeInput, domain.Probe]{op: OpProbeWrite, in: in, validate: domain.ValidateProbe,
+	return write(ctx, c, caller, writeOp[domain.ProbeInput, domain.Probe]{
+		op: OpProbeWrite, in: in, validate: domain.ValidateProbe,
 		body: func(ctx context.Context, in domain.ProbeInput) (domain.Probe, []Signal, error) {
 			p := domain.NewProbe(c.ports.IDs.New(), c.now(), in)
 			if err := c.ports.Probes.InsertProbe(ctx, p); err != nil {
 				return domain.Probe{}, nil, err
 			}
 			return p, []Signal{{Action: SignalProbeWritten, ID: p.ID}}, nil
-		}})
+		},
+	})
 }
 
 // ProbeRead reads one probe row. A missing row is the refusal not_found.
