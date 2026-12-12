@@ -14,7 +14,7 @@ bootstrap:
     go tool lefthook install
 
 # Everything CI runs as the check job.
-check: fmt-check vet test tidy-check
+check: fmt-check vet test tidy-check lint-workflows
 
 # Fail when a Go file is not gofmt-formatted.
 fmt-check:
@@ -33,6 +33,25 @@ test:
 # go.mod and go.sum match the code.
 tidy-check:
     go mod tidy -diff
+
+# The GitHub workflows (A6, E6): actionlint (runs shellcheck over run: blocks when it is on PATH),
+# every action pinned by full SHA, and zizmor offline.
+lint-workflows: zizmor
+    go tool actionlint
+    go tool pinact run --fix=false --no-api
+
+# zizmor, installed from tools/zizmor/requirements.txt (version and hashes) into .tools/zizmor.
+zizmor:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    v=.tools/zizmor
+    if [ ! -x "$v/bin/zizmor" ] || ! cmp -s tools/zizmor/requirements.txt "$v/requirements.txt"; then
+      rm -rf "$v"
+      python3 -m venv "$v"
+      "$v/bin/pip" install --quiet --disable-pip-version-check --require-hashes --no-deps -r tools/zizmor/requirements.txt
+      cp tools/zizmor/requirements.txt "$v/requirements.txt"
+    fi
+    "$v/bin/zizmor" --offline .github/workflows
 
 # Lint a commit message file, or the last commit when none is given.
 lint-commit file="":

@@ -5,6 +5,7 @@
 
 # Dependencies
 node_modules/
+.tools/
 
 # Test and coverage output
 *.test

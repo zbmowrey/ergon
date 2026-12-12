@@ -14,5 +14,9 @@ export default {
       ["core", "api", "mcp", "web", "ui", "realtime", "store", "deploy", "deps", "ci", "docs", "release"],
     ],
     "header-max-length": [2, "always", 72],
+    // The squash commit's body is the pull request description, which is Markdown whose
+    // paragraphs are not hard-wrapped; line length is not a rule there.
+    "body-max-line-length": [0],
+    "footer-max-line-length": [0],
   },
 };
