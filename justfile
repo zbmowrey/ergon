@@ -17,7 +17,7 @@ bootstrap:
     go tool lefthook install
 
 # Everything CI runs as the check job.
-check: fmt-check vet lint shell-lint hygiene config-lint spell deadcode sqlc-check sqlc-vet test coverage isolation stories tidy-check lint-workflows arch frontend test-frontend build-repro deploy-test floor-guard
+check: fmt-check vet lint astgrep shell-lint hygiene config-lint spell deadcode sqlc-check sqlc-vet migration-files test coverage isolation stories tidy-check lint-workflows arch frontend test-frontend build-repro deploy-test floor-guard threshold-guard diff-budget links-offline
 
 # Fail when a Go file is not gofumpt- and goimports-formatted (A1, W2-03a): `golangci-lint fmt` with
 # the formatters of .golangci.yml, which only reports (--diff) and never rewrites. `just fmt` fixes.
@@ -54,9 +54,19 @@ vet:
 # The shell's tests need PostgreSQL (DATABASE_URL; the user must be able to create databases).
 # T1 (03#6): race detector, shuffled order, a timeout per package. One coverage profile across
 # packages (-coverpkg), so a package tested from another counts; `just coverage` reads it.
-# The acceptance suite (TS-12) builds Ergon and drives it over HTTP from here too.
+# The acceptance suite (TS-12) builds Ergon and drives it over HTTP from here too, and TS-11
+# (tests/migrations) builds the last release from its tree, unpacked into a temporary folder
+# outside the repository (W2-07c), unless ERGON_LAST_RELEASE_DIR names one.
 test:
-    @mkdir -p .tools
+    #!/usr/bin/env bash
+    set -euo pipefail
+    mkdir -p .tools
+    if [ -z "${ERGON_LAST_RELEASE_DIR:-}" ]; then
+      release="$(mktemp -d)"
+      trap 'rm -rf "$release"' EXIT
+      ERGON_LAST_RELEASE_DIR="$(bash tools/migrations/last-release.sh --tree "$release/tree")"
+    fi
+    export ERGON_LAST_RELEASE_DIR
     go test -race -shuffle=on -timeout=5m -coverpkg=./... -coverprofile=.tools/coverage.out ./...
 
 # T2 (03#6): every package at or above its floor and the change's lines at or above the diff
@@ -113,6 +123,26 @@ fuzz fuzz_time="60s" root=".":
     done
     [ "$found" = 1 ] || { echo "fuzz: no fuzz target found"; exit 2; }
 
+# E2.3 and TS-2 (P2-k): every property (pgregory.net/rapid) with `checks` cases instead of rapid's
+# default 100, which `just test` uses. The packages are those whose test binary links rapid, so a
+# new property is picked up with no list to keep. Daily in scheduled.yml (job property-long, with
+# PostgreSQL for the store's tests). A failure prints rapid's fail file (testdata/rapid/<test>/),
+# which replays the case with -rapid.failfile; no property at all fails as exit 2. A property with its
+# own seeded generator and a fixed count (the transition table's, W2-10) runs in full in `just test`;
+# it joins this recipe once it reads a count from here.
+property-long checks="10000" timeout="45m" root=".":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cd "{{root}}"
+    pkgs="$(go list -test -f '{{{{.ImportPath}} {{{{join .Deps " "}}' ./... | awk '$1 ~ /\.test$/ && / pgregory\.net\/rapid( |$)/ { print substr($1, 1, length($1) - 5) }')"
+    [ -n "$pkgs" ] || { echo "property-long: no property found (no test links pgregory.net/rapid)"; exit 2; }
+    echo "property-long: {{checks}} checks per property in:"; sed 's/^/  /' <<<"$pkgs"
+    # shellcheck disable=SC2086 # one package per word
+    if ! go test -count=1 -shuffle=on -timeout={{timeout}} $pkgs -rapid.checks={{checks}}; then
+      git status --porcelain --untracked-files=all -- '*testdata/rapid/*' | while read -r _ f; do echo "--- $f"; cat "$f"; echo; done
+      exit 1
+    fi
+
 # The store's generated SQL code (docs/01-architecture.md 7.1, AR-06), from sqlc pinned in its
 # own module. Regenerate after changing internal/store/postgres/{schema,queries}/*.sql.
 sqlc_run := "go tool -modfile=tools/sqlc/go.mod sqlc -f internal/store/postgres/sqlc.yaml"
@@ -128,6 +158,25 @@ sqlc-check:
 # store's queries. The rules need no database.
 sqlc-vet:
     {{sqlc_run}} vet
+
+# squawk (09#4 F8), installed from tools/squawk/requirements.txt (version and hashes) into .tools/squawk.
+squawk-tools:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    v=.tools/squawk
+    if [ ! -x "$v/bin/squawk" ] || ! cmp -s tools/squawk/requirements.txt "$v/requirements.txt"; then
+      rm -rf "$v"
+      python3 -m venv "$v"
+      "$v/bin/pip" install --quiet --disable-pip-version-check --require-hashes --no-deps -r tools/squawk/requirements.txt
+      cp tools/squawk/requirements.txt "$v/requirements.txt"
+    fi
+
+# F8 and G8 (09#4; W2-07a) against the last release, origin's newest v* tag (fetched alone when it is
+# missing; tag names another): the schema files it carries are unchanged, new store SQL files sort
+# after its last one, and squawk (tools/squawk/squawk.toml) lints the new ones for locking.
+# tools/migrations/files.sh names each finding; exit 2 is "scan failed".
+migration-files root="." tag="": squawk-tools
+    bash tools/migrations/files.sh "{{root}}" "{{tag}}"
 
 # go.mod and go.sum match the code.
 tidy-check:
@@ -325,6 +374,42 @@ zizmor:
       cp tools/zizmor/requirements.txt "$v/requirements.txt"
     fi
     "$v/bin/zizmor" --offline .github/workflows
+
+# ast-grep, installed from tools/astgrep/requirements.txt (version and hashes) into .tools/astgrep.
+astgrep-tools:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    v=.tools/astgrep
+    if [ ! -x "$v/bin/ast-grep" ] || ! cmp -s tools/astgrep/requirements.txt "$v/requirements.txt"; then
+      rm -rf "$v"
+      python3 -m venv "$v"
+      "$v/bin/pip" install --quiet --disable-pip-version-check --require-hashes --no-deps -r tools/astgrep/requirements.txt
+      cp tools/astgrep/requirements.txt "$v/requirements.txt"
+    fi
+
+# B6, G9 (09#4; W2-05): the rules of tools/astgrep. Their tests run first, so a rule that stops
+# catching its bad example fails here (G11); then the rules over root, where an unused
+# suppression marker fails too. Each ast-grep-ignore names its rules and none of the
+# suppression- rules: a marker hides every finding on its line, its own audit included. A run
+# that reads no file is "scan failed" (exit 2). Hidden files are read (.github, the dot configs).
+astgrep root=".": astgrep-tools
+    #!/usr/bin/env bash
+    set -uo pipefail
+    sg="{{justfile_directory()}}/.tools/astgrep/bin/ast-grep"
+    cfg="{{justfile_directory()}}/tools/astgrep/sgconfig.yml"
+    fail=0
+    "$sg" test -c "$cfg" --skip-snapshot-tests || fail=1
+    cd "{{root}}" || exit 2
+    scan=("$sg" scan -c "$cfg" --no-ignore hidden --globs '!.git')
+    files="$("${scan[@]}" --inspect summary . 2>&1 >/dev/null | sed -n 's/.*scannedFileCount=\([0-9]*\).*/\1/p')"
+    if [ "${files:-0}" -eq 0 ]; then echo "astgrep: scan failed (0 files read in {{root}})"; exit 2; fi
+    "${scan[@]}" --error=unused-suppression . || fail=1
+    bad="$(grep -rnIE --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=.tools --exclude-dir=docs --exclude-dir=astgrep \
+      -e '(//|#|/\*)[[:space:]]*ast-grep[-]ignore([^:]|$)' -e 'ast-grep[-]ignore:[[:space:]]*([a-z0-9-]+[[:space:]]*,[[:space:]]*)*suppression-' . || true)"
+    if [ -n "$bad" ]; then
+      echo "$bad"; echo "astgrep: an ast-grep-ignore must name its rules (ast-grep-ignore: <rule> -- <why>), and none of the suppression- rules"; fail=1
+    fi
+    exit $fail
 
 # Lint a commit message file, or the last commit when none is given.
 lint-commit file="":
@@ -708,6 +793,23 @@ scorecard-floor result="scorecard.json":
 # and no check is removed. Part of check, so a pull request that lowers a floor is refused.
 floor-guard:
     bash tools/floorguard/floorguard.sh .github/scorecard-floor.json
+
+# G10 for the other threshold files (decision W2-04a): coverage.json, the mutation efficacy floors in
+# this file and the .golangci.yml ceilings are no looser than at the base (ERGON_FLOOR_BASE, else the
+# merge base with origin/main). Part of check, so a pull request that loosens one is refused.
+threshold-guard:
+    bash tools/thresholdguard/thresholdguard.sh
+
+# G5 (decision W2-04a): the change is at most 400 changed lines against ERGON_DIFF_BASE (CI: HEAD^1),
+# lockfiles, checksums and generated code excluded, unless the pull request carries the size-exception
+# label (read from the event file the runner sets). Not judged on a push: main took the pull request.
+diff-budget:
+    bash tools/diffbudget/diffbudget.sh
+
+# B7 (decision W2-04b): every relative link in the docs and root files resolves, offline. Anchors are
+# not checked (the wireframes route by script); outside links are the scheduled `links` job.
+links-offline +paths="README.md CONTRIBUTING.md SECURITY.md MAINTAINERS.md CODE_OF_CONDUCT.md docs": lychee-tools
+    .tools/lychee/lychee --offline --no-progress {{paths}}
 
 # The OSPS Baseline report (2.4): Level 1 (maturity-1) as JSON, stored by the scheduled job. It
 # reads the default branch (Scorecard refuses --commit with a catalog).

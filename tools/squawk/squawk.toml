@@ -1,0 +1,6 @@
+# squawk (09#4 F8; decision W2-07a) over the store's SQL files that the last release does not carry
+# (tools/migrations/files.sh). Every rule is on. Each file runs as one migration inside its own
+# transaction (bootstrap/store.go), so squawk assumes one: CREATE INDEX CONCURRENTLY cannot run
+# there, and the robust-statement rule is met by the transaction.
+pg_version = "18.0"
+assume_in_transaction = true

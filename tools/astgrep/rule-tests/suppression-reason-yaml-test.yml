@@ -1,0 +1,9 @@
+id: suppression-reason-yaml
+valid:
+  - "- uses: actions/checkout@v6 # zizmor: ignore[artipacked] -- the job pushes with these credentials"
+  - "key: value # gitleaks:allow -- a made-up example value"
+  - "# zizmor runs offline in just lint-workflows"
+invalid:
+  - "- uses: actions/checkout@v6 # zizmor: ignore[artipacked]"
+  - "key: value # gitleaks:allow"
+  - "# ast-grep-ignore: suppression-reason-yaml\nkey: value"

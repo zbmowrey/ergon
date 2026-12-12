@@ -4,8 +4,10 @@ name: ci
 
 on:
   pull_request:
-    # edited: a title changed after the checks ran is linted again (G1).
-    types: [opened, synchronize, reopened, edited]
+    # edited: a title changed after the checks ran is linted again (G1). labeled, unlabeled: the
+    # diff budget (G5) reads the size-exception label from the event, so adding or removing it runs
+    # the checks again (W2-08, for W2-04).
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
   push:
     branches: [main]
 

@@ -1,0 +1,32 @@
+# 03#5.2 (identity) and 01#6 step 1: the caller is an explicit argument to every operation. The
+# transport guard turns a request into the caller record (transport.Caller), the adapters pass that
+# value on, and nothing reads it back from a context. A context under internal/ carries only the
+# unit of work (SP-4): the stores' unitKey{} and txKey{}. internal/transport, where the guard puts
+# the actor and request id and Caller reads them, is the one place left out.
+id: caller-not-from-context
+language: go
+severity: error
+message: "03#5.2: the caller is passed as an argument, never read from a context"
+note: |
+  Take the caller from the operation's arguments (domain.Caller). Adapters build it once with
+  transport.Caller(r, surface). The only context values outside internal/transport are the
+  unit-of-work keys unitKey{} and txKey{}.
+files:
+  - internal/**/*.go
+ignores:
+  - internal/transport/**
+rule:
+  kind: call_expression
+  any:
+    - all:
+        - has: {field: function, kind: selector_expression, has: {field: field, regex: '^Value$'}}
+        - has:
+            field: arguments
+            all:
+              - has: {nthChild: 1, not: {regex: '^(unitKey|txKey)\{\}$'}}
+              - not: {has: {nthChild: 2}}
+    - has:
+        field: function
+        any:
+          - {kind: identifier, regex: '^(ActorFrom|RequestIDFrom)$'}
+          - {kind: selector_expression, has: {field: field, regex: '^(ActorFrom|RequestIDFrom)$'}}

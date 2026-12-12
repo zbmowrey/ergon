@@ -193,6 +193,25 @@ expect E9-fuzz bad 1 'parse crashed on' -- just fuzz 30s "$t/e9-bad"
 expect E9-fuzz good 0 '' -- just fuzz 3s "$t/e9-good"
 expect E9-fuzz none 2 'no fuzz target found' -- just fuzz 3s "$t/e9-none"
 
+# --- TS2-property-long (E2.3, W2-08): just property-long <checks> <timeout> <root> over scratch modules
+# that use rapid at the repository's version. A planted property that breaks must turn the run red
+# and keep rapid's fail file (the recipe prints it); a run with no property is exit 2. ---
+rapidver="$(awk '$1 == "pgregory.net/rapid" { print $2 }' go.mod)"
+propmod() {
+  gomod "$1"
+  (cd "$1" && git init -q)
+  printf '\nrequire pgregory.net/rapid %s\n' "$rapidver" >>"$1/go.mod"
+  grep "^pgregory.net/rapid ${rapidver}[ /]" go.sum >"$1/go.sum"
+  printf 'package canary\n\nimport (\n\t"testing"\n\n\t"pgregory.net/rapid"\n)\n\nfunc TestPlantedProperty(t *testing.T) {\n\trapid.Check(t, func(rt *rapid.T) {\n\t\tif n := rapid.IntRange(0, 1000).Draw(rt, "n"); %s {\n\t\t\trt.Fatalf("planted property broken by %%d", n)\n\t\t}\n\t})\n}\n' "$2" >"$1/p_test.go"
+}
+propmod "$t/ts2-bad" 'n > 900'
+propmod "$t/ts2-good" 'n < 0'
+gomod "$t/ts2-none"
+printf 'package canary\n\nimport "testing"\n\nfunc TestPlain(t *testing.T) {}\n' >"$t/ts2-none/p_test.go"
+expect TS2-property-long bad 1 '^--- testdata/rapid/TestPlantedProperty/' -- just property-long 1000 5m "$t/ts2-bad"
+expect TS2-property-long good 0 'passed|ok' -- just property-long 1000 5m "$t/ts2-good"
+expect TS2-property-long none 2 'no property found' -- just property-long 1000 5m "$t/ts2-none"
+
 # --- H1: the toolchain pin. A go directive above the toolchain is refused with GOTOOLCHAIN=local (as
 # in the Dockerfile). ---
 mkdir -p "$t/h1-bad"
@@ -302,6 +321,21 @@ expect D19-private-noreply-name bad 1 '/identity:1: private string' -- psjust sc
 # shellcheck source=tools/selftest/linters.sh
 # shellcheck disable=SC1091 # linters.sh is a script of its own; shell-lint checks it there
 . "$here/tools/selftest/linters.sh"
+
+# The ast-grep rules (W2-05: B6, G9, G11).
+# shellcheck source=tools/selftest/astgrep.sh
+# shellcheck disable=SC1091 # astgrep.sh is a script of its own; shell-lint checks it there
+. "$here/tools/selftest/astgrep.sh"
+
+# The diff budget, the threshold guard and the offline link check (W2-04: G5, G10, B7).
+# shellcheck source=tools/selftest/budget.sh
+# shellcheck disable=SC1091 # budget.sh is a script of its own; shell-lint checks it there
+. "$here/tools/selftest/budget.sh"
+
+# The migration file checks (W2-07: F8, G8).
+# shellcheck source=tools/selftest/migrations.sh
+# shellcheck disable=SC1091 # migrations.sh is a script of its own; shell-lint checks it there
+. "$here/tools/selftest/migrations.sh"
 
 if [ "$fail" -eq 0 ]; then echo "gates-selftest-controls: every canary behaved"; else echo "gates-selftest-controls: a gate did not behave as its canary says"; fi
 exit $fail

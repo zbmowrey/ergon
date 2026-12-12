@@ -44,27 +44,27 @@ func Codes() []Code {
 
 // FieldProblem names one field of an input and what is wrong with it.
 type FieldProblem struct {
-	Field   string
-	Problem string
+	Field   string `json:"field"`
+	Problem string `json:"problem"`
 }
 
 // RefusalError is an operation's answer when it will not do what was asked (rule PL-5). It is a
 // value: each adapter maps it to its own form. Any other error is an internal error.
 type RefusalError struct {
-	Code   Code
-	Detail string
-	Fields []FieldProblem
+	Code   Code           `json:"code"`
+	Detail string         `json:"detail"`
+	Fields []FieldProblem `json:"fields,omitempty"`
 	// Limit and Max name the limit a limit_exceeded refusal hit and its value.
-	Limit string
-	Max   int64
+	Limit string `json:"limit,omitempty"`
+	Max   int64  `json:"max,omitempty"`
 	// Status and Allowed: an invalid_transition names the task's status and the operations
 	// allowed from it.
-	Status  Status
-	Allowed []string
+	Status  Status   `json:"status,omitempty"`
+	Allowed []string `json:"allowed,omitempty"`
 	// Missing lists what the ready rule lacks, for not_ready (02#13.2).
-	Missing []string
+	Missing []string `json:"missing,omitempty"`
 	// Version is the stored version, for version_conflict (OP-5).
-	Version int64
+	Version int64 `json:"version,omitempty"`
 }
 
 // LimitExceeded is the refusal for a value over one of the limits of 02#18.
