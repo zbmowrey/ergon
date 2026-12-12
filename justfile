@@ -303,9 +303,15 @@ image-tools:
 image-build:
     docker build --tag {{image_tag}} .
 
-# A6: hadolint with every rule on (.hadolint.yaml).
+# A6: hadolint with every rule on (.hadolint.yaml), and E6: every FROM pins a digest.
 image-lint:
-    .tools/image/hadolint Dockerfile
+    #!/usr/bin/env bash
+    set -uo pipefail
+    fail=0
+    .tools/image/hadolint Dockerfile || fail=1
+    unpinned="$(grep -n -i -E '^[[:space:]]*FROM[[:space:]]' Dockerfile | grep -v -E '@sha256:[0-9a-f]{64}' || true)"
+    if [ -n "$unpinned" ]; then echo "$unpinned"; echo "E6: every FROM must pin a digest (@sha256:...)"; fail=1; fi
+    exit $fail
 
 # E7: trivy's misconfiguration checks on the Dockerfile (and any manifests added later).
 image-config-scan:
