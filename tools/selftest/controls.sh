@@ -61,7 +61,9 @@ printf "import { expect, it } from 'vite-plus/test';\n\nit.only('runs alone', ()
 printf "import { expect, it } from 'vite-plus/test';\n\nit('runs', () => {\n    expect(1).toBe(1);\n});\n" >"$t/ts/good.test.ts"
 printf 'export function f(): number {\n    return 1;\n}\n' >"$t/ts/good.ts"
 expect B1-ts bad 1 'TS2322' -- pnpm exec vp lint "$t/ts/b1.ts"
-expect B3-H2-ts bad 1 'warning eslint\(no-debugger\)' -- pnpm exec vp lint "$t/ts/h2.ts"
+# A warning (no-debugger is a warning by default) fails the run: denyWarnings (H2). Under CI oxlint
+# prints GitHub annotations, so only the message is matched.
+expect B3-H2-ts bad 1 '`debugger` statement is not allowed' -- pnpm exec vp lint "$t/ts/h2.ts"
 expect T1-ts bad 1 'vitest\(no-focused-tests\)' -- pnpm exec vp lint "$t/ts/t1.test.ts"
 expect B1-B3-T1-ts good 0 '' -- pnpm exec vp lint "$t/ts/good.ts" "$t/ts/good.test.ts"
 
@@ -178,7 +180,7 @@ else
 fi
 expect deploy-test good 0 '' -- just deploy-test "$t/deploy-good"
 printf 'if then\n' >>"$t/deploy-bad/verify.sh"
-expect deploy-test-sh bad 2 'syntax error' -- sh -n "$t/deploy-bad/verify.sh"
+expect deploy-test-sh bad 2 '[Ss]yntax error' -- sh -n "$t/deploy-bad/verify.sh"
 
 if [ "$fail" -eq 0 ]; then echo "gates-selftest-controls: every canary behaved"; else echo "gates-selftest-controls: a gate did not behave as its canary says"; fi
 exit $fail
