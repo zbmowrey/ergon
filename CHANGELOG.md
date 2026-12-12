@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/zbmowrey/ergon/compare/v0.2.0...v0.3.0) (2026-12-12)
+
+
+### Features
+
+* **deploy:** log one request id and serve metrics on own listener ([#38](https://github.com/zbmowrey/ergon/issues/38)) ([fe23e8f](https://github.com/zbmowrey/ergon/commit/fe23e8f799b03f0d65cf8e749569b076a3f2b5e5))
+
 ## [0.2.0](https://github.com/zbmowrey/ergon/compare/v0.1.0...v0.2.0) (2026-12-12)
 
 
