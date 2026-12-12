@@ -16,7 +16,7 @@
     },
     {
       "package": "commands",
-      "why": "framework scaffold (the inspire example); W1-09 registers Ergon's ticks here and removes this exemption"
+      "why": "the scaffold's inspire example (untested) keeps the package under the floor; Ergon's ticks are tested (W1-09). Ends when inspire is deleted"
     },
     {
       "package": "database/migrations",
@@ -37,10 +37,6 @@
     {
       "package": "models",
       "why": "framework scaffold (the User model); phase 2 (S-04) brings it under test"
-    },
-    {
-      "package": "routes",
-      "why": "framework scaffold routes; W1-08 and W1-09 mount Ergon's routes with tests and remove this exemption"
     }
   ],
   "isolationExempt": [

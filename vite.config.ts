@@ -9,7 +9,7 @@ export default defineConfig({
         ignorePatterns: ['public/**', 'bootstrap/ssr/**', 'storage/**', 'tools/**'],
         // T1 (03#6): a committed skipped or focused test fails the lint. The vitest plugin joins
         // oxlint's default plugins.
-        plugins: ['eslint', 'typescript', 'unicorn', 'oxc', 'react', 'vitest'],
+        plugins: ['eslint', 'typescript', 'unicorn', 'oxc', 'vitest'],
         rules: {
             'vitest/no-disabled-tests': 'error',
             'vitest/no-focused-tests': 'error',
