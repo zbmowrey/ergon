@@ -35,6 +35,10 @@ PIN_FILE = f"""spec:
 """
 
 
+PUBLISHED = "2026-12-12T14:51:36Z"
+PUBLISHED_AT = 1797087096.0  # the same instant in epoch seconds
+
+
 def release(tag: str = "v0.2.0", digest: str = NEW.digest, **kw: object) -> dict:
     body = f"## {tag}\n\n### Container image\n\n`{IMAGE}@{digest}` (linux/amd64, linux/arm64)\n"
     return {"tag_name": tag, "draft": False, "prerelease": False, "body": body, **kw}
@@ -105,6 +109,21 @@ class Base(unittest.TestCase):
         finally:
             del os.environ["RELEASE_FILE"]
 
+    def poll(self, rel: dict, etag: str, age: float) -> int:
+        """check against a stand-in for GitHub that answers 200 with rel and etag, age seconds
+        after the release was published; the request's headers are kept in self.asked."""
+        self.asked: dict[str, str] = {}
+
+        def github(method: str, url: str, headers: dict[str, str] | None = None, *a: object, **kw: object) -> d.Response:
+            self.asked = dict(headers or {})
+            return d.Response(200, {"etag": etag}, json.dumps(rel).encode())
+
+        real, d.http = d.http, github
+        try:
+            return d.step_check(self.cfg, self.store, self.state, self.reports.append, lambda: PUBLISHED_AT + age)
+        finally:
+            d.http = real
+
     def deployer(self, codes: dict[str, int] | None = None, logs: str = "") -> d.Deployer:
         clock = Clock()
         return d.Deployer(self.cfg, self.store, FakeCluster(self.store, logs), d.Probe("https://app", "t", answers(codes or {})),
@@ -147,6 +166,26 @@ class DecideTest(unittest.TestCase):
         r["body"] = "no image"
         self.assertEqual(d.decide(r, IMAGE, OLD, []).kind, "refuse")
 
+    def test_notes_without_a_digest_wait_only_while_the_release_is_fresh(self) -> None:
+        r = release(published_at=PUBLISHED)
+        r["body"] = "no image yet"
+
+        def kind(age: float, rel: dict = r) -> str:
+            return d.decide(rel, IMAGE, OLD, [], PUBLISHED_AT + age, 3600).kind
+
+        self.assertEqual(kind(24), "wait")
+        self.assertEqual(kind(-30), "wait")  # the poller's clock is behind GitHub's
+        self.assertEqual(kind(3599), "wait")
+        self.assertEqual(kind(3600), "refuse")
+        self.assertEqual(kind(24, {**r, "published_at": None}), "refuse")  # no date, no wait
+        self.assertEqual(kind(24, {**r, "published_at": "soon"}), "refuse")
+        two = release(published_at=PUBLISHED)
+        two["body"] += f"\n`{IMAGE}@sha256:{'d' * 64}`"
+        self.assertEqual(kind(24, two), "refuse")  # two digests are wrong at any age
+        self.assertEqual(kind(24, {**r, "prerelease": True}), "refuse")
+        self.assertEqual(d.decide(r, IMAGE, OLD, ["0.2.0"], PUBLISHED_AT + 24, 3600).kind, "skip")
+        self.assertEqual(d.release_age({"published_at": PUBLISHED}, PUBLISHED_AT + 24), 24)
+
     def test_the_signer_is_the_release_workflow_at_the_tag(self) -> None:
         self.assertEqual(d.signer_identity("example/ergon", "0.2.0"),
                          "https://github.com/example/ergon/.github/workflows/release.yml@refs/tags/v0.2.0")
@@ -162,6 +201,45 @@ class S23Test(Base):
         self.assertEqual(d.read_pin(self.store.path.read_text(), IMAGE), NEW)
         self.assertEqual(len(self.store.commits), 1)
         self.assertIn("passed the 2 min window", self.reports[-1])
+
+    def fresh(self) -> dict:
+        """A release as GitHub shows it before the release workflow has added the image to the notes."""
+        return {**release(published_at=PUBLISHED), "body": "## v0.2.0\n\n### Bug Fixes\n\n* something\n"}
+
+    def test_S23_AC1_a_fresh_release_whose_notes_lack_the_digest_is_not_ready(self) -> None:
+        before = {"etag": 'W/"old"', "refused": ["0.1.5"]}
+        self.state.save(dict(before))
+        self.assertEqual(self.poll(self.fresh(), 'W/"fresh"', age=24), 0)
+        self.assertEqual(self.asked.get("If-None-Match"), 'W/"old"')
+        self.assertEqual(self.state.load(), before)  # refused and the ETag unchanged
+        self.assertEqual(self.reports, [])
+        self.assertFalse((self.cfg.work / "ref").exists())
+        self.assertEqual(self.deployer().apply(), 0)  # nothing to pin
+        self.assertEqual(self.store.path.read_text(), PIN_FILE)
+        self.assertEqual(self.poll(self.fresh(), 'W/"fresh"', age=924), 0)  # the next run asks as before
+        self.assertEqual(self.asked.get("If-None-Match"), 'W/"old"')
+        self.assertEqual(self.state.load(), before)
+
+    def test_S23_AC1_a_later_poll_that_finds_the_digest_pins_the_release(self) -> None:
+        self.assertEqual(self.poll(self.fresh(), 'W/"fresh"', age=24), 0)
+        self.assertEqual(self.poll(release(published_at=PUBLISHED), 'W/"ready"', age=924), 0)
+        self.assertEqual((self.cfg.work / "ref").read_text().strip(), f"{IMAGE}@{NEW.digest}")
+        self.assertEqual(self.state.load(), {"etag": 'W/"ready"'})
+        self.verified(0)
+        self.assertEqual(self.deployer().apply(), 0)
+        self.assertEqual(d.read_pin(self.store.path.read_text(), IMAGE), NEW)
+        self.assertEqual(len(self.reports), 2)  # pinned, passed the window; no report while it waited
+
+    def test_S23_AC2_a_release_still_without_its_digest_past_the_wait_is_refused(self) -> None:
+        self.assertEqual(self.poll(self.fresh(), 'W/"fresh"', age=self.cfg.digest_wait_seconds - 1), 0)
+        self.assertEqual(self.reports, [])
+        self.assertEqual(self.poll(self.fresh(), 'W/"fresh"', age=self.cfg.digest_wait_seconds), 0)
+        self.assertIn("NOT PINNED: v0.2.0: the release notes name 0 image digests", self.reports[-1])
+        self.assertEqual(self.state.load(), {"refused": ["0.2.0"]})
+        self.assertFalse((self.cfg.work / "ref").exists())
+        self.assertEqual(self.poll(release(published_at=PUBLISHED), 'W/"late"', age=7200), 0)  # refused stays refused
+        self.assertFalse((self.cfg.work / "ref").exists())
+        self.assertEqual(len(self.reports), 1)
 
     def test_S23_AC2_a_release_that_does_not_verify_pins_nothing_and_is_reported(self) -> None:
         self.check(release())
