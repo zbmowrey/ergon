@@ -530,6 +530,7 @@ A gate is done when it has been seen to refuse something, not when it is wired.
 | `G6-bump`: merge `fix:`, then `feat:`, then `feat!:` (pre-1.0) | release PR proposes patch, minor, minor |
 | `G6-token`: release PR opened by the App | its required checks run |
 | `D1-core-imports-framework`: core imports `go.laravel.com/...` | depguard and go-arch-lint fail naming the rule |
+| `D3-page-imports-page`: a page that imports another page | `just frontend` fails naming the rule (dependency-cruiser); a run that reads no source file is "scan failed", never a pass |
 | `D6-breaking`: remove a response field without `!` | oasdiff breaking and the pairing check fail |
 | `E3-secret`: commit a test-format private key | betterleaks fails; push protection blocks the push |
 | `E4-vuln`: canary module pinned to a version with a known advisory, with the vulnerable function called | govulncheck fails (it reports only reachable code, so the call is required) |
