@@ -21,7 +21,7 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | P-06 | Classify a task | must | S | 02#4.3, 02#5, 02#6 |  | 2 |  |
 | P-07 | Set priority and place a task in the list | must | M | 02#13.5, 04#5 |  | 2 |  |
 | P-08 | Estimate effort, impact, confidence and reversibility | should | S | 02#4.5 |  | 2 |  |
-| P-09 | Write the work contract on a task | must | M | 02#4.7, 02#19, 08#6 |  | 2 |  |
+| P-09 | Write the work contract on a task | must | M | 02#4.7, 02#19, 08#6 |  | 3 (from 2) |  |
 | P-10 | Add a note while the work is discussed | must | S | 02#8 |  | 2 |  |
 | P-11 | Attach a file | must | M | 02#9, 01#8, 04#9, 05#10 | answered 2026-12-11 | 3 |  |
 | P-12 | Link a task to things outside Ergon | must | S | 02#9 |  | 2 |  |
@@ -30,7 +30,7 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | P-15 | Split a task into smaller ones | should | M | 02#13.6 |  | 3 |  |
 | P-16 | Route a task to the right worker | must | S | 02#4.6, 02#6, 02#11, 08#4.3 |  | 2 |  |
 | P-17 | Mark a task ready to be pulled | must | S | 02#13.2 | answered 2026-12-11 | 2 |  |
-| P-18 | Close a task that will not be worked | must | S | 02#5, 02#13.3, 02#13.7 | answered 2026-12-11 | 2 |  |
+| P-18 | Close a task that will not be worked | must | S | 02#5, 02#13.3, 02#13.7 | answered 2026-12-11 | 4 (from 2) |  |
 | P-19 | Record the owner's answer to a question | must | S | 02#11, 08#8 |  | 4 |  |
 | P-20 | Confirm to the owner what was filed | must | S | 02#16.3, 05#8, 07#8, 01#10 |  | 2 |  |
 | P-21 | Set when work may start and when it is due | could | S | 02#4.9, 02#14 |  | 2 |  |
@@ -267,7 +267,7 @@ The story checks of `11-roadmap.md` section 4.4 (`tools/stories`, run by `just s
 - **Phase status** is the table below: `open` or `done`. A phase may be marked `done` only when
   every story whose phase it is, is `done` (DOD-P-1).
 - **Dependency exceptions** are the only stories allowed to depend on a story of a later phase
-  (DOR-4). Each row names the decision that allows it. None is open: PH-08's exception ended when
+  (DOR-4). Each row names the decision that allows it. P-17 on P-09 is open (P2-d: P-17 needs only P-09 criterion 1, which phase 2 builds). PH-08's exception ended when
   S-28's dependency line was corrected to C-04, C-05.
 
 Rule ids the checks report: TR-1 a story missing from section 1; TR-2 a row for an unknown story,
@@ -286,3 +286,4 @@ a story in work or done with no test; CT-2 a test that names a criterion that do
 
 | Story | Depends on | Decision |
 |---|---|---|
+| P-17 | P-09 | P2-d |
