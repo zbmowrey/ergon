@@ -15,7 +15,7 @@ the MCP tools (`05-mcp.md`), the realtime envelope and channels (`06-realtime.md
 **Nothing here is built (D-00).** A claim about Laravel Go names its guide: `<guide>` means the
 guide of that name bundled in module `go.laravel.com@v0.3.0` under `docs/` (the same text as
 `https://laravel.com/go/docs/<guide>`), read 2026-12-11. "ADR" means `adr/ADR-001-stack.md`.
-**(phase 1)** marks something the guides say and nobody has run; section 13 collects those.
+**(phase 1)** marked something the guides say and nobody had run; section 13 collected those. Phase 1 has run them, and the markers below are resolved (decisions W1-18a to W1-18d).
 
 Contents: 1 the shape in one page · 2 components · 3 processes · 4 package layout and roles ·
 5 the seam · 6 how an operation runs · 7 storage · 8 attachment bytes · 9 data flow for the three
@@ -103,12 +103,12 @@ adapter and the tick are callers of the same operations; they add no operation o
 All four are commands of the one binary (ADR section 8), run from one image digest
 (`10-hosting-and-deploy.md` section 1, D-35). This table adds what each one hosts.
 
-| Process | Command (phase 1) | Hosts | Durable state |
+| Process | Command (confirmed, W1-14) | Hosts | Durable state |
 |---|---|---|---|
 | **migrate** | `ergon migrate --force` | The migration list, once, before the others start. The binary never migrates on start (`deployment`) | writes the schema |
-| **web** | `ergon` (serve) | The router; the dashboard; REST under `/api/v1`; MCP at `/mcp`; channel authorisation; the health route; **the lease-sweep tick**; the metrics listener | none of its own |
-| **worker** | `ergon queue:work` | Publishes queued broadcasts to Reverb, the only kind of job in v1; **the housekeeping tick** | none of its own |
-| **reverb** | `ergon reverb:start` | The WebSocket server for live props. In-memory, exactly one (ADR section 8) | none |
+| **web** | `ergon serve --quiet` | The router; the dashboard; REST under `/api/v1`; MCP at `/mcp`; channel authorisation; the health route; **the lease-sweep tick**; the metrics listener | none of its own |
+| **worker** | `ergon queue:work --quiet --sleep=1` | Publishes queued broadcasts to Reverb, the only kind of job in v1; **the housekeeping tick** | none of its own |
+| **reverb** | `ergon reverb:start --quiet` | The WebSocket server for live props. In-memory, exactly one (ADR section 8) | none |
 
 - **The lease sweep** (rule CL-8) is a framework **tick** in the web process (AR-10). A tick runs
   a function at an interval inside a running server process, hands it a context that carries the
@@ -128,8 +128,9 @@ All four are commands of the one binary (ADR section 8), run from one image dige
   section 4) and refreshes the flow aggregates (section 7.5). Neither is part of the model: the
   records are a short memory and the aggregates a cache, so the tick writes no event.
 - **One-off commands** run in the same image: create the owner, issue the owner's first token
-  (`10-hosting-and-deploy.md` section 3). They call the core like any adapter. Names are fixed in
-  build phase 1; the credential operations are `04-api.md`'s.
+  (`10-hosting-and-deploy.md` section 3). They call the core like any adapter. Phase 1 built none of them (its one bearer
+  is `ERGON_PROBE_TOKEN`, W1-08h); they come with the real tokens (story S-02, phase 2), and the credential
+  operations are `04-api.md`'s.
 - **No scheduler process.** The framework's scheduler needs `schedule:run` every minute
   (`deployment`) and v1 has nothing on a timetable.
 - **Stopping.** On SIGTERM the server stops accepting connections and waits for requests, ticks
@@ -203,7 +204,7 @@ Rules that go with the map:
   `models/` holds the login user and nothing else. The one link between the two sets of tables is
   the login user's reference to its actor (section 7).
 - **PK-5** The module path is the repository's path, not the scaffold's default `app` (phase 1
-  checks that the generators accept it; the fallback is to keep `app`). The binary is built as
+  checked that the generators accept it, risk check B7, W1-06a; the fallback was not needed). The binary is built as
   `ergon`.
 - **Front end.** `resources/js/pages/` (one component per page, named as the handler renders
   it), `components/`, `lib/`. The dependency rules are those of `09-repo-guard-rails.md`
@@ -523,7 +524,7 @@ What this costs, and what bounds it:
 - **The framework's defaults would stop it.** The framework caps a request body at 2 MiB and a
   route at 30 seconds by default; both can be lifted per route (`routing`, "Request limits",
   "Timeouts"). They are lifted on the two mounts and `transport` applies the API's own limits per
-  operation (SP-2). **(phase 1)**: section 13, B3.
+  operation (SP-2). Confirmed in phase 1: section 13, B3 (W1-08d).
 - **MCP is the wrong road for large files**, and `05-mcp.md` already says so: bytes up to 1 MB
   a call, larger through REST (MCP-14).
 
@@ -637,7 +638,7 @@ built-in settings", `deployment`, `logging`, `session`; Reverb names from ADR se
 | `LOG_CHANNEL`, `LOG_FORMAT`, `LOG_LEVEL` | `stderr`, `json`, `info` | no | The format's default is text |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | unset (traces off) or a collector | no | D-38 |
 | `METRICS_ADDR` (Ergon's own) | the metrics listener | no | D-38 |
-| `TRUSTED_PROXIES` (Ergon's own; phase 1) | the TLS proxy's address | no | So that generated URLs and cookies know the request was https |
+| (none: the trusted proxies are set in code, `bootstrap/app.go`) | loopback only (`127.0.0.1`, `::1`) | no | The TLS proxy runs in the pod and calls web over loopback, so generated URLs and cookies know the request was https (W1-17a). A deployment with its proxy elsewhere changes the list in code |
 
 **Links to the dashboard** (story P-20; `05-mcp.md` section 19 point 4) are built from
 `APP_URL`, which the composition root passes to the core in its struct of values. It is
@@ -739,7 +740,7 @@ also fails or would put framework code under `internal/`.
 | B8 | **The upgrade drill.** When the next framework release exists, bump the pin by the documented steps (D-26). Pass: no file under `internal/` changes and the suites pass | None: a failure here is the seam leaking, and is fixed in the shell or the bridge |
 | B9 | Agents and the browser reach every route by the instance's name through the TLS proxy; requests by address get the documented 400; health is exempt | A deployment matter: `10-hosting-and-deploy.md` |
 
-Phase 1 also confirms the names marked (phase 1) here and in `10-hosting-and-deploy.md`.
+Phase 1 confirmed the names marked (phase 1) here and in `10-hosting-and-deploy.md` at its exit (W1-18); the corrections are decisions W1-18a to W1-18d.
 
 ## 14. ADR-001 closed, decisions, and notes for other docs
 

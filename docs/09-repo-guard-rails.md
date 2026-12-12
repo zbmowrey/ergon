@@ -90,7 +90,7 @@ may not create or approve pull requests.
 
 Ruleset `release-tags` (target `v*` tags): restrict updates and deletions; creation restricted to
 the release automation's GitHub App (the only bypass actor in any ruleset, and on tags only).
-**Not checked:** whether Scorecard's bypass test looks at tag rulesets; phase 1 reads the result.
+**Not isolated:** whether Scorecard's bypass test looks at tag rulesets. Phase 1 read the result on main (W1-13): Branch-Protection scored 4, as estimated in section 2.4.
 
 Sources: GitHub Docs, "Available rules for rulesets" (github.com edition, read 2026-12-11): linear
 history needs squash or rebase allowed; force pushes blocked by default; strict status checks.
@@ -111,7 +111,7 @@ The maintainers' tool notes rule it out only for Forgejo; Ergon is on GitHub (D-
 - **Token:** release-please runs with a GitHub App installation token, not the default
   `GITHUB_TOKEN`. GitHub does not start workflows for events made with `GITHUB_TOKEN`, so a release
   PR opened with it would never get its required checks and could not merge (GitHub Actions docs;
-  from prior knowledge, not re-read today: phase 1 proves it with the canary in section 10).
+  from prior knowledge, not re-read today; phase 1 proved it: canary G6-token, release PRs #27 and #42 opened by the App ran every required check).
 - **Artifacts (rel), in the same workflow, gated on release-please's `release_created` output** (so no
   tag-push trigger is needed): GoReleaser builds the binaries (`CGO_ENABLED=0`, `-trimpath`),
   archives, `checksums.txt`, an SPDX SBOM per archive (syft), and a keyless cosign signature bundle
@@ -151,7 +151,7 @@ Targets for each check (check list and scoring from ossf/scorecard `docs/checks.
 | Fuzzing (medium) | 10 | 10 | native Go fuzz targets (E9); Scorecard detects `func Fuzz…` | |
 | License (low) | 10 | 10 | `LICENSE` at the root, MIT | |
 | Maintained (high) | 0 | 10 | at least one commit a week | Scores only once the repo is over 90 days old; the floor is 0 until then |
-| Packaging (medium) | 10 | 10 | image published to GHCR by the release workflow | **Not checked** that a buildx push to GHCR is detected; phase 1 reads the result |
+| Packaging (medium) | 10 | 10 | image published to GHCR by the release workflow | Detected: Packaging scored 10 on main (W1-13) |
 | Pinned-Dependencies (medium) | 10 | 10 | actions by SHA, `FROM` by digest, frozen lockfiles, no `curl \| sh` | Go modules with full versions count as pinned |
 | SAST (medium) | 10 | 10 | CodeQL on every PR (free for public repos) | |
 | SBOM (medium) | 10 | 10 | SBOM files in every release's assets (5 points for existing, 5 for being a release artifact) | |
@@ -243,7 +243,7 @@ Note on A1 and B3: the Laravel Go scaffold runs `vp check` (Vite Plus) for the f
 (`laravel-for-go-notes`). **Not checked** which formatter and linter it bundles. If it formats,
 either it or Prettier owns formatting, never both; typed lint stays typescript-eslint
 `strictTypeChecked` whatever runs in front of it (oxlint is a sound pre-filter, not a replacement).
-ADR-001 names Vite Plus but not its linters; phase 1 confirms what `vp check` runs and settles the config.
+ADR-001 names Vite Plus but not its linters; phase 1 confirmed what `vp check` runs: oxfmt (format), oxlint with type-aware rules and warnings as errors, and the type check; typescript-eslint `strictTypeChecked` is not wired (control B3, E1.6 table).
 
 ### B. Correctness
 
@@ -396,7 +396,7 @@ testdata/canaries/   one bad and one good input per gate (section 10)
 Checked 2026-12-11. Ergon pins Laravel Go v0.3.0 and the MCP Go SDK v1.9.1 (D-26, from T06). Their
 requirement lists (read from the Go module proxy) name the same modules as v0.2.0 and v1.8.0, whose
 licence files were read in the local Go module cache, direct and indirect requirements both. The
-E5 gate re-checks the exact pinned versions in phase 1.
+E5 gate re-checks the exact pinned versions: it runs in the `security` job and passed on main at the phase 1 exit.
 
 | Licence | Modules (examples) |
 |---|---|
@@ -561,7 +561,7 @@ Branch-Protection about 8, OSPS QA-07.01 within reach), was weighed and not take
 would wait for the owner.
 
 **Notes for other docs (not edited here):** T05 should cite the control ids of sections 4 and 10
-in the definitions of done. Phase 1 (or T13) should confirm what `vp check` runs (A1, B3); ADR-001 names Vite Plus but not its
+in the definitions of done. Phase 1 confirmed what `vp check` runs (A1, B3, see section 4); ADR-001 names Vite Plus but not its
 linters. T13 should map the roles in section 3 to packages. T15 should take the image digest from the
 release (2.3) for its route to the cluster. T16 should keep S-01 pointing at section 8 of this
 doc. `docs/README.md`'s State row for this doc was not updated (outside this task's allowed
