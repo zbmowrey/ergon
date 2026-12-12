@@ -147,7 +147,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         with:
           args: >-
-            --no-progress --max-retries 2 --accept 200,204,206,429 --exclude-loopback
+            --no-progress --scheme https --scheme http --max-retries 2 --accept 200,204,206,429 --exclude-loopback
             --exclude 'example\.(com|org|net)' --exclude '^https://github\.com/zbmowrey/ergon/(pull|issues)/'
             --exclude 'api\.scorecard\.dev|scorecard\.dev/viewer'
             README.md CONTRIBUTING.md SECURITY.md MAINTAINERS.md CODE_OF_CONDUCT.md docs
@@ -162,7 +162,9 @@ jobs:
     timeout-minutes: 15
     env:
       GITHUB_AUTH_TOKEN: ${{ github.token }}
-      SCORECARD_COMMIT: ${{ github.sha }}
+      # On a branch, scan that commit (file checks only) and accept the checks it lacks.
+      SCORECARD_COMMIT: ${{ github.ref_name != github.event.repository.default_branch && github.sha || '' }}
+      ERGON_FLOOR_PARTIAL: ${{ github.ref_name != github.event.repository.default_branch && '1' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -190,7 +192,6 @@ jobs:
     timeout-minutes: 15
     env:
       GITHUB_AUTH_TOKEN: ${{ github.token }}
-      SCORECARD_COMMIT: ${{ github.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

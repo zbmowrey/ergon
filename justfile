@@ -453,39 +453,42 @@ image-size:
 scorecard-tools:
     bash tools/scorecard/install.sh
 
-# Scorecard over a commit of the repository, as JSON, into a file (needs GITHUB_AUTH_TOKEN). The
-# commit is SCORECARD_COMMIT or HEAD, so a branch scan is a scan of that branch (canary SC-floor).
+# Scorecard over the repository, as JSON, into a file (needs GITHUB_AUTH_TOKEN). With SCORECARD_COMMIT
+# set it scans that commit, which Scorecard limits to the checks that read files (a branch scan,
+# canary SC-floor); without it, the default branch with every check.
 scorecard-scan out="scorecard.json": scorecard-tools
     #!/usr/bin/env bash
     set -uo pipefail
-    commit="$(printenv SCORECARD_COMMIT || git rev-parse HEAD)"
-    if ! .tools/scorecard/scorecard --repo=github.com/{{gh_repo}} --commit="$commit" --format=json > "{{out}}.part"; then
+    commit=(); [ -z "$(printenv SCORECARD_COMMIT)" ] || commit=(--commit="$(printenv SCORECARD_COMMIT)")
+    if ! .tools/scorecard/scorecard --repo=github.com/{{gh_repo}} "${commit[@]}" --format=json > "{{out}}.part"; then
       rm -f "{{out}}.part"; echo "scorecard-scan: scan failed (scorecard could not run)"; exit 2
     fi
     mv "{{out}}.part" "{{out}}"; echo "scorecard-scan: $(jq -r '"score \(.score) at \(.repo.commit[0:7])"' "{{out}}")"
 
 # G10 for Scorecard (2.4): fail when any check in a result is under its floor in
-# .github/scorecard-floor.json. A result without checks is "scan failed", never clean.
+# .github/scorecard-floor.json. A result without checks is "scan failed", never clean. A check the
+# result lacks fails, except with ERGON_FLOOR_PARTIAL set (a branch scan, which has file checks only).
 scorecard-floor result="scorecard.json":
     #!/usr/bin/env bash
     set -uo pipefail
     if ! jq -e '(.checks | type) == "array" and (.checks | length) > 0' "{{result}}" >/dev/null 2>&1; then
       echo "scorecard-floor: scan failed (no checks in {{result}})"; exit 2
     fi
+    partial=false; [ -z "$(printenv ERGON_FLOOR_PARTIAL)" ] || partial=true
     bad="$(jq -r --slurpfile f .github/scorecard-floor.json '
       (.checks | map({(.name): .score}) | add) as $a
       | $f[0].floor | to_entries[]
-      | select(($a[.key] // -2) < .value)
-      | "\(.key): \($a[.key] // "missing") is under the floor \(.value)"' "{{result}}")"
+      | select(if $a[.key] == null then ($partial | not) else $a[.key] < .value end)
+      | "\(.key): \($a[.key] // "missing") is under the floor \(.value)"' --argjson partial "$partial" "{{result}}")"
     if [ -n "$bad" ]; then echo "$bad"; echo "scorecard-floor: findings"; exit 1; fi
     echo "scorecard-floor: every check at or above its floor"
 
-# The OSPS Baseline report (2.4): Level 1 (maturity-1) as JSON, stored by the scheduled job.
+# The OSPS Baseline report (2.4): Level 1 (maturity-1) as JSON, stored by the scheduled job. It
+# reads the default branch (Scorecard refuses --commit with a catalog).
 osps-report out="osps.json": scorecard-tools
     #!/usr/bin/env bash
     set -uo pipefail
-    commit="$(printenv SCORECARD_COMMIT || git rev-parse HEAD)"
-    if ! .tools/scorecard/scorecard --repo=github.com/{{gh_repo}} --commit="$commit" --catalog=osps-baseline --profile=maturity-1 --format=json > "{{out}}.part"; then
+    if ! .tools/scorecard/scorecard --repo=github.com/{{gh_repo}} --catalog=osps-baseline --profile=maturity-1 --format=json > "{{out}}.part"; then
       rm -f "{{out}}.part"; echo "osps-report: scan failed (scorecard could not run)"; exit 2
     fi
     mv "{{out}}.part" "{{out}}"; echo "osps-report: written to {{out}}"
