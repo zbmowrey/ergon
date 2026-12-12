@@ -10,6 +10,8 @@ tool (
 	github.com/suzuki-shunsuke/pinact/v5/cmd/pinact
 )
 
+require github.com/dgrijalva/jwt-go v3.2.0+incompatible
+
 require (
 	al.essio.dev/pkg/shellescape v1.6.1 // indirect
 	charm.land/lipgloss/v2 v2.1.0 // indirect
