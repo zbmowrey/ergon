@@ -23,9 +23,9 @@ type FieldProblem struct {
 	Problem string
 }
 
-// Refusal is an operation's answer when it will not do what was asked (rule PL-5). It is a
+// RefusalError is an operation's answer when it will not do what was asked (rule PL-5). It is a
 // value: each adapter maps it to its own form. Any other error is an internal error.
-type Refusal struct {
+type RefusalError struct {
 	Code   Code
 	Detail string
 	Fields []FieldProblem
@@ -35,11 +35,11 @@ type Refusal struct {
 }
 
 // LimitExceeded is the refusal for a value over one of the limits of 02#18.
-func LimitExceeded(limit string, maxValue int64, detail string) *Refusal {
-	return &Refusal{Code: CodeLimitExceeded, Detail: detail, Limit: limit, Max: maxValue}
+func LimitExceeded(limit string, maxValue int64, detail string) *RefusalError {
+	return &RefusalError{Code: CodeLimitExceeded, Detail: detail, Limit: limit, Max: maxValue}
 }
 
-func (r *Refusal) Error() string {
+func (r *RefusalError) Error() string {
 	if len(r.Fields) == 0 {
 		return fmt.Sprintf("%s: %s", r.Code, r.Detail)
 	}
@@ -51,10 +51,6 @@ func (r *Refusal) Error() string {
 }
 
 // RefusalOf returns the refusal err carries, if it carries one.
-func RefusalOf(err error) (*Refusal, bool) {
-	var r *Refusal
-	if errors.As(err, &r) {
-		return r, true
-	}
-	return nil, false
+func RefusalOf(err error) (*RefusalError, bool) {
+	return errors.AsType[*RefusalError](err)
 }

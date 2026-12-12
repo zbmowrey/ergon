@@ -2,6 +2,8 @@ package transport
 
 import (
 	"encoding/json"
+	"log/slog"
+	"maps"
 	"net/http"
 )
 
@@ -19,7 +21,7 @@ const (
 )
 
 // titles are fixed per code (04#10); detail says what to do next.
-var titles = map[string]string{
+var titles = map[string]string{ //nolint:gochecknoglobals // a read-only table of problem titles (04#10)
 	"validation_failed":      "The input is not valid",
 	"forbidden":              "The caller may not do this",
 	CodeUnauthenticated:      "No valid bearer token",
@@ -53,11 +55,11 @@ func WriteProblem(w http.ResponseWriter, r *http.Request, p Problem) {
 		"code":       p.Code,
 		"request_id": RequestIDFrom(r.Context()),
 	}
-	for k, v := range p.Extra {
-		body[k] = v
-	}
+	maps.Copy(body, p.Extra)
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.Header().Del("Content-Length")
 	w.WriteHeader(p.Status)
-	_ = json.NewEncoder(w).Encode(body) // the status is sent; a failed write has no one to tell
+	if err := json.NewEncoder(w).Encode(body); err != nil {
+		slog.DebugContext(r.Context(), "transport: problem body not written", "error", err) // the status is sent; no one to tell
+	}
 }

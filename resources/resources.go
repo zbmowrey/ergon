@@ -1,3 +1,4 @@
+// Package resources embeds the view files.
 package resources
 
 import (
@@ -8,4 +9,5 @@ import (
 //go:embed views
 var files embed.FS
 
-var Views, _ = fs.Sub(files, "views")
+// Views is the embedded views directory.
+var Views, _ = fs.Sub(files, "views") //nolint:gochecknoglobals // framework registry the Laravel Go scaffold reads at startup; never written after init

@@ -1,3 +1,4 @@
+// Package routes declares the shell's pages, API, channels and bare routes.
 package routes
 
 import (
@@ -7,7 +8,8 @@ import (
 	"go.laravel.com/web"
 )
 
-func API(route *routing.Router, cfg *config.Config) {
+// API registers the framework API routes.
+func API(route *routing.Router, _ *config.Config) {
 	route.Get("/version", version)
 }
 

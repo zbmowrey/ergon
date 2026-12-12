@@ -60,8 +60,8 @@ func (s *Store) PutBlob(ctx context.Context, id uuid.UUID, r io.Reader) (int64, 
 	for n := int32(0); ; n++ {
 		got, err := io.ReadFull(r, buf)
 		if got > 0 {
-			if err := s.q(ctx).InsertProbeChunk(ctx, sqlcdb.InsertProbeChunkParams{BlobID: id, N: n, Data: buf[:got]}); err != nil {
-				return total, err
+			if ierr := s.q(ctx).InsertProbeChunk(ctx, sqlcdb.InsertProbeChunkParams{BlobID: id, N: n, Data: buf[:got]}); ierr != nil {
+				return total, ierr
 			}
 			total += int64(got)
 		}

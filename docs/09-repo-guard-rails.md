@@ -105,8 +105,8 @@ The maintainers' tool notes rule it out only for Forgejo; Ergon is on GitHub (D-
   `CHANGELOG.md` entries, both computed from the Conventional Commits since the last tag: `fix`
   is a patch, `feat` a minor, `!`/`BREAKING CHANGE` a major. Merging the release PR creates the
   tag `vX.Y.Z` and the GitHub release. A release can therefore never disagree with its history.
-- Pre-1.0: start at `0.1.0` with `bump-minor-pre-major: true`, so a breaking change moves 0.x to
-  0.(x+1) and `1.0.0` is a deliberate act (T17 places it). Laravel Go itself is 0.x, so Ergon's
+- Pre-1.0: start at `0.1.0` with `bump-minor-pre-major: true`, so a breaking change moves
+  0.x to 0.(x+1) and `1.0.0` is a deliberate act (T17 places it). Laravel Go itself is 0.x, so Ergon's
   own 1.0 should not come before the framework's risk check has held for a while.
 - **Token:** release-please runs with a GitHub App installation token, not the default
   `GITHUB_TOKEN`. GitHub does not start workflows for events made with `GITHUB_TOKEN`, so a release
@@ -269,7 +269,7 @@ switch on. A new status must fail the build everywhere it is not handled.
 | C1 complexity ceiling | gocognit 15, gocyclo 15, nestif 4 | sonarjs `cognitive-complexity` 15, core `complexity` 10 | ci |
 | C2 size ceilings | funlen 80 lines, `interfacebloat`, revive `argument-limit` 5, `file-length-limit` 500 | `max-lines` 400, `max-lines-per-function` 80, `max-params` 4, `max-depth` 4 | ci |
 | C3 coupling metrics | gap: no maintained gating tool; go-arch-lint's map (D1) bounds it | dependency-cruiser `--metrics` report, advisory | ci (report) |
-| C4 duplication | dupl 100, goconst | | jscpd 5 over both trees, ceiling per tree | ci |
+| C4 duplication | dupl 100, goconst | jscpd 5 over both trees, ceiling per tree | ci |
 | C5 dead code | unused, unparam, x/tools `deadcode` diffed against a committed allow-list that only shrinks (empty at start) | knip | ci |
 | C6 dependency hygiene | `go mod tidy -diff`, `go mod verify` | knip (unused and unlisted) | ci |
 
@@ -377,7 +377,7 @@ GitHub-hosted (no self-hosted runner on a public repo).
 
 ## 6. What the repo holds on day one
 
-```
+```text
 LICENSE  README.md  SECURITY.md  CONTRIBUTING.md  CODE_OF_CONDUCT.md  MAINTAINERS.md  CHANGELOG.md
 .editorconfig  .gitattributes  .gitignore  .golangci.yml  .gitleaks.toml  typos.toml  lefthook.yml
 commitlint.config.js  justfile  go.mod  package.json  pnpm-lock.yaml  release-please-config.json

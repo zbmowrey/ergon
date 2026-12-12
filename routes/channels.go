@@ -26,7 +26,7 @@ func instance(*web.Request, *models.User) (bool, error) {
 func task(r *web.Request, user *models.User) (bool, error) {
 	id, err := services.ParseID(r.PathValue("task"))
 	if err != nil {
-		return false, nil
+		return false, nil //nolint:nilerr // an id that does not parse names no task: the channel refuses, it does not fail
 	}
 	_, err = services.From(r).Core.ProbeRead(r, services.UserCaller(user.ID, ""), id)
 	if _, refused := domain.RefusalOf(err); refused {

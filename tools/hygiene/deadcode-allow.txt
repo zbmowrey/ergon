@@ -1,0 +1,3 @@
+# C5: functions that x/tools deadcode reports as unreachable, kept on purpose (09#4: a list that
+# only shrinks). One "path: unreachable func: Name" line each, under a comment that says why.
+# Empty: there is no unreachable code.

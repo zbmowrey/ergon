@@ -127,6 +127,7 @@ a keyless cosign signature and SLSA provenance, all bound to the release workflo
 
 **Verify before you run it** (the flags the cluster's poller runs, W1-15b and W1-15c; the signer is the
 exact release tag's workflow, not any tag):
+
 ```bash
 IDENTITY=https://github.com/<owner>/ergon/.github/workflows/release.yml@refs/tags/v<version>
 ISSUER=https://token.actions.githubusercontent.com
@@ -135,6 +136,7 @@ cosign verify ghcr.io/<owner>/ergon@sha256:<digest> \
 cosign verify-attestation --type slsaprovenance1 ghcr.io/<owner>/ergon@sha256:<digest> \
   --certificate-identity "$IDENTITY" --certificate-oidc-issuer "$ISSUER"
 ```
+
 `gh attestation verify oci://ghcr.io/<owner>/ergon@sha256:<digest> --repo <owner>/ergon` checks the same
 provenance, but needs a GitHub login, which the poller does not have.
 
@@ -326,4 +328,3 @@ each one fire are kept with the deployment's evidence.
 - **Database backup stale** (critical). No successful base backup in 26 hours. This is the
   database cluster's own backup alert: check the backup tool's last run and the object store,
   then section 8.
-

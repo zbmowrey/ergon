@@ -10,8 +10,8 @@ import (
 )
 
 // fixture copies testdata/good to a temporary folder and applies one edit: in file, old
-// becomes new. It returns the folder.
-func fixture(t *testing.T, file, old, new string) string {
+// becomes repl. It returns the folder.
+func fixture(t *testing.T, file, old, repl string) string {
 	t.Helper()
 	dir := t.TempDir()
 	err := filepath.WalkDir("testdata/good", func(path string, d fs.DirEntry, err error) error {
@@ -19,7 +19,7 @@ func fixture(t *testing.T, file, old, new string) string {
 			return err
 		}
 		rel, _ := filepath.Rel("testdata/good", path)
-		b, err := os.ReadFile(path)
+		b, err := os.ReadFile(path) //nolint:gosec // test helper copies a fixture tree it walked itself
 		if err != nil {
 			return err
 		}
@@ -27,13 +27,13 @@ func fixture(t *testing.T, file, old, new string) string {
 			if !bytes.Contains(b, []byte(old)) {
 				t.Fatalf("fixture %s does not contain %q", file, old)
 			}
-			b = bytes.Replace(b, []byte(old), []byte(new), 1)
+			b = bytes.Replace(b, []byte(old), []byte(repl), 1)
 		}
 		dst := filepath.Join(dir, rel)
 		if err := os.MkdirAll(filepath.Dir(dst), 0o750); err != nil {
 			return err
 		}
-		return os.WriteFile(dst, b, 0o600)
+		return os.WriteFile(dst, b, 0o600) //nolint:gosec // test helper writes inside t.TempDir()
 	})
 	if err != nil {
 		t.Fatalf("copy fixture: %v", err)
@@ -87,11 +87,11 @@ func TestEachCanaryFailsWithItsRule(t *testing.T) {
 func TestAListedExceptionAllowsALaterDependency(t *testing.T) {
 	dir := fixture(t, "docs/consumer.md", "Depends on: P-01", "Depends on: P-01, O-01")
 	tr := filepath.Join(dir, "docs", "traceability.md")
-	b, err := os.ReadFile(tr)
+	b, err := os.ReadFile(tr) //nolint:gosec // path is inside t.TempDir()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(tr, append(b, []byte("| C-01 | O-01 | PH-99 |\n")...), 0o600); err != nil {
+	if err := os.WriteFile(tr, append(b, []byte("| C-01 | O-01 | PH-99 |\n")...), 0o600); err != nil { //nolint:gosec // path is inside t.TempDir()
 		t.Fatal(err)
 	}
 	if code, out := runIn(t, dir); code != 0 {

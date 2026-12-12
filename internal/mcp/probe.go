@@ -55,7 +55,7 @@ func toProbe(p domain.Probe) Probe {
 }
 
 func invalid(field, problem string) error {
-	return &domain.Refusal{Code: domain.CodeValidationFailed, Detail: "the arguments are not valid",
+	return &domain.RefusalError{Code: domain.CodeValidationFailed, Detail: "the arguments are not valid",
 		Fields: []domain.FieldProblem{{Field: field, Problem: problem}}}
 }
 
@@ -82,7 +82,7 @@ func tools(core *ops.Core) map[string]func(*sdk.Server, ops.Entry) {
 					c := caller(req)
 					id, err := uuid.Parse(in.ID)
 					if err != nil {
-						return toolError(ctx, c, &domain.Refusal{Code: domain.CodeNotFound, Detail: "no probe " + in.ID}), Probe{}, nil
+						return toolError(ctx, c, &domain.RefusalError{Code: domain.CodeNotFound, Detail: "no probe " + in.ID}), Probe{}, nil //nolint:nilerr // a malformed id is a not_found tool result, not a protocol error (MCP-09)
 					}
 					p, err := core.ProbeRead(ctx, c, id)
 					if err != nil {
