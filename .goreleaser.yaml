@@ -1,0 +1,47 @@
+# GoReleaser v2, run by .github/workflows/release.yml on the vX.Y.Z tag that release-please
+# creates (docs/09-repo-guard-rails.md section 2.3). Locally, without publishing or signing:
+# goreleaser release --snapshot --clean --skip=sign
+version: 2
+project_name: ergon
+before:
+  hooks:
+    # The binary serves public/ from disk, so the archives carry the built front end.
+    - pnpm exec vp build
+builds:
+  - id: ergon
+    main: .
+    binary: ergon
+    env: [CGO_ENABLED=0]
+    flags: [-trimpath, -mod=readonly]
+    ldflags: [-s -w]
+    mod_timestamp: "{{ .CommitTimestamp }}"
+    goos: [linux]
+    goarch: [amd64, arm64]
+archives:
+  - formats: [tar.gz]
+    name_template: "ergon_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+      - CHANGELOG.md
+      - public/**/*
+      - storage/**/*
+checksum:
+  name_template: checksums.txt
+sboms:
+  # One SPDX SBOM per archive (syft).
+  - artifacts: archive
+    documents: ["{{ .ArtifactName }}.spdx.json"]
+    args: ["$artifact", "--output", "spdx-json=$document"]
+signs:
+  # Keyless cosign signature over checksums.txt (it covers every archive and SBOM), via GitHub OIDC.
+  - cmd: cosign
+    artifacts: checksum
+    signature: "${artifact}.sigstore.json"
+    args: ["sign-blob", "--bundle=${signature}", "--yes", "${artifact}"]
+changelog:
+  # release-please writes CHANGELOG.md and the release notes.
+  disable: true
+release:
+  # release-please has already created the release; keep its notes and add the assets.
+  mode: keep-existing
