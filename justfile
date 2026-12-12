@@ -14,7 +14,7 @@ bootstrap:
     go tool lefthook install
 
 # Everything CI runs as the check job.
-check: fmt-check vet sqlc-check test coverage isolation stories tidy-check lint-workflows arch frontend test-frontend build-repro deploy-test
+check: fmt-check vet sqlc-check test coverage isolation stories tidy-check lint-workflows arch frontend test-frontend build-repro deploy-test floor-guard
 
 # Fail when a Go file is not gofmt-formatted.
 fmt-check:
@@ -52,9 +52,9 @@ stories:
 
 # The deploy route's scripts (deploy/README.md; docs/10-hosting-and-deploy.md sections 6 and 9):
 # Python standard library only, run by its unittest suite; verify.sh is parsed by sh -n.
-deploy-test:
-    sh -n deploy/verify.sh
-    cd deploy && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -p 'test_*.py'
+deploy-test dir="deploy":
+    sh -n "{{dir}}/verify.sh"
+    cd "{{dir}}" && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -p 'test_*.py'
 
 # T1 for the front end: Vitest, shuffled, no focused test, every test asserts (vite.config.ts).
 # The Laravel plugin refuses to load under CI without the bypass; tests start no dev server.
@@ -72,9 +72,10 @@ mutation:
 
 # E9 and TS-13: run every fuzz target for fuzz_time each. The seed corpora already run in test.
 # A failure leaves the failing input under the package's testdata/fuzz and prints it.
-fuzz fuzz_time="60s":
+fuzz fuzz_time="60s" root=".":
     #!/usr/bin/env bash
     set -euo pipefail
+    cd "{{root}}"
     found=0
     for pkg in $(go list ./...); do
       for target in $(go test -list '^Fuzz' "$pkg" | grep '^Fuzz' || true); do
@@ -144,7 +145,41 @@ arch-closure:
 # dependency rules of .dependency-cruiser.cjs.
 frontend:
     pnpm exec vp check
-    pnpm exec depcruise resources/js --config .dependency-cruiser.cjs
+    just d3
+
+# D3's dependency rules over <root>/resources/js. Exit 1: a rule is broken (named). Exit 2: scan
+# failed, the tool did not read every .ts and .tsx file there (or there is none), so "no
+# violations" would mean nothing. dependency-cruiser itself exits 0 when it cruises 0 modules,
+# which it does when it cannot use the installed TypeScript (decision PW-2a).
+d3 root=".":
+    #!/usr/bin/env bash
+    set -uo pipefail
+    here="{{justfile_directory()}}"
+    bin="$here/node_modules/.bin"
+    [ -x "$bin/depcruise" ] || { echo "D3: scan failed (dependency-cruiser is not installed; run pnpm install)"; exit 2; }
+    t="$(mktemp -d)"; trap 'rm -rf "$t"' EXIT
+    cd "{{root}}" || { echo "D3: scan failed (no directory {{root}})"; exit 2; }
+    [ -d resources/js ] || { echo "D3: scan failed (no resources/js under {{root}})"; exit 2; }
+    "$bin/depcruise" resources/js --config "$here/.dependency-cruiser.cjs" --output-type json > "$t/cruise.json" 2> "$t/stderr"
+    jq -e '.summary.totalCruised | numbers' "$t/cruise.json" >/dev/null 2>&1 || { cat "$t/stderr"; echo "D3: scan failed (dependency-cruiser gave no result)"; exit 2; }
+    find resources/js -type f \( -name '*.ts' -o -name '*.tsx' \) | sort > "$t/files"
+    jq -r '.modules[].source' "$t/cruise.json" | sort > "$t/cruised"
+    files="$(wc -l < "$t/files" | tr -d ' ')"
+    missed="$(comm -23 "$t/files" "$t/cruised")"
+    mods="$(jq -r '.summary.totalCruised' "$t/cruise.json")"
+    deps="$(jq -r '.summary.totalDependenciesCruised' "$t/cruise.json")"
+    if [ "$files" -eq 0 ] || [ "$mods" -eq 0 ] || [ -n "$missed" ]; then
+      cat "$t/stderr"
+      [ -z "$missed" ] || printf 'not cruised: %s\n' $missed
+      echo "D3: scan failed ($mods modules cruised for $files source files under resources/js)"
+      exit 2
+    fi
+    if [ "$(jq -r '.summary.error' "$t/cruise.json")" -ne 0 ]; then
+      "$bin/depcruise-fmt" --output-type err "$t/cruise.json"
+      echo "D3: findings ($files source files, $mods modules, $deps dependencies cruised)"
+      exit 1
+    fi
+    echo "D3: no dependency violations ($files source files, $mods modules, $deps dependencies cruised)"
 
 # A1 (11-roadmap 4.3): the pinned framework builds reproducibly. Module checksums are verified,
 # then two builds with separate, empty build caches must give the same binary.
@@ -381,20 +416,20 @@ image-build:
     docker build --tag {{image_tag}} .
 
 # A6: hadolint with every rule on (.hadolint.yaml), and E6: every FROM pins a digest.
-image-lint:
+image-lint dockerfile="Dockerfile":
     #!/usr/bin/env bash
     set -uo pipefail
     fail=0
-    .tools/image/hadolint Dockerfile || fail=1
-    unpinned="$(grep -n -i -E '^[[:space:]]*FROM[[:space:]]' Dockerfile | grep -v -E '@sha256:[0-9a-f]{64}' || true)"
+    .tools/image/hadolint "{{dockerfile}}" || fail=1
+    unpinned="$(grep -n -i -E '^[[:space:]]*FROM[[:space:]]' "{{dockerfile}}" | grep -v -E '@sha256:[0-9a-f]{64}' || true)"
     if [ -n "$unpinned" ]; then echo "$unpinned"; echo "E6: every FROM must pin a digest (@sha256:...)"; fail=1; fi
     exit $fail
 
 # E7: trivy's misconfiguration checks on the Dockerfile (and any manifests added later).
-image-config-scan:
+image-config-scan dir=".":
     #!/usr/bin/env bash
     set -uo pipefail
-    .tools/image/trivy config --quiet --exit-code 3 --skip-dirs node_modules,.tools .
+    .tools/image/trivy config --quiet --exit-code 3 --skip-dirs node_modules,.tools "{{dir}}"
     case $? in
       0) echo "image-config: clean" ;;
       3) echo "image-config: findings (trivy config)"; exit 1 ;;
@@ -489,6 +524,12 @@ scorecard-floor result="scorecard.json":
     if [ -n "$bad" ]; then echo "$bad"; echo "scorecard-floor: findings"; exit 1; fi
     echo "scorecard-floor: every check at or above its floor"
 
+# G10 (decision PW-7a): no value in .github/scorecard-floor.json is lower than at the base
+# (ERGON_FLOOR_BASE, in CI the parent of the merge commit; else the merge base with origin/main),
+# and no check is removed. Part of check, so a pull request that lowers a floor is refused.
+floor-guard:
+    bash tools/floorguard/floorguard.sh .github/scorecard-floor.json
+
 # The OSPS Baseline report (2.4): Level 1 (maturity-1) as JSON, stored by the scheduled job. It
 # reads the default branch (Scorecard refuses --commit with a catalog).
 osps-report out="osps.json": scorecard-tools
@@ -498,6 +539,27 @@ osps-report out="osps.json": scorecard-tools
       rm -f "{{out}}.part"; echo "osps-report: scan failed (scorecard could not run)"; exit 2
     fi
     mv "{{out}}.part" "{{out}}"; echo "osps-report: written to {{out}}"
+
+# The lychee link checker, by version and checksum, into .tools/lychee (decision PW-7c).
+lychee-tools:
+    bash tools/lychee/install.sh
+
+# Links to the outside world in the docs and the root files (B7, scheduled). Logs the pinned version.
+links: lychee-tools
+    .tools/lychee/lychee --version
+    .tools/lychee/lychee --no-progress --scheme https --scheme http --max-retries 2 --accept 200,204,206,429 --exclude-loopback \
+      --exclude 'example\.(com|org|net)' --exclude '^https://github\.com/zbmowrey/ergon/(pull|issues)/' \
+      --exclude 'api\.scorecard\.dev|scorecard\.dev/viewer' \
+      README.md CONTRIBUTING.md SECURITY.md MAINTAINERS.md CODE_OF_CONDUCT.md docs
+
+# 09#10 (decision PW-7b): print "true" when the change since base touches a gate's configuration, a
+# tool version or a canary, so CI runs gates-selftest on it; the files that matched go to stderr.
+selftest-needed base="HEAD^1":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    files="$(git diff --name-only "{{base}}" HEAD)"
+    hit="$(grep -E '^(\.gitleaks\.toml|\.dependency-cruiser\.cjs|\.golangci\.yml|\.go-arch-lint\.yml|\.hadolint\.yaml|osv-scanner\.toml|commitlint(\.[a-z]+)?\.config\.js|tsconfig\.json|package\.json|pnpm-lock\.yaml|\.node-version|go\.mod|justfile|\.github/scorecard-floor\.json|\.github/workflows/(ci|scheduled)\.yml|tools/.*|testdata/canaries/.*)$' <<<"$files" || true)"
+    if [ -n "$hit" ]; then echo "$hit" | sed 's/^/selftest-needed: /' >&2; echo true; else echo false; fi
 
 # E3 over the whole history, not just the tree (09#5): every commit of a full-depth checkout.
 secrets-history:
@@ -566,5 +628,49 @@ gates-selftest:
     echo '{}' > "$t/sc-empty.json"
     just scorecard-floor "$t/sc-empty.json" >/dev/null 2>&1; rc=$?
     if [ "$rc" -eq 2 ]; then echo "ok    SC-floor: an empty result is 'scan failed' (exit 2)"; else echo "FAIL  SC-floor: an empty result gave exit $rc, want 2"; fail=1; fi
+    # D3: each rule of .dependency-cruiser.cjs refuses its bad input by name, the good input passes,
+    # and a run that reads no source file is "scan failed", not a pass (decision PW-2a).
+    d3() {
+      local rule="$1" dir="testdata/canaries/D3/$2" out rc
+      out="$(just d3 "$dir" 2>&1)"; rc=$?
+      if [ "$rc" -eq 1 ] && grep -q "error $rule:" <<<"$out"; then echo "ok    D3: the bad input fails with $rule"; else echo "FAIL  D3: $dir gave exit $rc, want 1 naming $rule: $out"; fail=1; fi
+    }
+    d3 D3-page-imports-page bad-page-imports-page
+    d3 D3-imports-from-pages bad-imports-from-pages
+    d3 D3-no-cycles bad-cycle
+    out="$(just d3 testdata/canaries/D3/good 2>&1)"; rc=$?
+    if [ "$rc" -eq 0 ]; then echo "ok    D3: the good input passes"; else echo "FAIL  D3: the good input gave exit $rc: $out"; fail=1; fi
+    mkdir -p "$t/d3-empty/resources/js/pages"; printf 'export const page = 1;\n' > "$t/d3-empty/resources/js/pages/Home.vue"
+    out="$(just d3 "$t/d3-empty" 2>&1)"; rc=$?
+    if [ "$rc" -eq 2 ] && grep -q 'scan failed (0 modules cruised' <<<"$out"; then echo "ok    D3: a run that cruises 0 modules is 'scan failed' (exit 2)"; else echo "FAIL  D3: 0 modules gave exit $rc, want 2: $out"; fail=1; fi
+    # G10 floor guard (PW-7a): a lowered or removed floor fails naming the check; equal or raised passes.
+    # The check and its value are read from the committed file, so raising or lowering a floor there
+    # does not break these cases: the first check whose floor is above 0.
+    k="$(jq -r '[.floor | to_entries[] | select(.value > 0)][0].key' .github/scorecard-floor.json)"
+    v="$(jq -r --arg k "$k" '.floor[$k]' .github/scorecard-floor.json)"
+    jq --arg k "$k" '.floor[$k] += 1' .github/scorecard-floor.json > "$t/fg-up.json"
+    jq --arg k "$k" '.floor[$k] -= 1' .github/scorecard-floor.json > "$t/fg-down.json"
+    jq --arg k "$k" 'del(.floor[$k])' .github/scorecard-floor.json > "$t/fg-gone.json"
+    fg() {
+      local name="$1" want="$2" file="$3" out rc
+      out="$(bash tools/floorguard/floorguard.sh "$file" .github/scorecard-floor.json 2>&1)"; rc=$?
+      if [ "$want" = pass ]; then
+        if [ "$rc" -eq 0 ]; then echo "ok    G10-floor: $name passes"; else echo "FAIL  G10-floor: $name gave exit $rc: $out"; fail=1; fi
+      elif [ "$rc" -eq 1 ] && grep -qF "$k: $want" <<<"$out"; then echo "ok    G10-floor: $name fails, naming $k"
+      else echo "FAIL  G10-floor: $name gave exit $rc, want 1 naming $k: $out"; fail=1; fi
+    }
+    fg "an unchanged floor" pass .github/scorecard-floor.json
+    fg "a raised floor" pass "$t/fg-up.json"
+    fg "a lowered floor" "lowered from $v to $((v - 1))" "$t/fg-down.json"
+    fg "a removed check" "removed (was $v)" "$t/fg-gone.json"
+    echo '{"floor": "none"}' > "$t/fg-bad.json"
+    bash tools/floorguard/floorguard.sh "$t/fg-bad.json" .github/scorecard-floor.json >/dev/null 2>&1; rc=$?
+    if [ "$rc" -eq 2 ]; then echo "ok    G10-floor: an unreadable floor file is 'scan failed' (exit 2)"; else echo "FAIL  G10-floor: an unreadable floor file gave exit $rc, want 2"; fail=1; fi
     if [ "$fail" -eq 0 ]; then echo "gates-selftest: every canary behaved"; else echo "gates-selftest: a gate did not behave as its canary says"; fi
     exit $fail
+
+# DOD-P-5: a bad and a good input for every gated control that had not been seen to refuse
+# (A6, B1, B3 TS, B8, C6, D6, E7, E8, E9, F6, G8, G9, H1, H2, H7, T1, T6, T7, build-repro, deploy-test).
+# Needs docker, node_modules (pnpm install) and the image tools (just image-tools).
+gates-selftest-controls:
+    bash tools/selftest/controls.sh

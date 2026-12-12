@@ -7,20 +7,20 @@ filled-in checklist lives outside the repo. Placeholders: `ergon.example.com` fo
 
 Sources: `adr/ADR-001-stack.md` (Laravel Go v0.3.0 and MCP Go SDK v1.9.1, read 2026-12-11),
 `09-repo-guard-rails.md` (release pipeline), `03-definition-of-done.md` (DOD-R, TS-15).
-Decisions: D-33 to D-38 in `decisions.md`. Anything marked **(phase 1 checks)** comes from the
-docs, not a run, and build phase 1 must confirm it.
+Decisions: D-33 to D-38 in `decisions.md`. Everything that was marked **(phase 1 checks)** has been run in build phase 1; where a run disagreed with the
+text, the text is corrected (decisions W1-18a to W1-18d).
 
 ## 1. What runs
 
 Ergon is one Go binary in one container image. Every process below is a command of that binary,
 so a deployment pins **one image digest** and runs it several ways (ADR-001 section 8).
 
-| Process | Command (phase 1 checks) | Replicas | Why |
+| Process | Command (confirmed, W1-14) | Replicas | Why |
 |---|---|---|---|
 | migrate | `ergon migrate --force` | runs once before the others start | Schema changes land before any new code serves (DOD-R-5) |
-| web | `ergon serve` | 1 | Inertia pages, REST API under `/api`, MCP at `/mcp`, health endpoints |
-| worker | `ergon queue:work` | 1 | Broadcasts and background jobs. Live props need it: without a worker, no change signal reaches a browser |
-| reverb | `ergon reverb:start` | **exactly 1** | WebSocket server for live props. Single process, in-memory state, documented by Laravel Go as local-only (ADR-001 section 8) |
+| web | `ergon serve --quiet` | 1 | Inertia pages, REST API under `/api`, MCP at `/mcp`, health endpoints |
+| worker | `ergon queue:work --quiet --sleep=1` | 1 | Broadcasts and background jobs. Live props need it: without a worker, no change signal reaches a browser |
+| reverb | `ergon reverb:start --quiet` | **exactly 1** | WebSocket server for live props. Single process, in-memory state, documented by Laravel Go as local-only (ADR-001 section 8) |
 
 The reference layout (D-35) is **one pod, one replica, strategy `Recreate`**: an init container
 runs migrate, then web, worker and reverb run as containers of the same pod, plus an optional TLS
@@ -40,7 +40,7 @@ section 8).
 
 - A container runtime that can pull a public image from GitHub Container Registry. Images are
   multi-arch (linux/amd64, linux/arm64) and signed (section 6).
-- PostgreSQL (version fixed by phase 1; `SKIP LOCKED` and JSONB are required). One database and
+- PostgreSQL (17 on the reference deploy, tested in CI against 18, W1-14a; `SKIP LOCKED` and JSONB are required). One database and
   one login role that owns it. Ergon migrates its own schema.
 - TLS in front of web and reverb. MCP clients send bearer tokens; do not serve them over plain
   HTTP beyond localhost.
@@ -56,7 +56,6 @@ which process needs it, and leaves out the ones whose default is right.
 
 | Variable | Needed by | Secret | Notes |
 |---|---|---|---|
-| `TRUSTED_PROXIES` (Ergon's own; phase 1) | web | no | The TLS proxy's address, so that generated URLs and cookies know the request was https (01 section 10) |
 | `APP_KEY` | web, worker | yes | `base64:` + 32 random bytes. Changing it ends every session |
 | `APP_URL` | all | no | `https://ergon.example.com`. Laravel Go answers 400 to any other Host by default, so clients must use this name, not an address |
 | `SERVER_HOST`, `SERVER_PORT` | web | no | The web listener. The default listens on the loopback only, so set the host for the pod |
@@ -67,17 +66,17 @@ which process needs it, and leaves out the ones whose default is right.
 | `BROADCAST_CONNECTION=reverb` | web, worker | no | With `log` or `discard` every private channel subscription is refused (ADR-001 section 8) |
 | `REVERB_APP_ID`, `REVERB_APP_KEY`, `REVERB_APP_SECRET` | web, worker, reverb | secret only | The key is public (browsers see it); the secret signs publishes and channel auth |
 | `REVERB_SERVER_HOST`, `REVERB_SERVER_PORT` | reverb | no | Where Reverb listens. Must differ from web's port when both share a pod |
-| `REVERB_HOST`, `REVERB_PORT`, `REVERB_SCHEME` | web, worker, browsers | no | Where publishers and browsers reach Reverb |
+| `REVERB_HOST`, `REVERB_PORT`, `REVERB_SCHEME` | web, worker | no | Where publishers reach Reverb (the pod's loopback). The reverb container itself reads `REVERB_SERVER_HOST` and `REVERB_SERVER_PORT`; the browser takes the key and the address from the page (W1-17b), so it needs none |
 | `LOG_FORMAT=json` | all | no | One JSON object per line on stderr (the default is text) |
 | `METRICS_ADDR` (Ergon's own) | web, worker | no | Separate listener for `/metrics`, never routed publicly (section 7); one address per process (W1-16c) |
 
 Reverb itself runs with a ping interval of 30 seconds, shorter than every proxy's idle timeout on
 the path, and client events `none`: the socket carries only subscriptions and pings (ping: RT-13;
-client events: `06-realtime.md` section 3, D-04). Phase 1 checks the names of those two Reverb settings.
+client events: `06-realtime.md` section 3, D-04). The settings are `REVERB_APP_PING_INTERVAL=30` and `REVERB_APP_ACCEPT_CLIENT_EVENTS_FROM=none`, set on the reverb container (W1-14d) and running on the reference cluster.
 
 Agent and owner tokens are not configuration: they are issued through Ergon and stored hashed in
 Postgres (`04-api.md`). The first owner token comes from a one-off command of the binary
-(phase 1 defines it).
+(not built in phase 1, whose one bearer is `ERGON_PROBE_TOKEN`, W1-08h; it is built with the real tokens, story S-02, in phase 2).
 
 ## 4. Routing
 
@@ -85,7 +84,7 @@ One public name serves everything. The TLS proxy routes by path:
 
 | Path | To | Notes |
 |---|---|---|
-| `/app/` (Pusher protocol socket; phase 1 checks the path) | reverb | WebSocket upgrade; no read timeout on this route |
+| `/app/` (Pusher protocol socket; path confirmed by risk checks A2 and R5) | reverb | WebSocket upgrade; no read timeout on this route |
 | everything else | web | Pages, `/api`, `/mcp`, `/broadcasting/auth`, `/up` |
 
 Reverb's publish API (`/apps/...`) is called by web and worker over the pod's loopback; do not
@@ -102,10 +101,11 @@ A generic version of the checklist we use; our cluster's answers are kept privat
 1. **Namespace** with Pod Security `restricted`. All containers: non-root, read-only root
    filesystem, `emptyDir` for `/tmp` and the framework's storage directory, no service-account
    token.
-2. **Quota.** Size requests and limits for one pod plus, during `Recreate`, nothing else. Starting
-   point (phase 1 measures): web 50m/128Mi, worker 20m/64Mi, reverb 20m/64Mi, proxy 10m/32Mi.
+2. **Quota.** Size requests and limits for one pod plus, during `Recreate`, nothing else. Measured
+   in phase 1 (W1-17d) and kept: requests web 50m/128Mi, worker 20m/64Mi, reverb 20m/64Mi, proxy 10m/32Mi;
+   limits web 1 CPU/512Mi, worker and reverb 500m/256Mi, proxy 500m/128Mi.
    Uploads stream in chunks, so a 25 MB file does not need more web memory (`01-architecture.md`
-   section 8; phase 1 confirms, check B3).
+   section 8; confirmed by check B3, W1-08d and W1-17d).
 3. **Database.** Create the database and role; put the connection string in a Secret. Take
    continuous WAL archiving plus a daily base backup (section 8).
 4. **Secrets**: the app key, database URL and Reverb secret, created out of band from stdin,
@@ -125,13 +125,18 @@ A release is made only by the release workflow (`09-repo-guard-rails.md`, D-28):
 tags `vX.Y.Z`; GoReleaser builds binaries and the image; the image is pushed to GHCR with an SBOM,
 a keyless cosign signature and SLSA provenance, all bound to the release workflow's identity.
 
-**Verify before you run it** (phase 1 checks the exact flags):
+**Verify before you run it** (the flags the cluster's poller runs, W1-15b and W1-15c; the signer is the
+exact release tag's workflow, not any tag):
 ```bash
+IDENTITY=https://github.com/<owner>/ergon/.github/workflows/release.yml@refs/tags/v<version>
+ISSUER=https://token.actions.githubusercontent.com
 cosign verify ghcr.io/<owner>/ergon@sha256:<digest> \
-  --certificate-identity-regexp '^https://github.com/<owner>/ergon/.github/workflows/release.yml@refs/tags/v' \
-  --certificate-oidc-issuer https://token.actions.githubusercontent.com
-gh attestation verify oci://ghcr.io/<owner>/ergon@sha256:<digest> --repo <owner>/ergon
+  --certificate-identity "$IDENTITY" --certificate-oidc-issuer "$ISSUER"
+cosign verify-attestation --type slsaprovenance1 ghcr.io/<owner>/ergon@sha256:<digest> \
+  --certificate-identity "$IDENTITY" --certificate-oidc-issuer "$ISSUER"
 ```
+`gh attestation verify oci://ghcr.io/<owner>/ergon@sha256:<digest> --repo <owner>/ergon` checks the same
+provenance, but needs a GitHub login, which the poller does not have.
 
 **Getting a release onto a private network** (D-33). GitHub cannot reach a cluster on a home or
 office LAN, and a GitOps repo on that LAN is not visible to GitHub. So the cluster side pulls:
@@ -176,7 +181,7 @@ Every stable release deploys (D-34); pre-releases never do. Rollback is revertin
 - **Logs.** One JSON object per line on stderr from every process, with level, message, request
   id, actor id (never a token), task id where one applies, and trace id. No log files.
 - **Metrics** on a separate listener (`METRICS_ADDR`), scraped by the cluster's collector and never
-  routed publicly (D-38). Required series (names fixed in phase 1, low cardinality, no ids in
+  routed publicly (D-38). Required series (names fixed in phase 1 by W1-16, low cardinality, no ids in
   labels):
   - HTTP requests by surface (`page`, `api`, `mcp`), route pattern and status class; latency histogram.
   - MCP tool calls by tool and outcome.
@@ -294,7 +299,7 @@ database to the point before the deploy (section 8) and accept losing the change
 | Migrate failed | Read the init container log; fix forward or roll back the pin (section 9); never edit the schema by hand |
 | Restore needed | Section 8, steps 1 to 3 against production instead of scratch, with the owner's go-ahead |
 
-Each row becomes a full runbook entry when phase 1 has run it once.
+Section 10.1 holds the entries for the alerts phase 1 could fire. The other rows become full entries when a run has used them once.
 
 ### 10.1 First runbook entries (W1-16)
 
