@@ -1,0 +1,227 @@
+{
+  "_comment": "The role map of docs/01-architecture.md section 4 (D-29). The depguard block of .golangci.yml and all of .go-arch-lint.yml are generated from this file by `just rolemap-write`; `just rolemap-check` fails when they or the doc's table drift.",
+  "module": "github.com/zbmowrey/ergon",
+  "framework": "go.laravel.com",
+  "roles": [
+    {
+      "role": "core",
+      "std": true,
+      "stdDeny": [
+        "net/http",
+        "database/sql",
+        "os",
+        "net$"
+      ],
+      "vendors": [
+        "github.com/google/uuid"
+      ],
+      "components": [
+        {
+          "name": "core-domain",
+          "in": [
+            "internal/core/domain"
+          ],
+          "mayDependOn": []
+        },
+        {
+          "name": "core-ops",
+          "in": [
+            "internal/core/ops"
+          ],
+          "mayDependOn": [
+            "core-domain"
+          ]
+        }
+      ]
+    },
+    {
+      "role": "store",
+      "std": true,
+      "vendors": [
+        "github.com/google/uuid"
+      ],
+      "testVendors": [
+        "github.com/jackc/pgx/v5"
+      ],
+      "components": [
+        {
+          "name": "store",
+          "in": [
+            "internal/store"
+          ],
+          "mayDependOn": [
+            "core-domain",
+            "core-ops"
+          ]
+        }
+      ]
+    },
+    {
+      "role": "transport",
+      "std": true,
+      "vendors": [
+        "github.com/google/uuid"
+      ],
+      "components": [
+        {
+          "name": "transport",
+          "in": [
+            "internal/transport"
+          ],
+          "mayDependOn": [
+            "core-domain",
+            "core-ops"
+          ]
+        }
+      ]
+    },
+    {
+      "role": "rest",
+      "std": true,
+      "vendors": [
+        "github.com/google/uuid"
+      ],
+      "components": [
+        {
+          "name": "rest",
+          "in": [
+            "internal/rest"
+          ],
+          "mayDependOn": [
+            "core-domain",
+            "core-ops",
+            "transport"
+          ]
+        }
+      ]
+    },
+    {
+      "role": "mcp",
+      "std": true,
+      "vendors": [
+        "github.com/google/uuid",
+        "github.com/modelcontextprotocol/go-sdk"
+      ],
+      "components": [
+        {
+          "name": "mcp",
+          "in": [
+            "internal/mcp"
+          ],
+          "mayDependOn": [
+            "core-domain",
+            "core-ops",
+            "transport"
+          ]
+        }
+      ]
+    },
+    {
+      "role": "shell",
+      "std": true,
+      "framework": true,
+      "components": [
+        {
+          "name": "shell",
+          "in": [
+            "routes",
+            "handlers",
+            "realtime",
+            "commands",
+            "models",
+            "database",
+            "resources",
+            "events",
+            "listeners",
+            "jobs"
+          ],
+          "mayDependOn": [
+            "core-domain",
+            "core-ops",
+            "services"
+          ]
+        },
+        {
+          "name": "shell-tests",
+          "in": [
+            "tests"
+          ],
+          "mayDependOn": [
+            "shell",
+            "core-domain",
+            "core-ops",
+            "services",
+            "cmd"
+          ]
+        }
+      ]
+    },
+    {
+      "role": "cmd",
+      "any": true,
+      "components": [
+        {
+          "name": "cmd",
+          "in": [
+            ".",
+            "bootstrap"
+          ]
+        },
+        {
+          "name": "services",
+          "in": [
+            "services"
+          ]
+        }
+      ]
+    },
+    {
+      "role": "harness",
+      "std": true,
+      "vendors": [
+        "github.com/google/uuid",
+        "github.com/modelcontextprotocol/go-sdk"
+      ],
+      "components": [
+        {
+          "name": "harness",
+          "in": [
+            "internal/harness"
+          ],
+          "mayDependOn": [
+            "core-domain",
+            "core-ops",
+            "store",
+            "transport",
+            "rest",
+            "mcp"
+          ]
+        },
+        {
+          "name": "acceptance",
+          "in": [
+            "acceptance"
+          ],
+          "mayDependOn": [],
+          "vendors": [
+            "github.com/modelcontextprotocol/go-sdk"
+          ]
+        }
+      ]
+    },
+    {
+      "role": "tools",
+      "std": true,
+      "components": [
+        {
+          "name": "tools",
+          "in": [
+            "tools/privatescan",
+            "tools/rolemap"
+          ],
+          "mayDependOn": []
+        }
+      ]
+    }
+  ]
+}

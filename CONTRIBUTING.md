@@ -6,7 +6,9 @@ described below. Human contributions are welcome and go through exactly the same
 ## Build and check
 
 You need Go (the version in `go.mod`), Node (the version in `.node-version`), pnpm (the version
-in `package.json`) and [just](https://github.com/casey/just).
+in `package.json`), [just](https://github.com/casey/just), and a PostgreSQL server for the tests:
+`DATABASE_URL` names it (the default is `postgres://postgres@127.0.0.1/laravel`), and its user must
+be able to create databases, since each test package gets a database of its own.
 
 ```sh
 just bootstrap   # install the pinned tools and the git hooks
