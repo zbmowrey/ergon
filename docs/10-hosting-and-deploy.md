@@ -150,6 +150,17 @@ The pin poller, step by step:
 4. Wait for the rollout, run the deploy smoke (TS-15), then watch the stability window
    (section 9). Notify on failure.
 
+**As built (W1-15).** `deploy/` holds the poller and the checks; `deploy/README.md` says how to run
+them. The reference deploy runs them as a CronJob in the app's namespace (W1-15a):
+`ergon_deploy.py check` asks for the latest release (ETag kept between runs), refuses drafts,
+pre-releases and notes without exactly one image digest; `verify.sh` runs `cosign verify` and
+`cosign verify-attestation --type slsaprovenance1`, both bound to the exact signer
+`.github/workflows/release.yml@refs/tags/v<version>` (W1-15b, W1-15c); `ergon_deploy.py apply`
+pins, waits for the cluster to run the digest, runs the smoke and the window, and on failure
+puts the previous pin back. A refused version is reported once (W1-15f). By hand:
+`ergon_deploy.py running-image <digest>` (DOD-P-6: every container of the image, init
+containers included, runs the digest, read from the pods' `imageID`), `smoke` and `window`.
+
 Every stable release deploys (D-34); pre-releases never do. Rollback is reverting the pin commit
 (section 9).
 
@@ -252,7 +263,12 @@ lane with a single consumer that dies does not alert; its task shows as stuck on
   page (the skeleton page until phase 5) loads and a change made through REST reaches it live (or after a reload if Reverb is down,
   which fails the window).
 
-**Rollback (DOD-R-9).** Revert the pin to the previous digest. This is safe when the release notes
+In the skeleton form (W1-15g) the 5xx rate and the live list update are not checked yet (no
+metrics before W1-16, no list before phase 5); the poller says so in its report. The first
+window fails on any error line, since no earlier window has recorded the error kinds.
+
+**Rollback (DOD-R-9).** Revert the pin to the previous digest. The poller does this itself when
+the rollout, the smoke or the window fails, and refuses that version from then on. This is safe when the release notes
 say the previous image runs against the migrated schema (migrations are additive by default,
 `03-definition-of-done.md`). When a release says it cannot, roll forward with a fix, or restore the
 database to the point before the deploy (section 8) and accept losing the changes made since.

@@ -72,6 +72,7 @@ func TestEachCanaryFailsWithItsRule(t *testing.T) {
 		{"a done phase with a story not done", "docs/traceability.md", "| 2 | open |", "| 2 | done |", "TR-6", "phase 2 is marked done but P-01 is not done"},
 		{"a done story with one criterion untested", "tests/p01_test.go", "\tt.Run(\"P01_AC2 refuses no words\", func(t *testing.T) {})\n", "", "CT-1", "P-01 is in work but no test is named for criteria P01_AC2"},
 		{"a test naming a criterion that does not exist", "web/list.test.tsx", "O01_AC1", "O01_AC4", "CT-2", "a test names O-01 criterion 4"},
+		{"a Python test naming a criterion that does not exist", "deploy/test_p01.py", "P01_AC1", "P01_AC7", "CT-2", "a test names P-01 criterion 7"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
