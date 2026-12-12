@@ -76,7 +76,8 @@ awk '!/^    gocyclo:/ && !skip { print; next } /^    gocyclo:/ { skip = 1; next 
 expect G10-lint-ceiling bad 1 "gocognit//min-complexity: raised from $gc to $((gc + 1))" -- tg ceilings "$t/tg-gl-up.yml" .golangci.yml
 expect G10-lint-ceiling-removed bad 1 'gocyclo//min-complexity: removed' -- tg ceilings "$t/tg-gl-gone.yml" .golangci.yml
 expect G10-lint-ceiling good 0 'looser' -- tg ceilings .golangci.yml .golangci.yml
-expect G10-thresholds good 0 'no threshold is looser' -- tg
+# The files against themselves: the base is the checkout, so no history is needed.
+expect G10-thresholds good 0 'no threshold is looser' -- env ERGON_FLOOR_BASE=HEAD bash tools/thresholdguard/thresholdguard.sh
 
 # --- B7: lychee --offline over the docs: a dead relative link is refused naming it. ---
 mkdir -p "$t/lk/docs"
