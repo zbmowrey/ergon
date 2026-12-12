@@ -276,6 +276,200 @@ one task per Producer story. P-21 and P-22 ("could") go last and may move to pha
   the made-up owner's words (starts S-20).
 - **E2.10 Test strength.** Mutation scores meet the floors of 03#6 on the core and the adapters.
 
+### 5.1.1 Phase 2 cut into tasks
+
+Cut on 2026-12-12 by the phase's first task (PH-13; know task 20261212-121), before phase 1's
+closing pass, because the owner wants building to go on while phase 1's last owner items are
+open. One worker session each; a task may be more than one pull request. "Lane" is a proposal
+for the dispatcher's routing guide, as in 4.5: opus builds, sonnet does mechanical work.
+`W2-nn` is a phase 2 task. `P2-x` is a decision made by this cut (table at the end of this
+section); W2-01 copies those rows to `decisions.md`.
+
+**What the cut starts from.**
+
+- **Fix items re-read (PH-16).** F-04: `credential` is in the catalogue for REST and the
+  dashboard only, so W2-14 builds no MCP tool for it. F-10: the token guard is the one in
+  `internal/transport`, shared by REST and MCP, so W2-14 extends it there. F-11: TS-6 lives in
+  `internal/harness` and compares the change, the event and the refusal, not the bytes (W2-17);
+  TS-4 runs on the plain side with its own pool (W2-42); TS-12 shortens leases with
+  `setting.set`, which W2-15 ships. None of the three changes a story.
+- **Version.** Phase 1 exits on 0.3.x (the owner's exit-release decision A, 2026-12-12), so the
+  first `feat:` of phase 2 makes the release pull request propose **0.4.0**
+  (`bump-minor-pre-major`). Nobody types it (DOD-R-1).
+- **Workflow files.** The agents' credential cannot change `.github/workflows`; the owner merges
+  those pull requests. Phase 1's one such pull request (#53) waited hours for that, so phase 2
+  batches them (P2-g).
+- **The story check.** A story marked `in work` or `done` needs a named test for every criterion
+  (CT-1), so a story is marked by the pull request that lands its last criterion's test, not
+  before.
+- **The deploy smoke signs in to MCP with the skeleton's environment token**, and the cluster's
+  database holds the probe's tables. Tokens and the probe's removal therefore need an overlap
+  and a forward migration (P2-h, W2-12, W2-19).
+- **What phase 1's gates taught.** A wired gate is not a proven one: every gate added here ends
+  with a canary in `tools/selftest` whose values are read from the committed config, never typed
+  into the test (the floor canary of phase 1 showed why). A branch that conflicts with main shows no checks at all; update it.
+
+**When a task may start.** Three classes, in the "Start" column (P2-a):
+
+- **now**: adds no task table, no catalogue operation and no `feat:` or `fix:` commit. It may
+  start and merge at once, beside phase 1's last gap tasks.
+- **line**: may be started now, on its branch. It merges only after W2-00 has recorded the
+  phase 1 line, the last commit of main that holds no task code, so that phase 1 is judged at
+  that commit and not at a main that phase 2 has changed. It does not wait for the closing pass.
+- **closing pass**: waits for phase 1's closing pass (W1-19 gap 9) to mark phase 1 done.
+
+**Rules for every phase 2 task**, on top of those of 4.5 (the brief names the DOD and TS ids in
+its "Done when"; a task that adds a gate ends by running its canaries):
+
+1. **Both surfaces in one change** (rule 4 of section 2). Until W2-16 generates the routes and
+   tools, an operation is registered on REST and on MCP by hand, as the probe was.
+2. **An operation task brings its whole kit:** the catalogue entry with its types, the adapter
+   contract test (TS-5), its parity row (TS-6, from W2-17), the operation in the property model
+   (TS-2, from W2-41), a fuzz target for any new parser (TS-13), a query count for a list or read
+   path (DOD-S-17), the audit event asserted (DOD-S-13) and the unhappy cases (DOD-S-14). The
+   refusal suite (TS-14) and the no-leak suite (W2-43) are generated from the catalogue and cover
+   it with no extra code.
+3. **Acceptance tests are black-box** (`acceptance/`, TS-12), named `P01_AC1` and so on, and
+   drive REST and MCP. A criterion that cannot be seen from outside (a hash in a table, a log
+   line) is tested at the layer the brief names (DOR-9; P2-f).
+4. **No pull request touches `.github/workflows`** except those of W2-08 and W2-45. Workflows
+   only call `just` recipes, so a new gate is a recipe inside `check` or inside a recipe a
+   scheduled job already calls. A task that finds it needs a workflow change adds a line to the
+   batch list below, in its own pull request, and goes on without it.
+5. **Releases.** A `feat:` merge opens or updates the release pull request; leave it open. It is
+   merged at W2-19 and W2-46, with the owner's yes, and in between only when the dispatcher
+   chooses. During a release's 15-minute window nothing changes the pod template (phase 1's
+   rollback on 0.3.0).
+6. **Migrations** are SQL files that may be reshaped until the first release that carries them;
+   from then on, new files only (F8, W2-07).
+7. **At most three Ergon tasks in flight at once.** Every merge makes the other open pull
+   requests update and run again; `justfile`, `decisions.md` and `traceability.md` are shared.
+8. **The diff budget** (G5, from W2-04) is 400 changed lines. A task that cannot fit splits into
+   pull requests that each leave main green; the few that cannot (the store's first schema, the
+   generator) carry the `size-exception` label, which the check records.
+
+**Opening and guard rails.** These place the phase 2 picks of decisions CO-a, CO-c and OA-g.
+W2-02 to W2-07 are independent of each other.
+
+| Task | Lane | Start | After | Covers | Goal | Done when |
+|---|---|---|---|---|---|---|
+| **W2-00** | sonnet | now | Phase 1's open pull requests (#53, the private-list scan of history) merged, or set aside by the dispatcher | P2-a; DOD-P-3 and DOD-P-6 for phase 1 | The phase 1 line: dispatch `scheduled.yml` on the head of main while it holds no task code; read the running digest from the pods | The commit, the linked run with every job green (a red job is written up as a phase 1 gap) and the 0.3.x digest are on record for the closing pass; the handoff names the commit |
+| **W2-01** | sonnet | now | | P2-a to P2-k; PH-02, DOR-4 | Apply this cut to the other docs: the P2 rows in `decisions.md`; P-09 and P-18 in `traceability.md` with the dependency exception for P-17; the story lists and counts of sections 1, 5.1, 5.2, 5.3 and 7 | `just stories` is green; no section still counts 26 stories for phase 2 |
+| **W2-02** | sonnet | now | | H1 Node half (CO-c) | The early canary: `engineStrict: true` in `pnpm-workspace.yaml`, the dead `.npmrc` line removed, canary H1-node in `tools/selftest/controls.sh` | On the pinned pnpm 12, an install under a Node that `engines` excludes is refused and the message names the engine; the good input passes. If pnpm does not refuse: a preflight in `check` compares the running Node with `.node-version`, by a decision |
+| **W2-03** | sonnet | now | | A1, A6, D7 (CO-a) | gofumpt and goimports through `golangci-lint fmt` in `fmt-check` and the hook; shfmt and shellcheck on scripts; `sqlc vet`; the `reflect` allow-list in depguard | A canary for each in `tools/selftest/linters.sh`, refused by name; the tree passes |
+| **W2-04** | sonnet | now | | G5, G10, B7 (CO-a) | The pull request template; the 400-line diff budget script in `check` with the `size-exception` label read from the event; a guard for `tools/testframe/coverage.json` and every other threshold file, on the floor-guard pattern; lychee `--offline` over the docs in `check` | Canaries: an over-budget diff, a lowered coverage floor, a dead relative link, each refused by name. Hands the `labeled` trigger to W2-08 |
+| **W2-05** | opus | now | | B6, G9 (CO-a) | ast-grep with rule tests in `check`. First rules: no clock read outside the clock port in `internal/` and no database clock in a query (PL-2); the caller never read from a context (03#5.2); a suppression without a reason | Each rule has a test that fails on its bad example, and a canary in the self-test |
+| **W2-06** | sonnet | now | | A3 Redocly (OA-g, API-17) | Redocly lint of `docs/openapi.yaml` in `check`, the tool pinned as a dev dependency | A canary (a dangling reference) is refused by rule id; the draft passes |
+| **W2-07** | opus | now | | F8, G8; TS-11; DOD-S-16, DOD-R-5 | Migration safety: squawk over the store's SQL files; released schema files unchanged against the last tag (append-only); every migration run up from empty; the store-built and the migrate-built schema compared; the last release's schema upgraded and held to TS-3 | Canaries: a locking statement, an edited released file, a file missing from the migration list, each refused. The last tag is fetched by the recipe, so no workflow changes |
+| **W2-08** | opus + owner | now | | P2-g; E2.3 (the job) | **Workflow batch 1**, one pull request the owner merges: a daily `property-long` job in `scheduled.yml` with PostgreSQL, calling `just property-long` (the recipe comes with it and runs the properties that exist); `labeled` and `unlabeled` added to the pull request triggers of `ci.yml` | The owner has merged it; a dispatched run shows the job green; a planted failing property turns it red (self-test case) |
+
+**Series (a), in order.** W2-18 may run beside W2-15 to W2-17. The probe goes third, not first
+(P2-c).
+
+| Task | Lane | Start | After | Covers | Goal | Done when |
+|---|---|---|---|---|---|---|
+| **W2-10** | opus | line | | S-05 (the rules); E2.3 (the table) | The domain, pure: the task with every field of 02#4 as one field table (type, null rule, who may write it, limit; P2-j), the enums of 02#5, the refusal codes of 02#16.4, validation, the transition table of 02#13 as data with the phase 2 transitions (T-01 to T-04, T-13, T-14, T-20 to T-25), the ready rule, the version rule | TS-1 tables pass for every field rule and every transition; a transition outside the table is refused in a property test; nothing outside `internal/core/domain` changes |
+| **W2-11** | opus | line | W2-10 | S-05, S-12; E2.4 (the mechanism); starts S-13 | The pipeline in full, in the order of 01#6, and the stores: `tasks`, `events` (append-only by trigger), `event_counter` (commit-ordered `seq`, AR-08), `idempotency_keys`, `settings`; the memory store and the contract suite; `task.create` (T-01), `task.get`, `task.history` and `event.list` in the core; signals made from committed events through the allow-list | TS-1 and TS-3 pass on both stores, rollback included; one event per change and none for a refusal, a no-op or a replay; the database refuses an update or delete of an event row; `seq` has no gap under parallel writers (TS-4, small run); the probe still runs |
+| **W2-12** | opus | line | W2-11 | S-05, S-12; E2.7 (repository half) | The switch: the four operations on REST and MCP; the page's live prop becomes the task count; then the probe goes: its operations, routes, tools and tests, and its tables by a forward migration | `S05_AC1` to `S05_AC4` and `S12_AC1` to `S12_AC3` pass through REST and MCP; no operation, route, tool or table named probe is left; locally the live prop changes within 2 s of a `task.create` over REST (A2); S-05 and S-12 `done` |
+| **W2-13** | opus | line | W2-12 | S-32; starts C-16 | Actors (kind, capabilities, the one owner), lanes with accepts-from and the guarded flag, the built-in lane `any`, tags: `actor.save`, `actor.disable`, `actor.list`, `actor.me`, `lane.save`, `lane.archive`, `lane.list`, `tag.update`, `tag.list`; the caller record carries `worker_label` and `session_ref`, and every event names the acting actor | `S32_AC1` to `S32_AC5` pass (the clauses on queue counts and claims are owed to phase 4, P2-e); the five set-up writes are on REST only, as 05#14 lists; `C16_AC2` passes; S-32 `done` |
+| **W2-14** | opus | line | W2-13 | S-02, S-03; E2.5; C-16 (criterion 3); starts S-20 | Tokens: `credential.issue`, `credential.list`, `credential.revoke`, only the hash stored; the guard in `transport` turns a bearer token into the caller; the capability check from the catalogue; `relay` and `on_behalf_of`; the console command that makes the owner actor and prints one owner token once (W1-18d); the generated refusal suite (TS-14) over every route and tool. The skeleton's environment token lives on for one release as a read-only `smoke` actor (P2-h) | `S02_AC1` to `S02_AC5` and `S03_AC1` to `S03_AC4` pass; TS-14 covers no identity, missing capability, expired and revoked token and oversized body, and fails when a route is added without them (shown once on a branch); the five kinds of bad token get one code; S-02 and S-03 `done` |
+| **W2-15** | opus | line | W2-14 | S-07; starts S-08 | One error format: problem documents on REST and tool errors on MCP with the same code of 02#16.4, a code per failing field, `internal` with a request id and nothing else; limits on bodies, fields and lists, rates per actor, the 30 s request limit with rollback; `meta.describe`; `setting.set` | `S07_AC1` to `S07_AC4` pass; the S-08 criteria pass for everything but files (S-08 stays open for phase 3); a test walks every refusal code the core can return and finds it in the catalogue and in both mappings; S-07 `done` |
+| **W2-16** | opus | line | W2-15 | S-09 (criteria 1, 4); E2.6 (generated, committed, served); D6, G8, T5 | One source of schemas (PL-7): the catalogue's types generate `openapi.yaml` and the MCP tool schemas; routes and tools are registered from the catalogue; the `tools/list` golden; the contract is served; regenerate-and-diff in `check` | The generated file agrees with 04's draft for every shipped operation, or each difference is a decision (P2-i); Redocly passes on it; canary G8-contract (a hand edit of the generated file) is refused; TS-5 passes for every route and tool |
+| **W2-17** | opus | line | W2-16 | S-09; E2.2; E2.6 (the lock) | The parity harness (TS-6) in `internal/harness`: one table driven from the catalogue, comparing the change, the event and the refusal; its list of gaps equal to 05#14's; the contract lock: oasdiff and the golden against the last release that carries a generated contract, with the check that a break comes with a breaking-change commit | Canary PAR-rest-only (an operation added to REST alone) is refused by TS-6; `S09_AC1` to `S09_AC4` pass; the lock runs in `check`. S-09 is `done` once canary D6-breaking has been refused (W2-19) |
+| **W2-18** | opus | line | W2-14 | S-04, S-14; S-13 (the allow-list) | The owner's sign-in finished: the login user tied to the owner actor, wrong passwords slowed, cross-site protection on the session routes, REST deaf to the cookie, sign-out ending the session on the server; channels `ergon.instance` and `ergon.task.{id}` open to the owner's session only, client events refused; the allow-list check on task signals | `S04_AC1` to `S04_AC4` and `S14_AC1` to `S14_AC3` pass; `S13_AC1` and `S13_AC3` pass (S-13 stays open for phase 4); the page's tests still run with no socket server; S-04 and S-14 `done` |
+| **W2-19** | opus + owner | line | W2-17, W2-18, W2-00 | E2.7 (cluster half); E2.6 (first locked release); DOD-R-5, DOD-R-8 | The first phase 2 release on the cluster: the 0.4.0 release pull request merged with the owner's yes and pinned by the poller; the owner command run on the cluster, its token going straight to the owner's secret store; a `smoke` credential put in place of the environment token in the poller's secret | The window passes on 0.4.0; the migration log shows the probe tables dropped; through the proxy the live prop changes within 2 s of a `task.create` over REST; canary D6-breaking (a response field removed with no breaking-change commit) is refused against 0.4.0's contract; no token is in the worker's transcript or the logs |
+| **W2-20** | sonnet | line | W2-19 | E2.7; P2-h | The overlap ends: the environment token and its actor are removed, and the smoke prober takes a credential only and loses the probe's name | Nothing in the tree or the deployment is named for the probe; the next release's smoke passes with the credential |
+
+**Part (b): one task per Producer story.** W2-21 and W2-22 come first; W2-23 and W2-24 give the
+others what they share; the rest run in parallel, three at a time. Each task marks its story
+`done` in `traceability.md` in the pull request that lands the story's last criterion test.
+
+| Task | Lane | Start | After | Covers | Goal | Done when |
+|---|---|---|---|---|---|---|
+| **W2-21** | opus | line | W2-17 | P-01 | `task.create` complete: the key and the detail-pane link, the owner's words byte for byte, nulls and no made-up defaults, the title rules; `task.update` in its bare form over the field table, with the owner's words write-once for agents | `P01_AC1` to `P01_AC5` pass |
+| **W2-22** | opus | line | W2-21 | P-13; E2.4 (stale versions) | `task.update` in full: per-field history with the reason, `expected_version` and the conflict answer, the no-op that writes nothing, the fields a Producer may not set | `P13_AC1` to `P13_AC4` pass; with two writers on real PostgreSQL every stale write is refused and none is lost (TS-4) |
+| **W2-23** | opus | line | W2-21 | Operation `task.list`; needed by P-06, P-07, P-16, P-18 | `task.list`: filters on the stored fields, tags and links, closed tasks on request, the order of 02#13.5, cursors, limits | Fuzz targets for the filter and cursor parsers; the query count asserted; the SQL conditions agree with the domain's on generated tasks (TS-3); its parity row passes |
+| **W2-24** | opus | line | W2-22 | Operations `task.close` (T-23), `task.reopen` (T-24); E2.8 needs them | Closing without an attempt, and reopening | Tests named by transition pass at TS-1, TS-6 and in `acceptance/`; a closed task changes status only through `task.reopen` |
+| **W2-25** | opus | line | W2-21 | P-02; E2.4 (replays) | Filing with an idempotency key: the replay within 24 hours, the same key with another body, a failure a client can tell from a refusal | `P02_AC1` to `P02_AC3` pass; a replay returns the first answer and writes no second event; with the server stopped in mid-call no half-written task exists |
+| **W2-26** | sonnet | line | W2-21 | P-03 | The filer from the caller's identity, never from the body; where the task came from and its session reference, empty when not sent | `P03_AC1` to `P03_AC3` pass |
+| **W2-27** | opus | line | W2-23 | P-06 | Type, project, repo or app, area; `task.tag` and `task.untag` with tags that differ only in case or spaces stored as one; each filterable | `P06_AC1` to `P06_AC4` pass |
+| **W2-28** | opus | line | W2-23 | P-07 | Priority and `task.move`: the ordinal, before and after a task, two movers into one gap | `P07_AC1` to `P07_AC4` pass; the two-mover case runs on real PostgreSQL (TS-4) |
+| **W2-29** | sonnet | line | W2-22 | P-08 | Estimates on the scales of 02#4.5; null means "not estimated"; a changed estimate keeps its old value and reason | `P08_AC1` to `P08_AC4` pass |
+| **W2-30** | sonnet | line | W2-22 | P-09 (criteria 1, 4) | The work contract's fields stored as written, each within its limit | `P09_AC1` and `P09_AC4` pass; the story stays open for phase 3, where the brief is rendered (P2-d) |
+| **W2-31** | opus | line | W2-24 | P-10 | `comment.add` and `comment.list`: the seven kinds, a note on a closed task, a correction that points at the old note | `P10_AC1` to `P10_AC4` pass |
+| **W2-32** | sonnet | line | W2-21 | P-12 | `attachment.add` for references: kind, label, the form each kind must have, nothing fetched | `P12_AC1` to `P12_AC3` pass |
+| **W2-33** | opus | line | W2-21 | P-14 | `link.add` and `link.remove`: inverses, the cycle refusal under the instance's graph lock, self and unknown tasks refused | `P14_AC1` to `P14_AC4` pass; of two edits that would close a cycle together, one is refused (TS-4) |
+| **W2-34** | opus | line | W2-23 | P-16 | Lane, reasoning effort, agent kind and `requires_approval`; the guarded-lane rule LN-3 with the owner's consent by `relay` | `P16_AC1` to `P16_AC4` pass ("cannot be pulled" is owed to phase 4, P2-e) |
+| **W2-35** | opus | line | W2-30, W2-34 | P-17 | `task.ready` (T-02, T-03) with every unmet condition listed; `task.decide_approval` (T-13, T-14); a changed approved contract returns to the owner (AP-3, T-25) | `P17_AC1` to `P17_AC3` pass |
+| **W2-36** | opus | line | W2-33, W2-23 | P-18 (criteria 1 to 3) | `task.drop` with its resolutions; `duplicate` and `superseded` name the other task and make the link; nothing is deleted | `P18_AC1` to `P18_AC3` pass; the story stays open for phase 4, where a task can be held (P2-d) |
+| **W2-37** | sonnet | line | W2-31 | P-20 | The summary view of `task.get`: key, title, status, priority, lane, the last three notes and the link, under 1,500 characters; an unknown key answered with the closest keys | `P20_AC1` and `P20_AC2` pass |
+| **W2-38** | opus | line | W2-35 | Operations `task.unready` (T-04), `task.block` (T-20), `task.unblock` (T-21); E2.3 | The transitions no phase 2 story owns | Tests named by transition pass; every phase 2 row of the transition table is driven on both surfaces |
+| **W2-39** | sonnet | line | W2-22; among the last | P-21 | Not-before and due times: a zone required, stored in UTC, due never before not-before | `P21_AC1` to `P21_AC3` pass, or the story moves to phase 3 by a decision |
+| **W2-40** | sonnet | line | W2-22; among the last | P-22 | `custom` keys and values, their count and size limits, no clash with a named field | `P22_AC1` to `P22_AC3` pass, or the story moves to phase 3 by a decision |
+
+**Across the stories, and the exit.**
+
+| Task | Lane | Start | After | Covers | Goal | Done when |
+|---|---|---|---|---|---|---|
+| **W2-41** | opus | line | W2-12 to start; counted after W2-38 | E2.3 | The property model (TS-2): generated sequences of every shipped operation against the memory store, checking no transition outside the table, exactly one event per change and none for a refused or replayed call; short in `check`, long in `just property-long`; failing seeds kept and replayed | Three daily scheduled runs in a row are green after the last operation merged, each linked; a planted rule break fails the short run |
+| **W2-42** | opus | line | W2-22, W2-25 | E2.4 | The concurrency run on real PostgreSQL, on the plain side with its own pool: 8 writers, 1,000 changes each, with stale versions, replayed keys and a reader of `event.list` | In a recorded run: every stale write refused and none lost; each replay answered as the first time with no second event; no sequence number below one already returned, and no gap at the end. A scaled-down form runs in `check`, the full one with `just property-long` |
+| **W2-43** | opus | line | W2-14; run again at the end | E2.9; S-20 (criteria 1, 2) | The no-leak suite, generated from the catalogue: a marked token and marked owner's words go through every operation, accepted and refused, and the captured logs and error bodies hold neither | The suite fails when a log line is made to print a title (shown once); it covers every operation shipped |
+| **W2-44** | sonnet | line | The last story task | E2.10; DOD-P-4; G10 | Test strength at the exit: the mutation floors of 03#6 (70% core, 50% adapters) fail the scheduled job when missed; coverage floors ratcheted to what the phase reached | A scheduled mutation run is green at the floors; a canary (an assertion removed) takes one package under its floor and the job fails |
+| **W2-45** | opus + owner | now | When the batch list is not empty | P2-g | **Workflow batch 2**, one pull request the owner merges, before the exit release | The owner has merged it; each changed job has run once |
+| **W2-46** | opus + owner | line | Every task above | E2.8, E2.9; DOD-P-6 | The exit release on the cluster (it carries a `feat:`, so it is a minor), then the script with made-up tasks: file with the owner's words over MCP, enrich over REST, relate to a second task, mark ready, close | `task.history` shows one event per change with the actor and the fields before and after; the logs of the run hold none of its tokens and none of the made-up owner's words; the running digest is the released one |
+| **W2-47** | sonnet | line | W2-46 | E2.1 to E2.10 as evidence; DOD-P-4, DOD-P-5, DOD-P-8 | Exit evidence: a link for every canary; the list of criteria and the layer that tests each (P2-f); the three property runs; the control-state rows for the gates this phase added; docs corrected where a run disagreed | The evidence file is complete; the docs' changes are listed in `decisions.md` |
+| **W2-48** | fable | closing pass | W2-47; phase 1 marked done | E2, line by line; DOD-P-1 to DOD-P-9 | Exit review by a worker that built none of it | A verdict per E2 line; then the pull request that marks phase 2 `done` |
+
+**Workflow changes, batched for the owner (P2-g).** Batch 1 (W2-08): the daily `property-long`
+job; the `labeled` and `unlabeled` triggers that W2-04's label needs (until then a pull request is
+opened with the label already on it). Batch 2 (W2-45), only if needed: a longer time limit or a
+split for the mutation job once the core has grown (W2-44), and whatever tasks add to this list.
+No other task changes a workflow file.
+
+**The exit test, mapped.**
+
+| Line | Tasks |
+|---|---|
+| E2.1 acceptance | Every story task (its `Pnn_ACn` and `Snn_ACn` tests); W2-23, W2-24 and W2-38 for the operations no phase 2 story owns; W2-47 lists them |
+| E2.2 parity | W2-17 (harness and canary); every operation task adds its row |
+| E2.3 invariants | W2-10 (table), W2-41 (model and runs), W2-08 (the job) |
+| E2.4 writers, replays, order | W2-11 (`seq`), W2-22 (versions), W2-25 (replays), W2-42 (the run) |
+| E2.5 refusals | W2-14 |
+| E2.6 contract | W2-16 (generated, committed, served), W2-17 (lock), W2-19 (first locked release and canary), W2-06 (lint) |
+| E2.7 probe gone | W2-12 (repository), W2-19 (cluster, A2), W2-20 (the token) |
+| E2.8 on the cluster | W2-46 |
+| E2.9 nothing leaks | W2-43 (suite), W2-46 (the run's logs) |
+| E2.10 test strength | W2-44 |
+
+**Stories, mapped.** S-05, S-12: W2-11, W2-12. S-32: W2-13. S-02, S-03: W2-14. S-07: W2-15.
+S-09: W2-16, W2-17. S-04, S-14: W2-18. P-01: W2-21. P-02: W2-25. P-03: W2-26. P-06: W2-27.
+P-07: W2-28. P-08: W2-29. P-09: W2-30 (then phase 3). P-10: W2-31. P-12: W2-32. P-13: W2-22.
+P-14: W2-33. P-16: W2-34. P-17: W2-35. P-18: W2-36 (then phase 4). P-20: W2-37. P-21: W2-39.
+P-22: W2-40. Started here: S-08 in W2-15, S-13 in W2-11 and W2-18, S-20 in W2-14 and W2-43,
+C-16 in W2-13 and W2-14.
+
+**Decisions made by this cut** (worker defaults, know task 20261212-121; the owner may overrule
+any of them; W2-01 copies them to `decisions.md`):
+
+| Id | Decision | Reason |
+|---|---|---|
+| P2-a | Phase 1 is judged at **the phase 1 line**: the last commit of main with no task code, recorded by W2-00 with its scheduled run and the digest running then. Phase 2 work is `now`, `line` or `closing pass` as defined above; only the exit review waits for the closing pass | The closing pass waits on owner items that the owner said should block nothing; without a line, phase 1's last reads would be taken on a main that phase 2 had changed (E1.10, DOD-P-3, DOD-P-6) |
+| P2-b | The first `feat:` of phase 2 opens the 0.4.0 release pull request; it is merged at W2-19, not before W2-00. The exit release is the one open when the last story task has merged, so it carries a `feat:` and is a minor | Exit-release decision A; rule 7. Phase 1 ended on a patch and needed a decision; phase 2 should not |
+| P2-c | The probe is deleted by the third task of the series (W2-12), which gives the page its new live prop, not by the first | PH-04: realtime must stay proven at every commit, and until `task.create` exists nothing else can drive the page |
+| P2-d | **P-09 is done in phase 3 (from 2), P-18 in phase 4 (from 2).** P-09's criteria 2 and 3 need the rendered brief (`task.bundle`, F-01, E3.4); P-18's criterion 4 needs a held task. P-17 keeps its phase with a dependency exception: it needs only P-09's criterion 1. Phase 2 then counts 24 stories, phase 3 has 10, phase 4 has 29 | PH-02: a story's phase is the one in which its last criterion can hold |
+| P2-e | **Clauses owed to a later phase.** Where one clause of a criterion names what a later phase builds, the phase 2 test asserts what REST and MCP can show now, and the named later story's task adds the rest under the same criterion id: P-16 criterion 3 "cannot be pulled" (phase 2: the task never reaches `ready` before approval; phase 4, C-02: a claim skips it); S-32 criterion 1 "queue counts" and criterion 2 "gives no claims" (phase 4, C-17 and C-01); P-18 criterion 3 "searched for" (phase 2: `task.list` with closed tasks; phase 3, P-04: `task.search`); P-21 criterion 1 "shown in the reader's zone" and P-22 criterion 1 "shown on the detail pane" (phase 5, O-03). Elsewhere in a Producer story, "shown" means present in what `task.get` returns | The precedent is S-29, done in phase 1 with criterion 2 under PH-09. Moving each such story would leave phase 2 with too little to exit on |
+| P2-f | **Reading of E2.1.** Every criterion of the phase's stories has a passing test; the black-box suite holds it wherever the criterion can be seen through REST or MCP; the others (a stored hash, a log line, a check's own refusal) are tested at the layer their brief names, and W2-47 lists them | `acceptance/` may use only an HTTP and an MCP client (D-23); recorded before the phase is judged (DOD-P-2) |
+| P2-g | Workflow files change only in batch pull requests (W2-08, W2-45) that the owner merges; every other gate is a `just` recipe that a workflow already calls | The agents' credential cannot change workflow files, and each such pull request stops a worker |
+| P2-h | The skeleton's environment token is accepted for one release beside real credentials, as a read-only `smoke` actor, and is removed by W2-20 after the poller's secret holds a credential | The deployed smoke signs in with that token; removing it in the release that adds credentials would fail the smoke and roll the release back |
+| P2-i | The generated `openapi.yaml` holds shipped operations only. The draft written with 04 stays in the repository as the target for the operations not yet shipped, and each operation is compared with it when it ships. The contract lock's first baseline is 0.4.0, the first release with a generated contract | An operation in the catalogue and missing from an adapter fails a test (PL-6), so the catalogue grows with the phases; locking against the draft would report every unshipped route as removed |
+| P2-j | W2-10 builds one field table for the task, and `task.create` and `task.update` are generic over it (W2-21, W2-22) | Seven stories set fields through `task.update`; with per-field code they could not be built in parallel |
+| P2-k | E2.3's "three scheduled runs in a row" are three daily runs of `property-long` made after the last operation merged; E2.4's full run rides in the same job | The weekly jobs would make the line take three weeks |
+
+**For the owner in phase 2.** Merge the workflow batches (W2-08, W2-45). Say yes to each release
+pull request, or once for the phase (W2-19, W2-46). At W2-19, run the owner command from a
+terminal and change the poller's secret. Overrule P2-d or P2-e if the stories should stay whole
+in phase 2. DCO sign-off stays in phase 7 unless pulled earlier (CO-b).
+
 ### 5.2 Phase 3: filing
 
 **Goal.** The Producer has everything it needs, MCP is measured in real use, and the dispatcher
