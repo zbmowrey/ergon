@@ -24,7 +24,8 @@ func TestPostgresStorePassesTheContract(t *testing.T) {
 	storetest.Run(t, func(t *testing.T) storetest.Subject {
 		pool := scratchSchema(t)
 		unit := postgres.TxUnit{DB: pool}
-		return storetest.Subject{Probes: postgres.New(unit.Handle), Unit: unit}
+		store := postgres.New(unit.Handle)
+		return storetest.Subject{Probes: store, Files: store, Blobs: store, Unit: unit}
 	})
 }
 

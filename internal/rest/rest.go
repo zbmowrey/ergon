@@ -1,0 +1,155 @@
+package rest
+
+import (
+	"context"
+	"encoding/hex"
+	"errors"
+	"log/slog"
+	"net/http"
+
+	"github.com/zbmowrey/ergon/internal/core/domain"
+	"github.com/zbmowrey/ergon/internal/core/ops"
+	"github.com/zbmowrey/ergon/internal/transport"
+)
+
+// Prefix is where the API lives (04#1). The shell mounts the handler for every path under it.
+const Prefix = "/api/v1"
+
+// Route is one REST route of a catalogue operation (PL-6: the routes are driven from the
+// catalogue; parity is tested against it).
+type Route struct {
+	Op     string
+	Method string
+	Path   string // under Prefix, in http.ServeMux syntax
+	Limit  transport.Limit
+	handle func(a *api, w http.ResponseWriter, r *http.Request)
+}
+
+var routes = []Route{
+	{Op: ops.OpProbeWrite, Method: http.MethodPost, Path: "/probes", Limit: transport.LimitJSON, handle: (*api).probeWrite},
+	{Op: ops.OpProbeRead, Method: http.MethodGet, Path: "/probes/{probe}", Limit: transport.LimitJSON, handle: (*api).probeRead},
+	{Op: ops.OpProbeUpload, Method: http.MethodPost, Path: "/probes/{probe}/files/upload", Limit: transport.LimitUpload, handle: (*api).probeUpload},
+	{Op: ops.OpProbeDownload, Method: http.MethodGet, Path: "/probe-files/{file}/content", Limit: transport.LimitJSON, handle: (*api).probeDownload},
+}
+
+// Routes lists the REST routes, for the parity test and the contract file.
+func Routes() []Route {
+	return append([]Route(nil), routes...)
+}
+
+type api struct {
+	core *ops.Core
+}
+
+// New returns the REST adapter: an http.Handler with the routes above, each behind its limit,
+// all behind transport's request id and bearer guard. A path or method it does not know gets a
+// problem document, never the standard library's text.
+func New(core *ops.Core, cfg transport.Config) http.Handler {
+	a := &api{core: core}
+	mux := http.NewServeMux()
+	for _, rt := range routes {
+		handle := rt.handle
+		mux.Handle(rt.Method+" "+Prefix+rt.Path, transport.Limited(rt.Limit, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			handle(a, w, r)
+		})))
+	}
+	return transport.RequestID(transport.Guard(cfg)(unmatched(mux)))
+}
+
+// unmatched answers a request no route matches with a 404 or 405 problem (with Allow), instead
+// of the mux's plain text, and never with a redirect.
+func unmatched(mux *http.ServeMux) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, pattern := mux.Handler(r); pattern != "" {
+			mux.ServeHTTP(w, r)
+			return
+		}
+		probe := &probeWriter{header: http.Header{}}
+		mux.ServeHTTP(probe, r)
+		if probe.status == http.StatusMethodNotAllowed {
+			w.Header().Set("Allow", probe.header.Get("Allow"))
+			transport.WriteProblem(w, r, transport.Problem{
+				Status: http.StatusMethodNotAllowed, Code: transport.CodeMethodNotAllowed,
+				Detail: r.Method + " is not allowed here; see the Allow header.",
+			})
+			return
+		}
+		transport.WriteProblem(w, r, transport.Problem{
+			Status: http.StatusNotFound, Code: transport.CodeNotFound, Detail: "No route matches " + r.URL.Path + ".",
+		})
+	})
+}
+
+// probeWriter keeps the status and headers the mux would answer with and drops its body.
+type probeWriter struct {
+	header http.Header
+	status int
+}
+
+func (p *probeWriter) Header() http.Header         { return p.header }
+func (p *probeWriter) WriteHeader(status int)      { p.status = status }
+func (p *probeWriter) Write(b []byte) (int, error) { return len(b), nil }
+
+// fail answers err: a refusal as its problem (PL-5), a body over its limit as 413, a request
+// past its deadline as 503, anything else as 500 with only the request id, logged.
+func fail(w http.ResponseWriter, r *http.Request, err error) {
+	if ref, ok := domain.RefusalOf(err); ok {
+		transport.WriteProblem(w, r, refusalProblem(ref))
+		return
+	}
+	switch {
+	case transport.TooLarge(err):
+		var tooLarge *http.MaxBytesError
+		errors.As(err, &tooLarge)
+		limit := transport.LimitJSON
+		limit.Body = tooLarge.Limit
+		if limit.Body == transport.LimitUpload.Body {
+			limit = transport.LimitUpload
+		}
+		transport.WriteProblem(w, r, transport.TooLargeProblem(limit))
+	case errors.Is(err, context.DeadlineExceeded), errors.Is(r.Context().Err(), context.DeadlineExceeded):
+		w.Header().Set("Retry-After", "1")
+		transport.WriteProblem(w, r, transport.Problem{
+			Status: http.StatusServiceUnavailable, Code: transport.CodeUnavailable,
+			Detail: "The request ran out of time and was rolled back; retry it with the same idempotency key.",
+		})
+	default:
+		slog.ErrorContext(r.Context(), "rest: internal error", "request_id", transport.RequestIDFrom(r.Context()),
+			"method", r.Method, "path", r.URL.Path, "error", err)
+		transport.WriteProblem(w, r, transport.Problem{
+			Status: http.StatusInternalServerError, Code: transport.CodeInternal,
+			Detail: "Something failed inside Ergon; retry with the same idempotency key, or report the request id.",
+		})
+	}
+}
+
+// statusOf maps the refusal codes of 02#16.4 to their HTTP status (04#10).
+var statusOf = map[domain.Code]int{
+	domain.CodeValidationFailed: http.StatusUnprocessableEntity,
+	domain.CodeNotFound:         http.StatusNotFound,
+	domain.CodeForbidden:        http.StatusForbidden,
+	domain.CodeLimitExceeded:    http.StatusUnprocessableEntity,
+}
+
+func refusalProblem(ref *domain.Refusal) transport.Problem {
+	p := transport.Problem{Status: statusOf[ref.Code], Code: string(ref.Code), Detail: ref.Detail, Extra: map[string]any{}}
+	if p.Status == 0 {
+		p.Status = http.StatusUnprocessableEntity
+	}
+	if len(ref.Fields) > 0 {
+		errs := make([]map[string]string, 0, len(ref.Fields))
+		for _, f := range ref.Fields {
+			errs = append(errs, map[string]string{"field": f.Field, "code": "invalid", "message": f.Problem})
+		}
+		p.Extra["errors"] = errs
+	}
+	if ref.Code == domain.CodeLimitExceeded {
+		p.Extra["limit"], p.Extra["max"] = ref.Limit, ref.Max
+		if ref.Limit == domain.LimitFile || ref.Limit == "body" {
+			p.Status = http.StatusRequestEntityTooLarge // 04#10: 413 for a body or a file
+		}
+	}
+	return p
+}
+
+func sha256Hex(sum [32]byte) string { return hex.EncodeToString(sum[:]) }

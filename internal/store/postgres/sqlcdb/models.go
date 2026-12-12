@@ -22,3 +22,18 @@ type Probe struct {
 	CreatedAt time.Time
 	SeenAt    sql.NullTime
 }
+
+type ProbeChunk struct {
+	BlobID uuid.UUID
+	N      int32
+	Data   []byte
+}
+
+type ProbeFile struct {
+	ID        uuid.UUID
+	ProbeID   uuid.UUID
+	Size      int64
+	Sha256    []byte
+	MediaType string
+	CreatedAt time.Time
+}
