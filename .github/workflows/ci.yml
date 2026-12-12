@@ -1,5 +1,5 @@
 # Pull request and main-branch checks (docs/09-repo-guard-rails.md sections 2.1 and 5).
-# `check`, `commit-format` and `security` are required checks in the `main` ruleset.
+# `check`, `commit-format`, `security` and `image` are required checks in the `main` ruleset.
 name: ci
 
 on:
@@ -132,3 +132,25 @@ jobs:
           umask 077
           printf '%s\n' "$PRIVATE_LIST" > "$RUNNER_TEMP/private-list"
           ERGON_PRIVATE_LIST="$RUNNER_TEMP/private-list" just scan-private
+
+  # The image (09#9 step 6): hadolint (A6), trivy config (E7), the build, the structure test with a
+  # read-only start (H7), the size budget (F6) and trivy image (E8), all through `just image`.
+  image:
+    name: image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      ERGON_IMAGE: ergon:ci
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+        with:
+          just-version: 1.59.0
+      - name: just image
+        run: just image

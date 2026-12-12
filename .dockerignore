@@ -1,0 +1,17 @@
+# Only what the image build needs goes into the build context.
+.git
+.github
+.tools
+node_modules
+public/build
+public/hot
+bootstrap/ssr
+docs
+testdata
+coverage
+*.log
+.env
+.env.*
+!.env.example
+/ergon
+/app
