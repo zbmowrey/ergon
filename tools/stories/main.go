@@ -47,6 +47,7 @@ var (
 	goTestRe   = regexp.MustCompile(`^func (?:Test|Fuzz|Example|Benchmark)\w*`)
 	goRunRe    = regexp.MustCompile(`\.Run\(\s*"[^"]*"`)
 	tsTestRe   = regexp.MustCompile("\\b(?:it|test|describe)(?:\\.\\w+)*\\(\\s*['\"`][^'\"`]*")
+	pyTestRe   = regexp.MustCompile(`^\s*(?:async\s+)?def test\w*`)
 )
 
 // story is one story as its file defines it.
@@ -328,8 +329,9 @@ type ref struct {
 	place     string
 }
 
-// testRefs walks the tree for Go and TypeScript test files and returns every criterion that a
-// test's name carries: Go test functions and t.Run names, and it/test/describe names.
+// testRefs walks the tree for Go, TypeScript and Python test files and returns every criterion
+// that a test's name carries: Go test functions and t.Run names, it/test/describe names, and
+// Python test functions (the deploy scripts' unittest files, test_*.py).
 func testRefs(root string) ([]ref, error) {
 	var refs []ref
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
@@ -352,6 +354,8 @@ func testRefs(root string) ([]ref, error) {
 			nameRes = []*regexp.Regexp{goTestRe, goRunRe}
 		case isTSTest(name):
 			nameRes = []*regexp.Regexp{tsTestRe}
+		case strings.HasPrefix(name, "test_") && strings.HasSuffix(name, ".py"):
+			nameRes = []*regexp.Regexp{pyTestRe}
 		default:
 			return nil
 		}
