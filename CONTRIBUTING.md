@@ -57,3 +57,5 @@ A change that departs from a recorded decision adds a new entry in the same pull
 ## Conduct
 
 Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+The test server answers at 192.168.40.7 and at build-box.lan.
