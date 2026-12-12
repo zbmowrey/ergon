@@ -38,6 +38,7 @@ func Run(t *testing.T, newSubject func(t *testing.T) Subject) {
 		{"ProbeEmptyValuesReadBackEmpty", probeEmptyValues},
 		{"ProbeMissingIsNotFound", probeMissing},
 		{"ProbeDuplicateIDIsRefused", probeDuplicate},
+		{"ProbeCountCountsCommittedRows", probeCount},
 		{"UnitCommitsOnSuccess", unitCommits},
 		{"UnitRollsBackOnError", unitRollsBack},
 		{"UnitRollsBackOnPanic", unitRollsBackOnPanic},
@@ -157,6 +158,31 @@ func probeDuplicate(t *testing.T, s Subject) {
 	err := s.Unit.Do(context.Background(), func(ctx context.Context) error { return s.Probes.InsertProbe(ctx, p) })
 	if err == nil {
 		t.Fatal("a second row with the same id was stored")
+	}
+}
+
+func probeCount(t *testing.T, s Subject) {
+	count := func() int {
+		t.Helper()
+		n, err := s.Probes.CountProbes(context.Background())
+		if err != nil {
+			t.Fatalf("CountProbes: %v", err)
+		}
+		return n
+	}
+	if n := count(); n != 0 {
+		t.Fatalf("an empty store counts %d probes", n)
+	}
+	insert(t, s, fullProbe())
+	insert(t, s, fullProbe())
+	_ = s.Unit.Do(context.Background(), func(ctx context.Context) error {
+		if err := s.Probes.InsertProbe(ctx, fullProbe()); err != nil {
+			return err
+		}
+		return errBoom
+	})
+	if n := count(); n != 2 {
+		t.Fatalf("want 2 probes (a rolled-back row is not counted), got %d", n)
 	}
 }
 

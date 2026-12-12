@@ -146,6 +146,13 @@ func (s *Store) OpenBlob(_ context.Context, id uuid.UUID) (io.ReadCloser, error)
 	return io.NopCloser(bytes.NewReader(bytes.Clone(s.blobs[id]))), nil
 }
 
+// CountProbes returns the number of rows.
+func (s *Store) CountProbes(context.Context) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.probes), nil
+}
+
 func clone(p domain.Probe) domain.Probe {
 	p.Tags = append([]string{}, p.Tags...)
 	p.Payload = append([]byte(nil), p.Payload...)

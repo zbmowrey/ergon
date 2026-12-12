@@ -51,6 +51,7 @@ var ErrNotFound = errors.New("store: no such row")
 type ProbeStore interface {
 	InsertProbe(ctx context.Context, p domain.Probe) error
 	Probe(ctx context.Context, id uuid.UUID) (domain.Probe, error)
+	CountProbes(ctx context.Context) (int, error)
 }
 
 // ProbeFileStore stores the rows that describe the probe's files (deleted with the probe).

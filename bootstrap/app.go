@@ -56,6 +56,7 @@ func Options() laravel.Options {
 		Schedule:  commands.Schedule,
 		Listeners: listeners.All,
 		Jobs:      jobs.All,
+		Ticks:     commands.Ticks,
 
 		Services: laravel.BuildServices(services.New),
 	}

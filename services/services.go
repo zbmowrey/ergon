@@ -2,7 +2,6 @@ package services
 
 import (
 	"context"
-	"log/slog"
 	"net/http"
 	"time"
 
@@ -17,6 +16,7 @@ import (
 	"github.com/zbmowrey/ergon/internal/rest"
 	"github.com/zbmowrey/ergon/internal/store/postgres"
 	"github.com/zbmowrey/ergon/internal/transport"
+	"github.com/zbmowrey/ergon/realtime"
 )
 
 // ProbeTokenEnv names the environment variable that holds phase 1's one bearer value
@@ -36,6 +36,8 @@ type Services struct {
 	Ports ops.Ports
 	REST  http.Handler
 	MCP   http.Handler
+	// StartedAt is when this process built its services: the lease sweep's grace counts from it.
+	StartedAt time.Time
 }
 
 // New builds the core and fills its ports (SP-3, SP-4, SP-6, SP-7).
@@ -46,7 +48,10 @@ func New(env *config.Env, app *laravel.App) Services {
 		panic(err) // every port is set above; a missing one is a wiring bug
 	}
 	cfg := transport.Config{Token: env.String(ProbeTokenEnv, ""), Actor: ProbeActor}
-	return Services{Core: core, Ports: ports, REST: rest.New(core, cfg), MCP: mcp.New(core, cfg)}
+	return Services{
+		Core: core, Ports: ports, StartedAt: time.Now(),
+		REST: rest.New(core, cfg), MCP: mcp.New(core, cfg),
+	}
 }
 
 // Ports returns the production ports.
@@ -56,7 +61,7 @@ func Ports() ops.Ports {
 		Clock:   systemClock{},
 		IDs:     uuidV7{},
 		Unit:    bridge.Unit{Attempts: bridge.DefaultAttempts},
-		Signals: logSignals{},
+		Signals: realtime.Adapter{},
 		Probes:  store,
 
 		ProbeFiles: store,
@@ -81,13 +86,3 @@ func (systemClock) Now() time.Time { return time.Now() }
 type uuidV7 struct{}
 
 func (uuidV7) New() uuid.UUID { return uuid.Must(uuid.NewV7()) }
-
-// logSignals stands in for the signal adapter until W1-09 builds it (SP-6): it logs each
-// committed signal and sends nothing.
-type logSignals struct{}
-
-func (logSignals) Committed(ctx context.Context, signals []ops.Signal) {
-	for _, s := range signals {
-		slog.DebugContext(ctx, "signal committed", "action", s.Action, "id", s.ID.String())
-	}
-}

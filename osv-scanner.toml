@@ -13,3 +13,10 @@ version = "4.2.12"
 ecosystem = "npm"
 license.ignore = true
 reason = "BlueOak-1.0.0, a permissive OSI-approved licence; a build-time dependency (through enhanced-resolve) of @tailwindcss/vite and dependency-cruiser, never in the shipped bundle"
+
+[[PackageOverrides]]
+name = "tweetnacl"
+version = "1.0.3"
+ecosystem = "npm"
+license.ignore = true
+reason = "Unlicense, a public-domain dedication approved by the OSI, with no conditions; a runtime dependency of pusher-js (Echo's Reverb client, decision W1-09h), so it ships in the browser bundle and is listed in THIRD_PARTY_LICENSES"
