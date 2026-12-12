@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/db/postgres"
 	"go.laravel.com/inertia"
+	"go.laravel.com/middleware"
 	"go.laravel.com/web"
 
 	"github.com/zbmowrey/ergon/commands"
@@ -26,9 +27,17 @@ func Options() laravel.Options {
 			Web:      routes.Web,
 			API:      routes.API,
 			Channels: routes.Channels,
+			Bare:     routes.Bare,
 			Health:   "/up",
 		},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
+			// Two global defaults would change REST and MCP requests before they reach the
+			// plain handlers (risk check B2, decision W1-08b): HandleCORS answers preflights and
+			// opens /api/* to every origin, and the browser never calls /api in v1 (AR-05,
+			// D-16); SpoofMethods turns a POST into PUT, PATCH or DELETE from a header, a query
+			// parameter or a form field, and the dashboard sends real methods through Inertia.
+			m.Remove(middleware.HandleCORS{}, middleware.SpoofMethods{})
+
 			m.Web.Append(auth.Session[models.User]{})
 
 			m.Web.Append(inertia.Middleware{

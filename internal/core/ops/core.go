@@ -9,11 +9,14 @@ import (
 
 // Ports is everything the core needs from outside, given once when it is built.
 type Ports struct {
-	Clock   Clock
-	IDs     IDs
-	Unit    UnitOfWork
-	Signals Signals
-	Probes  ProbeStore
+	Clock      Clock
+	IDs        IDs
+	Unit       UnitOfWork
+	Signals    Signals
+	Probes     ProbeStore
+	ProbeFiles ProbeFileStore
+	Blobs      Blobs
+	Media      MediaTypes
 }
 
 // Core is the task core: the operations, each run through the pipeline (01#6).
@@ -26,7 +29,8 @@ func New(p Ports) (*Core, error) {
 	var missing []error
 	for name, set := range map[string]bool{
 		"Clock": p.Clock != nil, "IDs": p.IDs != nil, "Unit": p.Unit != nil,
-		"Signals": p.Signals != nil, "Probes": p.Probes != nil,
+		"Signals": p.Signals != nil, "Probes": p.Probes != nil, "ProbeFiles": p.ProbeFiles != nil,
+		"Blobs": p.Blobs != nil, "Media": p.Media != nil,
 	} {
 		if !set {
 			missing = append(missing, errors.New("ops.New: port "+name+" is not set"))

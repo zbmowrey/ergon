@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// Code names a refusal (docs/02-domain-model.md section 16.4). Phase 1 uses three of them.
+// Code names a refusal (docs/02-domain-model.md section 16.4). Phase 1 uses four of them.
 type Code string
 
 // The refusal codes the walking skeleton can return. Phase 2 adds the rest of 16.4.
@@ -14,6 +14,7 @@ const (
 	CodeValidationFailed Code = "validation_failed"
 	CodeNotFound         Code = "not_found"
 	CodeForbidden        Code = "forbidden"
+	CodeLimitExceeded    Code = "limit_exceeded"
 )
 
 // FieldProblem names one field of an input and what is wrong with it.
@@ -28,6 +29,14 @@ type Refusal struct {
 	Code   Code
 	Detail string
 	Fields []FieldProblem
+	// Limit and Max name the limit a limit_exceeded refusal hit and its value.
+	Limit string
+	Max   int64
+}
+
+// LimitExceeded is the refusal for a value over one of the limits of 02#18.
+func LimitExceeded(limit string, maxValue int64, detail string) *Refusal {
+	return &Refusal{Code: CodeLimitExceeded, Detail: detail, Limit: limit, Max: maxValue}
 }
 
 func (r *Refusal) Error() string {

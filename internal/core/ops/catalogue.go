@@ -20,11 +20,14 @@ type Entry struct {
 	Summary  string
 }
 
-// The probe's two operations (docs/11-roadmap.md section 4.2), deleted in phase 2.
+// The probe's operations (docs/11-roadmap.md section 4.2), deleted in phase 2. The file pair
+// is offered on REST only: bytes over 1 MB travel through REST (MCP-14).
 const (
-	OpProbeWrite = "probe.write"
-	OpProbeRead  = "probe.read"
-	OpProbeCount = "probe.count"
+	OpProbeWrite    = "probe.write"
+	OpProbeRead     = "probe.read"
+	OpProbeCount    = "probe.count"
+	OpProbeUpload   = "probe.upload"
+	OpProbeDownload = "probe.download"
 )
 
 var catalogue = []Entry{
@@ -42,6 +45,16 @@ var catalogue = []Entry{
 		Name: OpProbeCount, Kind: KindRead,
 		Surfaces: []domain.Surface{domain.SurfaceUI, domain.SurfaceSystem},
 		Summary:  "Count the probe rows: the live page's prop and the ticks' query (walking skeleton)",
+	},
+	{
+		Name: OpProbeUpload, Kind: KindWrite,
+		Surfaces: []domain.Surface{domain.SurfaceAPI},
+		Summary:  "Stream one file of up to 25 MB onto a probe row (walking skeleton, check B3)",
+	},
+	{
+		Name: OpProbeDownload, Kind: KindRead,
+		Surfaces: []domain.Surface{domain.SurfaceAPI},
+		Summary:  "Stream a probe file back (walking skeleton, check B3)",
 	},
 }
 
