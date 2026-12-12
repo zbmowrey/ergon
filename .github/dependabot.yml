@@ -1,0 +1,50 @@
+# Dependency updates (H4; docs/09-repo-guard-rails.md sections 2.1 and 4). Weekly, minor and
+# patch grouped, a week's cooldown before a new version is proposed (security updates are not
+# delayed). Titles follow the commit format: "build(deps): ..." and "ci(deps): ...".
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directories: ["/", "/tools/scanners", "/tools/lint", "/tools/archlint"]
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: build(deps)
+    groups:
+      go-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: build(deps)
+      prefix-development: build(deps)
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: pip
+    directory: /tools/zizmor
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: build(deps)
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci(deps)
+    groups:
+      actions:
+        patterns: ["*"]

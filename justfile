@@ -115,14 +115,89 @@ zizmor:
 lint-commit file="":
     @if [ -n "{{file}}" ]; then pnpm exec commitlint --edit "{{file}}"; else pnpm exec commitlint --last; fi
 
-# Scan the tracked tree for private strings. An unreadable list is a failure.
+# Scan the tracked tree for private strings (D-19). An unreadable or empty list is "scan failed".
 scan-private:
-    go run ./tools/privatescan -list "{{private_list}}" $(git ls-files)
+    #!/usr/bin/env bash
+    set -uo pipefail
+    files=(); while IFS= read -r f; do files+=("$f"); done < <(git ls-files)
+    # Built first: go run reports every failure as exit 1, which would hide "scan failed".
+    go build -o .tools/privatescan ./tools/privatescan || { echo "private-strings: scan failed (could not build)"; exit 2; }
+    .tools/privatescan -list "{{private_list}}" "${files[@]}"
+    case $? in
+      0) echo "private-strings: clean" ;;
+      1) echo "private-strings: findings"; exit 1 ;;
+      *) echo "private-strings: scan failed (no readable private list, or a file could not be read)"; exit 2 ;;
+    esac
 
 # The pre-commit form: scans only the staged files, and skips (loudly) when this machine has no
 # private list, since only maintainers hold one. CI's scan is the binding check.
 scan-private-staged +files:
     @if [ -r "{{private_list}}" ]; then go run ./tools/privatescan -list "{{private_list}}" {{files}}; else echo "private-strings: no private list on this machine; skipped (CI scans every change)"; fi
+
+# The security job (E3, E4, E5, D-19; docs/09-repo-guard-rails.md sections 4 and 10). Every
+# scanner tells findings (exit 1) apart from a scanner that could not run (exit 2, "scan failed"),
+# which is never read as a pass.
+security: secrets vulns licences scan-private
+
+# The scanners, pinned in tools/scanners/go.mod (kept apart from Ergon's own go.mod).
+scanners := "go tool -modfile=tools/scanners/go.mod"
+
+# The E5 allow-list (09#7.1).
+licence_allow := "MIT,BSD-2-Clause,BSD-3-Clause,Apache-2.0,ISC,0BSD,MPL-2.0"
+
+# E3 and the public half of D-19: betterleaks over the tracked tree, with .gitleaks.toml.
+secrets:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    files=(); while IFS= read -r f; do files+=("$f"); done < <(git ls-files)
+    {{scanners}} betterleaks dir --config .gitleaks.toml --no-banner --no-color --redact --exit-code 3 "${files[@]}"
+    case $? in
+      0) echo "secrets: clean" ;;
+      3) echo "secrets: findings (betterleaks)"; exit 1 ;;
+      *) echo "secrets: scan failed (betterleaks could not run)"; exit 2 ;;
+    esac
+
+# E4: govulncheck (reachable Go code), osv-scanner over every lockfile, pnpm audit.
+vulns:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    fail=0
+    {{scanners}} govulncheck ./...
+    case $? in
+      0) echo "vulns: govulncheck clean" ;;
+      3) echo "vulns: findings (govulncheck)"; fail=1 ;;
+      *) echo "vulns: scan failed (govulncheck could not run)"; exit 2 ;;
+    esac
+    locks=(); while IFS= read -r f; do locks+=("$f"); done < <(git ls-files go.mod '*/go.mod' pnpm-lock.yaml '*/requirements.txt')
+    args=(); for l in "${locks[@]}"; do args+=(-L "$l"); done
+    {{scanners}} osv-scanner scan source --verbosity error "${args[@]}"
+    case $? in
+      0) echo "vulns: osv-scanner clean" ;;
+      1) echo "vulns: findings (osv-scanner)"; fail=1 ;;
+      *) echo "vulns: scan failed (osv-scanner could not run)"; exit 2 ;;
+    esac
+    out="$(pnpm audit --json)"; rc=$?
+    if ! jq -e 'has("metadata") and (has("error") | not)' >/dev/null 2>&1 <<<"$out"; then
+      head -20 <<<"$out"; echo "vulns: scan failed (pnpm audit could not run)"; exit 2
+    fi
+    if [ "$rc" -ne 0 ]; then pnpm audit; echo "vulns: findings (pnpm audit)"; fail=1; else echo "vulns: pnpm audit clean"; fi
+    exit $fail
+
+# E5: go-licenses over the Go packages, osv-scanner's licence report over the pnpm lockfile.
+licences:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    fail=0
+    out="$({{scanners}} go-licenses check --allowed_licenses={{licence_allow}} ./... 2>&1)"; rc=$?
+    grep -v '^W' <<<"$out" || true
+    if [ "$rc" -eq 0 ]; then echo "licences: go-licenses clean"
+    elif grep -q -i -E 'not allowed|forbidden|failed to find license' <<<"$out"; then echo "licences: findings (go-licenses)"; fail=1
+    else echo "licences: scan failed (go-licenses could not run)"; exit 2; fi
+    json="$({{scanners}} osv-scanner scan source --verbosity error --format json --licenses={{licence_allow}} -L pnpm-lock.yaml)"; rc=$?
+    if [ "$rc" -gt 1 ] || ! jq -e '.results' >/dev/null 2>&1 <<<"$json"; then echo "licences: scan failed (osv-scanner could not run)"; exit 2; fi
+    bad="$(jq -r '.results[]?.packages[]? | select((.license_violations // []) | length > 0) | "\(.package.name)@\(.package.version): \(.license_violations | join(", "))"' <<<"$json")"
+    if [ -n "$bad" ]; then echo "$bad"; echo "licences: findings (osv-scanner)"; fail=1; else echo "licences: osv-scanner clean"; fi
+    exit $fail
 
 # Confirm this checkout is ready: pinned toolchains present and the git hooks installed.
 doctor:

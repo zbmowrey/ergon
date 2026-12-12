@@ -1,5 +1,5 @@
 # Pull request and main-branch checks (docs/09-repo-guard-rails.md sections 2.1 and 5).
-# `check` and `commit-format` are required checks in the `main` ruleset.
+# `check`, `commit-format` and `security` are required checks in the `main` ruleset.
 name: ci
 
 on:
@@ -90,3 +90,45 @@ jobs:
       - name: Lint the commit that landed on main
         if: github.event_name == 'push'
         run: pnpm exec commitlint --verbose --last
+
+  # E3, E4, E5 and D-19 (09 section 4). Every step runs even when one before it failed, so one
+  # run shows every finding; a scanner that could not run fails as "scan failed", never as clean.
+  security:
+    name: security
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.sum
+            tools/scanners/go.sum
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+        with:
+          just-version: 1.59.0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - name: Secrets (E3, D-19 public rules)
+        run: just secrets
+      - name: Dependency audit (E4)
+        if: ${{ !cancelled() }}
+        run: just vulns
+      - name: Licences (E5)
+        if: ${{ !cancelled() }}
+        run: just licences
+      # The private list is a repository secret (and a Dependabot secret, for Dependabot's pull
+      # requests). Without it the list file is empty and the step fails as "scan failed".
+      - name: Private strings (D-19)
+        if: ${{ !cancelled() }}
+        env:
+          PRIVATE_LIST: ${{ secrets.ERGON_PRIVATE_LIST }}
+        run: |
+          umask 077
+          printf '%s\n' "$PRIVATE_LIST" > "$RUNNER_TEMP/private-list"
+          ERGON_PRIVATE_LIST="$RUNNER_TEMP/private-list" just scan-private
