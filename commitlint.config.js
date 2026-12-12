@@ -14,6 +14,9 @@ export default {
       ["core", "api", "mcp", "web", "ui", "realtime", "store", "deploy", "deps", "ci", "docs", "release"],
     ],
     "header-max-length": [2, "always", 72],
+    // Dependabot writes "Bump x from a to b" and cannot be told otherwise, so a capital first
+    // word is allowed; start case, PascalCase and upper case stay banned.
+    "subject-case": [2, "never", ["start-case", "pascal-case", "upper-case"]],
     // The squash commit's body is the pull request description, which is Markdown whose
     // paragraphs are not hard-wrapped; line length is not a rule there.
     "body-max-line-length": [0],

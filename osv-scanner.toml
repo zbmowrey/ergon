@@ -1,0 +1,8 @@
+# osv-scanner overrides (E4, E5). Every entry names its reason (G9).
+
+[[PackageOverrides]]
+name = "argparse"
+version = "2.0.1"
+ecosystem = "npm"
+license.ignore = true
+reason = "Python-2.0 (PSF), a permissive licence; a development-only dependency of commitlint (through js-yaml), never shipped"
