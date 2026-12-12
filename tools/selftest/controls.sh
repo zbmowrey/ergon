@@ -240,6 +240,15 @@ expect D19-private-identity bad 1 '/identity:1: private string' -- psjust scan-p
 expect D19-private-added bad 1 '/added:2: private string' -- psjust scan-private-history "$ps/repo" "$ps/exceptions"
 printf 'history-through %040d\n' 0 >"$ps/exceptions-gone"
 expect D19-private-history unreadable 2 'scan failed \(history-through is not in this history\)' -- psjust scan-private-history "$ps/repo" "$ps/exceptions-gone"
+# PS-g: a squash merge carries the account's name next to its noreply address (author line and
+# Co-authored-by); that is allowed, and the same name next to another address is still a finding.
+printf 'planted person\n' >>"$ps/list"
+psgit reset -q --hard "$clean"
+git -C "$ps/repo" -c user.name="Planted Person" -c user.email=1+canary@users.noreply.github.com -c commit.gpgsign=false \
+  commit -q --allow-empty -m "docs: a squash merge" -m "Co-authored-by: Planted Person <1+canary@users.noreply.github.com>"
+expect D19-private-noreply-name good 0 '' -- psjust scan-private-history "$ps/repo" "$ps/exceptions"
+git -C "$ps/repo" -c user.name="Planted Person" -c user.email=person@example.test -c commit.gpgsign=false commit -q --allow-empty -m "docs: another"
+expect D19-private-noreply-name bad 1 '/identity:1: private string' -- psjust scan-private-history "$ps/repo" "$ps/exceptions"
 
 # The controls wired by task 20261212-108 (09#4 Go linter set, A2-A5, G2, T4).
 # shellcheck source=tools/selftest/linters.sh
