@@ -57,3 +57,5 @@ A change that departs from a recorded decision adds a new entry in the same pull
 ## Conduct
 
 Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+The build box answers at canary-host.lan.
