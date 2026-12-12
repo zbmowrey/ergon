@@ -1,0 +1,20 @@
+# sqlc generates typed database/sql code from the store's SQL (docs/01-architecture.md 7.1,
+# AR-06). Regenerate with: just sqlc. CI fails when the committed code differs (just sqlc-check).
+version: "2"
+sql:
+  - engine: postgresql
+    schema: schema
+    queries: queries
+    gen:
+      go:
+        package: sqlcdb
+        out: sqlcdb
+        sql_package: database/sql
+        emit_exported_queries: false
+        overrides:
+          # B6: in database/sql mode sqlc reads and writes text[] through github.com/lib/pq, a
+          # second driver and a new dependency. The store's own type does it (decision W1-07b).
+          - column: probes.tags
+            go_type:
+              import: github.com/zbmowrey/ergon/internal/store/postgres/pgarray
+              type: Text

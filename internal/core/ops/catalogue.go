@@ -1,0 +1,59 @@
+package ops
+
+import "github.com/zbmowrey/ergon/internal/core/domain"
+
+// Kind says whether an operation reads or writes.
+type Kind string
+
+// The two kinds.
+const (
+	KindRead  Kind = "read"
+	KindWrite Kind = "write"
+)
+
+// Entry is one operation in the catalogue (rule PL-6). The REST routes, the MCP tools, the
+// parity test and the refusal suite are driven from this list.
+type Entry struct {
+	Name     string
+	Kind     Kind
+	Surfaces []domain.Surface
+	Summary  string
+}
+
+// The probe's two operations (docs/11-roadmap.md section 4.2), deleted in phase 2.
+const (
+	OpProbeWrite = "probe.write"
+	OpProbeRead  = "probe.read"
+)
+
+var catalogue = []Entry{
+	{
+		Name: OpProbeWrite, Kind: KindWrite,
+		Surfaces: []domain.Surface{domain.SurfaceAPI, domain.SurfaceMCP},
+		Summary:  "Store one probe row holding each column type, and signal it (walking skeleton)",
+	},
+	{
+		Name: OpProbeRead, Kind: KindRead,
+		Surfaces: []domain.Surface{domain.SurfaceAPI, domain.SurfaceMCP},
+		Summary:  "Read one probe row (walking skeleton)",
+	},
+}
+
+// Catalogue returns every operation the core offers, in a stable order.
+func Catalogue() []Entry {
+	out := make([]Entry, len(catalogue))
+	for i, e := range catalogue {
+		e.Surfaces = append([]domain.Surface(nil), e.Surfaces...)
+		out[i] = e
+	}
+	return out
+}
+
+func entry(name string) (Entry, bool) {
+	for _, e := range catalogue {
+		if e.Name == name {
+			return e, true
+		}
+	}
+	return Entry{}, false
+}
