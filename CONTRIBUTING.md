@@ -42,7 +42,8 @@ Sign off every commit (`git commit -s`) to certify the
 
 - `main` takes pull requests only, merged by **squash**. The PR title becomes the commit, so it
   must be a valid Conventional Commit header.
-- Keep a PR under about 400 changed lines (generated files and lockfiles excluded).
+- Keep a PR under 400 changed lines (generated files and lockfiles excluded): `just diff-budget`
+  refuses a larger one. Only the owner waives that, with the `size-exception` label.
 - Say what changed, why, how you verified it and what could go wrong.
 
 ## Guard rails
