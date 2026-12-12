@@ -228,7 +228,7 @@ func TestS24_AC1_ATitleThatIsNotAConventionalCommitFailsTheRequiredCheck(t *test
 		t.Errorf("a Conventional Commit title was refused (exit %d):\n%s", code, out)
 	}
 	requireCheck(t, "commit-format")
-	wantAll(t, ciPath, readRepoFile(t, ciPath), "types: [opened, synchronize, reopened, edited]")
+	wantAll(t, ciPath, readRepoFile(t, ciPath), "types: [opened, synchronize, reopened, edited, labeled, unlabeled]")
 	wantAll(t, ciPath+" job commit-format", job(t, ciPath, "commit-format"),
 		`printf '%s (#%s)\n\n%s\n' "$PR_TITLE" "$PR_NUMBER" "$PR_BODY" | pnpm exec commitlint`)
 }
