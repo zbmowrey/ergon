@@ -37,8 +37,8 @@ describe('echoOptions', () => {
     });
 
     it("keeps the origin's explicit port and plain http", () => {
-        const o = echoOptions(withKey('k1'), { hostname: '10.0.0.5', port: '8443', protocol: 'http:' }, {});
-        expect(o).toMatchObject({ wsHost: '10.0.0.5', wsPort: 8443, wssPort: 8443, forceTLS: false });
+        const o = echoOptions(withKey('k1'), { hostname: 'ergon.test', port: '8443', protocol: 'http:' }, {});
+        expect(o).toMatchObject({ wsHost: 'ergon.test', wsPort: 8443, wssPort: 8443, forceTLS: false });
     });
 
     it('lets local development point Echo at its own Reverb with VITE_REVERB_*', () => {
