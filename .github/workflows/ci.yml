@@ -82,18 +82,28 @@ jobs:
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BODY: ${{ github.event.pull_request.body }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: printf '%s (#%s)\n\n%s\n' "$PR_TITLE" "$PR_NUMBER" "$PR_BODY" | pnpm exec commitlint --verbose
+          # Dependabot's long titles (commitlint.dependabot.config.js); the author login cannot
+          # be set by the pull request's content.
+          LINT_CONFIG: ${{ github.event.pull_request.user.login == 'dependabot[bot]' && 'commitlint.dependabot.config.js' || 'commitlint.config.js' }}
+        run: printf '%s (#%s)\n\n%s\n' "$PR_TITLE" "$PR_NUMBER" "$PR_BODY" | pnpm exec commitlint --verbose --config "$LINT_CONFIG"
       # Every commit on the branch, so a skipped hook shows (merge commits are ignored).
       - name: Lint every commit in the pull request
         if: github.event_name == 'pull_request'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: pnpm exec commitlint --verbose --from "$BASE_SHA" --to "$HEAD_SHA"
+          LINT_CONFIG: ${{ github.event.pull_request.user.login == 'dependabot[bot]' && 'commitlint.dependabot.config.js' || 'commitlint.config.js' }}
+        run: pnpm exec commitlint --verbose --config "$LINT_CONFIG" --from "$BASE_SHA" --to "$HEAD_SHA"
       # After merge (mn): the commit that landed, which catches anything around the PR flow.
       - name: Lint the commit that landed on main
+        # A squash merge keeps the pull request's author, so Dependabot's lands as dependabot[bot].
         if: github.event_name == 'push'
-        run: pnpm exec commitlint --verbose --last
+        run: |
+          config=commitlint.config.js
+          if [ "$(git log -1 --format=%ae)" = "49699333+dependabot[bot]@users.noreply.github.com" ]; then
+            config=commitlint.dependabot.config.js
+          fi
+          pnpm exec commitlint --verbose --config "$config" --last
 
   # E3, E4, E5 and D-19 (09 section 4). Every step runs even when one before it failed, so one
   # run shows every finding; a scanner that could not run fails as "scan failed", never as clean.
