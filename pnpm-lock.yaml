@@ -237,6 +237,9 @@ importers:
       '@commitlint/config-conventional':
         specifier: 21.3.0
         version: 21.3.0
+      '@redocly/cli':
+        specifier: 2.91.0
+        version: 2.91.0
       '@types/node':
         specifier: 26.6.11
         version: 26.6.11
@@ -670,6 +673,11 @@ packages:
 
   '@polka/url@1.0.0-next.29':
     resolution: {integrity: sha512-wwQAWhWSuHaag8c4q/KN/vCoeOJYshAIvMQwD4GpSb3OiZklFfvAgmj0VCBBImRpuF/aFgIRzllXlVX93Jevww==}
+
+  '@redocly/cli@2.91.0':
+    resolution: {integrity: sha512-3nzMSK2/6Z7xe1DB9auhvpmzVxkdAYlHhNJSvIguMOHhs9nOxv1QPnbYL2M3QKNo1+Q9hWEGMAROCGfaHWL24w==}
+    engines: {node: '>=22.13.0', npm: '>=10'}
+    hasBin: true
 
   '@rolldown/pluginutils@1.1.1':
     resolution: {integrity: sha512-glFIJDvLNDtJhT9qrMFWLPbvS+skxgt4L0K8Ei2YtnhPysAJnsI7nyxSJxKj4ADeKX0OLjC4ntRkwpLOoS3rwA==}
@@ -2157,6 +2165,8 @@ snapshots:
   '@oxlint/plugins@1.96.0': {}
 
   '@polka/url@1.0.0-next.29': {}
+
+  '@redocly/cli@2.91.0': {}
 
   '@rolldown/pluginutils@1.1.1': {}
 

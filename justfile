@@ -270,7 +270,7 @@ pytools:
 
 # A3 (09#4): yamllint (.yamllint.yaml) over every tracked YAML file; the workflows and
 # dependabot.yml against the schemas check-jsonschema vendors (never fetched live); every tracked
-# JSON file parses; rumdl (.rumdl.toml) over the Markdown. gomoddirectives runs in `just lint`.
+# JSON file parses; rumdl (.rumdl.toml) over the Markdown; Redocly (redocly.yaml) over docs/openapi.yaml. gomoddirectives runs in `just lint`.
 config-lint: pytools
     #!/usr/bin/env bash
     set -uo pipefail
@@ -283,6 +283,7 @@ config-lint: pytools
     while IFS= read -r f; do jq empty "$f" || { echo "A3: $f is not valid JSON"; fail=1; }; done < <(git ls-files '*.json')
     md=(); while IFS= read -r f; do md+=("$f"); done < <(git ls-files '*.md')
     "$b/rumdl" check --no-cache "${md[@]}" || { echo "A3: rumdl findings"; fail=1; }
+    pnpm exec redocly lint --config redocly.yaml docs/openapi.yaml || { echo "A3: redocly findings"; fail=1; }
     exit $fail
 
 # A4 (09#4): typos over code and docs (_typos.toml).
