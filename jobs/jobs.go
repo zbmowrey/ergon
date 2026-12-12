@@ -1,3 +1,7 @@
 package jobs
 
-var All = []any{}
+import "github.com/zbmowrey/ergon/realtime"
+
+var All = []any{
+	realtime.Publish{},
+}

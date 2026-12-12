@@ -34,3 +34,9 @@ func (c *Core) ProbeRead(ctx context.Context, caller domain.Caller, id uuid.UUID
 		return p, err
 	})
 }
+
+// ProbeCount counts the probe rows. It stands in for the number of tasks on the live page and
+// for the ticks' queries until phase 2 (docs/11-roadmap.md section 4.2).
+func (c *Core) ProbeCount(ctx context.Context, caller domain.Caller) (int, error) {
+	return read(ctx, c, caller, OpProbeCount, c.ports.Probes.CountProbes)
+}
