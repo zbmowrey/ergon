@@ -39,6 +39,8 @@ jobs:
       # T2 diff coverage (03#6) measures the change against the merge commit's first parent: the
       # base branch on a pull request, the previous main on a push.
       ERGON_COVERAGE_BASE: HEAD^1
+      # G10 (PW-7a): floors are compared with the same parent.
+      ERGON_FLOOR_BASE: HEAD^1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -58,6 +60,63 @@ jobs:
           just-version: 1.59.0
       - name: just check
         run: just check
+
+  # 09#10 (PW-7b): gates-selftest runs when the change touches a gate's configuration, a tool
+  # version or a canary (the list is in `just selftest-needed`); otherwise it shows as skipped.
+  gate-changes:
+    name: gate-changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      selftest: ${{ steps.changes.outputs.selftest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+        with:
+          just-version: 1.59.0
+      - name: Does the change touch a gate?
+        id: changes
+        run: echo "selftest=$(just selftest-needed HEAD^1)" >> "$GITHUB_OUTPUT"
+
+  gates-selftest:
+    name: gates-selftest
+    needs: gate-changes
+    if: needs.gate-changes.outputs.selftest == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.sum
+            tools/scanners/go.sum
+            tools/lint/go.sum
+            tools/sqlc/go.sum
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - name: Install the front-end tools
+        run: pnpm install --frozen-lockfile
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+        with:
+          just-version: 1.59.0
+      - name: just gates-selftest
+        run: just gates-selftest
+      # The same steps as scheduled.yml's weekly job: the controls' canaries too (DOD-P-5).
+      - name: Install the image tools
+        if: ${{ !cancelled() }}
+        run: just image-tools
+      - name: just gates-selftest-controls
+        if: ${{ !cancelled() }}
+        run: just gates-selftest-controls
 
   commit-format:
     name: commit-format

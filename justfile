@@ -14,7 +14,7 @@ bootstrap:
     go tool lefthook install
 
 # Everything CI runs as the check job.
-check: fmt-check vet sqlc-check test coverage isolation stories tidy-check lint-workflows arch frontend test-frontend build-repro deploy-test
+check: fmt-check vet sqlc-check test coverage isolation stories tidy-check lint-workflows arch frontend test-frontend build-repro deploy-test floor-guard
 
 # Fail when a Go file is not gofmt-formatted.
 fmt-check:
@@ -524,6 +524,12 @@ scorecard-floor result="scorecard.json":
     if [ -n "$bad" ]; then echo "$bad"; echo "scorecard-floor: findings"; exit 1; fi
     echo "scorecard-floor: every check at or above its floor"
 
+# G10 (decision PW-7a): no value in .github/scorecard-floor.json is lower than at the base
+# (ERGON_FLOOR_BASE, in CI the parent of the merge commit; else the merge base with origin/main),
+# and no check is removed. Part of check, so a pull request that lowers a floor is refused.
+floor-guard:
+    bash tools/floorguard/floorguard.sh .github/scorecard-floor.json
+
 # The OSPS Baseline report (2.4): Level 1 (maturity-1) as JSON, stored by the scheduled job. It
 # reads the default branch (Scorecard refuses --commit with a catalog).
 osps-report out="osps.json": scorecard-tools
@@ -533,6 +539,27 @@ osps-report out="osps.json": scorecard-tools
       rm -f "{{out}}.part"; echo "osps-report: scan failed (scorecard could not run)"; exit 2
     fi
     mv "{{out}}.part" "{{out}}"; echo "osps-report: written to {{out}}"
+
+# The lychee link checker, by version and checksum, into .tools/lychee (decision PW-7c).
+lychee-tools:
+    bash tools/lychee/install.sh
+
+# Links to the outside world in the docs and the root files (B7, scheduled). Logs the pinned version.
+links: lychee-tools
+    .tools/lychee/lychee --version
+    .tools/lychee/lychee --no-progress --scheme https --scheme http --max-retries 2 --accept 200,204,206,429 --exclude-loopback \
+      --exclude 'example\.(com|org|net)' --exclude '^https://github\.com/zbmowrey/ergon/(pull|issues)/' \
+      --exclude 'api\.scorecard\.dev|scorecard\.dev/viewer' \
+      README.md CONTRIBUTING.md SECURITY.md MAINTAINERS.md CODE_OF_CONDUCT.md docs
+
+# 09#10 (decision PW-7b): print "true" when the change since base touches a gate's configuration, a
+# tool version or a canary, so CI runs gates-selftest on it; the files that matched go to stderr.
+selftest-needed base="HEAD^1":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    files="$(git diff --name-only "{{base}}" HEAD)"
+    hit="$(grep -E '^(\.gitleaks\.toml|\.dependency-cruiser\.cjs|\.golangci\.yml|\.go-arch-lint\.yml|\.hadolint\.yaml|osv-scanner\.toml|commitlint(\.[a-z]+)?\.config\.js|tsconfig\.json|package\.json|pnpm-lock\.yaml|\.node-version|go\.mod|justfile|\.github/scorecard-floor\.json|\.github/workflows/(ci|scheduled)\.yml|tools/.*|testdata/canaries/.*)$' <<<"$files" || true)"
+    if [ -n "$hit" ]; then echo "$hit" | sed 's/^/selftest-needed: /' >&2; echo true; else echo false; fi
 
 # E3 over the whole history, not just the tree (09#5): every commit of a full-depth checkout.
 secrets-history:
@@ -616,6 +643,25 @@ gates-selftest:
     mkdir -p "$t/d3-empty/resources/js/pages"; printf 'export const page = 1;\n' > "$t/d3-empty/resources/js/pages/Home.vue"
     out="$(just d3 "$t/d3-empty" 2>&1)"; rc=$?
     if [ "$rc" -eq 2 ] && grep -q 'scan failed (0 modules cruised' <<<"$out"; then echo "ok    D3: a run that cruises 0 modules is 'scan failed' (exit 2)"; else echo "FAIL  D3: 0 modules gave exit $rc, want 2: $out"; fail=1; fi
+    # G10 floor guard (PW-7a): a lowered or removed floor fails naming the check; equal or raised passes.
+    jq '.floor.SAST = 10' .github/scorecard-floor.json > "$t/fg-up.json"
+    jq '.floor.SAST = 8' .github/scorecard-floor.json > "$t/fg-down.json"
+    jq 'del(.floor.SAST)' .github/scorecard-floor.json > "$t/fg-gone.json"
+    fg() {
+      local name="$1" want="$2" file="$3" out rc
+      out="$(bash tools/floorguard/floorguard.sh "$file" .github/scorecard-floor.json 2>&1)"; rc=$?
+      if [ "$want" = pass ]; then
+        if [ "$rc" -eq 0 ]; then echo "ok    G10-floor: $name passes"; else echo "FAIL  G10-floor: $name gave exit $rc: $out"; fail=1; fi
+      elif [ "$rc" -eq 1 ] && grep -q "^SAST: $want" <<<"$out"; then echo "ok    G10-floor: $name fails, naming SAST"
+      else echo "FAIL  G10-floor: $name gave exit $rc, want 1 naming SAST: $out"; fail=1; fi
+    }
+    fg "an unchanged floor" pass .github/scorecard-floor.json
+    fg "a raised floor" pass "$t/fg-up.json"
+    fg "a lowered floor" "lowered from 9 to 8" "$t/fg-down.json"
+    fg "a removed check" "removed (was 9)" "$t/fg-gone.json"
+    echo '{"floor": "none"}' > "$t/fg-bad.json"
+    bash tools/floorguard/floorguard.sh "$t/fg-bad.json" .github/scorecard-floor.json >/dev/null 2>&1; rc=$?
+    if [ "$rc" -eq 2 ]; then echo "ok    G10-floor: an unreadable floor file is 'scan failed' (exit 2)"; else echo "FAIL  G10-floor: an unreadable floor file gave exit $rc, want 2"; fail=1; fi
     if [ "$fail" -eq 0 ]; then echo "gates-selftest: every canary behaved"; else echo "gates-selftest: a gate did not behave as its canary says"; fi
     exit $fail
 
