@@ -1,0 +1,23 @@
+# G9 (09#4): a suppression names its reason. nolintlint audits //nolint and staticcheck
+# //lint:ignore needs its reason by syntax; these are the other markers in Go.
+id: suppression-reason-go
+language: go
+severity: error
+message: "G9: a suppression without a reason; end the marker with \" -- <why>\""
+note: |
+  #nosec (gosec), ast-grep-ignore and gitleaks:allow each take a reason after " -- ", as in
+  // #nosec G304 -- a file in this run's own temporary folder
+rule:
+  kind: comment
+  regex: ^(//|/\*)\s*(#nosec|ast-grep-ignore|gitleaks:allow)
+  not:
+    regex: ' -- \S'
+---
+# exhaustive's own directive refuses any text after it, so it cannot carry a reason.
+id: suppression-form-go
+language: go
+severity: error
+message: "G9: //exhaustive:ignore cannot carry a reason; write //nolint:exhaustive // <why>, which nolintlint audits"
+rule:
+  kind: comment
+  regex: ^//\s*exhaustive:ignore

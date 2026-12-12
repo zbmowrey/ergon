@@ -136,7 +136,7 @@ func probeRoundTrip(t *testing.T, s Subject) {
 }
 
 func probeEmptyValues(t *testing.T, s Subject) {
-	want := domain.NewProbe(uuid.Must(uuid.NewV7()), time.Now(), domain.ProbeInput{Label: "empty"})
+	want := domain.NewProbe(uuid.Must(uuid.NewV7()), time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC), domain.ProbeInput{Label: "empty"})
 	insert(t, s, want)
 	got := get(t, s, want.ID)
 	equal(t, got, want)

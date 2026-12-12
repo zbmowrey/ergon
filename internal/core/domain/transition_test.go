@@ -36,7 +36,7 @@ func transitionCases() []transitionCase {
 			row: "T-03", to: "needs_owner", reason: "approval", resume: "ready",
 		},
 		{
-			name: "ready once approved", task: with(readyTask("inbox"), func(t *domain.Task) { approval(t); t.ApprovedAt = new(time.Now()) }),
+			name: "ready once approved", task: with(readyTask("inbox"), func(t *domain.Task) { approval(t); t.ApprovedAt = new(fixedNow()) }),
 			move: domain.Move{Op: "task.ready"}, row: "T-02", to: "ready",
 		},
 		{name: "unready", task: readyTask("ready"), move: domain.Move{Op: "task.unready"}, row: "T-04", to: "inbox", reason: "unreadied"},

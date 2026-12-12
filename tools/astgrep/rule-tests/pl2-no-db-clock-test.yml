@@ -1,0 +1,12 @@
+id: pl2-no-db-clock
+valid:
+  - "const q = `update leases set expires_at = $1 where id = $2`"
+  - "const q = \"select id from tasks where updated_at > $1\""
+  - "const msg = \"the lease ends now\""
+  - "const q = `select known_at from tasks`"
+invalid:
+  - "const q = `update leases set expires_at = now() + interval '1 minute'`"
+  - "const q = \"select id from tasks where updated_at > CURRENT_TIMESTAMP\""
+  - "const q = `insert into events (at) values (clock_timestamp())`"
+  - "const q = `select 'now'::timestamptz`"
+  - "const q = `select current_date`"
