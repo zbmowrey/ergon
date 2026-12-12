@@ -1,0 +1,18 @@
+# A4 spell check (09#4): typos over code and docs, hidden files included (.github, .golangci.yml).
+# Every allowed word says why (G9: a suppression carries its reason). Decision OA-d.
+[files]
+ignore-hidden = false
+extend-exclude = [
+    ".git/",
+    "go.sum",
+    "**/go.sum",
+    "pnpm-lock.yaml",
+    "**/requirements.txt", # wheel hashes
+]
+
+[default.extend-words]
+intoto = "intoto" # in-toto, the attestation format (GoReleaser, SLSA)
+RTO = "RTO" # recovery time objective (10-hosting-and-deploy.md)
+
+[default.extend-identifiers]
+ANDed = "ANDed" # "combined with AND" (07-dashboard-views.md)

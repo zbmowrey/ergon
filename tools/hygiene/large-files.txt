@@ -1,0 +1,2 @@
+# Files allowed over the 500 KB limit of tools/hygiene/hygiene.sh (A5, G2), one path per line,
+# each under a comment that says why. Empty: no file in the tree is that large.

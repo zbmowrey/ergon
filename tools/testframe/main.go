@@ -198,6 +198,23 @@ func generated(root, file string, cache map[string]bool) (bool, error) {
 	return g, nil
 }
 
+// measuredBlocks drops the blocks of generated files and test-support packages.
+func measuredBlocks(root string, cfg config, blocks []block) ([]block, error) {
+	gen := map[string]bool{}
+	var measured []block
+	for _, b := range blocks {
+		g, err := generated(root, b.file, gen)
+		if err != nil {
+			return nil, err
+		}
+		if !g && !cfg.testSupport(pkgOf(b.file)) {
+			measured = append(measured, b)
+		}
+	}
+	return measured, nil
+}
+
+// coverageCmd checks the package floors and the coverage of the changed lines.
 func coverageCmd(args []string, out io.Writer) ([]string, string, error) {
 	fl := flag.NewFlagSet("coverage", flag.ContinueOnError)
 	fl.SetOutput(out)
@@ -216,16 +233,9 @@ func coverageCmd(args []string, out io.Writer) ([]string, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	gen := map[string]bool{}
-	var measured []block
-	for _, b := range blocks {
-		g, err := generated(*root, b.file, gen)
-		if err != nil {
-			return nil, "", err
-		}
-		if !g && !cfg.testSupport(pkgOf(b.file)) {
-			measured = append(measured, b)
-		}
+	measured, err := measuredBlocks(*root, cfg, blocks)
+	if err != nil {
+		return nil, "", err
 	}
 	findings, pkgSummary := packageFloors(cfg, measured)
 	changed, err := changedLines(*root, *base)
@@ -305,7 +315,7 @@ func changedLines(root, base string) (map[string][]int, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, f := range strings.Fields(untracked) {
+	for f := range strings.FieldsSeq(untracked) {
 		b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f))) // #nosec G304 -- a file git lists
 		if err != nil {
 			return nil, err
@@ -317,8 +327,9 @@ func changedLines(root, base string) (map[string][]int, error) {
 	return changed, nil
 }
 
+// gitOut runs git in root and returns its standard output.
 func gitOut(root string, args ...string) (string, error) {
-	cmd := exec.Command("git", args...) // #nosec G204 -- fixed git subcommands
+	cmd := exec.Command("git", args...) //nolint:gosec // dev tool: callers pass fixed git subcommands
 	cmd.Dir = root
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
@@ -331,10 +342,11 @@ func gitOut(root string, args ...string) (string, error) {
 
 var hunkRe = regexp.MustCompile(`^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@`)
 
+// parseDiff maps each file of a zero-context diff to the line numbers it adds or changes.
 func parseDiff(diff string) map[string][]int {
 	changed := map[string][]int{}
 	file := ""
-	for _, l := range strings.Split(diff, "\n") {
+	for l := range strings.SplitSeq(diff, "\n") {
 		if f, ok := strings.CutPrefix(l, "+++ "); ok {
 			file, _ = strings.CutPrefix(f, "b/")
 			if f == "/dev/null" {
@@ -358,6 +370,36 @@ func parseDiff(diff string) map[string][]int {
 	return changed
 }
 
+// lineCoverage reports whether a line holds a statement of the blocks and whether it ran.
+func lineCoverage(blocks []block, line int) (measurable, hit bool) {
+	for _, b := range blocks {
+		if line >= b.start && line <= b.end {
+			measurable = true
+			hit = hit || b.hit
+		}
+	}
+	return measurable, hit
+}
+
+// fileCoverage counts the changed lines of one file that hold statements and are covered,
+// and returns the measurable lines that are not.
+func fileCoverage(blocks []block, lines []int) (covered, total int, missed []int) {
+	for _, line := range lines {
+		measurable, hit := lineCoverage(blocks, line)
+		if !measurable {
+			continue
+		}
+		total++
+		if hit {
+			covered++
+		} else {
+			missed = append(missed, line)
+		}
+	}
+	return covered, total, missed
+}
+
+// diffCoverage checks the coverage of the changed lines against the diff floor.
 func diffCoverage(cfg config, blocks []block, changed map[string][]int) ([]string, string) {
 	byFile := map[string][]block{}
 	for _, b := range blocks {
@@ -371,25 +413,9 @@ func diffCoverage(cfg config, blocks []block, changed map[string][]int) ([]strin
 	covered, total := 0, 0
 	var uncovered []string
 	for _, f := range files {
-		var missed []int
-		for _, line := range changed[f] {
-			measurable, hit := false, false
-			for _, b := range byFile[f] {
-				if line >= b.start && line <= b.end {
-					measurable = true
-					hit = hit || b.hit
-				}
-			}
-			if !measurable {
-				continue
-			}
-			total++
-			if hit {
-				covered++
-			} else {
-				missed = append(missed, line)
-			}
-		}
+		c, t, missed := fileCoverage(byFile[f], changed[f])
+		covered += c
+		total += t
 		if len(missed) > 0 {
 			uncovered = append(uncovered, f+":"+ranges(missed))
 		}
@@ -426,21 +452,12 @@ func ranges(lines []int) string {
 
 var leakRe = regexp.MustCompile(`goleak\.VerifyTestMain\(`)
 
-func isolationCmd(args []string, out io.Writer) ([]string, string, error) {
-	fl := flag.NewFlagSet("isolation", flag.ContinueOnError)
-	fl.SetOutput(out)
-	cfgPath := fl.String("config", "tools/testframe/coverage.json", "floors and exemptions")
-	root := fl.String("root", ".", "the module root")
-	if err := fl.Parse(args); err != nil {
-		return nil, "", err
-	}
-	cfg, err := readConfig(*cfgPath)
-	if err != nil {
-		return nil, "", err
-	}
-	hasTests := map[string]bool{}
-	verified := map[string]bool{}
-	err = filepath.WalkDir(*root, func(p string, d fs.DirEntry, err error) error {
+// scanTestPackages walks root and returns the packages that have test files and, of those,
+// the ones whose tests call goleak.VerifyTestMain.
+func scanTestPackages(root string) (hasTests, verified map[string]bool, err error) {
+	hasTests = map[string]bool{}
+	verified = map[string]bool{}
+	err = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -454,13 +471,13 @@ func isolationCmd(args []string, out io.Writer) ([]string, string, error) {
 		if !strings.HasSuffix(d.Name(), "_test.go") {
 			return nil
 		}
-		rel, err := filepath.Rel(*root, filepath.Dir(p))
+		rel, err := filepath.Rel(root, filepath.Dir(p))
 		if err != nil {
 			return err
 		}
 		pkg := filepath.ToSlash(rel)
 		hasTests[pkg] = true
-		b, err := os.ReadFile(p) // #nosec G304 -- a file found by walking the tree
+		b, err := os.ReadFile(p) //nolint:gosec // a file found by walking the tree of a dev tool
 		if err != nil {
 			return err
 		}
@@ -469,6 +486,23 @@ func isolationCmd(args []string, out io.Writer) ([]string, string, error) {
 		}
 		return nil
 	})
+	return hasTests, verified, err
+}
+
+// isolationCmd finds test packages that have no goleak check and no listed exemption (T6).
+func isolationCmd(args []string, out io.Writer) ([]string, string, error) {
+	fl := flag.NewFlagSet("isolation", flag.ContinueOnError)
+	fl.SetOutput(out)
+	cfgPath := fl.String("config", "tools/testframe/coverage.json", "floors and exemptions")
+	root := fl.String("root", ".", "the module root")
+	if err := fl.Parse(args); err != nil {
+		return nil, "", err
+	}
+	cfg, err := readConfig(*cfgPath)
+	if err != nil {
+		return nil, "", err
+	}
+	hasTests, verified, err := scanTestPackages(*root)
 	if err != nil {
 		return nil, "", err
 	}

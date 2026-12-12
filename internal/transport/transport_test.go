@@ -145,7 +145,7 @@ func TestLimitedRefusesADeclaredLengthBeforeReading(t *testing.T) {
 func TestLimitedStopsABodyThatRunsPastTheLimit(t *testing.T) {
 	var read []byte
 	var err error
-	h := transport.Limited(small, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	h := transport.Limited(small, http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		read, err = io.ReadAll(r.Body)
 	}))
 	req := httptest.NewRequest(http.MethodPost, "/x", io.MultiReader(strings.NewReader(strings.Repeat("a", 50))))
@@ -162,7 +162,7 @@ func TestLimitedStopsABodyThatRunsPastTheLimit(t *testing.T) {
 func TestLimitedPassesABodyAtTheLimitAndSetsTheDeadline(t *testing.T) {
 	var read string
 	var deadline time.Time
-	h := transport.Limited(small, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	h := transport.Limited(small, http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
 		read = string(b)
 		deadline, _ = r.Context().Deadline()
@@ -179,7 +179,7 @@ func TestLimitedPassesABodyAtTheLimitAndSetsTheDeadline(t *testing.T) {
 
 func TestLimitedEndsTheContextAtTheTimeout(t *testing.T) {
 	var err error
-	h := transport.Limited(transport.Limit{Body: 1, Timeout: 10 * time.Millisecond}, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	h := transport.Limited(transport.Limit{Body: 1, Timeout: 10 * time.Millisecond}, http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		<-r.Context().Done()
 		err = r.Context().Err()
 	}))
@@ -210,7 +210,7 @@ func TestReadDeadlineEndsASlowBodyOnARealConnection(t *testing.T) {
 	var err error
 	done := make(chan struct{})
 	srv := httptest.NewServer(transport.Limited(transport.Limit{Body: 1 << 20, Timeout: 100 * time.Millisecond},
-		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 			_, err = io.ReadAll(r.Body)
 			close(done)
 		})))
@@ -221,7 +221,11 @@ func TestReadDeadlineEndsASlowBodyOnARealConnection(t *testing.T) {
 		_, _ = pw.Write([]byte("a")) // then nothing: a client that stalls
 	}()
 	req, _ := http.NewRequest(http.MethodPost, srv.URL, pr)
-	go func() { _, _ = http.DefaultClient.Do(req) }()
+	go func() {
+		if res, derr := http.DefaultClient.Do(req); derr == nil {
+			_ = res.Body.Close()
+		}
+	}()
 	select {
 	case <-done:
 		if err == nil {

@@ -280,7 +280,7 @@ func probeFileMissing(t *testing.T, s Subject) {
 }
 
 // blobSizes cross the chunk sizes a store is likely to use (64 KiB to 1 MiB) and their edges.
-var blobSizes = []int{0, 1, 255, 64<<10 + 1, 256<<10 - 1, 256 << 10, 256<<10 + 1, 3<<20 + 7}
+var blobSizes = []int{0, 1, 255, 64<<10 + 1, 256<<10 - 1, 256 << 10, 256<<10 + 1, 3<<20 + 7} //nolint:gochecknoglobals // a read-only list of blob sizes the suite walks
 
 func patterned(n int) []byte {
 	b := make([]byte, n)

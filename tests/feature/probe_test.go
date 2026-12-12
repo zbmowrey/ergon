@@ -231,8 +231,8 @@ func TestB5ADeadlockIsRetriedAndSignalledOnceAfterTheCommit(t *testing.T) {
 	created := []any{a.ID, b.ID}
 	t.Cleanup(func() {
 		for _, id := range created {
-			if _, err := conn.ExecContext(context.Background(), "DELETE FROM probes WHERE id = $1", id); err != nil {
-				t.Errorf("cleanup: %v", err)
+			if _, delErr := conn.ExecContext(context.Background(), "DELETE FROM probes WHERE id = $1", id); delErr != nil {
+				t.Errorf("cleanup: %v", delErr)
 			}
 		}
 	})
@@ -241,9 +241,9 @@ func TestB5ADeadlockIsRetriedAndSignalledOnceAfterTheCommit(t *testing.T) {
 	rec := &recorder{check: func(ctx context.Context, signals []ops.Signal) {
 		var n int
 		// A query on the pool from another session: it sees only committed rows.
-		err := conn.Pool().QueryRowContext(ctx, "SELECT count(*) FROM probes WHERE id = $1", signals[0].ID).Scan(&n)
-		if err != nil || n != 1 {
-			t.Errorf("the signal arrived before the row was committed (count %d, err %v)", n, err)
+		countErr := conn.Pool().QueryRowContext(ctx, "SELECT count(*) FROM probes WHERE id = $1", signals[0].ID).Scan(&n)
+		if countErr != nil || n != 1 {
+			t.Errorf("the signal arrived before the row was committed (count %d, err %v)", n, countErr)
 		}
 	}}
 	core := rebuild(t, s, func(p *ops.Ports) { p.Signals = rec; p.Probes = store })

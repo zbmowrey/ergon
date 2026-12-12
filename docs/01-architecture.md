@@ -144,7 +144,7 @@ generators, its bundled guides and its upgrade skill keep working (`structure`, 
 Everything Ergon adds that is not framework glue goes under `internal/`. **The directory is the
 seam: a file under `internal/` never imports the framework.**
 
-```
+```text
 main.go                       cmd     runs the options (laravel.Run)
 bootstrap/                    cmd     the options: routes, middleware, migrations, commands, tick
 services/                     cmd     builds the core once, fills its ports, holds the two handlers

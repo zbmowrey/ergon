@@ -126,6 +126,7 @@ tags `vX.Y.Z`; GoReleaser builds binaries and the image; the image is pushed to 
 a keyless cosign signature and SLSA provenance, all bound to the release workflow's identity.
 
 **Verify before you run it** (phase 1 checks the exact flags):
+
 ```bash
 cosign verify ghcr.io/<owner>/ergon@sha256:<digest> \
   --certificate-identity-regexp '^https://github.com/<owner>/ergon/.github/workflows/release.yml@refs/tags/v' \
@@ -321,4 +322,3 @@ each one fire are kept with the deployment's evidence.
 - **Database backup stale** (critical). No successful base backup in 26 hours. This is the
   database cluster's own backup alert: check the backup tool's last run and the object store,
   then section 8.
-

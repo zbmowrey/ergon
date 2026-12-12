@@ -48,7 +48,7 @@ func TestACommittedWriteQueuesOnePublishJobPerSignal(t *testing.T) {
 
 // The write is committed when the adapter runs, so a context with no application (a wiring
 // mistake) loses the signal and never fails the write (PL-4).
-func TestTheAdapterNeverPanicsTheCaller(t *testing.T) {
+func TestTheAdapterNeverPanicsTheCaller(_ *testing.T) {
 	realtime.Adapter{}.Committed(context.Background(), []ops.Signal{{Action: ops.SignalProbeWritten}})
 }
 
@@ -145,6 +145,7 @@ func TestAFailedPublishFailsTheJobWithoutARetry(t *testing.T) {
 // reverbAt is a reverb broadcast connection to host:port. Channel authorisation needs one,
 // because only Reverb's secret can sign a subscription; nothing listens there in these tests.
 func reverbAt(host, port string) map[string]string {
+	//nolint:gosec // G101: fixed fake credentials for a Reverb that nothing listens on in these tests
 	return map[string]string{
 		"BROADCAST_CONNECTION": "reverb",
 		"REVERB_APP_ID":        "ergon-test",

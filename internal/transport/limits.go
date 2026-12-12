@@ -22,16 +22,19 @@ type Limit struct {
 	Timeout time.Duration
 }
 
+// bodyLimit is the name a limit_exceeded problem gives for a request body over its limit.
+const bodyLimit = "body"
+
 // The limits of 04#11 (API-16) and 05#3 (MCP-01).
 var (
 	// LimitJSON is for a JSON body: 2 MiB, 30 seconds.
-	LimitJSON = Limit{Name: "body", Body: 2 << 20, Timeout: 30 * time.Second}
+	LimitJSON = Limit{Name: bodyLimit, Body: 2 << 20, Timeout: 30 * time.Second} //nolint:gochecknoglobals // the documented limits of 04#11 and 05#3: read-only values, a struct cannot be a const
 	// LimitBatch is for task.create_batch (phase 2): 8 MiB, 30 seconds.
-	LimitBatch = Limit{Name: "body", Body: 8 << 20, Timeout: 30 * time.Second}
+	LimitBatch = Limit{Name: bodyLimit, Body: 8 << 20, Timeout: 30 * time.Second} //nolint:gochecknoglobals // the documented limits of 04#11 and 05#3: read-only values, a struct cannot be a const
 	// LimitUpload is for a file's raw bytes: rule AT-1's 25 MB, 120 seconds.
-	LimitUpload = Limit{Name: domain.LimitFile, Body: domain.FileMax, Timeout: 120 * time.Second}
+	LimitUpload = Limit{Name: domain.LimitFile, Body: domain.FileMax, Timeout: 120 * time.Second} //nolint:gochecknoglobals // the documented limits of 04#11 and 05#3: read-only values, a struct cannot be a const
 	// LimitMCP is for one MCP request: the SDK's 4 MiB, and the 10 second deadline of a tool call.
-	LimitMCP = Limit{Name: "body", Body: 4 << 20, Timeout: 10 * time.Second}
+	LimitMCP = Limit{Name: bodyLimit, Body: 4 << 20, Timeout: 10 * time.Second} //nolint:gochecknoglobals // the documented limits of 04#11 and 05#3: read-only values, a struct cannot be a const
 )
 
 // Limited applies l to next. A declared length over the limit is refused with 413 before the

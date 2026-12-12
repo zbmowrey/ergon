@@ -14,7 +14,7 @@ bootstrap:
     go tool lefthook install
 
 # Everything CI runs as the check job.
-check: fmt-check vet sqlc-check test coverage isolation stories tidy-check lint-workflows arch frontend test-frontend build-repro deploy-test floor-guard
+check: fmt-check vet lint hygiene config-lint spell deadcode sqlc-check test coverage isolation stories tidy-check lint-workflows arch frontend test-frontend build-repro deploy-test floor-guard
 
 # Fail when a Go file is not gofmt-formatted.
 fmt-check:
@@ -121,10 +121,15 @@ rolemap-check:
 rolemap-write:
     go run ./tools/rolemap -write
 
-# golangci-lint, from its own module so it never moves the app's versions: depguard (D1) and the
-# test linters (T1 skips, T7 helpers and parallel use) of .golangci.yml.
-depguard:
+# golangci-lint, from its own module so it never moves the app's versions. `just lint` runs the whole
+# set of .golangci.yml (09#4 B2-B5, B7, B9, C1, C2, C4, C5, D2, D4, D7, E1, E10, T1, T7, G9), after
+# `config verify` (G11); `just depguard` runs only the D1 role map, for `just arch`.
+lint:
+    go tool -modfile=tools/lint/go.mod golangci-lint config verify
     go tool -modfile=tools/lint/go.mod golangci-lint run ./...
+
+depguard:
+    go tool -modfile=tools/lint/go.mod golangci-lint run --enable-only depguard ./...
 
 # go-arch-lint also fails a package that belongs to no role (PK-1).
 arch-lint:
@@ -195,6 +200,82 @@ build-repro:
     b="$(shasum -a 256 "$t/ergon2" | cut -d' ' -f1)"
     echo "A1: $(go list -m -f '{{"{{"}}.Path{{"}}"}} {{"{{"}}.Version{{"}}"}}' go.laravel.com), $(go env GOVERSION) $(go env GOOS)/$(go env GOARCH), ergon sha256 $a"
     if [ "$a" != "$b" ]; then echo "A1: two clean builds differ ($b)"; exit 1; fi
+
+# The repository hygiene tools, pinned in tools/hygiene/go.mod.
+hygiene_tool := "go tool -modfile=tools/hygiene/go.mod"
+
+# A2, A5, G2 and E10 over the tracked tree (09#4): editorconfig-checker (.editorconfig-checker.json),
+# ls-lint (.ls-lint.yml), then tools/hygiene/hygiene.sh: no file over 1 MB unless listed in
+# tools/hygiene/large-files.txt, no two paths that differ only in case, no conflict markers, no
+# binary file outside the allowed types, no //go:linkname. Every check runs; any finding fails.
+hygiene:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    fail=0
+    {{hygiene_tool}} editorconfig-checker -no-color || { echo "A2: editorconfig-checker findings"; fail=1; }
+    {{hygiene_tool}} ls_lint || { echo "A5: ls-lint findings"; fail=1; }
+    bash tools/hygiene/hygiene.sh || fail=1
+    exit $fail
+
+# E3 on the staged changes (G2, pre-commit hook): betterleaks with .gitleaks.toml.
+secrets-staged:
+    @{{scanners}} betterleaks git --staged --config .gitleaks.toml --no-banner --redact .
+
+# The pre-commit form of the hygiene checks over the staged files (G2).
+hygiene-staged +files:
+    @{{hygiene_tool}} editorconfig-checker -no-color {{files}}
+    @bash tools/hygiene/hygiene.sh {{files}}
+
+# The Python-packaged lint tools (A3, A4), installed from tools/pytools/requirements.txt
+# (version and hashes) into .tools/pytools.
+pytools:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    v=.tools/pytools
+    if [ ! -x "$v/bin/typos" ] || ! cmp -s tools/pytools/requirements.txt "$v/requirements.txt"; then
+      rm -rf "$v"
+      python3 -m venv "$v"
+      "$v/bin/pip" install --quiet --disable-pip-version-check --require-hashes --no-deps -r tools/pytools/requirements.txt
+      cp tools/pytools/requirements.txt "$v/requirements.txt"
+    fi
+
+# A3 (09#4): yamllint (.yamllint.yaml) over every tracked YAML file; the workflows and
+# dependabot.yml against the schemas check-jsonschema vendors (never fetched live); every tracked
+# JSON file parses; rumdl (.rumdl.toml) over the Markdown. gomoddirectives runs in `just lint`.
+config-lint: pytools
+    #!/usr/bin/env bash
+    set -uo pipefail
+    fail=0
+    b=.tools/pytools/bin
+    yaml=(); while IFS= read -r f; do yaml+=("$f"); done < <(git ls-files '*.yml' '*.yaml')
+    "$b/yamllint" --strict "${yaml[@]}" || { echo "A3: yamllint findings"; fail=1; }
+    "$b/check-jsonschema" --builtin-schema vendor.github-workflows .github/workflows/*.yml || { echo "A3: a workflow does not match its schema"; fail=1; }
+    "$b/check-jsonschema" --builtin-schema vendor.dependabot .github/dependabot.yml || { echo "A3: dependabot.yml does not match its schema"; fail=1; }
+    while IFS= read -r f; do jq empty "$f" || { echo "A3: $f is not valid JSON"; fail=1; }; done < <(git ls-files '*.json')
+    md=(); while IFS= read -r f; do md+=("$f"); done < <(git ls-files '*.md')
+    "$b/rumdl" check --no-cache "${md[@]}" || { echo "A3: rumdl findings"; fail=1; }
+    exit $fail
+
+# A4 (09#4): typos over code and docs (_typos.toml).
+spell: pytools
+    .tools/pytools/bin/typos
+
+# C5 (09#4): x/tools deadcode over the whole program, tests included, diffed against
+# tools/hygiene/deadcode-allow.txt, a list that only shrinks: a new unreachable function fails, and
+# so does an entry that is no longer unreachable (remove it from the list).
+deadcode root=".":
+    #!/usr/bin/env bash
+    set -uo pipefail
+    t="$(mktemp -d)"; trap 'rm -rf "$t"' EXIT
+    bin="$({{hygiene_tool}} -n deadcode)" || { echo "C5: scan failed (deadcode could not be built)"; exit 2; }
+    (cd "{{root}}" && "$bin" -test ./...) > "$t/out" 2>&1 || { cat "$t/out"; echo "C5: scan failed (deadcode could not run)"; exit 2; }
+    sed -E 's/:[0-9]+:[0-9]+:/:/' "$t/out" | sort > "$t/found"
+    grep -v '^#' tools/hygiene/deadcode-allow.txt | sed '/^$/d' | sort > "$t/allow"
+    new="$(comm -23 "$t/found" "$t/allow")"; gone="$(comm -13 "$t/found" "$t/allow")"
+    [ -z "$new" ] || { echo "$new"; echo "C5: unreachable code (delete it, or list it with a reason in tools/hygiene/deadcode-allow.txt)"; }
+    [ -z "$gone" ] || { echo "$gone"; echo "C5: these allow-list entries are reachable now or gone; remove them"; }
+    [ -z "$new$gone" ] || exit 1
+    echo "C5: no unreachable code outside the allow-list ($(wc -l < "$t/allow" | tr -d ' ') entries)"
 
 # The GitHub workflows (A6, E6): actionlint (runs shellcheck over run: blocks when it is on PATH),
 # every action pinned by full SHA, and zizmor offline.
@@ -558,7 +639,7 @@ selftest-needed base="HEAD^1":
     #!/usr/bin/env bash
     set -euo pipefail
     files="$(git diff --name-only "{{base}}" HEAD)"
-    hit="$(grep -E '^(\.gitleaks\.toml|\.dependency-cruiser\.cjs|\.golangci\.yml|\.go-arch-lint\.yml|\.hadolint\.yaml|osv-scanner\.toml|commitlint(\.[a-z]+)?\.config\.js|tsconfig\.json|package\.json|pnpm-lock\.yaml|\.node-version|go\.mod|justfile|\.github/scorecard-floor\.json|\.github/workflows/(ci|scheduled)\.yml|tools/.*|testdata/canaries/.*)$' <<<"$files" || true)"
+    hit="$(grep -E '^(\.gitleaks\.toml|\.dependency-cruiser\.cjs|\.golangci\.yml|\.go-arch-lint\.yml|\.hadolint\.yaml|osv-scanner\.toml|commitlint(\.[a-z]+)?\.config\.js|tsconfig\.json|package\.json|pnpm-lock\.yaml|\.node-version|go\.mod|justfile|\.github/scorecard-floor\.json|\.editorconfig|\.editorconfig-checker\.json|\.ls-lint\.yml|\.yamllint\.yaml|\.rumdl\.toml|typos\.toml|lefthook\.yml|\.github/workflows/(ci|scheduled)\.yml|tools/.*|testdata/canaries/.*)$' <<<"$files" || true)"
     if [ -n "$hit" ]; then echo "$hit" | sed 's/^/selftest-needed: /' >&2; echo true; else echo false; fi
 
 # E3 over the whole history, not just the tree (09#5): every commit of a full-depth checkout.

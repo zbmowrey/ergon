@@ -225,7 +225,7 @@ Ergon and not against one dispatcher's script.
 
 Layout, in the order of the bundle (`02-domain-model.md` section 16.3):
 
-```
+```text
 # ERG-142 · <title>
 Attempt 2 · Lane: opus · Effort: high · Project: <project> · Repo: <repo> · Priority: high · Due: none
 
@@ -536,7 +536,7 @@ with the title. Conductor tells the owner the task is written down and not yet f
 
 | Activity | Behaviour |
 |---|---|
-| Detecting | Each call has a short timeout (5 s, provisional). After three failures in a row, or 60 s, crew reports "Ergon unreachable since <time>" once on Conductor's feed, and Conductor tells the owner once. crew then tries `system.health` on a slowing timer (up to once a minute) |
+| Detecting | Each call has a short timeout (5 s, provisional). After three failures in a row, or 60 s, crew reports "Ergon unreachable since `<time>`" once on Conductor's feed, and Conductor tells the owner once. crew then tries `system.health` on a slowing timer (up to once a minute) |
 | Workers in flight | Carry on. Results and questions land in the task folder; crew journals the calls |
 | A question | Conductor relays it from the result file, as today. The owner's answer is journalled, and crew wakes the worker from the journal entry. Ergon sees the question, the answer and the result later, in that order |
 | Leases | Heartbeats fail. If Ergon is up but cut off, attempts expire and tasks return to `ready`; nobody else pulls them in this instance |
@@ -723,8 +723,8 @@ Both were answered by the owner on 2026-12-11; this doc is written to the answer
 |---|---|
 | The dispatcher's own files in its home repository: the `conduct` skill, the `crew` script and its manifest, the worker protocol, the routing guide, the brief and result templates, the Conductor project plan | 2026-12-11 |
 | `02-domain-model.md` (sections 3, 6, 10, 11, 13 to 16, 19, 20), `requirements/consumer.md`, `producer.md`, `observer.md`, `adr/ADR-001-stack.md` sections 3 and 4, `10-hosting-and-deploy.md` sections 3, 4 and 7 | 2026-12-11 |
-| https://code.claude.com/docs/en/cli-reference (the `--mcp-config` flag) | 2026-12-11 |
-| https://code.claude.com/docs/en/mcp (environment variables in an HTTP server's `url` and `headers`; the caveat on credential variables) | 2026-12-11 |
+| <https://code.claude.com/docs/en/cli-reference> (the `--mcp-config` flag) | 2026-12-11 |
+| <https://code.claude.com/docs/en/mcp> (environment variables in an HTTP server's `url` and `headers`; the caveat on credential variables) | 2026-12-11 |
 
 Not checked: nothing here was run. How long a Claude Code session can go without a hook event
 during one long command is not stated on the pages read; rule L-2 and the stage 2 exit test

@@ -26,7 +26,7 @@ with a question.
 **The Observer** watches the work move and steps in when it stalls. It sees what is running,
 what waits on a human, and what is stuck, and it answers, nudges, reorders or drops.
 
-The three are described in full in [docs/requirements/](docs/requirements/README.md).
+The three are described in full in [docs/requirements/](docs/requirements/traceability.md).
 
 ## How the name shapes the design
 

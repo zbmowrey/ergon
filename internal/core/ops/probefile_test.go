@@ -125,7 +125,7 @@ func TestProbeUploadRefusesABodyThatRunsPastTheLimit(t *testing.T) {
 		before := len(h.Signals.Batches())
 		body := &countingReader{}
 		_, err := upload(h, p, body, declared)
-		limitRefusal(t, err)
+		_ = limitRefusal(t, err)
 		if body.n != domain.FileMax+1 {
 			t.Errorf("declared %d: read %d bytes, want the limit plus one (%d)", declared, body.n, domain.FileMax+1)
 		}
@@ -190,7 +190,7 @@ func TestProbeDownloadChecksTheCaller(t *testing.T) {
 	refusal(t, err, domain.CodeForbidden)
 }
 
-func limitRefusal(t *testing.T, err error) *domain.Refusal {
+func limitRefusal(t *testing.T, err error) *domain.RefusalError {
 	t.Helper()
 	r, ok := domain.RefusalOf(err)
 	if !ok || r.Code != domain.CodeLimitExceeded || r.Limit != domain.LimitFile {

@@ -1,3 +1,4 @@
+// Package factories builds model values for tests and seeders.
 package factories
 
 import (
@@ -6,7 +7,8 @@ import (
 	"github.com/zbmowrey/ergon/models"
 )
 
-var User = factory.New(func(fake *factory.Faker) models.User {
+// User builds users with a fake name, a unique email, a verified email and a password.
+var User = factory.New(func(fake *factory.Faker) models.User { //nolint:gochecknoglobals // framework registry the Laravel Go scaffold reads at startup; never written after init
 	return models.User{
 		Name:            fake.Name(),
 		Email:           fake.Unique().Email(),
@@ -14,7 +16,3 @@ var User = factory.New(func(fake *factory.Faker) models.User {
 		Password:        fake.Password(),
 	}
 })
-
-func Unverified(_ *factory.Faker, user *models.User) {
-	user.EmailVerifiedAt = nil
-}

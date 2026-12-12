@@ -12,7 +12,7 @@ import (
 
 // Text is a one-dimensional text[] with no null elements. Nil and empty both write as {} and
 // an empty array reads back as an empty, non-nil slice.
-type Text []string
+type Text []string //nolint:recvcheck // database/sql needs Value on the value and Scan on the pointer
 
 // Value writes the array as PostgreSQL's array literal, every element quoted.
 func (t Text) Value() (driver.Value, error) {

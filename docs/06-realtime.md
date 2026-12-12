@@ -35,7 +35,7 @@ add is token-based channel authorisation (section 5.3).
 
 The shell's own stack, used as designed (D-21: live props belong to the shell):
 
-```
+```text
 core pipeline --commit--> signals port (SP-6) --> signal adapter (shell, realtime/)
    --> broadcast event, queued --> jobs table (PostgreSQL) --> worker (queue:work)
    --> Reverb HTTP publish API over the pod loopback --> Reverb (reverb:start)

@@ -79,7 +79,7 @@ func (r *Registry) WriteTo(w interface{ Write([]byte) (int, error) }) {
 
 // header writes the HELP and TYPE lines of a family.
 func header(w *bufio.Writer, name, help, kind string) {
-	fmt.Fprintf(w, "# HELP %s %s\n# TYPE %s %s\n", name, strings.ReplaceAll(help, "\n", " "), name, kind)
+	_, _ = fmt.Fprintf(w, "# HELP %s %s\n# TYPE %s %s\n", name, strings.ReplaceAll(help, "\n", " "), name, kind)
 }
 
 // labelString renders {a="x",b="y"}, or "" when there are no labels.
@@ -187,7 +187,7 @@ func (c *Counter) write(w *bufio.Writer) {
 	defer c.mu.Unlock()
 	for _, k := range sortedKeys(c.values) {
 		s := c.values[k]
-		fmt.Fprintf(w, "%s%s %s\n", c.fname, labelString(c.labels, s.labels), formatFloat(s.value))
+		_, _ = fmt.Fprintf(w, "%s%s %s\n", c.fname, labelString(c.labels, s.labels), formatFloat(s.value))
 	}
 }
 
@@ -222,7 +222,7 @@ func (f *Func) name() string { return f.fname }
 func (f *Func) write(w *bufio.Writer) {
 	header(w, f.fname, f.help, f.kind)
 	if v, ok := f.read(); ok {
-		fmt.Fprintf(w, "%s %s\n", f.fname, formatFloat(v))
+		_, _ = fmt.Fprintf(w, "%s %s\n", f.fname, formatFloat(v))
 	}
 }
 
@@ -243,7 +243,7 @@ type histogram struct {
 }
 
 // LatencyBuckets are the HTTP latency buckets, in seconds.
-var LatencyBuckets = []float64{0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10}
+var LatencyBuckets = []float64{0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10} //nolint:gochecknoglobals // a read-only table of bucket bounds
 
 // NewHistogram registers a histogram family on r; buckets are upper bounds in increasing order.
 func (r *Registry) NewHistogram(name, help string, buckets []float64, labels ...string) *Histogram {
@@ -298,10 +298,10 @@ func (h *Histogram) write(w *bufio.Writer) {
 		var cumulative uint64
 		for i, le := range h.buckets {
 			cumulative += s.counts[i]
-			fmt.Fprintf(w, "%s_bucket%s %d\n", h.fname, labelString(names, append(append([]string(nil), s.labels...), formatFloat(le))), cumulative)
+			_, _ = fmt.Fprintf(w, "%s_bucket%s %d\n", h.fname, labelString(names, append(append([]string(nil), s.labels...), formatFloat(le))), cumulative)
 		}
-		fmt.Fprintf(w, "%s_bucket%s %d\n", h.fname, labelString(names, append(append([]string(nil), s.labels...), "+Inf")), s.count)
+		_, _ = fmt.Fprintf(w, "%s_bucket%s %d\n", h.fname, labelString(names, append(append([]string(nil), s.labels...), "+Inf")), s.count)
 		ls := labelString(h.labels, s.labels)
-		fmt.Fprintf(w, "%s_sum%s %s\n%s_count%s %d\n", h.fname, ls, formatFloat(s.sum), h.fname, ls, s.count)
+		_, _ = fmt.Fprintf(w, "%s_sum%s %s\n%s_count%s %d\n", h.fname, ls, formatFloat(s.sum), h.fname, ls, s.count)
 	}
 }

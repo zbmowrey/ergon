@@ -140,7 +140,7 @@ func (PageMetrics) Handle(r *web.Request, next web.Next) *web.Response {
 	return res
 }
 
-var metricsOnce sync.Once
+var metricsOnce sync.Once //nolint:gochecknoglobals // once-only guard for the metrics listener, one per process
 
 // startMetrics starts this process's metrics listener when METRICS_ADDR is set, once, for the
 // life of the process. A listener that cannot bind is logged, not fatal: the pages and the API

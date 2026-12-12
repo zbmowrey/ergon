@@ -182,5 +182,9 @@ expect deploy-test good 0 '' -- just deploy-test "$t/deploy-good"
 printf 'if then\n' >>"$t/deploy-bad/verify.sh"
 expect deploy-test-sh bad 2 '[Ss]yntax error' -- sh -n "$t/deploy-bad/verify.sh"
 
+# The controls wired by task 20261212-108 (09#4 Go linter set, A2-A5, G2, T4).
+# shellcheck source=tools/selftest/linters.sh
+. "$here/tools/selftest/linters.sh"
+
 if [ "$fail" -eq 0 ]; then echo "gates-selftest-controls: every canary behaved"; else echo "gates-selftest-controls: a gate did not behave as its canary says"; fi
 exit $fail

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/webtest"
 
 	"github.com/zbmowrey/ergon/services"
 	"github.com/zbmowrey/ergon/tests"
@@ -74,13 +75,7 @@ func TestB2OneWildcardRoutePassesEveryRequestUntouched(t *testing.T) {
 
 	manyFields := strings.Repeat("a=1&", 1500) + "b=2"
 	big := bytes.Repeat([]byte("x"), 3<<20) // over the framework's 2 MiB body default
-	cases := []struct {
-		name, method, target, contentType string
-		header                            map[string]string
-		body                              []byte
-		wantMethod, wantEscaped, wantQ    string
-		wantStatus                        int
-	}{
+	cases := []passCase{
 		{name: "GET", method: "GET", target: "/api/v1/probes"},
 		{name: "HEAD", method: "HEAD", target: "/api/v1/probes/1"},
 		{name: "POST JSON", method: "POST", target: "/api/v1/probes", contentType: "application/json", body: []byte(`{"label":" padded ","x":""}`)},
@@ -106,50 +101,71 @@ func TestB2OneWildcardRoutePassesEveryRequestUntouched(t *testing.T) {
 		{name: "handler's 404", method: "GET", target: "/api/v1/nothing?status=404", wantQ: "status=404", wantStatus: 404},
 	}
 	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			req := httptest.NewRequest(c.method, c.target, bytes.NewReader(c.body))
-			if c.contentType != "" {
-				req.Header.Set("Content-Type", c.contentType)
-			}
-			for k, v := range c.header {
-				req.Header.Set(k, v)
-			}
-			res := client.WithoutRedirects().Do(req)
+		t.Run(c.name, func(t *testing.T) { checkPassedUntouched(t, client, plain, c) })
+	}
+}
 
-			got := plain.last(t)
-			wantMethod := c.method
-			if got.Method != wantMethod {
-				t.Errorf("method: the handler saw %s, sent %s", got.Method, wantMethod)
-			}
-			wantEscaped := c.wantEscaped
-			if wantEscaped == "" {
-				wantEscaped = strings.SplitN(c.target, "?", 2)[0]
-			}
-			if got.EscapedPath != wantEscaped {
-				t.Errorf("path: the handler saw %q, sent %q", got.EscapedPath, wantEscaped)
-			}
-			if got.RawQuery != c.wantQ {
-				t.Errorf("query: the handler saw %d bytes %.40q, sent %d bytes", len(got.RawQuery), got.RawQuery, len(c.wantQ))
-			}
-			if !bytes.Equal(got.Body, c.body) && !(len(got.Body) == 0 && len(c.body) == 0) {
-				t.Errorf("body: the handler saw %d bytes, sent %d", len(got.Body), len(c.body))
-			}
-			wantStatus := c.wantStatus
-			if wantStatus == 0 {
-				wantStatus = http.StatusTeapot
-			}
-			if res.Status != wantStatus {
-				t.Errorf("status: got %d, the handler answered %d", res.Status, wantStatus)
-			}
-			if res.Header.Get("X-Echo") != "plain handler" || res.Header.Get("Content-Type") != "application/problem+json" {
-				t.Errorf("headers: the handler's were not kept: %v", res.Header)
-			}
-			if c.method != "HEAD" && res.Body != `{"echo":true}` {
-				t.Errorf("body: got %.80q, the handler wrote {\"echo\":true}", res.Body)
-			}
-			if v := res.Header.Get("Access-Control-Allow-Origin"); v != "" {
-				t.Errorf("CORS: the framework opened the API to other origins (Access-Control-Allow-Origin: %s)", v)
-			}
-		})
+// passCase is one request sent through the /api/v1 wildcard, with what the plain handler must
+// see and answer.
+type passCase struct {
+	name, method, target, contentType string
+	header                            map[string]string
+	body                              []byte
+	wantEscaped, wantQ                string
+	wantStatus                        int
+}
+
+// checkPassedUntouched sends c through client and checks what the plain handler saw and what
+// came back.
+func checkPassedUntouched(t *testing.T, client *laraveltest.Client, plain *echo, c passCase) {
+	t.Helper()
+	req := httptest.NewRequest(c.method, c.target, bytes.NewReader(c.body))
+	if c.contentType != "" {
+		req.Header.Set("Content-Type", c.contentType)
+	}
+	for k, v := range c.header {
+		req.Header.Set(k, v)
+	}
+	res := client.WithoutRedirects().Do(req)
+
+	got := plain.last(t)
+	wantMethod := c.method
+	if got.Method != wantMethod {
+		t.Errorf("method: the handler saw %s, sent %s", got.Method, wantMethod)
+	}
+	wantEscaped := c.wantEscaped
+	if wantEscaped == "" {
+		wantEscaped = strings.SplitN(c.target, "?", 2)[0]
+	}
+	if got.EscapedPath != wantEscaped {
+		t.Errorf("path: the handler saw %q, sent %q", got.EscapedPath, wantEscaped)
+	}
+	if got.RawQuery != c.wantQ {
+		t.Errorf("query: the handler saw %d bytes %.40q, sent %d bytes", len(got.RawQuery), got.RawQuery, len(c.wantQ))
+	}
+	if !bytes.Equal(got.Body, c.body) && (len(got.Body) != 0 || len(c.body) != 0) {
+		t.Errorf("body: the handler saw %d bytes, sent %d", len(got.Body), len(c.body))
+	}
+	checkAnswer(t, res, c)
+}
+
+// checkAnswer checks that the plain handler's status, headers and body came back as written.
+func checkAnswer(t *testing.T, res *webtest.Response, c passCase) {
+	t.Helper()
+	wantStatus := c.wantStatus
+	if wantStatus == 0 {
+		wantStatus = http.StatusTeapot
+	}
+	if res.Status != wantStatus {
+		t.Errorf("status: got %d, the handler answered %d", res.Status, wantStatus)
+	}
+	if res.Header.Get("X-Echo") != "plain handler" || res.Header.Get("Content-Type") != "application/problem+json" {
+		t.Errorf("headers: the handler's were not kept: %v", res.Header)
+	}
+	if c.method != "HEAD" && res.Body != `{"echo":true}` {
+		t.Errorf("body: got %.80q, the handler wrote {\"echo\":true}", res.Body)
+	}
+	if v := res.Header.Get("Access-Control-Allow-Origin"); v != "" {
+		t.Errorf("CORS: the framework opened the API to other origins (Access-Control-Allow-Origin: %s)", v)
 	}
 }

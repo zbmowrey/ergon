@@ -13,7 +13,8 @@ import (
 	"github.com/zbmowrey/ergon/handlers/welcome"
 )
 
-func Web(route *routing.Router, cfg *config.Config) {
+// Web registers the pages: the landing page, sign-in and sign-out, and the live dashboard.
+func Web(route *routing.Router, _ *config.Config) {
 	route.Get("/", welcome.Show)
 
 	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
