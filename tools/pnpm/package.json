@@ -1,0 +1,8 @@
+{
+  "name": "ergon-pnpm-install",
+  "private": true,
+  "description": "Lock file that installs pnpm into the front-end image stage by hash (Dockerfile; Scorecard Pinned-Dependencies).",
+  "dependencies": {
+    "pnpm": "12.25.1"
+  }
+}

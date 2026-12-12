@@ -6,7 +6,10 @@
 # Front-end assets (vp build writes public/build). Runs on the build machine's platform.
 FROM --platform=$BUILDPLATFORM node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS frontend
 WORKDIR /src
-RUN npm install --global --ignore-scripts --no-fund --no-audit pnpm@12.25.1
+# pnpm comes from a lock file (tools/pnpm), so npm ci checks its hash and Scorecard counts it pinned.
+COPY tools/pnpm/package.json tools/pnpm/package-lock.json /opt/pnpm/
+RUN npm ci --prefix /opt/pnpm --ignore-scripts --no-fund --no-audit
+ENV PATH="/opt/pnpm/node_modules/.bin:$PATH"
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 RUN pnpm install --frozen-lockfile
 COPY vite.config.ts tsconfig.json ./
