@@ -14,7 +14,7 @@
     "Packaging": 10,
     "Vulnerabilities": 10,
     "Fuzzing": 10,
-    "SAST": 9,
+    "SAST": 8,
     "Branch-Protection": 4,
     "Contributors": 0,
     "CI-Tests": 9
