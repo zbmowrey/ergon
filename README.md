@@ -45,12 +45,21 @@ The three are described in full in [docs/requirements/](docs/requirements/README
 
 ## Quick start
 
-Nothing runs yet: the walking skeleton is being built (see [the roadmap](docs/11-roadmap.md)).
-Once it lands, one command starts Ergon locally:
+Ergon is one Go binary. You need Go (the version in `go.mod`), Node and pnpm (to build the pages,
+see [CONTRIBUTING.md](CONTRIBUTING.md)) and a PostgreSQL server (17 or newer) with an empty database.
+This starts the web process on `http://localhost:8000`; its health route answers at `/up`:
 
 ```sh
-just run
+go build -o ergon .
+export DATABASE_URL=postgres://postgres@127.0.0.1/ergon APP_URL=http://localhost:8000
+export APP_KEY="$(./ergon key:generate --show)"
+./ergon migrate --force
+./ergon serve
 ```
+
+The live dashboard also needs a worker and the socket server, each a command of the same binary
+(`./ergon queue:work`, `./ergon reverb:start`) and the `REVERB_*` settings of
+[.env.example](.env.example). The pages need `pnpm install && pnpm build` first.
 
 To deploy it on your own infrastructure, follow the [hosting and deploy guide](docs/10-hosting-and-deploy.md).
 
@@ -66,6 +75,10 @@ curl -X POST https://ergon.example.com/api/v1/queue/claim \
   -d '{"lane": "opus"}'
 ```
 
+These two are the contract. The walking skeleton built so far serves only a probe operation on each
+surface, which proves the route end to end; the queue, the tasks and their tools arrive in phase 2
+([the roadmap](docs/11-roadmap.md)).
+
 **MCP server.** Described in [docs/05-mcp.md](docs/05-mcp.md). The same claim as an MCP tool
 call to `/mcp`:
 
@@ -76,7 +89,9 @@ call to `/mcp`:
 
 ## Status
 
-Ergon is **pre-1.0** and under construction. It is built on Laravel Go, which is itself in beta.
+Ergon is **pre-1.0** and under construction. The first build phase is done: the pipeline from a
+commit to a signed release to a running deployment works, and its gates have each been seen to
+refuse a bad change. The task features come next. It is built on Laravel Go, which is itself in beta.
 Version 1 is meant for a private network only: it is not hardened for exposure to the internet.
 
 ## Guard rails and Scorecard
@@ -86,7 +101,7 @@ Commits, linear history, formatting, linting, import boundaries that keep the co
 framework, tests with coverage and mutation floors, secret, dependency and licence scans, and a
 check that no private detail enters the repository. Releases, versions and the changelog are
 produced from the commits by automation, and release artifacts are signed. The full map is in
-[docs/09-repo-guard-rails.md](docs/09-repo-guard-rails.md). The OpenSSF Scorecard will score
+[docs/09-repo-guard-rails.md](docs/09-repo-guard-rails.md). The OpenSSF Scorecard scores
 Code-Review and Branch-Protection low, on purpose: the project has one human maintainer, agents
 merge on green checks, and an AI review is not counted as a review.
 
