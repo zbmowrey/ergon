@@ -1,0 +1,23 @@
+# A3 YAML lint (09#4). yamllint's defaults, tuned to the repository's style: sequences indented
+# or not, as long as a file is consistent; comments one space after content (as `# v7.0.1` after a
+# pinned SHA); no document start marker; workflow keys like `on:` are keys, not booleans. Decision OA-d.
+extends: default
+
+ignore: |
+  pnpm-lock.yaml
+  node_modules/
+  .tools/
+
+rules:
+  document-start: disable
+  line-length:
+    max: 160
+    allow-non-breakable-words: true
+    allow-non-breakable-inline-mappings: true
+  indentation:
+    spaces: consistent
+    indent-sequences: consistent
+  comments:
+    min-spaces-from-content: 1
+  truthy:
+    check-keys: false

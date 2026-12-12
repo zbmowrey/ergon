@@ -60,18 +60,18 @@ func run(m *testing.M) int {
 // start builds the binary into dir, runs it and waits until /up answers 200.
 func start(dir string) (stop func() error, logPath string, err error) {
 	bin := filepath.Join(dir, "ergon")
-	build := exec.Command("go", "build", "-o", bin, ".")
+	build := exec.Command("go", "build", "-o", bin, ".") //nolint:gosec // G204: fixed arguments; bin is a path in this run's own temporary folder
 	build.Dir = ".."
-	if out, err := build.CombinedOutput(); err != nil {
-		return nil, "", fmt.Errorf("go build: %w\n%s", err, out)
+	if out, buildErr := build.CombinedOutput(); buildErr != nil {
+		return nil, "", fmt.Errorf("go build: %w\n%s", buildErr, out)
 	}
 	port, err := freePort()
 	if err != nil {
 		return nil, "", err
 	}
 	key := make([]byte, 32)
-	if _, err := rand.Read(key); err != nil {
-		return nil, "", err
+	if _, readErr := rand.Read(key); readErr != nil {
+		return nil, "", readErr
 	}
 	logPath = filepath.Join(dir, "ergon.log")
 	logFile, err := os.Create(logPath) // #nosec G304 -- a file in this run's own temporary folder
@@ -106,7 +106,9 @@ func start(dir string) (stop func() error, logPath string, err error) {
 			return err
 		case <-time.After(25 * time.Second):
 			_ = srv.Process.Kill()
-			<-done
+			if waitErr := <-done; waitErr != nil {
+				return fmt.Errorf("killed after 25 s: %w", waitErr)
+			}
 			return errors.New("killed after 25 s")
 		}
 	}
@@ -123,7 +125,11 @@ func freePort() (int, error) {
 		return 0, err
 	}
 	defer func() { _ = l.Close() }()
-	return l.Addr().(*net.TCPAddr).Port, nil
+	addr, ok := l.Addr().(*net.TCPAddr)
+	if !ok {
+		return 0, fmt.Errorf("listener address is %T, not a TCP address", l.Addr())
+	}
+	return addr.Port, nil
 }
 
 // waitUp polls /up for up to 60 s, and gives up at once if the process ends.
@@ -132,7 +138,7 @@ func waitUp(done <-chan error) error {
 	for time.Now().Before(deadline) {
 		select {
 		case err := <-done:
-			return fmt.Errorf("Ergon exited before it answered /up: %v", err)
+			return fmt.Errorf("Ergon exited before it answered /up: %w", err)
 		default:
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), time.Second)

@@ -1,3 +1,4 @@
+// Package models holds the database models of the Laravel shell.
 package models
 
 import (
@@ -8,6 +9,7 @@ import (
 	"go.laravel.com/auth"
 )
 
+// User is a person who signs in to the dashboard.
 type User struct {
 	ID              int64      `json:"id"`
 	Name            string     `json:"name"`
@@ -19,14 +21,17 @@ type User struct {
 	UpdatedAt       time.Time  `json:"updated_at"`
 }
 
+// AuthIdentifier is the user's id as the session stores it.
 func (u User) AuthIdentifier() string {
 	return strconv.FormatInt(u.ID, 10)
 }
 
+// AuthPassword is the user's password hash.
 func (u User) AuthPassword() string {
 	return u.Password
 }
 
+// AuthRememberToken is the remember-me token, or "" when there is none.
 func (u User) AuthRememberToken() string {
 	if u.RememberToken == nil {
 		return ""
@@ -35,6 +40,7 @@ func (u User) AuthRememberToken() string {
 	return *u.RememberToken
 }
 
+// CurrentUser is the signed-in user of the request context, or nil.
 func CurrentUser(ctx context.Context) *User {
 	return auth.User[User](ctx)
 }

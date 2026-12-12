@@ -1,0 +1,32 @@
+# A5 file and path conventions (09#4), ls-lint. Go, Python and SQL files are snake_case; React
+# pages and components PascalCase; everything else kebab-case; top-level project files keep their
+# conventional upper-case names. Decision OA-d.
+ls:
+  .dir: kebab-case
+  .go: snake_case
+  .sql: snake_case | regex:[0-9]{4}_[a-z0-9_]+
+  .py: snake_case
+  .sh: kebab-case
+  .md: kebab-case | SCREAMING_SNAKE_CASE | regex:ADR-[0-9]{3}-[a-z0-9-]+
+  .ts: kebab-case
+  .tsx: kebab-case | PascalCase
+  .css: kebab-case
+  .html: kebab-case
+  .json: kebab-case
+  .yml: kebab-case
+  .yaml: kebab-case
+  .toml: kebab-case
+  .txt: kebab-case
+  .cjs: kebab-case
+  .js: kebab-case
+
+ignore:
+  - .git
+  - .github
+  - .agents
+  - .tools
+  - .rumdl_cache
+  - node_modules
+  - storage
+  - public/build
+  - "**/testdata"

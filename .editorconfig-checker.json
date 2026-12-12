@@ -1,0 +1,6 @@
+{
+    "Exclude": ["^\\.agents/", "^tools/stories/testdata/", "^CHANGELOG\\.md$", "^pnpm-lock\\.yaml$", "\\.sum$"],
+    "Disable": {
+        "IndentSize": true
+    }
+}

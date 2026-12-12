@@ -74,7 +74,7 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | O-18 | See who is working on what | should | S | 07#3.4 |  | 6 |  |
 | O-19 | Link straight to a task or a view | should | S | 07#8 |  | 6 (from 5) |  |
 | O-20 | Read the flow numbers | could | M | 07#3.5, 07#10 |  | 6 |  |
-| S-01 | The README says what Ergon is by saying what the name means | must | S | 09#8 |  | 1 |  |
+| S-01 | The README says what Ergon is by saying what the name means | must | S | 09#8 |  | 1 | done |
 | S-21 | Nothing private in the public repo | must | S | 03#2, 09#4, 10#3 |  | 1 | done |
 | S-24 | The repo refuses bad commits and keeps history linear | must | M | 09#2, 09#5, 09#9 | answered 2026-12-11 | 1 | done |
 | S-29 | The core stays free of the framework | must | S | 01#5.3, 09#3 |  | 1 | done |
@@ -99,7 +99,7 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | S-19 | Logs, metrics and alerts for the service | must | M | 10#7, 01#12 |  | 4 (from 1) |  |
 | S-20 | No secret or owner content in logs, fixtures or diffs | must | S | 03#2, 10#7, 04#3.1 |  | 4 (from 1) |  |
 | S-22 | A deploy proves itself in a stability window, or rolls back | must | S | 10#9 |  | 5 (from 1) |  |
-| S-23 | Only a signed release reaches the cluster | must | M | 10#6 |  | 1 | in work |
+| S-23 | Only a signed release reaches the cluster | must | M | 10#6 |  | 1 | done |
 | S-25 | The dispatcher reconciles before it pulls | must | S | 08#11.4 |  | 4 |  |
 | S-26 | A journalled write is replayed once and in order | must | S | 08#11.2, 04#4 |  | 4 (from 3) |  |
 | S-27 | A filing replayed after its key expired is refused as a duplicate | should | S | 08#11.2, 04#4, 02#4.1 |  | 4 |  |

@@ -27,8 +27,10 @@ import (
 	"strings"
 )
 
-// storyFiles are the four story files, in the order findings are reported.
-var storyFiles = []string{"producer.md", "consumer.md", "observer.md", "system.md"}
+// storyFiles returns the four story files, in the order findings are reported.
+func storyFiles() []string {
+	return []string{"producer.md", "consumer.md", "observer.md", "system.md"}
+}
 
 const traceFile = "traceability.md"
 
@@ -73,15 +75,18 @@ type finding struct {
 	msg   string
 }
 
+// String renders a finding as its rule id, place and message.
 func (f finding) String() string { return f.rule + " " + f.place + ": " + f.msg }
 
 // errCannotRun marks a failure to read the inputs, as opposed to a finding.
 var errCannotRun = errors.New("cannot run")
 
+// main runs the checks on the real arguments and exits with their status.
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout))
 }
 
+// run parses args, runs the checks, writes the report to out and returns the exit status.
 func run(args []string, out io.Writer) int {
 	fl := flag.NewFlagSet("stories", flag.ContinueOnError)
 	fl.SetOutput(out)
@@ -125,7 +130,7 @@ func check(docs, tests string) ([]finding, error) {
 	if err != nil {
 		return nil, err
 	}
-	findings = append(findings, traceability(tr, stories, order, rows, phases, exceptions)...)
+	findings = append(findings, traceability(tr, traceInput{stories, order, rows, phases, exceptions})...)
 	refs, err := testRefs(tests)
 	if err != nil {
 		return nil, err
@@ -134,6 +139,7 @@ func check(docs, tests string) ([]finding, error) {
 	return findings, nil
 }
 
+// readLines returns the lines of a file; a file that cannot be read is errCannotRun.
 func readLines(path string) ([]string, error) {
 	b, err := os.ReadFile(path) // #nosec G304 -- the path is a flag of a developer tool
 	if err != nil {
@@ -146,50 +152,62 @@ func readLines(path string) ([]string, error) {
 func readStories(docs string) (map[string]*story, []string, error) {
 	stories := map[string]*story{}
 	var order []string
-	for _, name := range storyFiles {
+	for _, name := range storyFiles() {
 		path := filepath.Join(docs, name)
 		lines, err := readLines(path)
 		if err != nil {
 			return nil, nil, err
 		}
-		var cur *story
-		inCriteria := false
-		for i, l := range lines {
-			if m := headingRe.FindStringSubmatch(l); m != nil {
-				if prev, dup := stories[m[1]]; dup {
-					return nil, nil, fmt.Errorf("%w: %s is defined twice (%s:%d and %s:%d)",
-						errCannotRun, m[1], prev.file, prev.line, path, i+1)
-				}
-				cur = &story{id: m[1], file: path, line: i + 1}
-				stories[m[1]] = cur
-				order = append(order, m[1])
-				inCriteria = false
-				continue
-			}
-			if strings.HasPrefix(l, "#") {
-				cur = nil
-				continue
-			}
-			if cur == nil {
-				continue
-			}
-			switch {
-			case strings.HasPrefix(l, "Depends on:"):
-				dep, _, _ := strings.Cut(strings.TrimPrefix(l, "Depends on:"), "Docs:")
-				cur.deps = storyIDRe.FindAllString(dep, -1)
-			case strings.TrimSpace(l) == "Acceptance criteria":
-				inCriteria = true
-			case inCriteria:
-				if m := criteriaRe.FindStringSubmatch(l); m != nil {
-					n, _ := strconv.Atoi(m[1])
-					if n > cur.criteria {
-						cur.criteria = n
-					}
-				}
-			}
+		order, err = parseStoryFile(path, lines, stories, order)
+		if err != nil {
+			return nil, nil, err
 		}
 	}
 	return stories, order, nil
+}
+
+// parseStoryFile adds the stories of one file to stories and order, and returns the new order.
+func parseStoryFile(path string, lines []string, stories map[string]*story, order []string) ([]string, error) {
+	var cur *story
+	inCriteria := false
+	for i, l := range lines {
+		if m := headingRe.FindStringSubmatch(l); m != nil {
+			if prev, dup := stories[m[1]]; dup {
+				return nil, fmt.Errorf("%w: %s is defined twice (%s:%d and %s:%d)",
+					errCannotRun, m[1], prev.file, prev.line, path, i+1)
+			}
+			cur = &story{id: m[1], file: path, line: i + 1}
+			stories[m[1]] = cur
+			order = append(order, m[1])
+			inCriteria = false
+			continue
+		}
+		if strings.HasPrefix(l, "#") {
+			cur = nil
+			continue
+		}
+		if cur != nil {
+			inCriteria = applyStoryLine(cur, l, inCriteria)
+		}
+	}
+	return order, nil
+}
+
+// applyStoryLine records one line of a story's body and returns whether the criteria list is open.
+func applyStoryLine(cur *story, l string, inCriteria bool) bool {
+	switch {
+	case strings.HasPrefix(l, "Depends on:"):
+		dep, _, _ := strings.Cut(strings.TrimPrefix(l, "Depends on:"), "Docs:")
+		cur.deps = storyIDRe.FindAllString(dep, -1)
+	case strings.TrimSpace(l) == "Acceptance criteria":
+		return true
+	case inCriteria:
+		if m := criteriaRe.FindStringSubmatch(l); m != nil {
+			n, _ := strconv.Atoi(m[1])
+			cur.criteria = max(cur.criteria, n)
+		}
+	}
+	return inCriteria
 }
 
 // cells splits a Markdown table row into trimmed cells.
@@ -203,9 +221,10 @@ func cells(l string) []string {
 	return parts
 }
 
-// readTable reads the table whose header starts "| Story | Title |" and has Phase and Status columns.
-func readTable(path string, lines []string, stories map[string]*story) (map[string]row, []finding, error) {
-	start, phaseCol, statusCol := -1, -1, -1
+// tableHeader finds the header row of the story table and the Phase and Status columns.
+// It returns -1 for the row when there is no such table.
+func tableHeader(lines []string) (start, phaseCol, statusCol int) {
+	start, phaseCol, statusCol = -1, -1, -1
 	for i, l := range lines {
 		c := cells(l)
 		if len(c) < 2 || c[0] != "Story" || c[1] != "Title" {
@@ -219,9 +238,39 @@ func readTable(path string, lines []string, stories map[string]*story) (map[stri
 				statusCol = j
 			}
 		}
-		start = i
-		break
+		return i, phaseCol, statusCol
 	}
+	return start, phaseCol, statusCol
+}
+
+// parseRow reads one table row of a known story (cols are its Phase and Status columns): its phase and status, with the findings they raise.
+func parseRow(id string, c []string, place string, line int, cols [2]int) (row, []finding) {
+	phaseCol, statusCol := cols[0], cols[1]
+	var findings []finding
+	r := row{line: line}
+	if phaseCol < len(c) {
+		if m := phaseRe.FindStringSubmatch(c[phaseCol]); m != nil {
+			r.phase, _ = strconv.Atoi(m[1])
+			if from, _ := strconv.Atoi(m[2]); from >= r.phase {
+				findings = append(findings, finding{"TR-3", place, fmt.Sprintf("%s starts in phase %d, not before its phase %d", id, from, r.phase)})
+			}
+		}
+	}
+	if r.phase == 0 {
+		findings = append(findings, finding{"TR-3", place, id + " has no phase (want a number from 1 to 9, optionally \"(from N)\")"})
+	}
+	if statusCol < len(c) {
+		r.status = c[statusCol]
+	}
+	if r.status != "" && r.status != statusInWork && r.status != statusDone {
+		findings = append(findings, finding{"TR-5", place, fmt.Sprintf("%s has status %q (want empty, %q or %q)", id, r.status, statusInWork, statusDone)})
+	}
+	return r, findings
+}
+
+// readTable reads the table whose header starts "| Story | Title |" and has Phase and Status columns.
+func readTable(path string, lines []string, stories map[string]*story) (map[string]row, []finding, error) {
+	start, phaseCol, statusCol := tableHeader(lines)
 	if start < 0 || phaseCol < 0 || statusCol < 0 {
 		return nil, nil, fmt.Errorf("%w: %s has no story table with Phase and Status columns", errCannotRun, path)
 	}
@@ -239,24 +288,8 @@ func readTable(path string, lines []string, stories map[string]*story) (map[stri
 			findings = append(findings, finding{"TR-2", place, fmt.Sprintf("%s appears twice in the table (first at line %d)", id, prev.line)})
 			continue
 		}
-		r := row{line: i + 1}
-		if phaseCol < len(c) {
-			if m := phaseRe.FindStringSubmatch(c[phaseCol]); m != nil {
-				r.phase, _ = strconv.Atoi(m[1])
-				if from, _ := strconv.Atoi(m[2]); from >= r.phase {
-					findings = append(findings, finding{"TR-3", place, fmt.Sprintf("%s starts in phase %d, not before its phase %d", id, from, r.phase)})
-				}
-			}
-		}
-		if r.phase == 0 {
-			findings = append(findings, finding{"TR-3", place, id + " has no phase (want a number from 1 to 9, optionally \"(from N)\")"})
-		}
-		if statusCol < len(c) {
-			r.status = c[statusCol]
-		}
-		if r.status != "" && r.status != statusInWork && r.status != statusDone {
-			findings = append(findings, finding{"TR-5", place, fmt.Sprintf("%s has status %q (want empty, %q or %q)", id, r.status, statusInWork, statusDone)})
-		}
+		r, found := parseRow(id, c, place, i+1, [2]int{phaseCol, statusCol})
+		findings = append(findings, found...)
 		rows[id] = r
 	}
 	return rows, findings, nil
@@ -279,8 +312,8 @@ func readStatus(path string, lines []string) (map[int]string, map[[2]string]bool
 			table = "exceptions"
 		case strings.HasPrefix(c[0], "---"):
 		case table == "phases":
-			n, err := strconv.Atoi(c[0])
-			if err != nil || (c[1] != "open" && c[1] != statusDone) {
+			n, err := parsePhaseRow(c)
+			if err != nil {
 				return nil, nil, fmt.Errorf("%w: %s: bad phase row %q", errCannotRun, path, l)
 			}
 			phases[n] = c[1]
@@ -294,11 +327,30 @@ func readStatus(path string, lines []string) (map[int]string, map[[2]string]bool
 	return phases, exceptions, nil
 }
 
-func traceability(path string, stories map[string]*story, order []string, rows map[string]row,
-	phases map[int]string, exceptions map[[2]string]bool,
-) []finding {
+// parsePhaseRow reads a row of the phases table: the phase number, with status open or done.
+func parsePhaseRow(c []string) (int, error) {
+	n, err := strconv.Atoi(c[0])
+	if err != nil || (c[1] != "open" && c[1] != statusDone) {
+		return 0, errors.New("bad phase row")
+	}
+	return n, nil
+}
+
+// traceInput is everything the traceability rules read: the stories (in file order), their
+// table rows, the phase statuses and the listed dependency exceptions.
+type traceInput struct {
+	stories    map[string]*story
+	order      []string
+	rows       map[string]row
+	phases     map[int]string
+	exceptions map[[2]string]bool
+}
+
+// traceability applies rules TR-1, TR-4 and TR-6 to every story.
+func traceability(path string, in traceInput) []finding {
+	stories, rows, phases, exceptions := in.stories, in.rows, in.phases, in.exceptions
 	var findings []finding
-	for _, id := range order {
+	for _, id := range in.order {
 		s := stories[id]
 		place := fmt.Sprintf("%s:%d", s.file, s.line)
 		r, ok := rows[id]
@@ -369,6 +421,7 @@ func testRefs(root string) ([]ref, error) {
 	return refs, nil
 }
 
+// isTSTest reports whether name is a TypeScript test file.
 func isTSTest(name string) bool {
 	for _, suffix := range []string{".test.ts", ".test.tsx", ".spec.ts", ".spec.tsx"} {
 		if strings.HasSuffix(name, suffix) {
@@ -378,6 +431,7 @@ func isTSTest(name string) bool {
 	return false
 }
 
+// fileRefs returns the criterion references that the test names in one file carry.
 func fileRefs(path string, nameRes []*regexp.Regexp) ([]ref, error) {
 	f, err := os.Open(path) // #nosec G304 -- a file found by walking the tree
 	if err != nil {
@@ -412,11 +466,14 @@ func refsIn(name, place string) []ref {
 	return refs
 }
 
+// isUpperOrDigit reports whether b is a capital letter or a digit.
 func isUpperOrDigit(b byte) bool {
 	return b >= 'A' && b <= 'Z' || b >= '0' && b <= '9'
 }
 
-func criteria(stories map[string]*story, order []string, rows map[string]row, refs []ref) []finding {
+// testedCriteria records which criteria the references cover, and finds references to criteria
+// that do not exist (CT-2).
+func testedCriteria(stories map[string]*story, refs []ref) (map[string]map[int]bool, []finding) {
 	var findings []finding
 	tested := map[string]map[int]bool{}
 	for _, r := range refs {
@@ -430,6 +487,13 @@ func criteria(stories map[string]*story, order []string, rows map[string]row, re
 		}
 		tested[r.story][r.criterion] = true
 	}
+	return tested, findings
+}
+
+// criteria applies rules CT-1 and CT-2: every criterion of a story in work or done has a test
+// that names it, and no test names a criterion that does not exist.
+func criteria(stories map[string]*story, order []string, rows map[string]row, refs []ref) []finding {
+	tested, findings := testedCriteria(stories, refs)
 	for _, id := range order {
 		st := rows[id].status
 		if st != statusInWork && st != statusDone {

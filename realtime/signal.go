@@ -23,7 +23,7 @@ const EventName = "signal"
 const MaxAge = 60 * time.Second
 
 // Instance is the channel every signal goes to (RT-05), and the one every page listens on.
-var Instance = broadcast.Private("ergon.instance")
+var Instance = broadcast.Private("ergon.instance") //nolint:gochecknoglobals // the channel value is built once and only read; the scaffold registers channels by value
 
 // TaskChannel is the channel of one task's signals (RT-05), the detail pane's.
 func TaskChannel(taskID string) broadcast.Channel {
@@ -107,7 +107,7 @@ type Publish struct {
 // JobName keeps queued jobs readable across a rename of the type.
 func (Publish) JobName() string { return "ergon.signal.publish" }
 
-// JobOptions: one try. A failed publish is not retried (RT-12, R4).
+// JobOptions gives the job one try. A failed publish is not retried (RT-12, R4).
 func (Publish) JobOptions() queue.Options {
 	return queue.Options{Tries: 1, Timeout: 10 * time.Second}
 }

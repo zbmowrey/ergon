@@ -25,7 +25,7 @@ type Route struct {
 	handle func(a *api, w http.ResponseWriter, r *http.Request)
 }
 
-var routes = []Route{
+var routes = []Route{ //nolint:gochecknoglobals // a read-only route and status table, never written after init
 	{Op: ops.OpProbeWrite, Method: http.MethodPost, Path: "/probes", Limit: transport.LimitJSON, handle: (*api).probeWrite},
 	{Op: ops.OpProbeRead, Method: http.MethodGet, Path: "/probes/{probe}", Limit: transport.LimitJSON, handle: (*api).probeRead},
 	{Op: ops.OpProbeUpload, Method: http.MethodPost, Path: "/probes/{probe}/files/upload", Limit: transport.LimitUpload, handle: (*api).probeUpload},
@@ -124,14 +124,14 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 }
 
 // statusOf maps the refusal codes of 02#16.4 to their HTTP status (04#10).
-var statusOf = map[domain.Code]int{
+var statusOf = map[domain.Code]int{ //nolint:gochecknoglobals // a read-only route and status table, never written after init
 	domain.CodeValidationFailed: http.StatusUnprocessableEntity,
 	domain.CodeNotFound:         http.StatusNotFound,
 	domain.CodeForbidden:        http.StatusForbidden,
 	domain.CodeLimitExceeded:    http.StatusUnprocessableEntity,
 }
 
-func refusalProblem(ref *domain.Refusal) transport.Problem {
+func refusalProblem(ref *domain.RefusalError) transport.Problem {
 	p := transport.Problem{Status: statusOf[ref.Code], Code: string(ref.Code), Detail: ref.Detail, Extra: map[string]any{}}
 	if p.Status == 0 {
 		p.Status = http.StatusUnprocessableEntity

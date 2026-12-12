@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -23,7 +24,7 @@ const Path = "/mcp"
 
 // Versions are the protocol versions served (MCP-02): the current one, and the last one with
 // the initialize handshake. Older ones are refused.
-var Versions = []string{"2026-07-28", "2025-11-25"}
+var Versions = []string{"2026-07-28", "2025-11-25"} //nolint:gochecknoglobals // a read-only list of protocol versions; a slice cannot be a const
 
 // New returns the MCP adapter (01#4): one stateless Streamable HTTP endpoint with JSON
 // responses (MCP-01). Wrapping, outermost first (05#3): request id, the bearer guard,
@@ -99,12 +100,7 @@ func ToolName(op string) string {
 }
 
 func offers(e ops.Entry, s domain.Surface) bool {
-	for _, x := range e.Surfaces {
-		if x == s {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(e.Surfaces, s)
 }
 
 // caller builds the caller record from what the guard let through (01#6 step 1).
@@ -133,30 +129,40 @@ type ToolError struct {
 	Details   map[string]any `json:"details,omitempty"`
 }
 
+// refusalToolError is the tool error a refusal becomes: its code and detail, with the fields
+// or the limit it names.
+func refusalToolError(ref *domain.RefusalError) ToolError {
+	te := ToolError{Code: string(ref.Code), Message: ref.Detail}
+	if len(ref.Fields) > 0 {
+		fields := make([]map[string]string, 0, len(ref.Fields))
+		for _, f := range ref.Fields {
+			fields = append(fields, map[string]string{"field": f.Field, "problem": f.Problem})
+		}
+		te.Details = map[string]any{"fields": fields}
+	}
+	if ref.Code == domain.CodeLimitExceeded {
+		te.Details = map[string]any{"limit": ref.Limit, "max": ref.Max}
+	}
+	return te
+}
+
 // toolError turns err into a tool result with isError (MCP-09): a refusal with its code, a
 // deadline as unavailable, anything else as internal with only the request id.
 func toolError(ctx context.Context, c domain.Caller, err error) *sdk.CallToolResult {
 	te := ToolError{Code: "internal", Retryable: true, Message: "Something failed inside Ergon; retry with the same idempotency key.",
 		Details: map[string]any{"request_id": c.RequestID}}
 	if ref, ok := domain.RefusalOf(err); ok {
-		te = ToolError{Code: string(ref.Code), Message: ref.Detail}
-		if len(ref.Fields) > 0 {
-			fields := make([]map[string]string, 0, len(ref.Fields))
-			for _, f := range ref.Fields {
-				fields = append(fields, map[string]string{"field": f.Field, "problem": f.Problem})
-			}
-			te.Details = map[string]any{"fields": fields}
-		}
-		if ref.Code == domain.CodeLimitExceeded {
-			te.Details = map[string]any{"limit": ref.Limit, "max": ref.Max}
-		}
+		te = refusalToolError(ref)
 	} else if errors.Is(err, context.DeadlineExceeded) {
 		te = ToolError{Code: "unavailable", Retryable: true, Message: "The call ran out of time and was rolled back; retry it with the same idempotency key.",
 			Details: map[string]any{"request_id": c.RequestID}}
 	} else {
 		slog.ErrorContext(ctx, "mcp: internal error", "error", err) // request_id comes from the context (W1-16b)
 	}
-	text, _ := json.Marshal(te) // a ToolError always encodes
+	text, merr := json.Marshal(te)
+	if merr != nil { // a ToolError always encodes; the fallback keeps the result well formed
+		text = []byte(`{"code":"internal","message":"The error could not be encoded.","retryable":true}`)
+	}
 	return &sdk.CallToolResult{IsError: true, StructuredContent: te, Content: []sdk.Content{&sdk.TextContent{Text: string(text)}}}
 }
 

@@ -111,6 +111,7 @@ func loadList(path string) ([]matcher, error) {
 	return matchers, nil
 }
 
+// absOrEmpty returns the absolute form of path, or "" when it cannot be made absolute.
 func absOrEmpty(path string) string {
 	abs, err := filepath.Abs(path)
 	if err != nil {
@@ -119,34 +120,44 @@ func absOrEmpty(path string) string {
 	return abs
 }
 
+// scanRoots scans every regular file under roots except skip, and returns the number of
+// findings and of files scanned.
 func scanRoots(roots []string, skip string, matchers []matcher, out io.Writer) (findings, files int, err error) {
 	for _, root := range roots {
-		walkErr := filepath.WalkDir(root, func(path string, entry fs.DirEntry, walk error) error {
-			if walk != nil {
-				return walk
-			}
-			if entry.IsDir() {
-				if entry.Name() == ".git" {
-					return filepath.SkipDir
-				}
-				return nil
-			}
-			if !entry.Type().IsRegular() || absOrEmpty(path) == skip {
-				return nil
-			}
-			found, scanErr := scanFile(path, matchers, out)
-			if scanErr != nil {
-				return scanErr
-			}
-			files++
-			findings += found
-			return nil
-		})
+		f, n, walkErr := scanTree(root, skip, matchers, out)
+		findings += f
+		files += n
 		if walkErr != nil {
 			return findings, files, walkErr
 		}
 	}
 	return findings, files, nil
+}
+
+// scanTree scans every regular file under one root, leaving out .git and the skip path.
+func scanTree(root, skip string, matchers []matcher, out io.Writer) (findings, files int, err error) {
+	err = filepath.WalkDir(root, func(path string, entry fs.DirEntry, walk error) error {
+		if walk != nil {
+			return walk
+		}
+		if entry.IsDir() {
+			if entry.Name() == ".git" {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !entry.Type().IsRegular() || absOrEmpty(path) == skip {
+			return nil
+		}
+		found, scanErr := scanFile(path, matchers, out)
+		if scanErr != nil {
+			return scanErr
+		}
+		files++
+		findings += found
+		return nil
+	})
+	return findings, files, err
 }
 
 // scanFile prints one "path:line" per line that holds any entry.

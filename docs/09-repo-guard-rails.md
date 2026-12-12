@@ -90,7 +90,7 @@ may not create or approve pull requests.
 
 Ruleset `release-tags` (target `v*` tags): restrict updates and deletions; creation restricted to
 the release automation's GitHub App (the only bypass actor in any ruleset, and on tags only).
-**Not checked:** whether Scorecard's bypass test looks at tag rulesets; phase 1 reads the result.
+**Not isolated:** whether Scorecard's bypass test looks at tag rulesets. Phase 1 read the result on main (W1-13): Branch-Protection scored 4, as estimated in section 2.4.
 
 Sources: GitHub Docs, "Available rules for rulesets" (github.com edition, read 2026-12-11): linear
 history needs squash or rebase allowed; force pushes blocked by default; strict status checks.
@@ -105,13 +105,13 @@ The maintainers' tool notes rule it out only for Forgejo; Ergon is on GitHub (D-
   `CHANGELOG.md` entries, both computed from the Conventional Commits since the last tag: `fix`
   is a patch, `feat` a minor, `!`/`BREAKING CHANGE` a major. Merging the release PR creates the
   tag `vX.Y.Z` and the GitHub release. A release can therefore never disagree with its history.
-- Pre-1.0: start at `0.1.0` with `bump-minor-pre-major: true`, so a breaking change moves 0.x to
-  0.(x+1) and `1.0.0` is a deliberate act (T17 places it). Laravel Go itself is 0.x, so Ergon's
+- Pre-1.0: start at `0.1.0` with `bump-minor-pre-major: true`, so a breaking change moves
+  0.x to 0.(x+1) and `1.0.0` is a deliberate act (T17 places it). Laravel Go itself is 0.x, so Ergon's
   own 1.0 should not come before the framework's risk check has held for a while.
 - **Token:** release-please runs with a GitHub App installation token, not the default
   `GITHUB_TOKEN`. GitHub does not start workflows for events made with `GITHUB_TOKEN`, so a release
   PR opened with it would never get its required checks and could not merge (GitHub Actions docs;
-  from prior knowledge, not re-read today: phase 1 proves it with the canary in section 10).
+  from prior knowledge, not re-read today; phase 1 proved it: canary G6-token, release PRs #27 and #42 opened by the App ran every required check).
 - **Artifacts (rel), in the same workflow, gated on release-please's `release_created` output** (so no
   tag-push trigger is needed): GoReleaser builds the binaries (`CGO_ENABLED=0`, `-trimpath`),
   archives, `checksums.txt`, an SPDX SBOM per archive (syft), and a keyless cosign signature bundle
@@ -151,7 +151,7 @@ Targets for each check (check list and scoring from ossf/scorecard `docs/checks.
 | Fuzzing (medium) | 10 | 10 | native Go fuzz targets (E9); Scorecard detects `func Fuzz…` | |
 | License (low) | 10 | 10 | `LICENSE` at the root, MIT | |
 | Maintained (high) | 0 | 10 | at least one commit a week | Scores only once the repo is over 90 days old; the floor is 0 until then |
-| Packaging (medium) | 10 | 10 | image published to GHCR by the release workflow | **Not checked** that a buildx push to GHCR is detected; phase 1 reads the result |
+| Packaging (medium) | 10 | 10 | image published to GHCR by the release workflow | Detected: Packaging scored 10 on main (W1-13) |
 | Pinned-Dependencies (medium) | 10 | 10 | actions by SHA, `FROM` by digest, frozen lockfiles, no `curl \| sh` | Go modules with full versions count as pinned |
 | SAST (medium) | 10 | 10 | CodeQL on every PR (free for public repos) | |
 | SBOM (medium) | 10 | 10 | SBOM files in every release's assets (5 points for existing, 5 for being a release artifact) | |
@@ -243,7 +243,7 @@ Note on A1 and B3: the Laravel Go scaffold runs `vp check` (Vite Plus) for the f
 (`laravel-for-go-notes`). **Not checked** which formatter and linter it bundles. If it formats,
 either it or Prettier owns formatting, never both; typed lint stays typescript-eslint
 `strictTypeChecked` whatever runs in front of it (oxlint is a sound pre-filter, not a replacement).
-ADR-001 names Vite Plus but not its linters; phase 1 confirms what `vp check` runs and settles the config.
+ADR-001 names Vite Plus but not its linters; phase 1 confirmed what `vp check` runs: oxfmt (format), oxlint with type-aware rules and warnings as errors, and the type check; typescript-eslint `strictTypeChecked` is not wired (control B3, E1.6 table).
 
 ### B. Correctness
 
@@ -269,7 +269,7 @@ switch on. A new status must fail the build everywhere it is not handled.
 | C1 complexity ceiling | gocognit 15, gocyclo 15, nestif 4 | sonarjs `cognitive-complexity` 15, core `complexity` 10 | ci |
 | C2 size ceilings | funlen 80 lines, `interfacebloat`, revive `argument-limit` 5, `file-length-limit` 500 | `max-lines` 400, `max-lines-per-function` 80, `max-params` 4, `max-depth` 4 | ci |
 | C3 coupling metrics | gap: no maintained gating tool; go-arch-lint's map (D1) bounds it | dependency-cruiser `--metrics` report, advisory | ci (report) |
-| C4 duplication | dupl 100, goconst | | jscpd 5 over both trees, ceiling per tree | ci |
+| C4 duplication | dupl 100, goconst | jscpd 5 over both trees, ceiling per tree | ci |
 | C5 dead code | unused, unparam, x/tools `deadcode` diffed against a committed allow-list that only shrinks (empty at start) | knip | ci |
 | C6 dependency hygiene | `go mod tidy -diff`, `go mod verify` | knip (unused and unlisted) | ci |
 
@@ -377,7 +377,7 @@ GitHub-hosted (no self-hosted runner on a public repo).
 
 ## 6. What the repo holds on day one
 
-```
+```text
 LICENSE  README.md  SECURITY.md  CONTRIBUTING.md  CODE_OF_CONDUCT.md  MAINTAINERS.md  CHANGELOG.md
 .editorconfig  .gitattributes  .gitignore  .golangci.yml  .gitleaks.toml  typos.toml  lefthook.yml
 commitlint.config.js  justfile  go.mod  package.json  pnpm-lock.yaml  release-please-config.json
@@ -396,7 +396,7 @@ testdata/canaries/   one bad and one good input per gate (section 10)
 Checked 2026-12-11. Ergon pins Laravel Go v0.3.0 and the MCP Go SDK v1.9.1 (D-26, from T06). Their
 requirement lists (read from the Go module proxy) name the same modules as v0.2.0 and v1.8.0, whose
 licence files were read in the local Go module cache, direct and indirect requirements both. The
-E5 gate re-checks the exact pinned versions in phase 1.
+E5 gate re-checks the exact pinned versions: it runs in the `security` job and passed on main at the phase 1 exit.
 
 | Licence | Modules (examples) |
 |---|---|
@@ -509,13 +509,20 @@ ends with its canaries run (section 10).
 
 A gate is done when it has been seen to refuse something, not when it is wired.
 
-- **Self-test in the repo (G11):** `testdata/canaries/<control>/` holds a bad and a good input per
-  tool-level gate. `just gates-selftest` runs each gate on each input in a temporary copy and
-  asserts the bad one fails **with the expected rule id** (not just a non-zero exit) and the good one
-  passes. It runs in CI whenever a gate config, a tool version or a canary changes, and weekly.
+- **Self-test in the repo (G11):** the canaries live in three places. `just gates-selftest` (in the
+  `justfile`) builds its bad and good inputs from parts in a temporary directory (E3, D-19,
+  SC-floor, G10-floor) or reads them from `testdata/canaries/D3/`. `just gates-selftest-controls`
+  (`tools/selftest/controls.sh`, with `linters.sh`) makes a bad and a good input per control in a
+  scratch directory and runs the gate's own recipe or tool on each. Both assert the bad one fails
+  **with the expected rule id or message** (not just a non-zero exit) and the good one passes. They
+  run in CI whenever a gate config, a tool version or a canary changes, and weekly.
 - **Scan failed is not findings:** every scanner wrapper (trivy, osv-scanner, govulncheck,
   betterleaks, CodeQL upload) fails with its own message when the tool could not run (no image, no
-  network, no database), and that case has its own canary.
+  network, no database), and that case has its own canary. For betterleaks, govulncheck and
+  osv-scanner, `tools/selftest/scanfail-shim.sh` stands in for the `scanners` prefix and makes one
+  tool exit 2 while the rest run; for trivy, a scan of a missing directory and of an image that
+  cannot be found. Each case (`SF-*` in `controls.sh`) asserts exit 2 and the recipe's "scan failed
+  (<tool> could not run)" line, so a recipe that turned exit 2 into 1 (findings) or 0 fails it.
 - **Host-level canaries,** run once in phase 1 and again whenever a ruleset or setting changes;
   each result (refused, with the message) is recorded in the phase 1 exit evidence:
 
@@ -541,6 +548,10 @@ A gate is done when it has been seen to refuse something, not when it is wired.
 | `E6-unpinned`: an action used by tag | pinact and zizmor fail |
 | `D19-private`: a private address in a doc | the D-19 check fails |
 | `SC-floor`: lower a floor's actual by removing `SECURITY.md` on a branch scan | the floor job fails (run on a fork or a branch scan, never on `main`) |
+| `G10-floor-lowered`: a pull request that lowers a value in `.github/scorecard-floor.json` | `floor-guard` fails naming the check and both values (tool level: `gates-selftest`) |
+| `G10-floor-removed`: a pull request that removes a check from the floor file | `floor-guard` fails, naming the check as removed |
+| `G10-floor-raised`: a pull request that raises a value | `floor-guard` passes; the floor moves only up |
+| `G10-floor-unreadable`: a floor file without a `floor` object | `floor-guard` exits 2, "scan failed", never a pass |
 
 Canary pull requests are closed, never merged; their links are the evidence.
 
@@ -561,7 +572,7 @@ Branch-Protection about 8, OSPS QA-07.01 within reach), was weighed and not take
 would wait for the owner.
 
 **Notes for other docs (not edited here):** T05 should cite the control ids of sections 4 and 10
-in the definitions of done. Phase 1 (or T13) should confirm what `vp check` runs (A1, B3); ADR-001 names Vite Plus but not its
+in the definitions of done. Phase 1 confirmed what `vp check` runs (A1, B3, see section 4); ADR-001 names Vite Plus but not its
 linters. T13 should map the roles in section 3 to packages. T15 should take the image digest from the
 release (2.3) for its route to the cluster. T16 should keep S-01 pointing at section 8 of this
 doc. `docs/README.md`'s State row for this doc was not updated (outside this task's allowed

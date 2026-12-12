@@ -1,3 +1,5 @@
+// Package bootstrap builds the options the Laravel Go scaffold runs the application with:
+// routes, middleware, views, drivers, jobs, listeners and commands.
 package bootstrap
 
 import (
@@ -21,6 +23,7 @@ import (
 	"github.com/zbmowrey/ergon/services"
 )
 
+// Options returns the application's configuration for laravel.Run and for the test client.
 func Options() laravel.Options {
 	return laravel.Options{
 		Routes: laravel.Routes{
@@ -30,7 +33,7 @@ func Options() laravel.Options {
 			Bare:     routes.Bare,
 			Health:   "/up",
 		},
-		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
+		Middleware: func(m *laravel.Middleware, _ *config.Config) {
 			// Two global defaults would change REST and MCP requests before they reach the
 			// plain handlers (risk check B2, decision W1-08b): HandleCORS answers preflights and
 			// opens /api/* to every origin, and the browser never calls /api in v1 (AR-05,

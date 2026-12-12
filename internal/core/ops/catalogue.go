@@ -30,7 +30,7 @@ const (
 	OpProbeDownload = "probe.download"
 )
 
-var catalogue = []Entry{
+var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is a read-only table (docs/05); Catalogue() hands out copies
 	{
 		Name: OpProbeWrite, Kind: KindWrite,
 		Surfaces: []domain.Surface{domain.SurfaceAPI, domain.SurfaceMCP},

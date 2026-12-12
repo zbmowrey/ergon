@@ -1,3 +1,4 @@
+// Package seeders fills a development database with sample rows.
 package seeders
 
 import (
@@ -9,7 +10,8 @@ import (
 	"github.com/zbmowrey/ergon/models"
 )
 
-var All = []laravel.Seeder{
+// All lists the seeders the application registers.
+var All = []laravel.Seeder{ //nolint:gochecknoglobals // framework registry the Laravel Go scaffold reads at startup; never written after init
 	{Name: "database", Run: database, WithoutEvents: true},
 }
 

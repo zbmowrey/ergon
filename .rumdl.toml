@@ -1,0 +1,20 @@
+# A3 Markdown lint (09#4), rumdl. The docs keep their house style (prose wrapped near 100
+# columns, tight lists and headings, wide tables), so the style rules that only restate it are
+# off; every rule that finds a defect stays on: broken relative links (MD057), table rows with the
+# wrong cell count (MD056), heading levels (MD001), fenced code without a language (MD040), bare
+# URLs (MD034), and the rest of rumdl's defaults. Decision OA-d.
+[global]
+disable = [
+    "MD013", # line length: tables and URLs run long; prose is wrapped by hand
+    "MD022", # blank line around headings: house style puts a list right under a heading
+    "MD032", # blank line around lists: same
+    "MD064", # several spaces: aligned columns in plain-text blocks
+    "MD036", # bold line as a sub-heading inside a section: house style in 02 and 03
+    "MD076", # blank lines between list items: house style varies by list
+]
+exclude = [
+    ".agents/**", # the framework's agent skills, copied verbatim from Laravel Go
+    "tools/stories/testdata/**", # fixtures for the story checker, shaped on purpose
+    "CHANGELOG.md", # written by release-please
+    "CLAUDE.md", # one line: the agent import of AGENTS.md
+]

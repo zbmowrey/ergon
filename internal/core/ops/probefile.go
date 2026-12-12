@@ -34,14 +34,14 @@ var errFileTooLarge = errors.New("ops: the file is larger than its limit")
 // at all (OP-3). A body longer than the limit stops at the limit plus one byte and is refused.
 func (c *Core) ProbeUpload(ctx context.Context, caller domain.Caller, in domain.ProbeUploadInput) (domain.ProbeFile, error) {
 	consumed := false
-	return write(ctx, c, caller, OpProbeUpload, in, domain.ValidateProbeUpload,
-		func(ctx context.Context, in domain.ProbeUploadInput) (domain.ProbeFile, []Signal, error) {
+	return write(ctx, c, caller, writeOp[domain.ProbeUploadInput, domain.ProbeFile]{op: OpProbeUpload, in: in, validate: domain.ValidateProbeUpload,
+		body: func(ctx context.Context, in domain.ProbeUploadInput) (domain.ProbeFile, []Signal, error) {
 			if consumed {
 				return domain.ProbeFile{}, nil, ErrBodyConsumed
 			}
 			consumed = true
 			if _, err := c.ports.Probes.Probe(ctx, in.ProbeID); errors.Is(err, ErrNotFound) {
-				return domain.ProbeFile{}, nil, &domain.Refusal{Code: domain.CodeNotFound, Detail: "no probe " + in.ProbeID.String()}
+				return domain.ProbeFile{}, nil, &domain.RefusalError{Code: domain.CodeNotFound, Detail: "no probe " + in.ProbeID.String()}
 			} else if err != nil {
 				return domain.ProbeFile{}, nil, err
 			}
@@ -67,7 +67,7 @@ func (c *Core) ProbeUpload(ctx context.Context, caller domain.Caller, in domain.
 				return domain.ProbeFile{}, nil, err
 			}
 			return f, []Signal{{Action: SignalProbeUploaded, ID: f.ID}}, nil
-		})
+		}})
 }
 
 // ProbeDownload is a probe file and its bytes as a stream. The caller closes Body.
@@ -81,7 +81,7 @@ func (c *Core) ProbeDownload(ctx context.Context, caller domain.Caller, id uuid.
 	return read(ctx, c, caller, OpProbeDownload, func(ctx context.Context) (ProbeDownload, error) {
 		f, err := c.ports.ProbeFiles.ProbeFile(ctx, id)
 		if errors.Is(err, ErrNotFound) {
-			return ProbeDownload{}, &domain.Refusal{Code: domain.CodeNotFound, Detail: "no probe file " + id.String()}
+			return ProbeDownload{}, &domain.RefusalError{Code: domain.CodeNotFound, Detail: "no probe file " + id.String()}
 		}
 		if err != nil {
 			return ProbeDownload{}, err

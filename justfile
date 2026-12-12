@@ -14,7 +14,7 @@ bootstrap:
     go tool lefthook install
 
 # Everything CI runs as the check job.
-check: fmt-check vet sqlc-check test coverage isolation stories tidy-check lint-workflows arch frontend test-frontend build-repro deploy-test
+check: fmt-check vet lint hygiene config-lint spell deadcode sqlc-check test coverage isolation stories tidy-check lint-workflows arch frontend test-frontend build-repro deploy-test floor-guard
 
 # Fail when a Go file is not gofmt-formatted.
 fmt-check:
@@ -52,9 +52,9 @@ stories:
 
 # The deploy route's scripts (deploy/README.md; docs/10-hosting-and-deploy.md sections 6 and 9):
 # Python standard library only, run by its unittest suite; verify.sh is parsed by sh -n.
-deploy-test:
-    sh -n deploy/verify.sh
-    cd deploy && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -p 'test_*.py'
+deploy-test dir="deploy":
+    sh -n "{{dir}}/verify.sh"
+    cd "{{dir}}" && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -p 'test_*.py'
 
 # T1 for the front end: Vitest, shuffled, no focused test, every test asserts (vite.config.ts).
 # The Laravel plugin refuses to load under CI without the bypass; tests start no dev server.
@@ -72,9 +72,10 @@ mutation:
 
 # E9 and TS-13: run every fuzz target for fuzz_time each. The seed corpora already run in test.
 # A failure leaves the failing input under the package's testdata/fuzz and prints it.
-fuzz fuzz_time="60s":
+fuzz fuzz_time="60s" root=".":
     #!/usr/bin/env bash
     set -euo pipefail
+    cd "{{root}}"
     found=0
     for pkg in $(go list ./...); do
       for target in $(go test -list '^Fuzz' "$pkg" | grep '^Fuzz' || true); do
@@ -120,10 +121,15 @@ rolemap-check:
 rolemap-write:
     go run ./tools/rolemap -write
 
-# golangci-lint, from its own module so it never moves the app's versions: depguard (D1) and the
-# test linters (T1 skips, T7 helpers and parallel use) of .golangci.yml.
-depguard:
+# golangci-lint, from its own module so it never moves the app's versions. `just lint` runs the whole
+# set of .golangci.yml (09#4 B2-B5, B7, B9, C1, C2, C4, C5, D2, D4, D7, E1, E10, T1, T7, G9), after
+# `config verify` (G11); `just depguard` runs only the D1 role map, for `just arch`.
+lint:
+    go tool -modfile=tools/lint/go.mod golangci-lint config verify
     go tool -modfile=tools/lint/go.mod golangci-lint run ./...
+
+depguard:
+    go tool -modfile=tools/lint/go.mod golangci-lint run --enable-only depguard ./...
 
 # go-arch-lint also fails a package that belongs to no role (PK-1).
 arch-lint:
@@ -194,6 +200,82 @@ build-repro:
     b="$(shasum -a 256 "$t/ergon2" | cut -d' ' -f1)"
     echo "A1: $(go list -m -f '{{"{{"}}.Path{{"}}"}} {{"{{"}}.Version{{"}}"}}' go.laravel.com), $(go env GOVERSION) $(go env GOOS)/$(go env GOARCH), ergon sha256 $a"
     if [ "$a" != "$b" ]; then echo "A1: two clean builds differ ($b)"; exit 1; fi
+
+# The repository hygiene tools, pinned in tools/hygiene/go.mod.
+hygiene_tool := "go tool -modfile=tools/hygiene/go.mod"
+
+# A2, A5, G2 and E10 over the tracked tree (09#4): editorconfig-checker (.editorconfig-checker.json),
+# ls-lint (.ls-lint.yml), then tools/hygiene/hygiene.sh: no file over 1 MB unless listed in
+# tools/hygiene/large-files.txt, no two paths that differ only in case, no conflict markers, no
+# binary file outside the allowed types, no //go:linkname. Every check runs; any finding fails.
+hygiene:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    fail=0
+    {{hygiene_tool}} editorconfig-checker -no-color || { echo "A2: editorconfig-checker findings"; fail=1; }
+    {{hygiene_tool}} ls_lint || { echo "A5: ls-lint findings"; fail=1; }
+    bash tools/hygiene/hygiene.sh || fail=1
+    exit $fail
+
+# E3 on the staged changes (G2, pre-commit hook): betterleaks with .gitleaks.toml.
+secrets-staged:
+    @{{scanners}} betterleaks git --staged --config .gitleaks.toml --no-banner --redact .
+
+# The pre-commit form of the hygiene checks over the staged files (G2).
+hygiene-staged +files:
+    @{{hygiene_tool}} editorconfig-checker -no-color {{files}}
+    @bash tools/hygiene/hygiene.sh {{files}}
+
+# The Python-packaged lint tools (A3, A4), installed from tools/pytools/requirements.txt
+# (version and hashes) into .tools/pytools.
+pytools:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    v=.tools/pytools
+    if [ ! -x "$v/bin/typos" ] || ! cmp -s tools/pytools/requirements.txt "$v/requirements.txt"; then
+      rm -rf "$v"
+      python3 -m venv "$v"
+      "$v/bin/pip" install --quiet --disable-pip-version-check --require-hashes --no-deps -r tools/pytools/requirements.txt
+      cp tools/pytools/requirements.txt "$v/requirements.txt"
+    fi
+
+# A3 (09#4): yamllint (.yamllint.yaml) over every tracked YAML file; the workflows and
+# dependabot.yml against the schemas check-jsonschema vendors (never fetched live); every tracked
+# JSON file parses; rumdl (.rumdl.toml) over the Markdown. gomoddirectives runs in `just lint`.
+config-lint: pytools
+    #!/usr/bin/env bash
+    set -uo pipefail
+    fail=0
+    b=.tools/pytools/bin
+    yaml=(); while IFS= read -r f; do yaml+=("$f"); done < <(git ls-files '*.yml' '*.yaml')
+    "$b/yamllint" --strict "${yaml[@]}" || { echo "A3: yamllint findings"; fail=1; }
+    "$b/check-jsonschema" --builtin-schema vendor.github-workflows .github/workflows/*.yml || { echo "A3: a workflow does not match its schema"; fail=1; }
+    "$b/check-jsonschema" --builtin-schema vendor.dependabot .github/dependabot.yml || { echo "A3: dependabot.yml does not match its schema"; fail=1; }
+    while IFS= read -r f; do jq empty "$f" || { echo "A3: $f is not valid JSON"; fail=1; }; done < <(git ls-files '*.json')
+    md=(); while IFS= read -r f; do md+=("$f"); done < <(git ls-files '*.md')
+    "$b/rumdl" check --no-cache "${md[@]}" || { echo "A3: rumdl findings"; fail=1; }
+    exit $fail
+
+# A4 (09#4): typos over code and docs (_typos.toml).
+spell: pytools
+    .tools/pytools/bin/typos
+
+# C5 (09#4): x/tools deadcode over the whole program, tests included, diffed against
+# tools/hygiene/deadcode-allow.txt, a list that only shrinks: a new unreachable function fails, and
+# so does an entry that is no longer unreachable (remove it from the list).
+deadcode root=".":
+    #!/usr/bin/env bash
+    set -uo pipefail
+    t="$(mktemp -d)"; trap 'rm -rf "$t"' EXIT
+    bin="$({{hygiene_tool}} -n deadcode)" || { echo "C5: scan failed (deadcode could not be built)"; exit 2; }
+    (cd "{{root}}" && "$bin" -test ./...) > "$t/out" 2>&1 || { cat "$t/out"; echo "C5: scan failed (deadcode could not run)"; exit 2; }
+    sed -E 's/:[0-9]+:[0-9]+:/:/' "$t/out" | sort > "$t/found"
+    grep -v '^#' tools/hygiene/deadcode-allow.txt | sed '/^$/d' | sort > "$t/allow"
+    new="$(comm -23 "$t/found" "$t/allow")"; gone="$(comm -13 "$t/found" "$t/allow")"
+    [ -z "$new" ] || { echo "$new"; echo "C5: unreachable code (delete it, or list it with a reason in tools/hygiene/deadcode-allow.txt)"; }
+    [ -z "$gone" ] || { echo "$gone"; echo "C5: these allow-list entries are reachable now or gone; remove them"; }
+    [ -z "$new$gone" ] || exit 1
+    echo "C5: no unreachable code outside the allow-list ($(wc -l < "$t/allow" | tr -d ' ') entries)"
 
 # The GitHub workflows (A6, E6): actionlint (runs shellcheck over run: blocks when it is on PATH),
 # every action pinned by full SHA, and zizmor offline.
@@ -415,20 +497,20 @@ image-build:
     docker build --tag {{image_tag}} .
 
 # A6: hadolint with every rule on (.hadolint.yaml), and E6: every FROM pins a digest.
-image-lint:
+image-lint dockerfile="Dockerfile":
     #!/usr/bin/env bash
     set -uo pipefail
     fail=0
-    .tools/image/hadolint Dockerfile || fail=1
-    unpinned="$(grep -n -i -E '^[[:space:]]*FROM[[:space:]]' Dockerfile | grep -v -E '@sha256:[0-9a-f]{64}' || true)"
+    .tools/image/hadolint "{{dockerfile}}" || fail=1
+    unpinned="$(grep -n -i -E '^[[:space:]]*FROM[[:space:]]' "{{dockerfile}}" | grep -v -E '@sha256:[0-9a-f]{64}' || true)"
     if [ -n "$unpinned" ]; then echo "$unpinned"; echo "E6: every FROM must pin a digest (@sha256:...)"; fail=1; fi
     exit $fail
 
 # E7: trivy's misconfiguration checks on the Dockerfile (and any manifests added later).
-image-config-scan:
+image-config-scan dir=".":
     #!/usr/bin/env bash
     set -uo pipefail
-    .tools/image/trivy config --quiet --exit-code 3 --skip-dirs node_modules,.tools .
+    .tools/image/trivy config --quiet --exit-code 3 --skip-dirs node_modules,.tools "{{dir}}"
     case $? in
       0) echo "image-config: clean" ;;
       3) echo "image-config: findings (trivy config)"; exit 1 ;;
@@ -523,6 +605,12 @@ scorecard-floor result="scorecard.json":
     if [ -n "$bad" ]; then echo "$bad"; echo "scorecard-floor: findings"; exit 1; fi
     echo "scorecard-floor: every check at or above its floor"
 
+# G10 (decision PW-7a): no value in .github/scorecard-floor.json is lower than at the base
+# (ERGON_FLOOR_BASE, in CI the parent of the merge commit; else the merge base with origin/main),
+# and no check is removed. Part of check, so a pull request that lowers a floor is refused.
+floor-guard:
+    bash tools/floorguard/floorguard.sh .github/scorecard-floor.json
+
 # The OSPS Baseline report (2.4): Level 1 (maturity-1) as JSON, stored by the scheduled job. It
 # reads the default branch (Scorecard refuses --commit with a catalog).
 osps-report out="osps.json": scorecard-tools
@@ -532,6 +620,27 @@ osps-report out="osps.json": scorecard-tools
       rm -f "{{out}}.part"; echo "osps-report: scan failed (scorecard could not run)"; exit 2
     fi
     mv "{{out}}.part" "{{out}}"; echo "osps-report: written to {{out}}"
+
+# The lychee link checker, by version and checksum, into .tools/lychee (decision PW-7c).
+lychee-tools:
+    bash tools/lychee/install.sh
+
+# Links to the outside world in the docs and the root files (B7, scheduled). Logs the pinned version.
+links: lychee-tools
+    .tools/lychee/lychee --version
+    .tools/lychee/lychee --no-progress --scheme https --scheme http --max-retries 2 --accept 200,204,206,429 --exclude-loopback \
+      --exclude 'example\.(com|org|net)' --exclude '^https://github\.com/zbmowrey/ergon/(pull|issues)/' \
+      --exclude 'api\.scorecard\.dev|scorecard\.dev/viewer' \
+      README.md CONTRIBUTING.md SECURITY.md MAINTAINERS.md CODE_OF_CONDUCT.md docs
+
+# 09#10 (decision PW-7b): print "true" when the change since base touches a gate's configuration, a
+# tool version or a canary, so CI runs gates-selftest on it; the files that matched go to stderr.
+selftest-needed base="HEAD^1":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    files="$(git diff --name-only "{{base}}" HEAD)"
+    hit="$(grep -E '^(\.gitleaks\.toml|\.dependency-cruiser\.cjs|\.golangci\.yml|\.go-arch-lint\.yml|\.hadolint\.yaml|osv-scanner\.toml|commitlint(\.[a-z]+)?\.config\.js|tsconfig\.json|package\.json|pnpm-lock\.yaml|\.node-version|go\.mod|justfile|\.github/scorecard-floor\.json|\.editorconfig|\.editorconfig-checker\.json|\.ls-lint\.yml|\.yamllint\.yaml|\.rumdl\.toml|typos\.toml|lefthook\.yml|\.github/workflows/(ci|scheduled)\.yml|tools/.*|testdata/canaries/.*)$' <<<"$files" || true)"
+    if [ -n "$hit" ]; then echo "$hit" | sed 's/^/selftest-needed: /' >&2; echo true; else echo false; fi
 
 # E3 over the whole history, not just the tree (09#5): every commit of a full-depth checkout.
 secrets-history:
@@ -615,5 +724,34 @@ gates-selftest:
     mkdir -p "$t/d3-empty/resources/js/pages"; printf 'export const page = 1;\n' > "$t/d3-empty/resources/js/pages/Home.vue"
     out="$(just d3 "$t/d3-empty" 2>&1)"; rc=$?
     if [ "$rc" -eq 2 ] && grep -q 'scan failed (0 modules cruised' <<<"$out"; then echo "ok    D3: a run that cruises 0 modules is 'scan failed' (exit 2)"; else echo "FAIL  D3: 0 modules gave exit $rc, want 2: $out"; fail=1; fi
+    # G10 floor guard (PW-7a): a lowered or removed floor fails naming the check; equal or raised passes.
+    # The check and its value are read from the committed file, so raising or lowering a floor there
+    # does not break these cases: the first check whose floor is above 0.
+    k="$(jq -r '[.floor | to_entries[] | select(.value > 0)][0].key' .github/scorecard-floor.json)"
+    v="$(jq -r --arg k "$k" '.floor[$k]' .github/scorecard-floor.json)"
+    jq --arg k "$k" '.floor[$k] += 1' .github/scorecard-floor.json > "$t/fg-up.json"
+    jq --arg k "$k" '.floor[$k] -= 1' .github/scorecard-floor.json > "$t/fg-down.json"
+    jq --arg k "$k" 'del(.floor[$k])' .github/scorecard-floor.json > "$t/fg-gone.json"
+    fg() {
+      local name="$1" want="$2" file="$3" out rc
+      out="$(bash tools/floorguard/floorguard.sh "$file" .github/scorecard-floor.json 2>&1)"; rc=$?
+      if [ "$want" = pass ]; then
+        if [ "$rc" -eq 0 ]; then echo "ok    G10-floor: $name passes"; else echo "FAIL  G10-floor: $name gave exit $rc: $out"; fail=1; fi
+      elif [ "$rc" -eq 1 ] && grep -qF "$k: $want" <<<"$out"; then echo "ok    G10-floor: $name fails, naming $k"
+      else echo "FAIL  G10-floor: $name gave exit $rc, want 1 naming $k: $out"; fail=1; fi
+    }
+    fg "an unchanged floor" pass .github/scorecard-floor.json
+    fg "a raised floor" pass "$t/fg-up.json"
+    fg "a lowered floor" "lowered from $v to $((v - 1))" "$t/fg-down.json"
+    fg "a removed check" "removed (was $v)" "$t/fg-gone.json"
+    echo '{"floor": "none"}' > "$t/fg-bad.json"
+    bash tools/floorguard/floorguard.sh "$t/fg-bad.json" .github/scorecard-floor.json >/dev/null 2>&1; rc=$?
+    if [ "$rc" -eq 2 ]; then echo "ok    G10-floor: an unreadable floor file is 'scan failed' (exit 2)"; else echo "FAIL  G10-floor: an unreadable floor file gave exit $rc, want 2"; fail=1; fi
     if [ "$fail" -eq 0 ]; then echo "gates-selftest: every canary behaved"; else echo "gates-selftest: a gate did not behave as its canary says"; fi
     exit $fail
+
+# DOD-P-5: a bad and a good input for every gated control that had not been seen to refuse
+# (A6, B1, B3 TS, B8, C6, D6, E7, E8, E9, F6, G8, G9, H1, H2, H7, T1, T6, T7, build-repro, deploy-test).
+# Needs docker, node_modules (pnpm install) and the image tools (just image-tools).
+gates-selftest-controls:
+    bash tools/selftest/controls.sh

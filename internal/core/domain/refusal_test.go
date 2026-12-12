@@ -10,12 +10,12 @@ import (
 
 func TestRefusalErrorNamesTheCodeAndEveryField(t *testing.T) {
 	cases := []struct {
-		refusal domain.Refusal
+		refusal domain.RefusalError
 		want    string
 	}{
-		{domain.Refusal{Code: domain.CodeNotFound, Detail: "no such probe"}, "not_found: no such probe"},
+		{domain.RefusalError{Code: domain.CodeNotFound, Detail: "no such probe"}, "not_found: no such probe"},
 		{
-			domain.Refusal{Code: domain.CodeValidationFailed, Detail: "bad input", Fields: []domain.FieldProblem{
+			domain.RefusalError{Code: domain.CodeValidationFailed, Detail: "bad input", Fields: []domain.FieldProblem{
 				{Field: "label", Problem: "is required"}, {Field: "tags[0]", Problem: "is empty"},
 			}},
 			"validation_failed: bad input (label: is required; tags[0]: is empty)",
@@ -29,7 +29,7 @@ func TestRefusalErrorNamesTheCodeAndEveryField(t *testing.T) {
 }
 
 func TestRefusalOfFindsAWrappedRefusalOnly(t *testing.T) {
-	r := &domain.Refusal{Code: domain.CodeForbidden, Detail: "no"}
+	r := &domain.RefusalError{Code: domain.CodeForbidden, Detail: "no"}
 	if got, ok := domain.RefusalOf(fmt.Errorf("wrapped: %w", r)); !ok || got != r {
 		t.Fatalf("RefusalOf(wrapped refusal) = %v, %v", got, ok)
 	}

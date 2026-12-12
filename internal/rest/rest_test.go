@@ -34,7 +34,26 @@ func newAPI(t *testing.T, change ...func(*ops.Ports)) api {
 	return api{t: t, h: rest.New(harness.NewCore(t, change...).Core, cfg)}
 }
 
-func (a api) do(method, path, contentType string, body io.Reader) *http.Response {
+// reply is a response read whole: the recorder's body is in memory, so there is nothing to close.
+type reply struct {
+	StatusCode int
+	Header     http.Header
+	Body       []byte
+}
+
+// replyOf reads the recorded response whole and closes its body.
+func replyOf(t *testing.T, rec *httptest.ResponseRecorder) *reply {
+	t.Helper()
+	res := rec.Result()
+	defer func() { _ = res.Body.Close() }()
+	b, err := io.ReadAll(res.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &reply{StatusCode: res.StatusCode, Header: res.Header, Body: b}
+}
+
+func (a api) do(method, path, contentType string, body io.Reader) *reply {
 	a.t.Helper()
 	req := httptest.NewRequest(method, path, body)
 	req.Header.Set("Authorization", "Bearer t")
@@ -43,19 +62,19 @@ func (a api) do(method, path, contentType string, body io.Reader) *http.Response
 	}
 	rec := httptest.NewRecorder()
 	a.h.ServeHTTP(rec, req)
-	return rec.Result()
+	return replyOf(a.t, rec)
 }
 
-func decode(t *testing.T, res *http.Response) map[string]any {
+func decode(t *testing.T, res *reply) map[string]any {
 	t.Helper()
 	var out map[string]any
-	if err := json.NewDecoder(res.Body).Decode(&out); err != nil {
+	if err := json.NewDecoder(bytes.NewReader(res.Body)).Decode(&out); err != nil {
 		t.Fatalf("not JSON (%d): %v", res.StatusCode, err)
 	}
 	return out
 }
 
-func wantProblem(t *testing.T, res *http.Response, status int, code string) map[string]any {
+func wantProblem(t *testing.T, res *reply, status int, code string) map[string]any {
 	t.Helper()
 	if res.StatusCode != status || res.Header.Get("Content-Type") != "application/problem+json" {
 		t.Fatalf("want a %d problem, got %d %s", status, res.StatusCode, res.Header.Get("Content-Type"))
@@ -97,7 +116,11 @@ func TestProbeWriteAndRead(t *testing.T) {
 		"bytes": "AAH/", "created_at": "2026-12-12T09:00:00.000000Z", "seen_at": "2026-12-12T00:02:03.456789Z",
 	}
 	for k, v := range want {
-		if got, _ := json.Marshal(p[k]); string(got) != string(must(json.Marshal(v))) {
+		got, err := json.Marshal(p[k])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(got) != string(must(json.Marshal(v))) {
 			t.Errorf("%s: got %s, want %v", k, got, v)
 		}
 	}
@@ -156,7 +179,7 @@ func TestProblems(t *testing.T) {
 			res := a.do(c.method, c.path, c.contentType, strings.NewReader(c.body))
 			p := wantProblem(t, res, c.status, c.code)
 			if c.code == "validation_failed" {
-				if errs, _ := p["errors"].([]any); len(errs) != 1 || errs[0].(map[string]any)["field"] != "label" {
+				if errs, _ := p["errors"].([]any); len(errs) != 1 || fieldOf(errs[0]) != "label" {
 					t.Errorf("errors: %v", p["errors"])
 				}
 			}
@@ -165,6 +188,12 @@ func TestProblems(t *testing.T) {
 			}
 		})
 	}
+}
+
+// fieldOf is the "field" member of one entry of a problem's errors list.
+func fieldOf(entry any) any {
+	m, _ := entry.(map[string]any)
+	return m["field"]
 }
 
 type brokenProbes struct{ ops.ProbeStore }
@@ -176,8 +205,8 @@ func (brokenProbes) Probe(context.Context, uuid.UUID) (domain.Probe, error) {
 func TestAnInternalErrorShowsOnlyTheRequestID(t *testing.T) {
 	a := newAPI(t, func(p *ops.Ports) { p.Probes = brokenProbes{p.Probes} })
 	res := a.do(http.MethodGet, "/api/v1/probes/"+harness.CountingID(1).String(), "", nil)
-	body, _ := io.ReadAll(res.Body)
-	if res.StatusCode != 500 || bytes.Contains(body, []byte("fire")) || !bytes.Contains(body, []byte(`"code":"internal"`)) {
+	body := res.Body
+	if res.StatusCode != http.StatusInternalServerError || bytes.Contains(body, []byte("fire")) || !bytes.Contains(body, []byte(`"code":"internal"`)) {
 		t.Errorf("%d %s", res.StatusCode, body)
 	}
 }
@@ -197,7 +226,7 @@ func TestADeadlinePassedIsUnavailable(t *testing.T) {
 	defer cancel()
 	rec := httptest.NewRecorder()
 	a.h.ServeHTTP(rec, req.WithContext(ctx))
-	res := rec.Result()
+	res := replyOf(t, rec)
 	wantProblem(t, res, http.StatusServiceUnavailable, "unavailable")
 	if res.Header.Get("Retry-After") == "" {
 		t.Error("no Retry-After")
@@ -208,7 +237,8 @@ func TestUploadAndDownload(t *testing.T) {
 	a := newAPI(t)
 	probe := decode(t, a.do(http.MethodPost, "/api/v1/probes", "application/json", strings.NewReader(`{"label":"f"}`)))
 	body := bytes.Repeat([]byte("plain text\n"), 1000)
-	res := a.do(http.MethodPost, "/api/v1/probes/"+probe["id"].(string)+"/files/upload", "image/png", bytes.NewReader(body))
+	probeID, _ := probe["id"].(string)
+	res := a.do(http.MethodPost, "/api/v1/probes/"+probeID+"/files/upload", "image/png", bytes.NewReader(body))
 	if res.StatusCode != http.StatusCreated {
 		t.Fatalf("upload: %d %v", res.StatusCode, decode(t, res))
 	}
@@ -218,8 +248,8 @@ func TestUploadAndDownload(t *testing.T) {
 		t.Errorf("file %v (the type is detected, not taken from Content-Type)", f)
 	}
 	dl := a.do(http.MethodGet, res.Header.Get("Location"), "", nil)
-	got, _ := io.ReadAll(dl.Body)
-	if dl.StatusCode != 200 || !bytes.Equal(got, body) {
+	got := dl.Body
+	if dl.StatusCode != http.StatusOK || !bytes.Equal(got, body) {
 		t.Fatalf("download: %d, %d bytes", dl.StatusCode, len(got))
 	}
 	for k, v := range map[string]string{
@@ -232,7 +262,7 @@ func TestUploadAndDownload(t *testing.T) {
 		}
 	}
 	head := a.do(http.MethodHead, res.Header.Get("Location"), "", nil)
-	if n, _ := io.Copy(io.Discard, head.Body); head.StatusCode != 405 && n != 0 {
+	if n := len(head.Body); head.StatusCode != http.StatusMethodNotAllowed && n != 0 {
 		t.Errorf("HEAD: %d with %d bytes", head.StatusCode, n)
 	}
 }
@@ -240,13 +270,14 @@ func TestUploadAndDownload(t *testing.T) {
 func TestUploadOverTheLimitIsRefusedWith413(t *testing.T) {
 	a := newAPI(t)
 	probe := decode(t, a.do(http.MethodPost, "/api/v1/probes", "application/json", strings.NewReader(`{"label":"f"}`)))
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/probes/"+probe["id"].(string)+"/files/upload",
+	probeID, _ := probe["id"].(string)
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/probes/"+probeID+"/files/upload",
 		io.LimitReader(zeros{}, domain.FileMax+1))
 	req.ContentLength = -1
 	req.Header.Set("Authorization", "Bearer t")
 	rec := httptest.NewRecorder()
 	a.h.ServeHTTP(rec, req)
-	p := wantProblem(t, rec.Result(), http.StatusRequestEntityTooLarge, "limit_exceeded")
+	p := wantProblem(t, replyOf(t, rec), http.StatusRequestEntityTooLarge, "limit_exceeded")
 	if p["limit"] != "file" || p["max"] != float64(domain.FileMax) {
 		t.Errorf("problem %v", p)
 	}

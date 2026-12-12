@@ -8,15 +8,15 @@
     "Dangerous-Workflow": 10,
     "Token-Permissions": 10,
     "Binary-Artifacts": 10,
-    "Pinned-Dependencies": 9,
+    "Pinned-Dependencies": 10,
     "CII-Best-Practices": 0,
     "License": 10,
     "Packaging": 10,
     "Vulnerabilities": 10,
     "Fuzzing": 10,
-    "SAST": 9,
+    "SAST": 10,
     "Branch-Protection": 4,
     "Contributors": 0,
-    "CI-Tests": 9
+    "CI-Tests": 10
   }
 }

@@ -69,7 +69,7 @@ func ValidateProbe(in ProbeInput) error {
 	if len(fields) == 0 {
 		return nil
 	}
-	return &Refusal{Code: CodeValidationFailed, Detail: "the probe input is not valid", Fields: fields}
+	return &RefusalError{Code: CodeValidationFailed, Detail: "the probe input is not valid", Fields: fields}
 }
 
 // NewProbe builds the row for a valid input. Empty values are stored as empty, never as null:

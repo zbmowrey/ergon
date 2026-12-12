@@ -129,8 +129,12 @@ func TestRefusalsAreToolErrors(t *testing.T) {
 		if !res.IsError || te.Code != c.code {
 			t.Errorf("%s %v: isError %v, %+v; want %s", c.tool, c.args, res.IsError, te, c.code)
 		}
-		if text := res.Content[0].(*sdk.TextContent).Text; !strings.Contains(text, c.code) {
-			t.Errorf("text content %q does not carry the code", text)
+		tc, ok := res.Content[0].(*sdk.TextContent)
+		if !ok {
+			t.Fatalf("content %T, want text", res.Content[0])
+		}
+		if !strings.Contains(tc.Text, c.code) {
+			t.Errorf("text content %q does not carry the code", tc.Text)
 		}
 	}
 }

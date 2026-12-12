@@ -10,11 +10,13 @@ import (
 	"go.laravel.com/web"
 )
 
+// Login is the sign-in form: an email, lowercased, and a password.
 type Login struct {
 	Email    string `json:"email" transform:"lowercase"`
 	Password string `json:"password"`
 }
 
+// Rules requires both fields and a well-formed email.
 func (f *Login) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Email, rule.Required, rule.Email),
@@ -22,10 +24,12 @@ func (f *Login) Rules() validation.Rules {
 	)
 }
 
+// Create shows the sign-in form.
 func Create(*web.Request) *web.Response {
 	return inertia.Render("Login")
 }
 
+// Store signs the user in, or answers with the validation or credential failure.
 func Store(r *web.Request) *web.Response {
 	form, err := r.Validate[Login]()
 	if err != nil {
@@ -39,6 +43,7 @@ func Store(r *web.Request) *web.Response {
 	return auth.RedirectIntendedRoute("dashboard")
 }
 
+// Destroy signs the user out and returns to the sign-in form.
 func Destroy(r *web.Request) *web.Response {
 	if err := auth.Logout(r); err != nil {
 		return web.Fail(err)
