@@ -3,6 +3,6 @@
   "private": true,
   "description": "Lock file that installs pnpm into the front-end image stage by hash (Dockerfile; Scorecard Pinned-Dependencies).",
   "dependencies": {
-    "pnpm": "12.25.1"
+    "pnpm": "12.27.0"
   }
 }
