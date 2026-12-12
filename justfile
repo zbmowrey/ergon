@@ -37,7 +37,13 @@ tidy-check:
 
 # The D1 role map (docs/01-architecture.md section 4): the generated configs and the doc's table
 # match tools/rolemap/roles.json, then its three checks: depguard, go-arch-lint, the closure check.
-arch: rolemap-check depguard arch-lint arch-closure
+# All four run, so a refusal shows every check that caught it.
+arch:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    fail=0
+    for check in rolemap-check depguard arch-lint arch-closure; do just "$check" || fail=1; done
+    exit $fail
 
 rolemap-check:
     go run ./tools/rolemap
