@@ -20,10 +20,14 @@ import (
 
 // Subject is one store under test: its storage ports and the unit of work its rows join.
 type Subject struct {
-	Probes ops.ProbeStore
-	Files  ops.ProbeFileStore
-	Blobs  ops.Blobs
-	Unit   ops.UnitOfWork
+	Probes      ops.ProbeStore
+	Files       ops.ProbeFileStore
+	Blobs       ops.Blobs
+	Unit        ops.UnitOfWork
+	Tasks       ops.TaskStore
+	Events      ops.EventStore
+	Idempotency ops.IdempotencyStore
+	Settings    ops.SettingStore
 }
 
 // Run runs the contract suite. newSubject returns a store with no rows; it is called once per
@@ -50,6 +54,8 @@ func Run(t *testing.T, newSubject func(t *testing.T) Subject) {
 		{"BlobRollsBackWithItsUnit", blobRollsBack},
 		{"BlobPutStopsAtTheReadersError", blobReaderError},
 	}
+	cases = append(cases, taskCases...)
+	cases = append(cases, eventCases...)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) { c.fn(t, newSubject(t)) })
 	}

@@ -1,0 +1,197 @@
+package memory
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/zbmowrey/ergon/internal/core/domain"
+	"github.com/zbmowrey/ergon/internal/core/ops"
+)
+
+// NextTaskNumber takes the next number. A rolled-back unit does not give its number back.
+func (s *Store) NextTaskNumber(context.Context) (int64, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.number++
+	return s.number, nil
+}
+
+// LastOrdinal is the greatest ordinal of the band, "" when it is empty.
+func (s *Store) LastOrdinal(_ context.Context, p domain.Priority) (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	last := ""
+	for _, t := range s.rows.tasks {
+		if t.Priority == p && t.Ordinal > last {
+			last = t.Ordinal
+		}
+	}
+	return last, nil
+}
+
+// InsertTask stores a copy of t. Like the database it refuses a second id, number or
+// external_ref, and a parent that does not exist; the key is not kept.
+func (s *Store) InsertTask(_ context.Context, t domain.Task) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, other := range s.rows.tasks {
+		switch {
+		case other.ID == t.ID, other.Number == t.Number,
+			t.ExternalRef != nil && other.ExternalRef != nil && *other.ExternalRef == *t.ExternalRef:
+			return fmt.Errorf("%w: task %s", ErrDuplicate, t.ID)
+		}
+	}
+	if t.ParentID != nil {
+		if _, ok := s.rows.tasks[*t.ParentID]; !ok {
+			return fmt.Errorf("memory: task %s names no parent %s", t.ID, *t.ParentID)
+		}
+	}
+	t.Key = ""
+	s.rows.tasks[t.ID] = cloneTask(t)
+	return nil
+}
+
+// Task returns a copy of the task, or ops.ErrNotFound.
+func (s *Store) Task(_ context.Context, id uuid.UUID) (domain.Task, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	t, ok := s.rows.tasks[id]
+	if !ok {
+		return domain.Task{}, ops.ErrNotFound
+	}
+	return cloneTask(t), nil
+}
+
+// TaskIDByNumber finds a task by its number.
+func (s *Store) TaskIDByNumber(_ context.Context, n int64) (uuid.UUID, error) {
+	return s.findTask(func(t domain.Task) bool { return t.Number == n })
+}
+
+// TaskIDByExternalRef finds a task by its external_ref.
+func (s *Store) TaskIDByExternalRef(_ context.Context, ref string) (uuid.UUID, error) {
+	return s.findTask(func(t domain.Task) bool { return t.ExternalRef != nil && *t.ExternalRef == ref })
+}
+
+func (s *Store) findTask(match func(domain.Task) bool) (uuid.UUID, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for id, t := range s.rows.tasks {
+		if match(t) {
+			return id, nil
+		}
+	}
+	return uuid.Nil, ops.ErrNotFound
+}
+
+// AppendEvent numbers e with the next seq, keeps it, and sets last_event_seq on its task.
+func (s *Store) AppendEvent(_ context.Context, e domain.Event) (int64, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if e.TaskID != nil {
+		t, ok := s.rows.tasks[*e.TaskID]
+		if !ok {
+			return 0, fmt.Errorf("memory: event %s names no task %s", e.ID, *e.TaskID)
+		}
+		t.LastEventSeq = int64(len(s.rows.events)) + 1
+		s.rows.tasks[t.ID] = t
+	}
+	e.Seq = int64(len(s.rows.events)) + 1
+	s.rows.events = append(s.rows.events, cloneEvent(e))
+	return e.Seq, nil
+}
+
+// Events returns copies of the events q selects, in seq order.
+func (s *Store) Events(_ context.Context, q ops.EventQuery) ([]domain.Event, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []domain.Event
+	for _, e := range s.rows.events {
+		if len(out) == q.Limit {
+			break
+		}
+		if e.Seq > q.After && e.Seq <= q.Through && matches(e, q) {
+			out = append(out, cloneEvent(e))
+		}
+	}
+	return out, nil
+}
+
+func matches(e domain.Event, q ops.EventQuery) bool {
+	return (q.TaskID == nil || (e.TaskID != nil && *e.TaskID == *q.TaskID)) &&
+		(q.Action == nil || e.Action == *q.Action) &&
+		(q.Entity == nil || e.Entity == *q.Entity)
+}
+
+// HighWaterSeq is the seq of the last event kept.
+func (s *Store) HighWaterSeq(context.Context) (int64, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return int64(len(s.rows.events)), nil
+}
+
+// TryLockIdempotencyKey always succeeds: units of this store run one at a time, so no other
+// unit can hold a key.
+func (s *Store) TryLockIdempotencyKey(context.Context, uuid.UUID, string) (bool, error) {
+	return true, nil
+}
+
+// IdempotencyRecord returns the record of the actor's key, or ops.ErrNotFound.
+func (s *Store) IdempotencyRecord(_ context.Context, actor uuid.UUID, key string) (ops.IdempotencyRecord, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, ok := s.rows.keys[keyOf{actor, key}]
+	if !ok {
+		return ops.IdempotencyRecord{}, ops.ErrNotFound
+	}
+	r.Answer = bytes.Clone(r.Answer)
+	return r, nil
+}
+
+// PutIdempotencyRecord keeps r in place of any record of the same actor and key.
+func (s *Store) PutIdempotencyRecord(_ context.Context, r ops.IdempotencyRecord) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r.Answer = bytes.Clone(r.Answer)
+	r.CreatedAt = domain.StorageTime(r.CreatedAt)
+	s.rows.keys[keyOf{r.Actor, r.Key}] = r
+	return nil
+}
+
+// Setting returns a setting's value, or ops.ErrNotFound when it was never set.
+func (s *Store) Setting(_ context.Context, key string) (json.RawMessage, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	v, ok := s.rows.settings[key]
+	if !ok {
+		return nil, ops.ErrNotFound
+	}
+	return bytes.Clone(v), nil
+}
+
+// PutSetting keeps a setting's value.
+func (s *Store) PutSetting(_ context.Context, key string, value json.RawMessage, _ time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.rows.settings[key] = bytes.Clone(value)
+	return nil
+}
+
+func cloneTask(t domain.Task) domain.Task {
+	t.Tags = append([]string{}, t.Tags...)
+	t.Custom = bytes.Clone(t.Custom)
+	return t
+}
+
+func cloneEvent(e domain.Event) domain.Event {
+	e.Changes = slices.Clone(e.Changes)
+	for i, c := range e.Changes {
+		e.Changes[i] = domain.Change{Field: c.Field, Before: bytes.Clone(c.Before), After: bytes.Clone(c.After)}
+	}
+	return e
+}
