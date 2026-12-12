@@ -1,0 +1,197 @@
+package domain_test
+
+import (
+	"fmt"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/zbmowrey/ergon/internal/core/domain"
+)
+
+type transitionCase struct {
+	name   string
+	task   domain.Task
+	move   domain.Move
+	row    string // the row taken; empty for a refusal
+	to     domain.Status
+	reason domain.StatusReason
+	resume domain.Status
+	code   domain.Code // the refusal
+}
+
+func transitionCases() []transitionCase {
+	held := func(t *domain.Task) { t.CurrentAttemptID = new(uuid.MustParse("01900000-0000-7000-8000-0000000000aa")) }
+	approval := func(t *domain.Task) { t.RequiresApproval = true }
+	wait := func(t *domain.Task) { t.ResumeStatus = new(domain.StatusReady) }
+	note := new("why")
+	return []transitionCase{
+		{name: "create files into inbox", task: domain.Task{}, move: domain.Move{Op: "task.create"}, row: "T-01", to: "inbox"},
+		{name: "ready when the rule holds", task: readyTask("inbox"), move: domain.Move{Op: "task.ready"}, row: "T-02", to: "ready"},
+		{name: "ready with the rule failing", task: domain.Task{Title: "t", Status: "inbox"}, move: domain.Move{Op: "task.ready"}, code: "not_ready"},
+		{name: "ready awaiting approval", task: with(readyTask("inbox"), approval), move: domain.Move{Op: "task.ready"},
+			row: "T-03", to: "needs_owner", reason: "approval", resume: "ready"},
+		{name: "ready once approved", task: with(readyTask("inbox"), func(t *domain.Task) { approval(t); t.ApprovedAt = new(time.Now()) }),
+			move: domain.Move{Op: "task.ready"}, row: "T-02", to: "ready"},
+		{name: "unready", task: readyTask("ready"), move: domain.Move{Op: "task.unready"}, row: "T-04", to: "inbox", reason: "unreadied"},
+		{name: "unready a held task", task: with(readyTask("in_progress"), held), move: domain.Move{Op: "task.unready"}, code: "task_held"},
+		{name: "unready a held task by force", task: with(readyTask("claimed"), held), move: domain.Move{Op: "task.unready", Force: true},
+			row: "T-04", to: "inbox", reason: "unreadied"},
+		{name: "unready by the holder", task: with(readyTask("in_progress"), held), move: domain.Move{Op: "task.unready", ByHolder: true},
+			row: "T-04", to: "inbox", reason: "unreadied"},
+		{name: "approved", task: with(with(readyTask("needs_owner"), approval), wait), move: domain.Move{Op: "task.decide_approval", Approved: true},
+			row: "T-13", to: "ready", reason: "approved"},
+		{name: "approved, rule fails since", task: with(domain.Task{Title: "t", Status: "needs_owner"}, wait),
+			move: domain.Move{Op: "task.decide_approval", Approved: true}, row: "T-13", to: "inbox", reason: "approved"},
+		{name: "approved, resuming an attempt", task: with(readyTask("needs_owner"), func(t *domain.Task) { t.ResumeStatus = new(domain.StatusInProgress) }),
+			move: domain.Move{Op: "task.decide_approval", Approved: true}, code: "invalid_transition"},
+		{name: "declined", task: readyTask("needs_owner"), move: domain.Move{Op: "task.decide_approval"}, row: "T-14", to: "inbox", reason: "approval_declined"},
+		{name: "block from inbox", task: readyTask("inbox"), move: domain.Move{Op: "task.block", Note: note, BlockedOn: new("vendor")},
+			row: "T-20", to: "blocked", reason: "manual", resume: "inbox"},
+		{name: "block from ready, no response", task: readyTask("ready"), move: domain.Move{Op: "task.block", Note: note, Code: "no_response"},
+			row: "T-20", to: "blocked", reason: "no_response", resume: "ready"},
+		{name: "block without a reason", task: readyTask("ready"), move: domain.Move{Op: "task.block"}, code: "validation_failed"},
+		{name: "block with another code", task: readyTask("ready"), move: domain.Move{Op: "task.block", Note: note, Code: "question"}, code: "validation_failed"},
+		{name: "unblock to ready", task: with(readyTask("blocked"), wait), move: domain.Move{Op: "task.unblock"}, row: "T-21", to: "ready", reason: "unblocked"},
+		{name: "unblock, lane archived", task: with(readyTask("blocked"), wait), move: domain.Move{Op: "task.unblock", Facts: domain.ReadyFacts{LaneArchived: true}},
+			row: "T-21", to: "inbox", reason: "unblocked"},
+		{name: "unblock, approval pending", task: with(with(readyTask("blocked"), wait), approval), move: domain.Move{Op: "task.unblock"},
+			row: "T-21", to: "inbox", reason: "unblocked"},
+		{name: "unblock back to inbox", task: with(readyTask("blocked"), func(t *domain.Task) { t.ResumeStatus = new(domain.StatusInbox) }),
+			move: domain.Move{Op: "task.unblock"}, row: "T-21", to: "inbox", reason: "unblocked"},
+		{name: "drop", task: readyTask("in_review"), move: domain.Move{Op: "task.drop", Note: note, Resolution: "obsolete"}, row: "T-22", to: "dropped"},
+		{name: "drop as completed", task: readyTask("ready"), move: domain.Move{Op: "task.drop", Note: note, Resolution: "completed"}, code: "validation_failed"},
+		{name: "drop without a reason", task: readyTask("ready"), move: domain.Move{Op: "task.drop", Resolution: "wont_do"}, code: "validation_failed"},
+		{name: "close", task: readyTask("blocked"), move: domain.Move{Op: "task.close", Note: note}, row: "T-23", to: "done"},
+		{name: "close in review", task: readyTask("in_review"), move: domain.Move{Op: "task.close", Note: note}, code: "invalid_transition"},
+		{name: "reopen", task: readyTask("done"), move: domain.Move{Op: "task.reopen"}, row: "T-24", to: "inbox", reason: "reopened"},
+		{name: "reopen to ready", task: readyTask("dropped"), move: domain.Move{Op: "task.reopen", Ready: true}, row: "T-24", to: "ready", reason: "reopened"},
+		{name: "reopen to ready, rule fails", task: domain.Task{Title: "t", Status: "done"}, move: domain.Move{Op: "task.reopen", Ready: true},
+			row: "T-24", to: "inbox", reason: "reopened"},
+		{name: "approved contract changed", task: readyTask("ready"), move: domain.Move{Op: "task.update"},
+			row: "T-25", to: "needs_owner", reason: "approval", resume: "ready"},
+		{name: "ready a closed task", task: readyTask("done"), move: domain.Move{Op: "task.ready"}, code: "invalid_transition"},
+		{name: "an operation that moves nothing", task: readyTask("inbox"), move: domain.Move{Op: "task.get"}, code: "invalid_transition"},
+	}
+}
+
+// The rows of docs/02-domain-model.md section 13.3 that phase 2 ships, typed from the doc:
+// id, operation, from, to, who, reasons, and F-1's star.
+func docTransitions() []string {
+	return []string{
+		"T-01 task.create [] [inbox] [produce] [] false",
+		"T-02 task.ready [inbox] [ready] [produce] [] false",
+		"T-03 task.ready [inbox] [needs_owner] [produce] [approval] false",
+		"T-04 task.unready [ready claimed in_progress] [inbox] [produce] [unreadied] true",
+		"T-13 task.decide_approval [needs_owner] [ready inbox] [admin relay] [approved] false",
+		"T-14 task.decide_approval [needs_owner] [inbox] [admin relay] [approval_declined] false",
+		"T-20 task.block [inbox ready claimed in_progress] [blocked] [produce] [manual no_response] true",
+		"T-21 task.unblock [blocked] [ready inbox] [produce] [unblocked] false",
+		"T-22 task.drop [inbox ready claimed in_progress needs_owner blocked in_review] [dropped] [produce] [] true",
+		"T-23 task.close [inbox ready claimed in_progress needs_owner blocked] [done] [produce] [] true",
+		"T-24 task.reopen [done dropped] [inbox ready] [produce] [reopened] false",
+		"T-25 task.update [ready] [needs_owner] [produce] [approval] false",
+	}
+}
+
+func TestTransitionTableIsThatOfTheDomainModel(t *testing.T) {
+	var got []string
+	for _, r := range domain.Transitions() {
+		got = append(got, fmt.Sprintf("%s %s %v %v %v %v %v", r.ID, r.Op, r.From, r.To, r.Who, r.Reasons, r.Force))
+	}
+	if want := docTransitions(); !slices.Equal(got, want) {
+		t.Errorf("the table differs from 13.3:\n got %q\nwant %q", got, want)
+	}
+}
+
+// TS-1: every row of the table is driven, and each case lands where the table says.
+func TestEveryTransitionOfTheTable(t *testing.T) {
+	driven := map[string]bool{}
+	for _, c := range transitionCases() {
+		step, err := domain.Transit(&c.task, c.move)
+		if c.code != "" {
+			if r, ok := domain.RefusalOf(err); !ok || r.Code != c.code {
+				t.Errorf("%s: want %s, got %v", c.name, c.code, err)
+			}
+			continue
+		}
+		if err != nil || step.Transition != c.row || step.From != c.task.Status || step.To != c.to ||
+			deref(step.Reason) != c.reason || deref(step.ResumeStatus) != c.resume || step.Note != c.move.Note {
+			t.Errorf("%s: Transit = %+v, %v; want %s to %s (reason %q, resume %q)", c.name, step, err, c.row, c.to, c.reason, c.resume)
+		}
+		driven[c.row] = true
+	}
+	for _, r := range domain.Transitions() {
+		if !driven[r.ID] {
+			t.Errorf("row %s is driven by no case", r.ID)
+		}
+	}
+}
+
+func TestATransitionOutsideTheTableListsWhatIsAllowed(t *testing.T) {
+	task := readyTask("done")
+	r, ok := domain.RefusalOf(func() error { _, err := domain.Transit(&task, domain.Move{Op: "task.block"}); return err }())
+	if !ok || r.Code != domain.CodeInvalidTransition || r.Status != "done" || joined(r.Allowed) != "task.reopen" {
+		t.Fatalf("want invalid_transition from done allowing task.reopen, got %v", r)
+	}
+	if got := joined(domain.AllowedFrom("ready")); got != "task.block task.close task.drop task.unready task.update" {
+		t.Errorf("AllowedFrom(ready) = %q", got)
+	}
+}
+
+func TestEveryRowSetsAReasonItsTargetTakes(t *testing.T) {
+	for _, r := range domain.Transitions() {
+		for _, to := range r.To {
+			allowed, nullOK := domain.ReasonsFor(to)
+			if len(r.Reasons) == 0 && !nullOK {
+				t.Errorf("%s: %s needs a reason and the row sets none", r.ID, to)
+			}
+			for _, reason := range r.Reasons {
+				if !slices.Contains(allowed, reason) {
+					t.Errorf("%s: %s does not take reason %s", r.ID, to, reason)
+				}
+			}
+		}
+	}
+}
+
+func TestApplyStepSetsTheStatusFields(t *testing.T) {
+	now := time.Date(2026, 12, 12, 10, 0, 0, 999, time.UTC)
+	task := with(readyTask("inbox"), func(t *domain.Task) { t.ResultAttemptID = new(uuid.New()) })
+	steps := []domain.Move{
+		{Op: "task.block", Note: new("waiting"), BlockedOn: new("vendor")},
+		{Op: "task.unblock"},
+		{Op: "task.drop", Note: new("gone"), Resolution: "obsolete"},
+		{Op: "task.reopen", Ready: true},
+	}
+	var seen []string
+	for i, m := range steps {
+		step, err := domain.Transit(&task, m)
+		if err != nil {
+			t.Fatalf("step %d: %v", i, err)
+		}
+		domain.ApplyStep(&task, step, now.Add(time.Duration(i)*time.Hour))
+		seen = append(seen, string(task.Status)+"/"+string(deref(task.Resolution))+"/"+deref(task.BlockedOn)+"/"+
+			string(deref(task.ResumeStatus)))
+	}
+	if got := joined(seen); got != "blocked//vendor/inbox inbox/// dropped/obsolete// ready///" {
+		t.Errorf("status/resolution/blocked_on/resume after each step: %s", got)
+	}
+	if task.ClosedAt != nil || task.ResultAttemptID != nil || deref(task.StatusReason) != "reopened" || task.StatusNote != nil {
+		t.Errorf("a reopen clears closed_at, result_attempt_id and the note: %+v", task)
+	}
+	if !task.StatusChangedAt.Equal(now.Add(3*time.Hour).Truncate(time.Microsecond)) || task.FirstReadyAt == nil || !task.FirstReadyAt.Equal(*task.ReadyAt) {
+		t.Errorf("times: changed %v, first ready %v, ready %v", task.StatusChangedAt, task.FirstReadyAt, task.ReadyAt)
+	}
+}
+
+func fixedNow() time.Time { return time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC) }
+
+func deref[T ~string](p *T) T {
+	if p == nil {
+		return ""
+	}
+	return *p
+}
