@@ -5,8 +5,9 @@ outside the repo and is given at run time with `-list <path>` or `$ERGON_PRIVATE
 finding prints `path:line: private string`, never the value. Exit 0 clean, 1 findings, 2 the list
 or a file could not be read (a failure, not a pass).
 
-The public exceptions file (`-exceptions tools/privatescan/exceptions.txt`, decisions PS-a and
-PS-b) holds `allow <regexp>` lines, text taken out of a line before the list is matched, and the
+The public exceptions file (`-exceptions tools/privatescan/exceptions.txt`, decisions PS-a, PS-b
+and PS-g) holds `allow <regexp>` lines, text taken out of a line before the list is matched (each
+pattern is matched against the line as read, so their order does not matter), and the
 `history-through <commit>` line read by `just scan-private-history`. `just scan-private` also
 scans a pull request's messages in CI (`just scan-private-messages`, PS-c).
 
