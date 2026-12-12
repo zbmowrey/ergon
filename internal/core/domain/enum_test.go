@@ -77,6 +77,32 @@ func TestPriorityRankIsTheOrderOfTheList(t *testing.T) {
 	}
 }
 
+func TestReasonsForEachStatus(t *testing.T) {
+	cases := []struct {
+		status  domain.Status
+		reasons string
+		nullOK  bool
+	}{
+		{"inbox", "unreadied approval_declined reopened unblocked approved answered", true},
+		{"ready", "released lease_expired changes_requested unblocked answered approved reopened", true},
+		{"claimed", "", true},
+		{"in_progress", "answered revived", true},
+		{"needs_owner", "question approval", false},
+		{"blocked", "manual no_response attempt_blocked attempt_partial attempt_failed attempts_exhausted", false},
+		{"in_review", "", true},
+		{"done", "", true},
+		{"dropped", "", true},
+		{domain.StatusNew, "", false},
+		{"paused", "", false},
+	}
+	for _, c := range cases {
+		reasons, nullOK := domain.ReasonsFor(c.status)
+		if joined(reasons) != c.reasons || nullOK != c.nullOK {
+			t.Errorf("ReasonsFor(%q) = %q, %v; want %q, %v", c.status, joined(reasons), nullOK, c.reasons, c.nullOK)
+		}
+	}
+}
+
 func TestCodesAreTheNamedRefusals(t *testing.T) {
 	want := "validation_failed field_not_writable not_found forbidden version_conflict idempotency_conflict " +
 		"invalid_transition not_ready not_eligible task_held attempt_ended actor_held evidence_required " +
