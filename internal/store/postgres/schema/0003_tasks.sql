@@ -3,6 +3,9 @@
 -- setting and the number) and the tags are rows of task_tags. Enums are text with a check
 -- (AR-13). The limits of 02#18 are checked here as well as in the core: characters for a line,
 -- bytes for markdown.
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
+
 CREATE SEQUENCE task_number AS bigint;
 
 CREATE TABLE tasks (

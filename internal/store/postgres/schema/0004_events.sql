@@ -1,4 +1,6 @@
 -- Audit events (docs/02-domain-model.md section 12; docs/01-architecture.md 7.2 and 7.4).
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
 
 -- The one row that numbers events (AR-08). A unit of work takes it, by incrementing it, as its
 -- last write and holds it until the commit, so units commit in seq order and seq has no gaps.
