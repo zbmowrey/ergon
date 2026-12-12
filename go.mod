@@ -14,7 +14,7 @@ tool (
 
 require (
 	github.com/google/uuid v1.6.0
-	github.com/jackc/pgx/v5 v5.12.0
+	github.com/jackc/pgx/v5 v5.13.0
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	go.laravel.com v0.3.0
 	go.uber.org/goleak v1.3.0
