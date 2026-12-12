@@ -303,5 +303,9 @@ expect D19-private-noreply-name bad 1 '/identity:1: private string' -- psjust sc
 # shellcheck disable=SC1091 # linters.sh is a script of its own; shell-lint checks it there
 . "$here/tools/selftest/linters.sh"
 
+# The ast-grep rules (W2-05: B6, G9, G11).
+# shellcheck source=tools/selftest/astgrep.sh
+. "$here/tools/selftest/astgrep.sh"
+
 if [ "$fail" -eq 0 ]; then echo "gates-selftest-controls: every canary behaved"; else echo "gates-selftest-controls: a gate did not behave as its canary says"; fi
 exit $fail

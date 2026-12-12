@@ -1,0 +1,19 @@
+# PL-2 (docs/01-architecture.md section 6): SQL never calls the database's own clock, so rule
+# CL-14 has one clock. Every query reaches Go as a string: sqlc writes the queries of
+# internal/store/postgres/queries into sqlcdb (and sqlc-check keeps them equal), and hand-written
+# SQL is a Go string too. So the rule reads Go strings under internal/.
+id: pl2-no-db-clock
+language: go
+severity: error
+message: "PL-2: a query reads the database clock; pass the time from the clock port as a parameter"
+note: |
+  now(), current_timestamp, current_date, current_time, localtime, localtimestamp,
+  clock_timestamp(), statement_timestamp(), transaction_timestamp(), timeofday() and 'now' are
+  the database's clock. Bind the core's time instead (for example "where expires_at <= $1").
+files:
+  - internal/**/*.go
+rule:
+  any:
+    - kind: interpreted_string_literal
+    - kind: raw_string_literal
+  regex: (?i)\b(now|clock_timestamp|statement_timestamp|transaction_timestamp|timeofday)\s*\(|\b(current_timestamp|current_date|current_time|localtimestamp|localtime)\b|'now'

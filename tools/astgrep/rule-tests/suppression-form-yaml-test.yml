@@ -1,0 +1,8 @@
+id: suppression-form-yaml
+valid:
+  - "on: push # a workflow trigger"
+  - "# yamllint runs with .yamllint.yaml"
+invalid:
+  - "a: yes # yamllint disable-line rule:truthy"
+  - "# yamllint disable rule:line-length\na: b"
+  - "# trivy:ignore:KSV-0017\nprivileged: true"

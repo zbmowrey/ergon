@@ -17,7 +17,7 @@ bootstrap:
     go tool lefthook install
 
 # Everything CI runs as the check job.
-check: fmt-check vet lint shell-lint hygiene config-lint spell deadcode sqlc-check sqlc-vet test coverage isolation stories tidy-check lint-workflows arch frontend test-frontend build-repro deploy-test floor-guard
+check: fmt-check vet lint astgrep shell-lint hygiene config-lint spell deadcode sqlc-check sqlc-vet test coverage isolation stories tidy-check lint-workflows arch frontend test-frontend build-repro deploy-test floor-guard
 
 # Fail when a Go file is not gofumpt- and goimports-formatted (A1, W2-03a): `golangci-lint fmt` with
 # the formatters of .golangci.yml, which only reports (--diff) and never rewrites. `just fmt` fixes.
@@ -325,6 +325,42 @@ zizmor:
       cp tools/zizmor/requirements.txt "$v/requirements.txt"
     fi
     "$v/bin/zizmor" --offline .github/workflows
+
+# ast-grep, installed from tools/astgrep/requirements.txt (version and hashes) into .tools/astgrep.
+astgrep-tools:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    v=.tools/astgrep
+    if [ ! -x "$v/bin/ast-grep" ] || ! cmp -s tools/astgrep/requirements.txt "$v/requirements.txt"; then
+      rm -rf "$v"
+      python3 -m venv "$v"
+      "$v/bin/pip" install --quiet --disable-pip-version-check --require-hashes --no-deps -r tools/astgrep/requirements.txt
+      cp tools/astgrep/requirements.txt "$v/requirements.txt"
+    fi
+
+# B6, G9 (09#4; W2-05): the rules of tools/astgrep. Their tests run first, so a rule that stops
+# catching its bad example fails here (G11); then the rules over root, where an unused
+# suppression marker fails too. Each ast-grep-ignore names its rules and none of the
+# suppression- rules: a marker hides every finding on its line, its own audit included. A run
+# that reads no file is "scan failed" (exit 2). Hidden files are read (.github, the dot configs).
+astgrep root=".": astgrep-tools
+    #!/usr/bin/env bash
+    set -uo pipefail
+    sg="{{justfile_directory()}}/.tools/astgrep/bin/ast-grep"
+    cfg="{{justfile_directory()}}/tools/astgrep/sgconfig.yml"
+    fail=0
+    "$sg" test -c "$cfg" --skip-snapshot-tests || fail=1
+    cd "{{root}}" || exit 2
+    scan=("$sg" scan -c "$cfg" --no-ignore hidden --globs '!.git')
+    files="$("${scan[@]}" --inspect summary . 2>&1 >/dev/null | sed -n 's/.*scannedFileCount=\([0-9]*\).*/\1/p')"
+    if [ "${files:-0}" -eq 0 ]; then echo "astgrep: scan failed (0 files read in {{root}})"; exit 2; fi
+    "${scan[@]}" --error=unused-suppression . || fail=1
+    bad="$(grep -rnIE --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=.tools --exclude-dir=docs --exclude-dir=astgrep \
+      -e '(//|#|/\*)[[:space:]]*ast-grep[-]ignore([^:]|$)' -e 'ast-grep[-]ignore:[[:space:]]*([a-z0-9-]+[[:space:]]*,[[:space:]]*)*suppression-' . || true)"
+    if [ -n "$bad" ]; then
+      echo "$bad"; echo "astgrep: an ast-grep-ignore must name its rules (ast-grep-ignore: <rule> -- <why>), and none of the suppression- rules"; fail=1
+    fi
+    exit $fail
 
 # Lint a commit message file, or the last commit when none is given.
 lint-commit file="":

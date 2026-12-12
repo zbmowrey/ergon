@@ -59,13 +59,13 @@ const (
 )
 
 func callerInfo(_ context.Context, _ string, r *http.Request) (*sdkauth.TokenInfo, error) {
-	actor, ok := transport.ActorFrom(r.Context())
-	if !ok {
+	c := transport.Caller(r, domain.SurfaceMCP)
+	if c.ActorID == uuid.Nil {
 		return nil, sdkauth.ErrInvalidToken
 	}
 	return &sdkauth.TokenInfo{
-		UserID: actor.String(),
-		Extra:  map[string]any{extraActor: actor, extraRequestID: transport.RequestIDFrom(r.Context())},
+		UserID: c.ActorID.String(),
+		Extra:  map[string]any{extraActor: c.ActorID, extraRequestID: c.RequestID},
 	}, nil
 }
 
