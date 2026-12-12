@@ -14,7 +14,7 @@ bootstrap:
     go tool lefthook install
 
 # Everything CI runs as the check job.
-check: fmt-check vet test tidy-check lint-workflows arch frontend build-repro
+check: fmt-check vet sqlc-check test tidy-check lint-workflows arch frontend build-repro
 
 # Fail when a Go file is not gofmt-formatted.
 fmt-check:
@@ -30,6 +30,17 @@ vet:
 # The shell's tests need PostgreSQL (DATABASE_URL; the user must be able to create databases).
 test:
     go test -race -shuffle=on ./...
+
+# The store's generated SQL code (docs/01-architecture.md 7.1, AR-06), from sqlc pinned in its
+# own module. Regenerate after changing internal/store/postgres/{schema,queries}/*.sql.
+sqlc_run := "go tool -modfile=tools/sqlc/go.mod sqlc -f internal/store/postgres/sqlc.yaml"
+
+sqlc:
+    {{sqlc_run}} generate
+
+# D6: the committed generated code is what sqlc makes from the committed SQL.
+sqlc-check:
+    {{sqlc_run}} diff
 
 # go.mod and go.sum match the code.
 tidy-check:

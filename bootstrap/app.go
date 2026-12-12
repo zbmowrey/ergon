@@ -10,7 +10,6 @@ import (
 	"go.laravel.com/web"
 
 	"github.com/zbmowrey/ergon/commands"
-	"github.com/zbmowrey/ergon/database/migrations"
 	"github.com/zbmowrey/ergon/database/schema"
 	"github.com/zbmowrey/ergon/database/seeders"
 	"github.com/zbmowrey/ergon/jobs"
@@ -40,7 +39,7 @@ func Options() laravel.Options {
 		Views: resources.Views,
 
 		Drivers:    []db.Driver{postgres.Driver},
-		Migrations: migrations.All,
+		Migrations: allMigrations(),
 		Schema:     schema.Dumps,
 		Seeders:    seeders.All,
 
