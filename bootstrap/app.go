@@ -38,6 +38,12 @@ func Options() laravel.Options {
 			// parameter or a form field, and the dashboard sends real methods through Inertia.
 			m.Remove(middleware.HandleCORS{}, middleware.SpoofMethods{})
 
+			// The TLS proxy runs in the pod beside web and calls it over loopback (10#4). Its
+			// X-Forwarded-* headers are trusted from loopback only, so redirects and generated
+			// URLs keep https behind it (risk check B9, decision W1-17a); any other caller's
+			// forwarded headers are still dropped.
+			m.Proxies = []string{"127.0.0.1", "::1"}
+
 			// 10#7: the framework's own routes are counted here; REST and MCP in services.
 			m.Web.Prepend(services.PageMetrics{})
 			m.API.Prepend(services.PageMetrics{})
@@ -68,7 +74,18 @@ func Options() laravel.Options {
 
 func share(r *web.Request) (inertia.Props, error) {
 	return inertia.Props{
-		"name":   config.From(r).App.Name,
-		"status": r.Session().Get("status"),
+		"name":     config.From(r).App.Name,
+		"status":   r.Session().Get("status"),
+		"echo.key": echoKey(config.From(r)),
 	}, nil
+}
+
+// echoKey is the Reverb application key browsers connect with (never the secret), shared with
+// every page so the browser reads it at run time and one released image serves any deployment
+// (risk check A2, decision W1-17b). It is empty when broadcasting does not go through Reverb.
+func echoKey(cfg *config.Config) string {
+	if c := cfg.Broadcasting.Connections[cfg.Broadcasting.Connection]; c.Driver == "reverb" {
+		return c.Key
+	}
+	return ""
 }

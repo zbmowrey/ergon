@@ -3,11 +3,11 @@ import { createInertiaApp } from '@inertiajs/react';
 import { echo } from '@inertiajs/react/echo';
 import { configureEcho } from '@laravel/echo-react';
 
-// 06#3: Echo talks to Reverb; Inertia's live props are the only consumer of signals.
-configureEcho({
-    broadcaster: 'reverb',
-    namespace: false,
-});
+import { echoOptions } from './lib/echo';
+
+// 06#3: Echo talks to Reverb; Inertia's live props are the only consumer of signals. The key and
+// the socket's address are read when the page loads, not at build time (decision W1-17b).
+configureEcho(echoOptions(document, window.location, import.meta.env));
 
 void createInertiaApp({
     serverHead: true,

@@ -89,7 +89,10 @@ One public name serves everything. The TLS proxy routes by path:
 | everything else | web | Pages, `/api`, `/mcp`, `/broadcasting/auth`, `/up` |
 
 Reverb's publish API (`/apps/...`) is called by web and worker over the pod's loopback; do not
-route it from outside. Health: `/up` on web (startup, readiness and liveness probes). Reverb gets
+route it from outside. web trusts the proxy's `X-Forwarded-*` headers from loopback only, so its redirects keep
+`https` (W1-17a); a proxy elsewhere must be added to that list. The browser takes the Reverb key from
+the page and reaches the socket at the page's own origin (W1-17b), so the image needs no build-time
+Reverb settings. Health: `/up` on web (startup, readiness and liveness probes). Reverb gets
 a TCP probe on its port.
 
 ## 5. Deploying on Kubernetes: checklist
