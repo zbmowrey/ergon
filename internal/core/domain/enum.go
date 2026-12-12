@@ -155,8 +155,8 @@ const (
 )
 
 // ReasonsFor returns the status reasons a task in status s may carry (02#5), and whether it may
-// carry none. Inbox also takes unblocked and approved: T-21 and T-13 fall back to inbox with the
-// reason of their operation when the ready rule fails (13.3 binds; decision W2-10a).
+// carry none. Inbox also takes unblocked, approved and answered: T-21 and T-13 fall back to inbox
+// with the reason of their operation when the ready rule fails (13.3 binds; decision W2-10a).
 func ReasonsFor(s Status) (reasons []StatusReason, nullOK bool) {
 	switch s {
 	case StatusInbox:
