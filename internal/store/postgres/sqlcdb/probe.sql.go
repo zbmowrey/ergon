@@ -15,6 +15,17 @@ import (
 	"github.com/zbmowrey/ergon/internal/store/postgres/pgarray"
 )
 
+const countProbes = `-- name: CountProbes :one
+SELECT count(*) FROM probes
+`
+
+func (q *Queries) CountProbes(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countProbes)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const getProbe = `-- name: GetProbe :one
 SELECT id, label, tags, payload, bytes, created_at, seen_at
 FROM probes
