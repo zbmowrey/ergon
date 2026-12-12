@@ -2,6 +2,16 @@
 /bin/
 /dist/
 /public/build/
+/public/hot
+/bootstrap/ssr
+/.vite
+/ergon
+/app
+
+# Local runs of the scaffold (air, logs)
+/storage/framework/air
+/storage/framework/air-queue
+*.log
 
 # Dependencies
 node_modules/

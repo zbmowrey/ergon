@@ -153,6 +153,7 @@ routes/                       shell   web.go (dashboard), bare.go (mounts /api/v
 handlers/<view>/              shell   dashboard adapter: one package per view
 realtime/                     shell   signal adapter: the broadcast event and the port's implementation
 commands/                     shell   console adapter
+events/, listeners/, jobs/    shell   the framework's events, listeners and queued jobs (scaffold glue)
 models/                       shell   the login user only (sessions); no task tables
 database/migrations/          shell   framework tables by helper; the store's SQL files, in order
 resources/js, css, views      shell   front end: pages, components, lib
@@ -167,6 +168,7 @@ internal/rest/                rest
 internal/mcp/                 mcp
 internal/harness/             harness test-only: drives REST and MCP side by side (parity, TS-6)
 acceptance/                   harness black-box acceptance tests (TS-12): imports nothing above
+tools/                        tools   repository tools (private-string scan, role-map generator), not in the binary
 ```
 
 **The role map.** This is the map `09-repo-guard-rails.md` section 3 asks for. The linter
@@ -177,19 +179,22 @@ needs `net/http`, so it can live in neither the core nor an adapter.
 
 | Role | Packages | May import | Must not import |
 |---|---|---|---|
-| **core** | `internal/core/...` | The standard library except the packages on the right; a UUID library; nothing else. `domain` does not import `ops` | `go.laravel.com/...`, every other role, `net/http`, `database/sql`, `os`, `net` |
+| **core** | `internal/core/...` | The standard library except the packages on the right; a UUID library; nothing else. `domain` does not import `ops` | `go.laravel.com/...`, every other role, `net/http`, `database/sql`, `os` and its subpackages, `net` itself (`net/url` and `net/netip` are allowed) |
 | **store** | `internal/store/...` | core; `database/sql` for its types; its own generated code; the PostgreSQL driver in test files only | `go.laravel.com/...`, transport, rest, mcp, shell, cmd |
 | **transport** | `internal/transport` | core; `net/http` | `go.laravel.com/...`, store, rest, mcp, shell, cmd |
 | **rest** | `internal/rest` | core; transport; the standard library | `go.laravel.com/...`, store, mcp, shell, cmd |
 | **mcp** | `internal/mcp` | core; transport; the MCP Go SDK | `go.laravel.com/...`, store, rest, shell, cmd |
-| **shell** | `routes`, `handlers`, `realtime`, `commands`, `models`, `database`, `resources`, `tests` | core; `services` (to reach the core and the two handlers); `go.laravel.com/...` | store, transport, rest, mcp |
+| **shell** | `routes`, `handlers`, `realtime`, `commands`, `models`, `database`, `resources`, `events`, `listeners`, `jobs`, `tests` | core; `services` (to reach the core and the two handlers); `go.laravel.com/...`; `tests` also imports `bootstrap`, to build the application under test as `main.go` does | store, transport, rest, mcp |
 | **cmd** | `main.go`, `bootstrap`, `services` | everything | (nothing: it wires the parts) |
+| **tools** | `tools/privatescan`, `tools/rolemap` | The standard library only | every package of this module |
 | **harness** | `internal/harness`, `acceptance`, test files | `internal/harness`: every plain role. `acceptance`: the standard library and an HTTP and MCP client only (D-23) | `acceptance`: every package of this module |
 
 Rules that go with the map:
 
 - **PK-1** Every package belongs to exactly one role; go-arch-lint fails a package that belongs
-  to none (`09-repo-guard-rails.md` section 3).
+  to none (`09-repo-guard-rails.md` section 3). The machine copy of this table is
+  `tools/rolemap/roles.json`: the depguard rules and the go-arch-lint config are generated from it,
+  and `just rolemap-check` fails when they, or this table's roles and packages, drift from it.
 - **PK-2** Ports are declared in `ops`, the package that uses them, not in a shared package of
   interfaces (`go-project-structure`: interfaces live with the consumer).
 - **PK-3** The shell holds no task logic. A dashboard handler reads its input, calls one

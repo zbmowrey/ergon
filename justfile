@@ -14,7 +14,7 @@ bootstrap:
     go tool lefthook install
 
 # Everything CI runs as the check job.
-check: fmt-check vet test tidy-check lint-workflows
+check: fmt-check vet test tidy-check lint-workflows arch frontend build-repro
 
 # Fail when a Go file is not gofmt-formatted.
 fmt-check:
@@ -27,12 +27,70 @@ fmt-check-files +files:
 vet:
     go vet ./...
 
+# The shell's tests need PostgreSQL (DATABASE_URL; the user must be able to create databases).
 test:
     go test -race -shuffle=on ./...
 
 # go.mod and go.sum match the code.
 tidy-check:
     go mod tidy -diff
+
+# The D1 role map (docs/01-architecture.md section 4): the generated configs and the doc's table
+# match tools/rolemap/roles.json, then its three checks: depguard, go-arch-lint, the closure check.
+# All four run, so a refusal shows every check that caught it.
+arch:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    fail=0
+    for check in rolemap-check depguard arch-lint arch-closure; do just "$check" || fail=1; done
+    exit $fail
+
+rolemap-check:
+    go run ./tools/rolemap
+
+# Regenerate the depguard block of .golangci.yml and .go-arch-lint.yml from tools/rolemap/roles.json.
+rolemap-write:
+    go run ./tools/rolemap -write
+
+# golangci-lint (only depguard is enabled), from its own module so it never moves the app's versions.
+depguard:
+    go tool -modfile=tools/lint/go.mod golangci-lint run ./...
+
+# go-arch-lint also fails a package that belongs to no role (PK-1).
+arch-lint:
+    go tool -modfile=tools/archlint/go.mod go-arch-lint check
+
+# The closure check (01#5.3): nothing under internal/, test files included, reaches the framework,
+# not even through a third package.
+arch-closure:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    bad="$(go list -test -f '{{"{{"}}.ImportPath{{"}}"}} {{"{{"}}join .Deps " "{{"}}"}}' ./internal/... | awk '/ go\.laravel\.com/ {print $1}')"
+    if [ -n "$bad" ]; then
+      echo "D1 closure: these packages under internal/ reach go.laravel.com:"; echo "$bad"; exit 1
+    fi
+    echo "D1 closure: no package under internal/ (tests included) reaches go.laravel.com"
+
+# The front end (D3): vp check (oxfmt, oxlint with type-aware rules, the type check), then the
+# dependency rules of .dependency-cruiser.cjs.
+frontend:
+    pnpm exec vp check
+    pnpm exec depcruise resources/js --config .dependency-cruiser.cjs
+
+# A1 (11-roadmap 4.3): the pinned framework builds reproducibly. Module checksums are verified,
+# then two builds with separate, empty build caches must give the same binary.
+build-repro:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    go mod verify
+    t="$(mktemp -d)"; trap 'rm -rf "$t"' EXIT
+    for i in 1 2; do
+      GOCACHE="$t/cache$i" CGO_ENABLED=0 go build -trimpath -buildvcs=false -o "$t/ergon$i" .
+    done
+    a="$(shasum -a 256 "$t/ergon1" | cut -d' ' -f1)"
+    b="$(shasum -a 256 "$t/ergon2" | cut -d' ' -f1)"
+    echo "A1: $(go list -m -f '{{"{{"}}.Path{{"}}"}} {{"{{"}}.Version{{"}}"}}' go.laravel.com), $(go env GOVERSION) $(go env GOOS)/$(go env GOARCH), ergon sha256 $a"
+    if [ "$a" != "$b" ]; then echo "A1: two clean builds differ ($b)"; exit 1; fi
 
 # The GitHub workflows (A6, E6): actionlint (runs shellcheck over run: blocks when it is on PATH),
 # every action pinned by full SHA, and zizmor offline.

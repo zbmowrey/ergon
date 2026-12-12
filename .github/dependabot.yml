@@ -4,7 +4,7 @@
 version: 2
 updates:
   - package-ecosystem: gomod
-    directories: ["/", "/tools/scanners"]
+    directories: ["/", "/tools/scanners", "/tools/lint", "/tools/archlint"]
     schedule:
       interval: weekly
     cooldown:

@@ -1,0 +1,4 @@
+# pnpm settings (pnpm no longer reads the "pnpm" field of package.json).
+# The scaffold's Vite Plus build replaces vite everywhere in the tree, as its npm overrides did.
+overrides:
+  vite: npm:@voidzero-dev/vite-plus-core@8.3.8001

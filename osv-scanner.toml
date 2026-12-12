@@ -6,3 +6,10 @@ version = "2.0.1"
 ecosystem = "npm"
 license.ignore = true
 reason = "Python-2.0 (PSF), a permissive licence; a development-only dependency of commitlint (through js-yaml), never shipped"
+
+[[PackageOverrides]]
+name = "graceful-fs"
+version = "4.2.12"
+ecosystem = "npm"
+license.ignore = true
+reason = "BlueOak-1.0.0, a permissive OSI-approved licence; a build-time dependency (through enhanced-resolve) of @tailwindcss/vite and dependency-cruiser, never in the shipped bundle"
