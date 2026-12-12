@@ -144,7 +144,41 @@ arch-closure:
 # dependency rules of .dependency-cruiser.cjs.
 frontend:
     pnpm exec vp check
-    pnpm exec depcruise resources/js --config .dependency-cruiser.cjs
+    just d3
+
+# D3's dependency rules over <root>/resources/js. Exit 1: a rule is broken (named). Exit 2: scan
+# failed, the tool did not read every .ts and .tsx file there (or there is none), so "no
+# violations" would mean nothing. dependency-cruiser itself exits 0 when it cruises 0 modules,
+# which it does when it cannot use the installed TypeScript (decision PW-2a).
+d3 root=".":
+    #!/usr/bin/env bash
+    set -uo pipefail
+    here="{{justfile_directory()}}"
+    bin="$here/node_modules/.bin"
+    [ -x "$bin/depcruise" ] || { echo "D3: scan failed (dependency-cruiser is not installed; run pnpm install)"; exit 2; }
+    t="$(mktemp -d)"; trap 'rm -rf "$t"' EXIT
+    cd "{{root}}" || { echo "D3: scan failed (no directory {{root}})"; exit 2; }
+    [ -d resources/js ] || { echo "D3: scan failed (no resources/js under {{root}})"; exit 2; }
+    "$bin/depcruise" resources/js --config "$here/.dependency-cruiser.cjs" --output-type json > "$t/cruise.json" 2> "$t/stderr"
+    jq -e '.summary.totalCruised | numbers' "$t/cruise.json" >/dev/null 2>&1 || { cat "$t/stderr"; echo "D3: scan failed (dependency-cruiser gave no result)"; exit 2; }
+    find resources/js -type f \( -name '*.ts' -o -name '*.tsx' \) | sort > "$t/files"
+    jq -r '.modules[].source' "$t/cruise.json" | sort > "$t/cruised"
+    files="$(wc -l < "$t/files" | tr -d ' ')"
+    missed="$(comm -23 "$t/files" "$t/cruised")"
+    mods="$(jq -r '.summary.totalCruised' "$t/cruise.json")"
+    deps="$(jq -r '.summary.totalDependenciesCruised' "$t/cruise.json")"
+    if [ "$files" -eq 0 ] || [ "$mods" -eq 0 ] || [ -n "$missed" ]; then
+      cat "$t/stderr"
+      [ -z "$missed" ] || printf 'not cruised: %s\n' $missed
+      echo "D3: scan failed ($mods modules cruised for $files source files under resources/js)"
+      exit 2
+    fi
+    if [ "$(jq -r '.summary.error' "$t/cruise.json")" -ne 0 ]; then
+      "$bin/depcruise-fmt" --output-type err "$t/cruise.json"
+      echo "D3: findings ($files source files, $mods modules, $deps dependencies cruised)"
+      exit 1
+    fi
+    echo "D3: no dependency violations ($files source files, $mods modules, $deps dependencies cruised)"
 
 # A1 (11-roadmap 4.3): the pinned framework builds reproducibly. Module checksums are verified,
 # then two builds with separate, empty build caches must give the same binary.
@@ -566,5 +600,20 @@ gates-selftest:
     echo '{}' > "$t/sc-empty.json"
     just scorecard-floor "$t/sc-empty.json" >/dev/null 2>&1; rc=$?
     if [ "$rc" -eq 2 ]; then echo "ok    SC-floor: an empty result is 'scan failed' (exit 2)"; else echo "FAIL  SC-floor: an empty result gave exit $rc, want 2"; fail=1; fi
+    # D3: each rule of .dependency-cruiser.cjs refuses its bad input by name, the good input passes,
+    # and a run that reads no source file is "scan failed", not a pass (decision PW-2a).
+    d3() {
+      local rule="$1" dir="testdata/canaries/D3/$2" out rc
+      out="$(just d3 "$dir" 2>&1)"; rc=$?
+      if [ "$rc" -eq 1 ] && grep -q "error $rule:" <<<"$out"; then echo "ok    D3: the bad input fails with $rule"; else echo "FAIL  D3: $dir gave exit $rc, want 1 naming $rule: $out"; fail=1; fi
+    }
+    d3 D3-page-imports-page bad-page-imports-page
+    d3 D3-imports-from-pages bad-imports-from-pages
+    d3 D3-no-cycles bad-cycle
+    out="$(just d3 testdata/canaries/D3/good 2>&1)"; rc=$?
+    if [ "$rc" -eq 0 ]; then echo "ok    D3: the good input passes"; else echo "FAIL  D3: the good input gave exit $rc: $out"; fail=1; fi
+    mkdir -p "$t/d3-empty/resources/js/pages"; printf 'export const page = 1;\n' > "$t/d3-empty/resources/js/pages/Home.vue"
+    out="$(just d3 "$t/d3-empty" 2>&1)"; rc=$?
+    if [ "$rc" -eq 2 ] && grep -q 'scan failed (0 modules cruised' <<<"$out"; then echo "ok    D3: a run that cruises 0 modules is 'scan failed' (exit 2)"; else echo "FAIL  D3: 0 modules gave exit $rc, want 2: $out"; fail=1; fi
     if [ "$fail" -eq 0 ]; then echo "gates-selftest: every canary behaved"; else echo "gates-selftest: a gate did not behave as its canary says"; fi
     exit $fail
