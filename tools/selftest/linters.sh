@@ -121,6 +121,10 @@ printf '# Title\n\n| a | b |\n|---|---|\n| 1 | 2 |\n' >"$t/a3/good.md"
 expect A3-rumdl bad 1 'MD056' -- "$py/rumdl" check --no-cache --config .rumdl.toml "$t/a3/bad.md"
 expect A3-rumdl good 0 '' -- "$py/rumdl" check --no-cache --config .rumdl.toml "$t/a3/good.md"
 
+printf 'openapi: 3.1.0\ninfo:\n  title: Canary\n  version: 1.0.0\n  license:\n    name: MIT\npaths:\n  /x:\n    get:\n      operationId: getX\n      summary: X\n      responses:\n        "200":\n          description: ok\n          content:\n            application/json:\n              schema:\n                $ref: "#/components/schemas/Missing"\n' >"$t/a3/bad.yaml"
+expect A3-redocly bad 1 'no-unresolved-refs' -- pnpm exec redocly lint --config redocly.yaml "$t/a3/bad.yaml"
+expect A3-redocly good 0 '' -- pnpm exec redocly lint --config redocly.yaml docs/openapi.yaml
+
 # --- A4: typos with typos.toml ---
 mkdir -p "$t/a4"
 printf '%s%s gate refuses this.\n' 'Te' 'h' >"$t/a4/bad.md"
