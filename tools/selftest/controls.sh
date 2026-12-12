@@ -324,7 +324,13 @@ expect D19-private-noreply-name bad 1 '/identity:1: private string' -- psjust sc
 
 # The ast-grep rules (W2-05: B6, G9, G11).
 # shellcheck source=tools/selftest/astgrep.sh
+# shellcheck disable=SC1091 # astgrep.sh is a script of its own; shell-lint checks it there
 . "$here/tools/selftest/astgrep.sh"
+
+# The diff budget, the threshold guard and the offline link check (W2-04: G5, G10, B7).
+# shellcheck source=tools/selftest/budget.sh
+# shellcheck disable=SC1091 # budget.sh is a script of its own; shell-lint checks it there
+. "$here/tools/selftest/budget.sh"
 
 if [ "$fail" -eq 0 ]; then echo "gates-selftest-controls: every canary behaved"; else echo "gates-selftest-controls: a gate did not behave as its canary says"; fi
 exit $fail
