@@ -59,7 +59,10 @@ Node; Ergon has a front end, so Node is already there).
   that reached `main` around the PR flow (the bootstrap commit, a bypass) and fails loudly.
 - **Bots follow the same format:** Dependabot is configured with `commit-message.prefix: "build"`
   and `include: "scope"` (giving `build(deps): …`); release-please's own PR title is
-  `chore(main): release X.Y.Z`, which passes. Both are canaries in section 10.
+  `chore(main): release X.Y.Z`, which passes. Both are canaries in section 10. Dependabot cannot
+  be told to shorten its titles, and a grouped update runs past 72 characters (PR #25: 116), so a
+  pull request opened by `dependabot[bot]`, and a commit on `main` authored by it, are linted with
+  `commitlint.dependabot.config.js`: every rule but the header length (decision PW-9a).
 - **Why not a ruleset rule:** GitHub's commit-message pattern rules ("metadata restrictions") are
   available only to organisations on a GitHub Enterprise plan (GitHub Docs, "Available rules for
   rulesets", Enterprise Cloud edition, read 2026-12-11; the github.com edition does not list them).
