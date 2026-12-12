@@ -1,9 +1,15 @@
 # Exceptions to the private-list scan (D-19, S-21). This file is public: nothing private goes here.
-# Decisions PS-a to PS-d in docs/decisions.md; a change to this file needs a new decision row.
+# Decisions PS-a to PS-d and PS-g in docs/decisions.md; a change to this file needs a new decision row.
 #
 # allow <regexp>: text taken out of a line before the private list is matched. GitHub's noreply
 # addresses are public by design; the owner chose them for commits from 2026-12-12 on (PS-b).
 allow [0-9]+\+[a-z0-9-]+@users\.noreply\.github\.com
+#
+# The name next to a noreply address in an identity line (author, committer) or a trailer
+# (Co-authored-by, Signed-off-by) is the account's public display name, which GitHub writes into
+# every squash merge (PS-g: W1-19 review, owner's option A). Only the whole line is allowed, the
+# name holds no "<", ">" or "@", and the same name anywhere else is still a finding.
+allow ^\s*(author|committer|co-authored-by:|signed-off-by:)\s+[^<>@]*<[0-9]+\+[a-z0-9-]+@users\.noreply\.github\.com>\s*$
 #
 # history-through <commit>: this commit and every commit before it were accepted as they are by
 # the owner (PS-a: E1.9 option B, 2026-12-12). just scan-private-history scans only what came
