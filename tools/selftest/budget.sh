@@ -42,7 +42,7 @@ git -C "$db" add pnpm-lock.yaml
 git -C "$db" -c user.name=canary -c user.email=canary@example.test -c commit.gpgsign=false commit -q -m lock
 expect G5-diff-budget-lockfile good 0 '0 changed lines' -- dbjust pull_request
 # A base that is no commit is "scan failed", not a pass.
-expect G5-diff-budget-nobase unreadable 2 'scan failed' -- env ERGON_DIFF_BASE=0000000000000000000000000000000000000000 bash tools/diffbudget/diffbudget.sh
+expect G5-diff-budget-nobase unreadable 2 'scan failed' -- env GITHUB_EVENT_NAME=pull_request ERGON_DIFF_BASE=0000000000000000000000000000000000000000 bash tools/diffbudget/diffbudget.sh
 
 # --- G10: the threshold files. Values come from the committed files. ---
 tg() { bash tools/thresholdguard/thresholdguard.sh "$@"; }
