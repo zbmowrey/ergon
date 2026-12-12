@@ -1,0 +1,22 @@
+{
+  "_about": "Scorecard floor (docs/09-repo-guard-rails.md 2.4, G10): no check may score under its value; values move only up. First set from the published result of the v0.1.0 commit.",
+  "floor": {
+    "Maintained": 0,
+    "Dependency-Update-Tool": 10,
+    "Security-Policy": 10,
+    "Code-Review": 0,
+    "Dangerous-Workflow": 10,
+    "Token-Permissions": 10,
+    "Binary-Artifacts": 10,
+    "Pinned-Dependencies": 9,
+    "CII-Best-Practices": 0,
+    "License": 10,
+    "Packaging": 10,
+    "Vulnerabilities": 10,
+    "Fuzzing": 10,
+    "SAST": 9,
+    "Branch-Protection": 4,
+    "Contributors": 0,
+    "CI-Tests": 9
+  }
+}

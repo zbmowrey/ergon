@@ -1,11 +1,15 @@
-# Scheduled test-strength jobs (docs/03-definition-of-done.md section 6, DOD-P-3): mutation
-# testing (T3) and time-boxed fuzzing (E9, TS-13). They are not required checks: a red run is
+# Scheduled jobs. Test strength (docs/03-definition-of-done.md section 6, DOD-P-3): mutation
+# testing (T3) and time-boxed fuzzing (E9, TS-13). Guard rails (docs/09-repo-guard-rails.md
+# section 5): the full-history secret scan, the image rescan, outside links, the Scorecard floor,
+# the OSPS report, settings drift and the gate self-test. None is a required check: a red run is
 # fixed the same week, and a mutation score under its floor blocks the next phase exit.
-# W1-13 adds the other scheduled jobs of docs/09-repo-guard-rails.md section 5 to this file.
+# Daily (03:43 UTC): secrets-history, image-rescan, settings-drift. Weekly (Monday 04:17 UTC) and by
+# hand: all jobs.
 name: scheduled
 
 on:
   schedule:
+    - cron: "43 3 * * *" # daily, 03:43 UTC
     - cron: "17 4 * * 1" # Mondays, 04:17 UTC
   workflow_dispatch:
 
@@ -19,6 +23,7 @@ concurrency:
 jobs:
   mutation:
     name: mutation
+    if: github.event.schedule != '43 3 * * *'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     # The store's mutants run its tests against PostgreSQL, as in ci.yml's check job.
@@ -54,6 +59,7 @@ jobs:
 
   fuzz:
     name: fuzz
+    if: github.event.schedule != '43 3 * * *'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -68,3 +74,155 @@ jobs:
           just-version: 1.59.0
       - name: just fuzz
         run: just fuzz 5m
+
+  # E3 over every commit of the branch, not just the tree (09#5).
+  secrets-history:
+    name: secrets-history
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: tools/scanners/go.sum
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+        with:
+          just-version: 1.59.0
+      - name: just secrets-history
+        run: just secrets-history
+
+  # E8 on the latest release's image, with today's vulnerability data (09#5).
+  image-rescan:
+    name: image-rescan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+        with:
+          just-version: 1.59.0
+      - name: just image-rescan
+        run: just image-rescan
+
+  # Live rulesets and repository settings against the committed JSON (G8, G11). With the secret
+  # ERGON_SETTINGS_TOKEN (a read-only token with Administration: read) it compares everything;
+  # without it, the public part only, and says what it skipped.
+  settings-drift:
+    name: settings-drift
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ secrets.ERGON_SETTINGS_TOKEN || github.token }}
+      ERGON_SETTINGS_PUBLIC: ${{ secrets.ERGON_SETTINGS_TOKEN == '' && '1' || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+        with:
+          just-version: 1.59.0
+      - name: just settings-check
+        run: just settings-check
+
+  # Links to the outside world in the docs and the root files.
+  links:
+    name: links
+    if: github.event.schedule != '43 3 * * *'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          args: >-
+            --no-progress --scheme https --scheme http --max-retries 2 --accept 200,204,206,429 --exclude-loopback
+            --exclude 'example\.(com|org|net)' --exclude '^https://github\.com/zbmowrey/ergon/(pull|issues)/'
+            --exclude 'api\.scorecard\.dev|scorecard\.dev/viewer'
+            README.md CONTRIBUTING.md SECURITY.md MAINTAINERS.md CODE_OF_CONDUCT.md docs
+          fail: true
+
+  # The Scorecard floor (09#2.4, G10): the scan of this commit, every check against
+  # .github/scorecard-floor.json. Run it on a branch (workflow_dispatch) to see canary SC-floor.
+  scorecard-floor:
+    name: scorecard-floor
+    if: github.event.schedule != '43 3 * * *'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GITHUB_AUTH_TOKEN: ${{ github.token }}
+      # On a branch, scan that commit (file checks only) and accept the checks it lacks.
+      SCORECARD_COMMIT: ${{ github.ref_name != github.event.repository.default_branch && github.sha || '' }}
+      ERGON_FLOOR_PARTIAL: ${{ github.ref_name != github.event.repository.default_branch && '1' || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+        with:
+          just-version: 1.59.0
+      - name: just scorecard-scan
+        run: just scorecard-scan scorecard.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: scorecard-result
+          path: scorecard.json
+          if-no-files-found: ignore
+          retention-days: 90
+      - name: just scorecard-floor
+        run: just scorecard-floor scorecard.json
+
+  # The OSPS Baseline Level 1 report, stored as an artifact (09#2.4).
+  osps-report:
+    name: osps-report
+    if: github.event.schedule != '43 3 * * *'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GITHUB_AUTH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+        with:
+          just-version: 1.59.0
+      - name: just osps-report
+        run: just osps-report osps.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: osps-baseline-level1
+          path: osps.json
+          retention-days: 90
+
+  # G11: every tool-level gate is run on its bad and good canary inputs (10).
+  gates-selftest:
+    name: gates-selftest
+    if: github.event.schedule != '43 3 * * *'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: tools/scanners/go.sum
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+        with:
+          just-version: 1.59.0
+      - name: just gates-selftest
+        run: just gates-selftest

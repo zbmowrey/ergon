@@ -15,6 +15,11 @@ The required checks grow with the guard rails: `check`, `commit-format` and `sec
 `workflows/ci.yml`) and `codeql` (from `workflows/codeql.yml`) with the code scanning rule now;
 `image` when its job lands (09#9 step 6).
 
+The scheduled `settings-drift` job runs `just settings-check`. Its own token cannot read the Actions
+workflow permissions, vulnerability reporting or bypass actors, so without the repository secret
+`ERGON_SETTINGS_TOKEN` (a fine-grained read-only token with Administration: read, set by a
+maintainer) it checks the rulesets only and says what it skipped.
+
 The `security` job reads the private list from the repository secret `ERGON_PRIVATE_LIST`, and
 Dependabot's pull requests read the Dependabot secret of the same name. A maintainer sets both
 from their local list (`tools/privatescan`); without them the job fails as "scan failed".

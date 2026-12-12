@@ -324,12 +324,20 @@ settings-check:
       if jq -en --argjson w "$2" --argjson g "$3" "$sub"' sub($w; $g)' >/dev/null; then echo "ok     $1"
       else echo "DRIFT  $1"; echo "  want $(jq -c . <<<"$2")"; echo "  have $(jq -c --argjson w "$2" 'if type == "object" and ($w|type) == "object" then with_entries(select(.key as $k | $w | has($k))) else . end' <<<"$3")"; fail=1; fi
     }
-    cmp repo "$(jq '.repo' "$s")" "$(gh api "$r")"
-    cmp actions_workflow_permissions "$(jq '.actions_workflow_permissions' "$s")" "$(gh api "$r/actions/permissions/workflow")"
-    cmp private_vulnerability_reporting "$(jq '.private_vulnerability_reporting' "$s")" "$(gh api "$r/private-vulnerability-reporting" --jq .enabled)"
-    if gh api "$r/vulnerability-alerts" --silent 2>/dev/null; then va=true; else va=false; fi
-    cmp vulnerability_alerts "$(jq '.vulnerability_alerts' "$s")" "$va"
+    # ERGON_SETTINGS_PUBLIC=1 (the scheduled job, when it holds no token that can read admin
+    # settings): only what anyone can read is compared, the rulesets without their bypass actors.
+    public="$(printenv ERGON_SETTINGS_PUBLIC || true)"
     norm='{name, target, enforcement, conditions, bypass_actors, rules: (.rules | sort_by(.type))}'
+    if [ -n "$public" ]; then
+      echo "skipped repo settings, workflow permissions, vulnerability reporting and alerts, and bypass actors: they need a token that can read administration (secret ERGON_SETTINGS_TOKEN)"
+      norm='{name, target, enforcement, conditions, rules: (.rules | sort_by(.type))}'
+    else
+      cmp repo "$(jq '.repo' "$s")" "$(gh api "$r")"
+      cmp actions_workflow_permissions "$(jq '.actions_workflow_permissions' "$s")" "$(gh api "$r/actions/permissions/workflow")"
+      cmp private_vulnerability_reporting "$(jq '.private_vulnerability_reporting' "$s")" "$(gh api "$r/private-vulnerability-reporting" --jq .enabled)"
+      if gh api "$r/vulnerability-alerts" --silent 2>/dev/null; then va=true; else va=false; fi
+      cmp vulnerability_alerts "$(jq '.vulnerability_alerts' "$s")" "$va"
+    fi
     live_names="$(gh api "$r/rulesets" --jq '[.[].name] | sort')"
     want_names="$(jq -s '[.[].name] | sort' .github/rulesets/*.json)"
     cmp "ruleset names" "$want_names" "$live_names"
@@ -438,3 +446,119 @@ image-size:
     mb=$(( (size + 999999) / 1000000 ))
     echo "F6: image {{image_tag}} is $mb MB ($size bytes); budget {{image_budget_mb}} MB"
     [ "$mb" -le {{image_budget_mb}} ] || { echo "F6: over the image size budget"; exit 1; }
+
+# --- W1-13: the scheduled jobs (docs/09-repo-guard-rails.md sections 2.4, 4, 5 and 10) ---
+
+# Scorecard's CLI, by version and checksum, into .tools/scorecard.
+scorecard-tools:
+    bash tools/scorecard/install.sh
+
+# Scorecard over the repository, as JSON, into a file (needs GITHUB_AUTH_TOKEN). With SCORECARD_COMMIT
+# set it scans that commit, which Scorecard limits to the checks that read files (a branch scan,
+# canary SC-floor); without it, the default branch with every check.
+scorecard-scan out="scorecard.json": scorecard-tools
+    #!/usr/bin/env bash
+    set -uo pipefail
+    commit=(); [ -z "$(printenv SCORECARD_COMMIT)" ] || commit=(--commit="$(printenv SCORECARD_COMMIT)")
+    if ! .tools/scorecard/scorecard --repo=github.com/{{gh_repo}} "${commit[@]}" --format=json > "{{out}}.part"; then
+      rm -f "{{out}}.part"; echo "scorecard-scan: scan failed (scorecard could not run)"; exit 2
+    fi
+    mv "{{out}}.part" "{{out}}"; echo "scorecard-scan: $(jq -r '"score \(.score) at \(.repo.commit[0:7])"' "{{out}}")"
+
+# G10 for Scorecard (2.4): fail when any check in a result is under its floor in
+# .github/scorecard-floor.json. A result without checks is "scan failed", never clean. A check the
+# result lacks fails, except with ERGON_FLOOR_PARTIAL set (a branch scan, which has file checks only).
+scorecard-floor result="scorecard.json":
+    #!/usr/bin/env bash
+    set -uo pipefail
+    if ! jq -e '(.checks | type) == "array" and (.checks | length) > 0' "{{result}}" >/dev/null 2>&1; then
+      echo "scorecard-floor: scan failed (no checks in {{result}})"; exit 2
+    fi
+    partial=false; [ -z "$(printenv ERGON_FLOOR_PARTIAL)" ] || partial=true
+    bad="$(jq -r --slurpfile f .github/scorecard-floor.json '
+      (.checks | map({(.name): .score}) | add) as $a
+      | $f[0].floor | to_entries[]
+      | select(if $a[.key] == null then ($partial | not) else $a[.key] < .value end)
+      | "\(.key): \($a[.key] // "missing") is under the floor \(.value)"' --argjson partial "$partial" "{{result}}")"
+    if [ -n "$bad" ]; then echo "$bad"; echo "scorecard-floor: findings"; exit 1; fi
+    echo "scorecard-floor: every check at or above its floor"
+
+# The OSPS Baseline report (2.4): Level 1 (maturity-1) as JSON, stored by the scheduled job. It
+# reads the default branch (Scorecard refuses --commit with a catalog).
+osps-report out="osps.json": scorecard-tools
+    #!/usr/bin/env bash
+    set -uo pipefail
+    if ! .tools/scorecard/scorecard --repo=github.com/{{gh_repo}} --catalog=osps-baseline --profile=maturity-1 --format=json > "{{out}}.part"; then
+      rm -f "{{out}}.part"; echo "osps-report: scan failed (scorecard could not run)"; exit 2
+    fi
+    mv "{{out}}.part" "{{out}}"; echo "osps-report: written to {{out}}"
+
+# E3 over the whole history, not just the tree (09#5): every commit of a full-depth checkout.
+secrets-history:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    [ "$(git rev-parse --is-shallow-repository)" = false ] || { echo "secrets-history: scan failed (shallow checkout; fetch the full history)"; exit 2; }
+    # Only the history of the checked-out branch: the canary branches are scanned on purpose elsewhere.
+    {{scanners}} betterleaks git --config .gitleaks.toml --no-banner --no-color --redact --exit-code 3 --log-opts HEAD .
+    case $? in
+      0) echo "secrets-history: clean" ;;
+      3) echo "secrets-history: findings (betterleaks)"; exit 1 ;;
+      *) echo "secrets-history: scan failed (betterleaks could not run)"; exit 2 ;;
+    esac
+
+# E8 on the latest release's image (09#5): the digest the release notes record, rescanned with
+# today's vulnerability data. Needs gh and GH_TOKEN; trivy comes from image-tools.
+image-rescan: image-tools
+    #!/usr/bin/env bash
+    set -uo pipefail
+    body="$(gh release view --repo {{gh_repo}} --json body --jq .body)" || { echo "image-rescan: scan failed (could not read the latest release)"; exit 2; }
+    ref="$(grep -o 'ghcr\.io/[a-z0-9/_.-]*@sha256:[0-9a-f]\{64\}' <<<"$body" | head -1)"
+    [ -n "$ref" ] || { echo "image-rescan: scan failed (no image digest in the latest release notes)"; exit 2; }
+    echo "image-rescan: $ref"
+    .tools/image/trivy image --quiet --exit-code 3 --ignore-unfixed --cache-dir .tools/image/trivy-cache "$ref"
+    case $? in
+      0) echo "image-rescan: clean" ;;
+      3) echo "image-rescan: findings (trivy image)"; exit 1 ;;
+      *) echo "image-rescan: scan failed (trivy could not run)"; exit 2 ;;
+    esac
+
+# G11 (10): each tool-level gate that has a canary is run on a bad and a good input in a scratch
+# directory, and the bad one must fail naming the expected rule. The bad inputs are made here, from
+# parts, so no secret-shaped string sits in the repository. ERGON_KEEP=1 keeps the scratch directory.
+gates-selftest:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    fail=0
+    t="$(mktemp -d)"; trap '[ -n "$(printenv ERGON_KEEP)" ] || rm -rf "$t"' EXIT
+    # scan <canary> <rule id> <bad|good> <dir>: betterleaks over a directory.
+    scan() {
+      local name="$1" rule="$2" want="$3" dir="$4" rep="$t/$1.$3.json"
+      {{scanners}} betterleaks dir --config .gitleaks.toml --no-banner --no-color --redact --exit-code 3 --report-format json --report-path "$rep" "$dir" >/dev/null 2>&1
+      local rc=$?
+      if [ "$want" = good ]; then
+        if [ "$rc" -eq 0 ]; then echo "ok    $name: the good input passes"; else echo "FAIL  $name: the good input did not pass (exit $rc)"; fail=1; fi
+      elif [ "$rc" -ne 3 ]; then echo "FAIL  $name: the bad input gave exit $rc, want 3 (findings)"; fail=1
+      elif jq -e --arg r "$rule" 'any(.[]; .RuleID == $r)' "$rep" >/dev/null 2>&1; then echo "ok    $name: the bad input fails with $rule"
+      else echo "FAIL  $name: the bad input failed without rule $rule"; fail=1; fi
+    }
+    mkdir -p "$t/e3-bad" "$t/e3-good" "$t/ip-bad" "$t/ip-good" "$t/host-bad" "$t/host-good"
+    { printf -- '-----BEGIN %s-----\n' "PRIVATE KEY"; head -c 180 /dev/urandom | base64; printf -- '-----END %s-----\n' "PRIVATE KEY"; } > "$t/e3-bad/key.pem"
+    printf 'key_file = %s\n' "set-in-the-environment" > "$t/e3-good/config.txt"
+    printf 'server: %s.%s.%s.%s\n' 192 168 7 21 > "$t/ip-bad/notes.md"
+    printf 'server: %s\n' "the address is read from the environment" > "$t/ip-good/notes.md"
+    printf 'host: nas-%s.%s\n' box lan > "$t/host-bad/notes.md"
+    printf 'host: %s\n' "ergon.example.com" > "$t/host-good/notes.md"
+    scan E3-secret private-key bad "$t/e3-bad";            scan E3-secret private-key good "$t/e3-good"
+    scan D19-private d19-private-ip bad "$t/ip-bad";           scan D19-private d19-private-ip good "$t/ip-good"
+    scan D19-private-host d19-private-host bad "$t/host-bad";  scan D19-private-host d19-private-host good "$t/host-good"
+    # SC-floor, tool level: a result under the floor fails naming the check; one at the floor passes.
+    jq '{checks: [.floor | to_entries[] | {name: .key, score: .value}]}' .github/scorecard-floor.json > "$t/sc-good.json"
+    jq '.checks |= map(if .name == "Security-Policy" then .score = 0 else . end)' "$t/sc-good.json" > "$t/sc-bad.json"
+    if just scorecard-floor "$t/sc-good.json" >/dev/null 2>&1; then echo "ok    SC-floor: a result at the floor passes"; else echo "FAIL  SC-floor: a result at the floor did not pass"; fail=1; fi
+    out="$(just scorecard-floor "$t/sc-bad.json" 2>&1)"; rc=$?
+    if [ "$rc" -eq 1 ] && grep -q '^Security-Policy: 0 is under the floor' <<<"$out"; then echo "ok    SC-floor: Security-Policy under its floor fails, naming it"; else echo "FAIL  SC-floor: the bad result gave exit $rc: $out"; fail=1; fi
+    echo '{}' > "$t/sc-empty.json"
+    just scorecard-floor "$t/sc-empty.json" >/dev/null 2>&1; rc=$?
+    if [ "$rc" -eq 2 ]; then echo "ok    SC-floor: an empty result is 'scan failed' (exit 2)"; else echo "FAIL  SC-floor: an empty result gave exit $rc, want 2"; fail=1; fi
+    if [ "$fail" -eq 0 ]; then echo "gates-selftest: every canary behaved"; else echo "gates-selftest: a gate did not behave as its canary says"; fi
+    exit $fail
