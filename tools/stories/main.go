@@ -508,8 +508,10 @@ func criteria(stories map[string]*story, order []string, rows map[string]row, re
 		}
 		if len(missing) > 0 {
 			sort.Strings(missing)
-			findings = append(findings, finding{"CT-1", fmt.Sprintf("%s:%d", s.file, s.line),
-				fmt.Sprintf("%s is %s but no test is named for criteria %s", id, st, strings.Join(missing, ", "))})
+			findings = append(findings, finding{
+				"CT-1", fmt.Sprintf("%s:%d", s.file, s.line),
+				fmt.Sprintf("%s is %s but no test is named for criteria %s", id, st, strings.Join(missing, ", ")),
+			})
 		}
 	}
 	return findings

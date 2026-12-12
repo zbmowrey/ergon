@@ -195,6 +195,7 @@ func (s optSlot[T]) get() any {
 	}
 	return **s.p
 }
+
 func (s optSlot[T]) set(v any) bool {
 	if v == nil {
 		*s.p = nil
@@ -228,6 +229,7 @@ func (s enumOptSlot[T]) get() any {
 	}
 	return string(**s.p)
 }
+
 func (s enumOptSlot[T]) set(v any) bool {
 	if v == nil {
 		*s.p = nil

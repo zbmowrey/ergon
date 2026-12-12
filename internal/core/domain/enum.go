@@ -154,6 +154,38 @@ const (
 	CapAdmin    Capability = "admin"
 )
 
+// ReasonsFor returns the status reasons a task in status s may carry (02#5), and whether it may
+// carry none. Inbox also takes unblocked, approved and answered: T-21 and T-13 fall back to inbox
+// with the reason of their operation when the ready rule fails (13.3 binds; decision W2-10a).
+func ReasonsFor(s Status) (reasons []StatusReason, nullOK bool) {
+	switch s {
+	case StatusInbox:
+		return []StatusReason{
+			ReasonUnreadied, ReasonApprovalDeclined, ReasonReopened, ReasonUnblocked,
+			ReasonApproved, ReasonAnswered,
+		}, true
+	case StatusReady:
+		return []StatusReason{
+			ReasonReleased, ReasonLeaseExpired, ReasonChangesRequested, ReasonUnblocked,
+			ReasonAnswered, ReasonApproved, ReasonReopened,
+		}, true
+	case StatusInProgress:
+		return []StatusReason{ReasonAnswered, ReasonRevived}, true
+	case StatusNeedsOwner:
+		return []StatusReason{ReasonQuestion, ReasonApproval}, false
+	case StatusBlocked:
+		return []StatusReason{
+			ReasonManual, ReasonNoResponse, ReasonAttemptBlocked, ReasonAttemptPartial,
+			ReasonAttemptFailed, ReasonAttemptsExhausted,
+		}, false
+	case StatusClaimed, StatusInReview, StatusDone, StatusDropped:
+		return nil, true
+	case StatusNew:
+		return nil, false
+	}
+	return nil, false
+}
+
 // Enum is one enum of 02#5: its name and its values, in the doc's order.
 type Enum struct {
 	Name   string

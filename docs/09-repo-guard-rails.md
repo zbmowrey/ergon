@@ -319,8 +319,9 @@ secret and a CI step greps the tree with it; the same list is applied locally be
 push of the doc set (section 9, step 1). The same step scans every pull request's title,
 description and commit messages (PS-c), and `just scan-private-history` scans the history after
 the commit the owner accepted: messages, authors and committers, added lines (PS-d, on schedule).
-The public exceptions, GitHub noreply addresses and that accepted history, are in
-`tools/privatescan/exceptions.txt` (PS-a, PS-b).
+The public exceptions, GitHub noreply addresses, the account's name next to one in an identity
+line or trailer, and that accepted history, are in `tools/privatescan/exceptions.txt` (PS-a, PS-b,
+PS-g).
 
 ### F. Budgets and release checks
 

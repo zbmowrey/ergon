@@ -80,8 +80,10 @@ func TestCheckVersionRefusesAStaleWrite(t *testing.T) {
 }
 
 func TestDefaultsAreTheDocsAndNothingElse(t *testing.T) {
-	want := map[string]string{"type": "task", "tags": "[]", "priority": "normal", "requires_approval": "false",
-		"review_required": "false", "custom": "{}"}
+	want := map[string]string{
+		"type": "task", "tags": "[]", "priority": "normal", "requires_approval": "false",
+		"review_required": "false", "custom": "{}",
+	}
 	for _, f := range domain.TaskFields() {
 		if f.Default == nil {
 			if _, listed := want[f.Name]; listed {

@@ -17,15 +17,36 @@ bootstrap:
     go tool lefthook install
 
 # Everything CI runs as the check job.
-check: fmt-check vet lint hygiene config-lint spell deadcode sqlc-check test coverage isolation stories tidy-check lint-workflows arch frontend test-frontend build-repro deploy-test floor-guard
+check: fmt-check vet lint shell-lint hygiene config-lint spell deadcode sqlc-check sqlc-vet test coverage isolation stories tidy-check lint-workflows arch frontend test-frontend build-repro deploy-test floor-guard
 
-# Fail when a Go file is not gofmt-formatted.
+# Fail when a Go file is not gofumpt- and goimports-formatted (A1, W2-03a): `golangci-lint fmt` with
+# the formatters of .golangci.yml, which only reports (--diff) and never rewrites. `just fmt` fixes.
 fmt-check:
-    @out="$(gofmt -l $(git ls-files '*.go'))"; if [ -n "$out" ]; then echo "$out"; echo "run: gofmt -w"; exit 1; fi
+    go tool -modfile=tools/lint/go.mod golangci-lint fmt --diff ./...
+
+# Rewrite every Go file as fmt-check wants it.
+fmt:
+    go tool -modfile=tools/lint/go.mod golangci-lint fmt ./...
 
 # The pre-commit form of fmt-check, over the given files.
 fmt-check-files +files:
-    @out="$(gofmt -l {{files}})"; if [ -n "$out" ]; then echo "$out"; echo "run: gofmt -w"; exit 1; fi
+    go tool -modfile=tools/lint/go.mod golangci-lint fmt --diff {{files}}
+
+# The pre-commit form of shell-lint, over the given files.
+shell-lint-files +files: pytools
+    {{hygiene_tool}} shfmt -d {{files}}
+    .tools/pytools/bin/shellcheck {{files}}
+
+# A6 (09#4): shfmt (.editorconfig, pinned in tools/hygiene) and shellcheck (shellcheck-py in
+# tools/pytools) over every tracked shell script. Both run; any finding fails.
+shell-lint: pytools
+    #!/usr/bin/env bash
+    set -uo pipefail
+    fail=0
+    scripts=(); while IFS= read -r f; do scripts+=("$f"); done < <(git ls-files '*.sh')
+    {{hygiene_tool}} shfmt -d "${scripts[@]}" || { echo "A6: shfmt findings (run: go tool -modfile=tools/hygiene/go.mod shfmt -w <file>)"; fail=1; }
+    .tools/pytools/bin/shellcheck "${scripts[@]}" || { echo "A6: shellcheck findings"; fail=1; }
+    exit $fail
 
 vet:
     go vet ./...
@@ -96,7 +117,9 @@ fuzz fuzz_time="60s" root=".":
 # default 100, which `just test` uses. The packages are those whose test binary links rapid, so a
 # new property is picked up with no list to keep. Daily in scheduled.yml (job property-long, with
 # PostgreSQL for the store's tests). A failure prints rapid's fail file (testdata/rapid/<test>/),
-# which replays the case with -rapid.failfile; no property at all fails as exit 2.
+# which replays the case with -rapid.failfile; no property at all fails as exit 2. A property with its
+# own seeded generator and a fixed count (the transition table's, W2-10) runs in full in `just test`;
+# it joins this recipe once it reads a count from here.
 property-long checks="10000" timeout="45m" root=".":
     #!/usr/bin/env bash
     set -euo pipefail
@@ -120,6 +143,11 @@ sqlc:
 # D6: the committed generated code is what sqlc makes from the committed SQL.
 sqlc-check:
     {{sqlc_run}} diff
+
+# A6: `sqlc vet` runs the rules of sqlc.yaml (no DDL in a query, no UPDATE or DELETE without WHERE) over the
+# store's queries. The rules need no database.
+sqlc-vet:
+    {{sqlc_run}} vet
 
 # go.mod and go.sum match the code.
 tidy-check:
