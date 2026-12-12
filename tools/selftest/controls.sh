@@ -89,7 +89,7 @@ gomod "$t/t1-bad"; printf 'package canary\n\nimport "testing"\n\nfunc TestLater(
 gomod "$t/t7-bad"; printf 'package canary\n\nimport "testing"\n\nfunc check(n int, t *testing.T) {\n\tt.Helper()\n\tif n != 1 {\n\t\tt.Fatal(n)\n\t}\n}\n\nfunc TestOne(t *testing.T) { check(1, t) }\n' >"$t/t7-bad/h_test.go"
 gomod "$t/g9-bad"; printf 'package canary\n\nimport "testing"\n\nfunc TestLater(t *testing.T) {\n\tt.Skip("later") //nolint:forbidigo\n}\n' >"$t/g9-bad/s_test.go"
 gomod "$t/g9-any"; printf 'package canary\n\nimport "testing"\n\nfunc TestLater(t *testing.T) {\n\tt.Skip("later") //nolint // kept on purpose\n}\n' >"$t/g9-any/s_test.go"
-gomod "$t/lint-good"; printf 'package canary\n\nimport "testing"\n\nfunc check(t *testing.T, n int) {\n\tt.Helper()\n\tif n != 1 {\n\t\tt.Fatal(n)\n\t}\n}\n\nfunc TestOne(t *testing.T) { check(t, 1) }\n\nfunc TestLater(t *testing.T) {\n\tt.Skip("later") //nolint:forbidigo // canary: a suppression that names its linter and says why\n}\n' >"$t/lint-good/h_test.go"
+gomod "$t/lint-good"; printf 'package canary_test\n\nimport "testing"\n\nfunc check(t *testing.T, n int) {\n\tt.Helper()\n\tif n != 1 {\n\t\tt.Fatal(n)\n\t}\n}\n\nfunc TestOne(t *testing.T) { check(t, 1) }\n\nfunc TestLater(t *testing.T) {\n\tt.Skip("later") //nolint:forbidigo // canary: a suppression that names its linter and says why\n}\n' >"$t/lint-good/h_test.go"
 expect T1-go-skip bad 1 'T1 \(03#6\): a committed skip fails' -- golangci "$t/t1-bad"
 expect T7-thelper bad 1 '\(thelper\)' -- golangci "$t/t7-bad"
 expect G9-no-reason bad 1 'should provide explanation' -- golangci "$t/g9-bad"

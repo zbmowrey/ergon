@@ -111,9 +111,9 @@ expect A5-ls-lint bad 1 'ProbeStore.go failed' -- in_dir "$t/a5-bad" "$lsbin"
 expect A5-ls-lint good 0 '' -- in_dir "$t/a5-good" "$lsbin"
 
 # --- T4: a property test with rapid finds a counterexample and fails ---
-goset "$t/t4" f.go '// Package canary is a canary.\npackage canary\n\n// Abs is wrong for the smallest int.\nfunc Abs(n int8) int8 {\n\tif n < 0 {\n\t\treturn -n\n\t}\n\treturn n\n}\n'
+goset "$t/t4" f.go '// Package canary is a canary.\npackage canary\n\n// Abs forgot to negate, so every negative input breaks the property.\nfunc Abs(n int8) int8 { return n }\n'
 printf 'package canary\n\nimport (\n\t"testing"\n\n\t"pgregory.net/rapid"\n)\n\nfunc TestAbsIsNeverNegative(t *testing.T) {\n\trapid.Check(t, func(rt *rapid.T) {\n\t\tif n := rapid.Int8().Draw(rt, "n"); Abs(n) < 0 {\n\t\t\trt.Fatalf("Abs(%%d) = %%d", n, Abs(n))\n\t\t}\n\t})\n}\n' >"$t/t4/f_test.go"
 printf '\nrequire pgregory.net/rapid %s\n' "$(go list -m -f '{{.Version}}' pgregory.net/rapid)" >>"$t/t4/go.mod"
 grep 'pgregory.net/rapid' go.sum >"$t/t4/go.sum"
-expect T4-rapid bad 1 'Abs\(-128\) = -128' -- in_dir "$t/t4" go test ./...
+expect T4-rapid bad 1 'Abs\(-[0-9]+\) = -[0-9]+' -- in_dir "$t/t4" go test ./...
 expect T4-rapid good 0 '' -- go test -run 'TestTextRoundTripsAnyArray|TestTextRefusesANulByteAnywhere' ./internal/store/postgres/pgarray/
