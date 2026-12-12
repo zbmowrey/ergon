@@ -83,8 +83,10 @@ func TestB2OneWildcardRoutePassesEveryRequestUntouched(t *testing.T) {
 		{name: "PATCH", method: "PATCH", target: "/api/v1/x", body: []byte("patch")},
 		{name: "DELETE", method: "DELETE", target: "/api/v1/x"},
 		{name: "OPTIONS", method: "OPTIONS", target: "/api/v1/x"},
-		{name: "CORS preflight", method: "OPTIONS", target: "/api/v1/probes",
-			header: map[string]string{"Origin": "https://elsewhere.example", "Access-Control-Request-Method": "POST"}},
+		{
+			name: "CORS preflight", method: "OPTIONS", target: "/api/v1/probes",
+			header: map[string]string{"Origin": "https://elsewhere.example", "Access-Control-Request-Method": "POST"},
+		},
 		{name: "cross-origin GET", method: "GET", target: "/api/v1/probes", header: map[string]string{"Origin": "https://elsewhere.example"}},
 		{name: "method override header", method: "POST", target: "/api/v1/x", header: map[string]string{"X-HTTP-Method-Override": "DELETE"}},
 		{name: "method override query", method: "POST", target: "/api/v1/x?_method=PATCH", wantQ: "_method=PATCH"},

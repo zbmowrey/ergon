@@ -34,7 +34,8 @@ var errFileTooLarge = errors.New("ops: the file is larger than its limit")
 // at all (OP-3). A body longer than the limit stops at the limit plus one byte and is refused.
 func (c *Core) ProbeUpload(ctx context.Context, caller domain.Caller, in domain.ProbeUploadInput) (domain.ProbeFile, error) {
 	consumed := false
-	return write(ctx, c, caller, writeOp[domain.ProbeUploadInput, domain.ProbeFile]{op: OpProbeUpload, in: in, validate: domain.ValidateProbeUpload,
+	return write(ctx, c, caller, writeOp[domain.ProbeUploadInput, domain.ProbeFile]{
+		op: OpProbeUpload, in: in, validate: domain.ValidateProbeUpload,
 		body: func(ctx context.Context, in domain.ProbeUploadInput) (domain.ProbeFile, []Signal, error) {
 			if consumed {
 				return domain.ProbeFile{}, nil, ErrBodyConsumed
@@ -67,7 +68,8 @@ func (c *Core) ProbeUpload(ctx context.Context, caller domain.Caller, in domain.
 				return domain.ProbeFile{}, nil, err
 			}
 			return f, []Signal{{Action: SignalProbeUploaded, ID: f.ID}}, nil
-		}})
+		},
+	})
 }
 
 // ProbeDownload is a probe file and its bytes as a stream. The caller closes Body.

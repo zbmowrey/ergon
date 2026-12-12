@@ -87,8 +87,10 @@ func CheckVersion(stored int64, expected *int64) error {
 	if expected == nil || *expected == stored {
 		return nil
 	}
-	return &RefusalError{Code: CodeVersionConflict, Version: stored,
-		Detail: "the task changed since the version the caller read"}
+	return &RefusalError{
+		Code: CodeVersionConflict, Version: stored,
+		Detail: "the task changed since the version the caller read",
+	}
 }
 
 func sameValue(a, b any) bool {
