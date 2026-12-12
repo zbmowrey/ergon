@@ -70,3 +70,58 @@ doctor:
       grep -q lefthook "$hooks/$h" 2>/dev/null && ok "hook $h installed" || bad "hook $h not installed: run just bootstrap"
     done
     exit $fail
+
+# GitHub repository settings and rulesets, kept as code in .github/ (09#2.2). Maintainers only:
+# applying needs admin on the repository. Both recipes need gh and jq.
+gh_repo := env("ERGON_GH_REPO", "zbmowrey/ergon")
+
+# Apply .github/settings.json and every .github/rulesets/*.json (a ruleset is matched by name).
+settings-apply:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    r="repos/{{gh_repo}}"
+    s=.github/settings.json
+    jq '.repo' "$s" | gh api -X PATCH "$r" --input - >/dev/null
+    jq '.actions_workflow_permissions' "$s" | gh api -X PUT "$r/actions/permissions/workflow" --input - >/dev/null
+    if [ "$(jq '.private_vulnerability_reporting' "$s")" = true ]; then m=PUT; else m=DELETE; fi
+    gh api -X "$m" "$r/private-vulnerability-reporting" >/dev/null
+    if [ "$(jq '.vulnerability_alerts' "$s")" = true ]; then m=PUT; else m=DELETE; fi
+    gh api -X "$m" "$r/vulnerability-alerts" >/dev/null
+    echo "settings applied"
+    for f in .github/rulesets/*.json; do
+      name="$(jq -r .name "$f")"
+      id="$(gh api "$r/rulesets" --jq ".[] | select(.name == \"$name\") | .id")"
+      if [ -n "$id" ]; then gh api -X PUT "$r/rulesets/$id" --input "$f" >/dev/null
+      else gh api -X POST "$r/rulesets" --input "$f" >/dev/null; fi
+      echo "ruleset $name applied"
+    done
+
+# Read the live settings and rulesets back and fail on any drift from the committed JSON. Every
+# value committed must match; fields GitHub adds on its own (ids, links, defaults) are ignored.
+settings-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    r="repos/{{gh_repo}}"
+    s=.github/settings.json
+    fail=0
+    sub='def sub(a; b): if (a|type) == "object" then (b|type) == "object" and all(a|keys[]; . as $k | sub(a[$k]; b[$k])) elif (a|type) == "array" then (b|type) == "array" and (a|length) == (b|length) and all(range(0; a|length); . as $i | sub(a[$i]; b[$i])) else a == b end;'
+    cmp() {
+      if jq -en --argjson w "$2" --argjson g "$3" "$sub"' sub($w; $g)' >/dev/null; then echo "ok     $1"
+      else echo "DRIFT  $1"; echo "  want $(jq -c . <<<"$2")"; echo "  have $(jq -c --argjson w "$2" 'if type == "object" and ($w|type) == "object" then with_entries(select(.key as $k | $w | has($k))) else . end' <<<"$3")"; fail=1; fi
+    }
+    cmp repo "$(jq '.repo' "$s")" "$(gh api "$r")"
+    cmp actions_workflow_permissions "$(jq '.actions_workflow_permissions' "$s")" "$(gh api "$r/actions/permissions/workflow")"
+    cmp private_vulnerability_reporting "$(jq '.private_vulnerability_reporting' "$s")" "$(gh api "$r/private-vulnerability-reporting" --jq .enabled)"
+    if gh api "$r/vulnerability-alerts" --silent 2>/dev/null; then va=true; else va=false; fi
+    cmp vulnerability_alerts "$(jq '.vulnerability_alerts' "$s")" "$va"
+    norm='{name, target, enforcement, conditions, bypass_actors, rules: (.rules | sort_by(.type))}'
+    live_names="$(gh api "$r/rulesets" --jq '[.[].name] | sort')"
+    want_names="$(jq -s '[.[].name] | sort' .github/rulesets/*.json)"
+    cmp "ruleset names" "$want_names" "$live_names"
+    for f in .github/rulesets/*.json; do
+      name="$(jq -r .name "$f")"
+      id="$(gh api "$r/rulesets" --jq ".[] | select(.name == \"$name\") | .id")"
+      if [ -z "$id" ]; then echo "DRIFT  ruleset $name: missing"; fail=1; continue; fi
+      cmp "ruleset $name" "$(jq "$norm" "$f")" "$(gh api "$r/rulesets/$id" | jq "$norm")"
+    done
+    exit $fail
