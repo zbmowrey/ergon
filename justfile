@@ -17,7 +17,7 @@ bootstrap:
     go tool lefthook install
 
 # Everything CI runs as the check job.
-check: fmt-check vet lint astgrep shell-lint hygiene config-lint spell deadcode sqlc-check sqlc-vet test coverage isolation stories tidy-check lint-workflows arch frontend test-frontend build-repro deploy-test floor-guard
+check: fmt-check vet lint astgrep shell-lint hygiene config-lint spell deadcode sqlc-check sqlc-vet test coverage isolation stories tidy-check lint-workflows arch frontend test-frontend build-repro deploy-test floor-guard threshold-guard diff-budget links-offline
 
 # Fail when a Go file is not gofumpt- and goimports-formatted (A1, W2-03a): `golangci-lint fmt` with
 # the formatters of .golangci.yml, which only reports (--diff) and never rewrites. `just fmt` fixes.
@@ -764,6 +764,23 @@ scorecard-floor result="scorecard.json":
 # and no check is removed. Part of check, so a pull request that lowers a floor is refused.
 floor-guard:
     bash tools/floorguard/floorguard.sh .github/scorecard-floor.json
+
+# G10 for the other threshold files (decision W2-04a): coverage.json, the mutation efficacy floors in
+# this file and the .golangci.yml ceilings are no looser than at the base (ERGON_FLOOR_BASE, else the
+# merge base with origin/main). Part of check, so a pull request that loosens one is refused.
+threshold-guard:
+    bash tools/thresholdguard/thresholdguard.sh
+
+# G5 (decision W2-04a): the change is at most 400 changed lines against ERGON_DIFF_BASE (CI: HEAD^1),
+# lockfiles, checksums and generated code excluded, unless the pull request carries the size-exception
+# label (read from the event file the runner sets). Not judged on a push: main took the pull request.
+diff-budget:
+    bash tools/diffbudget/diffbudget.sh
+
+# B7 (decision W2-04b): every relative link in the docs and root files resolves, offline. Anchors are
+# not checked (the wireframes route by script); outside links are the scheduled `links` job.
+links-offline +paths="README.md CONTRIBUTING.md SECURITY.md MAINTAINERS.md CODE_OF_CONDUCT.md docs": lychee-tools
+    .tools/lychee/lychee --offline --no-progress {{paths}}
 
 # The OSPS Baseline report (2.4): Level 1 (maturity-1) as JSON, stored by the scheduled job. It
 # reads the default branch (Scorecard refuses --commit with a catalog).
