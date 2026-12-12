@@ -160,7 +160,11 @@ pre-releases and notes without exactly one image digest; `verify.sh` runs `cosig
 `cosign verify-attestation --type slsaprovenance1`, both bound to the exact signer
 `.github/workflows/release.yml@refs/tags/v<version>` (W1-15b, W1-15c); `ergon_deploy.py apply`
 pins, waits for the cluster to run the digest, runs the smoke and the window, and on failure
-puts the previous pin back. A refused version is reported once (W1-15f). By hand:
+puts the previous pin back. A refused version is reported once (W1-15f). A release whose notes
+name no image digest yet is not refused in its first hour (`DIGEST_WAIT_SECONDS`, counted from
+`published_at`): the release workflow adds the digest some minutes after it publishes the
+release, so until then the poller pins nothing, reports nothing and keeps its ETag, and looks
+again on the next run (PW-1a). By hand:
 `ergon_deploy.py running-image <digest>` (DOD-P-6: every container of the image, init
 containers included, runs the digest, read from the pods' `imageID`), `smoke` and `window`.
 

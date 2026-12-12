@@ -29,6 +29,7 @@ import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from typing import Callable, Protocol
 
@@ -98,6 +99,7 @@ def write_pin(text: str, image: str, pin: Pin) -> str:
 @dataclass(frozen=True)
 class Decision:
     """What check concluded. kind: none (nothing new), skip (already refused and reported),
+    wait (the release is fresh and its notes do not name the image yet: look again next run),
     refuse (report, pin nothing), candidate (verify, then pin)."""
 
     kind: str
@@ -105,8 +107,21 @@ class Decision:
     pin: Pin | None = None
 
 
-def decide(release: dict | None, image: str, pinned: Pin, refused: list[str]) -> Decision:
-    """10#6 steps 1-2 up to the verification: is there a newer stable release to verify?"""
+def release_age(release: dict, now: float) -> float | None:
+    """Seconds since the release was published; None when it does not say when (or not readably)."""
+    try:
+        return now - datetime.fromisoformat(str(release.get("published_at") or "").replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+
+
+def decide(release: dict | None, image: str, pinned: Pin, refused: list[str],
+           now: float = 0, digest_wait: int = 0) -> Decision:
+    """10#6 steps 1-2 up to the verification: is there a newer stable release to verify?
+    The release workflow writes the image digest into the notes some minutes after it publishes
+    the release, so notes with no digest are "not ready" until the release is digest_wait seconds
+    old (by now, in epoch seconds) and refused only after that. A release that does not say when
+    it was published gets no wait."""
     if release is None:
         return Decision("none", "no change since the last look")
     tag = str(release.get("tag_name", ""))
@@ -122,6 +137,10 @@ def decide(release: dict | None, image: str, pinned: Pin, refused: list[str]) ->
     if old is not None and new <= old:
         return Decision("none", f"{tag} is not newer than the pinned {pinned.version}")
     digests = set(re.findall(re.escape(image) + "@(" + DIGEST_RE + ")", str(release.get("body") or "")))
+    age = release_age(release, now)
+    if not digests and age is not None and age < digest_wait:
+        return Decision("wait", f"{tag}: published {max(0, int(age)) // 60} min ago and the release notes do not name the "
+                                f"image digest yet; looking again next run (refused after {digest_wait // 60} min)")
     if len(digests) != 1:
         return Decision("refuse", f"{tag}: the release notes name {len(digests)} image digests for {image}, not one", Pin(version, ""))
     return Decision("candidate", f"{tag} is newer than {pinned.version or 'the pin'}", Pin(version, digests.pop()))
@@ -462,6 +481,7 @@ class Config:
     window_seconds: int = 900
     window_interval: int = 30
     rollout_seconds: int = 900
+    digest_wait_seconds: int = 3600
 
     @classmethod
     def from_env(cls) -> Config:
@@ -471,7 +491,8 @@ class Config:
                    work=Path(env.get("WORK_DIR", "/work")),
                    window_seconds=int(env.get("WINDOW_SECONDS", "900")),
                    window_interval=int(env.get("WINDOW_INTERVAL", "30")),
-                   rollout_seconds=int(env.get("ROLLOUT_SECONDS", "900")))
+                   rollout_seconds=int(env.get("ROLLOUT_SECONDS", "900")),
+                   digest_wait_seconds=int(env.get("DIGEST_WAIT_SECONDS", "3600")))
 
 
 def fetch_release(cfg: Config, state: dict) -> tuple[dict | None, str]:
@@ -491,15 +512,20 @@ def fetch_release(cfg: Config, state: dict) -> tuple[dict | None, str]:
     return r.json(), r.headers.get("etag", "")
 
 
-def step_check(cfg: Config, store: PinStore, state_store: State, report: Callable[[str], None]) -> int:
+def step_check(cfg: Config, store: PinStore, state_store: State, report: Callable[[str], None],
+               now: Callable[[], float] = time.time) -> int:
     for name in ("ref", "identity", "candidate.json", "verify.rc", "verify.log"):
         (cfg.work / name).unlink(missing_ok=True)
     state = state_store.load()
     text, _ = store.read()
     pinned = read_pin(text, cfg.image)
     release, etag = fetch_release(cfg, state)
-    d = decide(release, cfg.image, pinned, state.get("refused", []))
+    d = decide(release, cfg.image, pinned, state.get("refused", []), now(), cfg.digest_wait_seconds)
     print(f"check: {d.kind}: {d.reason}", flush=True)
+    if d.kind == "wait":
+        # Not ready is not an answer: keep the state as it is. Storing this ETag would turn the
+        # next look into a 304 if the notes had not changed, and the release would never be read again.
+        return 0
     if etag:
         state["etag"] = etag
     if d.kind == "refuse":
