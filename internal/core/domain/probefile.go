@@ -44,8 +44,10 @@ func ValidateProbeUpload(in ProbeUploadInput) error {
 			fmt.Sprintf("the file is %d bytes; at most %d are accepted", in.Declared, FileMax))
 	}
 	if in.Body == nil {
-		return &RefusalError{Code: CodeValidationFailed, Detail: "the upload has no body",
-			Fields: []FieldProblem{{Field: "body", Problem: "is required"}}}
+		return &RefusalError{
+			Code: CodeValidationFailed, Detail: "the upload has no body",
+			Fields: []FieldProblem{{Field: "body", Problem: "is required"}},
+		}
 	}
 	return nil
 }

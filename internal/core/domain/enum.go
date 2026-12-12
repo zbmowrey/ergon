@@ -160,18 +160,24 @@ const (
 func ReasonsFor(s Status) (reasons []StatusReason, nullOK bool) {
 	switch s {
 	case StatusInbox:
-		return []StatusReason{ReasonUnreadied, ReasonApprovalDeclined, ReasonReopened, ReasonUnblocked,
-			ReasonApproved, ReasonAnswered}, true
+		return []StatusReason{
+			ReasonUnreadied, ReasonApprovalDeclined, ReasonReopened, ReasonUnblocked,
+			ReasonApproved, ReasonAnswered,
+		}, true
 	case StatusReady:
-		return []StatusReason{ReasonReleased, ReasonLeaseExpired, ReasonChangesRequested, ReasonUnblocked,
-			ReasonAnswered, ReasonApproved, ReasonReopened}, true
+		return []StatusReason{
+			ReasonReleased, ReasonLeaseExpired, ReasonChangesRequested, ReasonUnblocked,
+			ReasonAnswered, ReasonApproved, ReasonReopened,
+		}, true
 	case StatusInProgress:
 		return []StatusReason{ReasonAnswered, ReasonRevived}, true
 	case StatusNeedsOwner:
 		return []StatusReason{ReasonQuestion, ReasonApproval}, false
 	case StatusBlocked:
-		return []StatusReason{ReasonManual, ReasonNoResponse, ReasonAttemptBlocked, ReasonAttemptPartial,
-			ReasonAttemptFailed, ReasonAttemptsExhausted}, false
+		return []StatusReason{
+			ReasonManual, ReasonNoResponse, ReasonAttemptBlocked, ReasonAttemptPartial,
+			ReasonAttemptFailed, ReasonAttemptsExhausted,
+		}, false
 	case StatusClaimed, StatusInReview, StatusDone, StatusDropped:
 		return nil, true
 	case StatusNew:

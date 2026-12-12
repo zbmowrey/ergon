@@ -2,6 +2,10 @@
   "_comment": "The role map of docs/01-architecture.md section 4 (D-29). The depguard block of .golangci.yml and all of .go-arch-lint.yml are generated from this file by `just rolemap-write`; `just rolemap-check` fails when they or the doc's table drift.",
   "module": "github.com/zbmowrey/ergon",
   "framework": "go.laravel.com",
+  "reflectAllow": [
+    "$test",
+    "**/internal/store/storetest/**"
+  ],
   "roles": [
     {
       "role": "core",

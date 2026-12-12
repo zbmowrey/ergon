@@ -26,9 +26,13 @@ expect() {
   "$@" >"$log" 2>&1
   local rc=$?
   if [ "$rc" -ne "$want" ]; then
-    echo "FAIL  $name: the $kind input gave exit $rc, want $want"; tail -15 "$log" | sed 's/^/      /'; fail=1
+    echo "FAIL  $name: the $kind input gave exit $rc, want $want"
+    tail -15 "$log" | sed 's/^/      /'
+    fail=1
   elif [ -n "$pat" ] && ! grep -q -E -- "$pat" "$log"; then
-    echo "FAIL  $name: the $kind input gave exit $rc but its output does not match /$pat/"; tail -15 "$log" | sed 's/^/      /'; fail=1
+    echo "FAIL  $name: the $kind input gave exit $rc but its output does not match /$pat/"
+    tail -15 "$log" | sed 's/^/      /'
+    fail=1
   elif [ "$kind" = good ]; then
     echo "ok    $name: the good input passes"
   else
@@ -38,8 +42,14 @@ expect() {
 
 # gomod <dir>: a scratch Go module at the repository's go version.
 gover="$(sed -n 's/^go //p' go.mod)"
-gomod() { mkdir -p "$1"; printf 'module canary\n\ngo %s\n' "$gover" >"$1/go.mod"; }
-in_dir() { local d="$1"; shift; (cd "$d" && "$@"); }
+gomod() {
+  mkdir -p "$1"
+  printf 'module canary\n\ngo %s\n' "$gover" >"$1/go.mod"
+}
+in_dir() {
+  local d="$1"; shift
+  (cd "$d" && "$@")
+}
 
 # --- A6: hadolint with every rule on (just image-lint <Dockerfile>), actionlint on workflows ---
 alpine_old="alpine@sha256:451eee8bedcb2f029756dc3e9d73bab0e7943c1ac55cff3a4861c52a0fdd3e98" # 3.10, 2019
@@ -54,7 +64,8 @@ expect A6-actionlint good 0 '' -- go tool actionlint
 
 # --- B1, B3, H2, T1 for the front end: vp lint with vite.config.ts (oxlint, type-aware, type check,
 # denyWarnings). Files sit in a scratch directory that sees the repository's node_modules. ---
-mkdir -p "$t/ts"; ln -s "$here/node_modules" "$t/ts/node_modules"
+mkdir -p "$t/ts"
+ln -s "$here/node_modules" "$t/ts/node_modules"
 printf "export const x: number = 'text';\n" >"$t/ts/b1.ts"
 printf 'export function f(): number {\n    debugger;\n    return 1;\n}\n' >"$t/ts/h2.ts"
 printf "import { expect, it } from 'vite-plus/test';\n\nit.only('runs alone', () => {\n    expect(1).toBe(1);\n});\n" >"$t/ts/t1.test.ts"
@@ -63,13 +74,16 @@ printf 'export function f(): number {\n    return 1;\n}\n' >"$t/ts/good.ts"
 expect B1-ts bad 1 'TS2322' -- pnpm exec vp lint "$t/ts/b1.ts"
 # A warning (no-debugger is a warning by default) fails the run: denyWarnings (H2). Under CI oxlint
 # prints GitHub annotations, so only the message is matched.
+# shellcheck disable=SC2016 # a backtick in a pattern, not a command substitution
 expect B3-H2-ts bad 1 '`debugger` statement is not allowed' -- pnpm exec vp lint "$t/ts/h2.ts"
 expect T1-ts bad 1 'vitest\(no-focused-tests\)' -- pnpm exec vp lint "$t/ts/t1.test.ts"
 expect B1-B3-T1-ts good 0 '' -- pnpm exec vp lint "$t/ts/good.ts" "$t/ts/good.test.ts"
 
 # --- B1 Go: go vet ---
-gomod "$t/b1-bad"; printf 'package canary\n\nimport "fmt"\n\nfunc F() { fmt.Printf("%%d\\n", "text") }\n' >"$t/b1-bad/f.go"
-gomod "$t/b1-good"; printf 'package canary\n\nimport "fmt"\n\nfunc F() { fmt.Printf("%%d\\n", 1) }\n' >"$t/b1-good/f.go"
+gomod "$t/b1-bad"
+printf 'package canary\n\nimport "fmt"\n\nfunc F() { fmt.Printf("%%d\\n", "text") }\n' >"$t/b1-bad/f.go"
+gomod "$t/b1-good"
+printf 'package canary\n\nimport "fmt"\n\nfunc F() { fmt.Printf("%%d\\n", 1) }\n' >"$t/b1-good/f.go"
 expect B1-go bad 1 'Printf format %d has arg' -- in_dir "$t/b1-bad" go vet ./...
 expect B1-go good 0 '' -- in_dir "$t/b1-good" go vet ./...
 
@@ -84,12 +98,18 @@ expect B8-race good 0 '' -- in_dir "$t/b8-good" go test -race -shuffle=on -timeo
 # --- T1 (forbidigo: no committed skip), T7 (thelper), G9 (nolintlint), H2 Go (any finding fails):
 # golangci-lint with the repository's .golangci.yml over a scratch module ---
 lint="$(go tool -modfile=tools/lint/go.mod -n golangci-lint)"
+# shellcheck disable=SC2329 # run by name through expect, not called
 golangci() { (cd "$1" && "$lint" run --config "$here/.golangci.yml" ./...); }
-gomod "$t/t1-bad"; printf 'package canary\n\nimport "testing"\n\nfunc TestLater(t *testing.T) {\n\tt.Skip("later")\n}\n' >"$t/t1-bad/s_test.go"
-gomod "$t/t7-bad"; printf 'package canary\n\nimport "testing"\n\nfunc check(n int, t *testing.T) {\n\tt.Helper()\n\tif n != 1 {\n\t\tt.Fatal(n)\n\t}\n}\n\nfunc TestOne(t *testing.T) { check(1, t) }\n' >"$t/t7-bad/h_test.go"
-gomod "$t/g9-bad"; printf 'package canary\n\nimport "testing"\n\nfunc TestLater(t *testing.T) {\n\tt.Skip("later") //nolint:forbidigo\n}\n' >"$t/g9-bad/s_test.go"
-gomod "$t/g9-any"; printf 'package canary\n\nimport "testing"\n\nfunc TestLater(t *testing.T) {\n\tt.Skip("later") //nolint // kept on purpose\n}\n' >"$t/g9-any/s_test.go"
-gomod "$t/lint-good"; printf 'package canary_test\n\nimport "testing"\n\nfunc check(t *testing.T, n int) {\n\tt.Helper()\n\tif n != 1 {\n\t\tt.Fatal(n)\n\t}\n}\n\nfunc TestOne(t *testing.T) { check(t, 1) }\n\nfunc TestLater(t *testing.T) {\n\tt.Skip("later") //nolint:forbidigo // canary: a suppression that names its linter and says why\n}\n' >"$t/lint-good/h_test.go"
+gomod "$t/t1-bad"
+printf 'package canary\n\nimport "testing"\n\nfunc TestLater(t *testing.T) {\n\tt.Skip("later")\n}\n' >"$t/t1-bad/s_test.go"
+gomod "$t/t7-bad"
+printf 'package canary\n\nimport "testing"\n\nfunc check(n int, t *testing.T) {\n\tt.Helper()\n\tif n != 1 {\n\t\tt.Fatal(n)\n\t}\n}\n\nfunc TestOne(t *testing.T) { check(1, t) }\n' >"$t/t7-bad/h_test.go"
+gomod "$t/g9-bad"
+printf 'package canary\n\nimport "testing"\n\nfunc TestLater(t *testing.T) {\n\tt.Skip("later") //nolint:forbidigo\n}\n' >"$t/g9-bad/s_test.go"
+gomod "$t/g9-any"
+printf 'package canary\n\nimport "testing"\n\nfunc TestLater(t *testing.T) {\n\tt.Skip("later") //nolint // kept on purpose\n}\n' >"$t/g9-any/s_test.go"
+gomod "$t/lint-good"
+printf 'package canary_test\n\nimport "testing"\n\nfunc check(t *testing.T, n int) {\n\tt.Helper()\n\tif n != 1 {\n\t\tt.Fatal(n)\n\t}\n}\n\nfunc TestOne(t *testing.T) { check(t, 1) }\n\nfunc TestLater(t *testing.T) {\n\tt.Skip("later") //nolint:forbidigo // canary: a suppression that names its linter and says why\n}\n' >"$t/lint-good/h_test.go"
 expect T1-go-skip bad 1 'T1 \(03#6\): a committed skip fails' -- golangci "$t/t1-bad"
 expect T7-thelper bad 1 '\(thelper\)' -- golangci "$t/t7-bad"
 expect G9-no-reason bad 1 'should provide explanation' -- golangci "$t/g9-bad"
@@ -104,17 +124,23 @@ expect T6-isolation bad 1 'T6' -- go run ./tools/testframe isolation -root "$t/t
 expect T6-isolation good 0 '' -- go run ./tools/testframe isolation -root "$t/t6-good"
 
 # --- C6 and G8: go mod tidy -diff (just tidy-check) ---
-gomod "$t/c6-bad"; printf 'package canary\n' >"$t/c6-bad/f.go"; printf '\nrequire github.com/google/uuid v1.6.0\n' >>"$t/c6-bad/go.mod"
-gomod "$t/c6-good"; printf 'package canary\n' >"$t/c6-good/f.go"
+gomod "$t/c6-bad"
+printf 'package canary\n' >"$t/c6-bad/f.go"
+printf '\nrequire github.com/google/uuid v1.6.0\n' >>"$t/c6-bad/go.mod"
+gomod "$t/c6-good"
+printf 'package canary\n' >"$t/c6-good/f.go"
 expect C6-tidy bad 1 '^-require github.com/google/uuid' -- in_dir "$t/c6-bad" go mod tidy -diff
 expect C6-tidy good 0 '' -- in_dir "$t/c6-good" go mod tidy -diff
 
 # --- build-repro's go mod verify half (A1 EXT, C6): a module changed in the cache is refused ---
-gomod "$t/verify"; printf 'package canary\n\nimport _ "github.com/google/uuid"\n' >"$t/verify/f.go"; printf '\nrequire github.com/google/uuid v1.6.0\n' >>"$t/verify/go.mod"
+gomod "$t/verify"
+printf 'package canary\n\nimport _ "github.com/google/uuid"\n' >"$t/verify/f.go"
+printf '\nrequire github.com/google/uuid v1.6.0\n' >>"$t/verify/go.mod"
 cache="$t/modcache"
 in_dir "$t/verify" env GOMODCACHE="$cache" GOFLAGS=-modcacherw go mod tidy >/dev/null 2>&1
 expect A1-mod-verify good 0 'all modules verified' -- in_dir "$t/verify" env GOMODCACHE="$cache" go mod verify
-chmod -R u+w "$cache"; echo '// changed' >>"$cache/github.com/google/uuid@v1.6.0/uuid.go"
+chmod -R u+w "$cache"
+echo '// changed' >>"$cache/github.com/google/uuid@v1.6.0/uuid.go"
 expect A1-mod-verify bad 1 'has been modified' -- in_dir "$t/verify" env GOMODCACHE="$cache" go mod verify
 
 # --- D6 and G8: sqlc diff (just sqlc-check) over a copy of the store's SQL and generated code ---
@@ -123,7 +149,8 @@ for k in bad good; do
   mkdir -p "$t/d6-$k"
   cp -R internal/store/postgres/sqlc.yaml internal/store/postgres/schema internal/store/postgres/queries internal/store/postgres/sqlcdb "$t/d6-$k/"
 done
-gen="$(find "$t/d6-bad/sqlcdb" -name '*.go' | sort | head -1)"; echo '// edited by hand' >>"$gen"
+gen="$(find "$t/d6-bad/sqlcdb" -name '*.go' | sort | head -1)"
+echo '// edited by hand' >>"$gen"
 expect D6-sqlc bad 1 'edited by hand' -- "$sqlc" -f "$t/d6-bad/sqlc.yaml" diff
 expect D6-sqlc good 0 '' -- "$sqlc" -f "$t/d6-good/sqlc.yaml" diff
 
@@ -135,7 +162,9 @@ expect E7-trivy-config bad 1 'DS-?0002' -- just image-config-scan "$t/e7-bad"
 expect E7-trivy-config good 0 '' -- just image-config-scan "$t/e7-good"
 
 # --- E8, F6, H7 on images: a tiny image built here (good for E8 and F6), an old Alpine (bad E8) ---
-mkdir -p "$t/img"; printf 'canary\n' >"$t/img/f"; printf 'FROM scratch\nCOPY f /f\n' >"$t/img/Dockerfile"
+mkdir -p "$t/img"
+printf 'canary\n' >"$t/img/f"
+printf 'FROM scratch\nCOPY f /f\n' >"$t/img/Dockerfile"
 tiny=ergon-canary:tiny
 if docker build --quiet --tag "$tiny" "$t/img" >/dev/null 2>&1; then
   expect E8-trivy-image bad 1 'CVE-' -- just --set image_tag "$alpine_old" image-scan
@@ -146,25 +175,31 @@ if docker build --quiet --tag "$tiny" "$t/img" >/dev/null 2>&1; then
   expect H7-structure bad 1 'FAIL' -- just --set image_tag "$tiny" image-test
   docker image rm "$tiny" >/dev/null 2>&1
 else
-  echo "FAIL  E8/F6/H7: could not build the scratch image (is docker running?)"; fail=1
+  echo "FAIL  E8/F6/H7: could not build the scratch image (is docker running?)"
+  fail=1
 fi
 
 # --- E9: just fuzz <time> <root> over scratch modules ---
 fuzzmod() {
-  gomod "$1"; (cd "$1" && git init -q)
+  gomod "$1"
+  (cd "$1" && git init -q)
   printf 'package canary\n\nimport "testing"\n\nfunc FuzzParse(f *testing.F) {\n\tf.Add("a")\n\tf.Fuzz(func(t *testing.T, s string) {\n\t\tif %s {\n\t\t\tt.Fatalf("parse crashed on %%q", s)\n\t\t}\n\t})\n}\n' "$2" >"$1/f_test.go"
 }
 fuzzmod "$t/e9-bad" 's != "" && s[0] == 0x21'
 fuzzmod "$t/e9-good" 'len(s) < 0'
-gomod "$t/e9-none"; printf 'package canary\n' >"$t/e9-none/f.go"
+gomod "$t/e9-none"
+printf 'package canary\n' >"$t/e9-none/f.go"
 expect E9-fuzz bad 1 'parse crashed on' -- just fuzz 30s "$t/e9-bad"
 expect E9-fuzz good 0 '' -- just fuzz 3s "$t/e9-good"
 expect E9-fuzz none 2 'no fuzz target found' -- just fuzz 3s "$t/e9-none"
 
 # --- H1: the toolchain pin. A go directive above the toolchain is refused with GOTOOLCHAIN=local (as
 # in the Dockerfile). ---
-mkdir -p "$t/h1-bad"; printf 'module canary\n\ngo 1.99.0\n' >"$t/h1-bad/go.mod"; printf 'package canary\n' >"$t/h1-bad/f.go"
-gomod "$t/h1-good"; printf 'package canary\n' >"$t/h1-good/f.go"
+mkdir -p "$t/h1-bad"
+printf 'module canary\n\ngo 1.99.0\n' >"$t/h1-bad/go.mod"
+printf 'package canary\n' >"$t/h1-bad/f.go"
+gomod "$t/h1-good"
+printf 'package canary\n' >"$t/h1-good/f.go"
 expect H1-go bad 1 'requires go >= 1.99.0' -- in_dir "$t/h1-bad" env GOTOOLCHAIN=local go build ./...
 expect H1-go good 0 '' -- in_dir "$t/h1-good" env GOTOOLCHAIN=local go build ./...
 # H1 Node half (CO-c): pnpm 12 reads engineStrict from pnpm-workspace.yaml (not engine-strict from
@@ -173,20 +208,28 @@ expect H1-go good 0 '' -- in_dir "$t/h1-good" env GOTOOLCHAIN=local go build ./.
 pnpm_pin="$(sed -n 's/^ *"packageManager": "\(.*\)",$/\1/p' package.json)"
 for k in bad good; do
   mkdir -p "$t/h1-node-$k"
-  range=">=99"; [ "$k" = good ] && range=">=1"
+  range=">=99"
+  [ "$k" = good ] && range=">=1"
   printf '{"name":"canary","private":true,"packageManager":"%s","engines":{"node":"%s"}}\n' "$pnpm_pin" "$range" >"$t/h1-node-$k/package.json"
   # The repository's overrides name packages the scratch project does not have; keep only the setting.
   printf 'engineStrict: true\n' >"$t/h1-node-$k/pnpm-workspace.yaml"
 done
 expect H1-node bad 1 'ERR_PNPM_UNSUPPORTED_ENGINE.*\{"node":">=99"\}|Unsupported engine' -- in_dir "$t/h1-node-bad" pnpm install
 expect H1-node good 0 '' -- in_dir "$t/h1-node-good" pnpm install
-grep -q '^engineStrict: true$' pnpm-workspace.yaml || { echo "FAIL  H1-node: pnpm-workspace.yaml no longer sets engineStrict: true"; fail=1; }
+grep -q '^engineStrict: true$' pnpm-workspace.yaml || {
+  echo "FAIL  H1-node: pnpm-workspace.yaml no longer sets engineStrict: true"
+  fail=1
+}
 
 # --- deploy-test: just deploy-test <dir> over a copy of deploy/ with the pre-release refusal removed ---
-for k in bad good; do mkdir -p "$t/deploy-$k"; cp deploy/*.py deploy/*.sh "$t/deploy-$k/"; done
+for k in bad good; do
+  mkdir -p "$t/deploy-$k"
+  cp deploy/*.py deploy/*.sh "$t/deploy-$k/"
+done
 sed 's/if release.get("draft") or release.get("prerelease"):/if release.get("draft"):/' deploy/ergon_deploy.py >"$t/deploy-bad/ergon_deploy.py"
 if cmp -s deploy/ergon_deploy.py "$t/deploy-bad/ergon_deploy.py"; then
-  echo "FAIL  deploy-test: the canary edit no longer applies to deploy/ergon_deploy.py; update this case"; fail=1
+  echo "FAIL  deploy-test: the canary edit no longer applies to deploy/ergon_deploy.py; update this case"
+  fail=1
 else
   expect deploy-test bad 1 'FAILED \(' -- just deploy-test "$t/deploy-bad"
 fi
@@ -207,10 +250,12 @@ expect SF-trivy-image bad 2 'image-scan: scan failed \(trivy could not run\)' --
 # --- D-19 over messages and history (decisions PS-c, PS-d): the private list over a pull
 # request's title, description and commit messages, and over every commit after the accepted one
 # (its message, author and committer, added lines). A made-up list and a scratch repository. ---
-ps="$t/ps"; mkdir -p "$ps"
+ps="$t/ps"
+mkdir -p "$ps"
 printf 'planted-host.example-private.test\n' >"$ps/list"
 noreply="canary <1+canary@users.noreply.github.com>"
 psgit() { git -C "$ps/repo" -c user.name=canary -c user.email=1+canary@users.noreply.github.com -c commit.gpgsign=false "$@"; }
+# shellcheck disable=SC2329 # run by name through expect, not called
 psjust() { ERGON_PRIVATE_LIST="$ps/list" just "$@"; }
 psevent() { jq -n --arg b "$1" --arg h "$2" --arg title "$3" --arg body "Signed-off-by: $noreply" \
   '{pull_request: {base: {sha: $b}, head: {sha: $h}, title: $title, body: $body}}' >"$4"; }
@@ -219,7 +264,10 @@ psgit commit -q --allow-empty -m "chore: accepted as it is, planted-host.example
 accepted="$(psgit rev-parse HEAD)"
 psgit commit -q --allow-empty -m "docs: a clean change" -m "Signed-off-by: $noreply"
 clean="$(psgit rev-parse HEAD)"
-{ printf 'history-through %s\n' "$accepted"; grep '^allow ' tools/privatescan/exceptions.txt; } >"$ps/exceptions"
+{
+  printf 'history-through %s\n' "$accepted"
+  grep '^allow ' tools/privatescan/exceptions.txt
+} >"$ps/exceptions"
 psevent "$accepted" "$clean" "docs: a clean change" "$ps/good.json"
 expect D19-private-message good 0 '' -- psjust scan-private-messages "$ps/good.json" "$ps/repo" "$ps/exceptions"
 expect D19-private-history good 0 '' -- psjust scan-private-history "$ps/repo" "$ps/exceptions"
@@ -252,6 +300,7 @@ expect D19-private-noreply-name bad 1 '/identity:1: private string' -- psjust sc
 
 # The controls wired by task 20261212-108 (09#4 Go linter set, A2-A5, G2, T4).
 # shellcheck source=tools/selftest/linters.sh
+# shellcheck disable=SC1091 # linters.sh is a script of its own; shell-lint checks it there
 . "$here/tools/selftest/linters.sh"
 
 if [ "$fail" -eq 0 ]; then echo "gates-selftest-controls: every canary behaved"; else echo "gates-selftest-controls: a gate did not behave as its canary says"; fi

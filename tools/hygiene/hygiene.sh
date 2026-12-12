@@ -13,7 +13,10 @@ set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 2
 limit=512000
 fail=0
-found() { echo "$1"; fail=1; }
+found() {
+  echo "$1"
+  fail=1
+}
 
 files=()
 if [ "$#" -gt 0 ]; then files=("$@"); else while IFS= read -r f; do files+=("$f"); done < <(git ls-files); fi
@@ -30,22 +33,25 @@ for f in "${files[@]}"; do
   fi
   if [ "$size" -gt 0 ] && ! grep -qI . "$f"; then
     case "$f" in
-      *.png | *.jpg | *.ico | *.woff2) ;;
-      *) found "binary: $f is binary and not a type .gitattributes marks binary (png, jpg, ico, woff2)" ;;
+    *.png | *.jpg | *.ico | *.woff2) ;;
+    *) found "binary: $f is binary and not a type .gitattributes marks binary (png, jpg, ico, woff2)" ;;
     esac
   fi
   if grep -qE -- '-----BEGIN ([A-Z]+ )*PRIVATE KEY-----' "$f" 2>/dev/null; then
     found "private-key: $f holds a private key block"
   fi
   case "$f" in
-    *.go) if grep -qE '^[[:space:]]*//go:linkname' "$f"; then found "linkname: $f uses //go:linkname (E10)"; fi ;;
+  *.go) if grep -qE '^[[:space:]]*//go:linkname' "$f"; then found "linkname: $f uses //go:linkname (E10)"; fi ;;
   esac
 done
 
 dups="$(printf '%s\n' "${files[@]}" | tr '[:upper:]' '[:lower:]' | sort | uniq -d)"
 if [ -n "$dups" ] && [ "$#" -eq 0 ]; then found "case-conflict: paths that differ only in case: $dups"; fi
 if [ "$#" -gt 0 ]; then
-  all="$(git ls-files; printf '%s\n' "${files[@]}")"
+  all="$(
+    git ls-files
+    printf '%s\n' "${files[@]}"
+  )"
   dups="$(sort -u <<<"$all" | tr '[:upper:]' '[:lower:]' | sort | uniq -d)"
   [ -z "$dups" ] || found "case-conflict: paths that differ only in case: $dups"
 fi

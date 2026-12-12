@@ -36,11 +36,15 @@ func maybe[T any](s *splitmix, v T) *T {
 // arbitrary makes any task state and any move: statuses and operations from the table and
 // outside it, every flag either way.
 func arbitrary(s *splitmix) (domain.Task, domain.Move) {
-	statuses := []domain.Status{domain.StatusNew, "inbox", "ready", "claimed", "in_progress", "needs_owner",
-		"blocked", "in_review", "done", "dropped", "paused"}
-	ops := []string{"task.create", "task.ready", "task.unready", "task.decide_approval", "task.block",
+	statuses := []domain.Status{
+		domain.StatusNew, "inbox", "ready", "claimed", "in_progress", "needs_owner",
+		"blocked", "in_review", "done", "dropped", "paused",
+	}
+	ops := []string{
+		"task.create", "task.ready", "task.unready", "task.decide_approval", "task.block",
 		"task.unblock", "task.drop", "task.close", "task.reopen", "task.update", "queue.claim", "attempt.start",
-		"attempt.finish", "review.accept", "task.get", ""}
+		"attempt.finish", "review.accept", "task.get", "",
+	}
 	task := domain.Task{
 		Status: pick(s, statuses), Title: pick(s, []string{"t", ""}), Goal: maybe(s, "g"), Lane: maybe(s, "opus"),
 		Type:             pick(s, []domain.TaskType{"task", "group"}),
@@ -115,8 +119,10 @@ func checkRefusal(err error) string {
 	if !ok {
 		return "not a refusal: " + errString(err)
 	}
-	expected := []domain.Code{domain.CodeNotReady, domain.CodeTaskHeld, domain.CodeValidationFailed,
-		domain.CodeInvalidTransition}
+	expected := []domain.Code{
+		domain.CodeNotReady, domain.CodeTaskHeld, domain.CodeValidationFailed,
+		domain.CodeInvalidTransition,
+	}
 	if !slices.Contains(expected, r.Code) {
 		return "an unexpected refusal: " + errString(err)
 	}

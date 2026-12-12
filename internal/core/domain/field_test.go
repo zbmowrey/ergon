@@ -225,8 +225,10 @@ func TestWritableByFollowsTheWritesColumn(t *testing.T) {
 	}
 	for _, c := range cases {
 		f, _ := domain.FieldNamed(c.field)
-		got := []bool{f.WritableBy(domain.WriterProducer), f.WritableBy(domain.WriterConsumer),
-			f.WritableBy(domain.WriterObserver), f.WritableBy(domain.WriterSystem), f.WritableBy(0)}
+		got := []bool{
+			f.WritableBy(domain.WriterProducer), f.WritableBy(domain.WriterConsumer),
+			f.WritableBy(domain.WriterObserver), f.WritableBy(domain.WriterSystem), f.WritableBy(0),
+		}
 		if want := []bool{c.p, c.c, c.o, c.s, c.n}; !slices.Equal(got, want) {
 			t.Errorf("%s: WritableBy P C O S none = %v, want %v", c.field, got, want)
 		}

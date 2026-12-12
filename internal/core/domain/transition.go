@@ -37,31 +37,51 @@ type Transition struct {
 // to T-04, T-13, T-14, T-20 to T-25). Any other change of status is refused (invalid_transition).
 // The claim and attempt rows come with the phases that build claims.
 func Transitions() []Transition {
-	open := []Status{StatusInbox, StatusReady, StatusClaimed, StatusInProgress, StatusNeedsOwner,
-		StatusBlocked, StatusInReview}
+	open := []Status{
+		StatusInbox, StatusReady, StatusClaimed, StatusInProgress, StatusNeedsOwner,
+		StatusBlocked, StatusInReview,
+	}
 	produce, owner := []Capability{CapProduce}, []Capability{CapAdmin, CapRelay}
 	return []Transition{
 		{ID: "T-01", Op: OpTaskCreate, From: []Status{StatusNew}, To: []Status{StatusInbox}, Who: produce},
 		{ID: "T-02", Op: OpTaskReady, From: []Status{StatusInbox}, To: []Status{StatusReady}, Who: produce},
-		{ID: "T-03", Op: OpTaskReady, From: []Status{StatusInbox}, To: []Status{StatusNeedsOwner}, Who: produce,
-			Reasons: []StatusReason{ReasonApproval}},
-		{ID: "T-04", Op: OpTaskUnready, From: []Status{StatusReady, StatusClaimed, StatusInProgress},
-			To: []Status{StatusInbox}, Who: produce, Reasons: []StatusReason{ReasonUnreadied}, Force: true},
-		{ID: "T-13", Op: OpTaskDecideApproval, From: []Status{StatusNeedsOwner}, To: []Status{StatusReady, StatusInbox},
-			Who: owner, Reasons: []StatusReason{ReasonApproved}},
-		{ID: "T-14", Op: OpTaskDecideApproval, From: []Status{StatusNeedsOwner}, To: []Status{StatusInbox},
-			Who: owner, Reasons: []StatusReason{ReasonApprovalDeclined}},
-		{ID: "T-20", Op: OpTaskBlock, From: []Status{StatusInbox, StatusReady, StatusClaimed, StatusInProgress},
-			To: []Status{StatusBlocked}, Who: produce, Reasons: []StatusReason{ReasonManual, ReasonNoResponse}, Force: true},
-		{ID: "T-21", Op: OpTaskUnblock, From: []Status{StatusBlocked}, To: []Status{StatusReady, StatusInbox},
-			Who: produce, Reasons: []StatusReason{ReasonUnblocked}},
+		{
+			ID: "T-03", Op: OpTaskReady, From: []Status{StatusInbox}, To: []Status{StatusNeedsOwner}, Who: produce,
+			Reasons: []StatusReason{ReasonApproval},
+		},
+		{
+			ID: "T-04", Op: OpTaskUnready, From: []Status{StatusReady, StatusClaimed, StatusInProgress},
+			To: []Status{StatusInbox}, Who: produce, Reasons: []StatusReason{ReasonUnreadied}, Force: true,
+		},
+		{
+			ID: "T-13", Op: OpTaskDecideApproval, From: []Status{StatusNeedsOwner}, To: []Status{StatusReady, StatusInbox},
+			Who: owner, Reasons: []StatusReason{ReasonApproved},
+		},
+		{
+			ID: "T-14", Op: OpTaskDecideApproval, From: []Status{StatusNeedsOwner}, To: []Status{StatusInbox},
+			Who: owner, Reasons: []StatusReason{ReasonApprovalDeclined},
+		},
+		{
+			ID: "T-20", Op: OpTaskBlock, From: []Status{StatusInbox, StatusReady, StatusClaimed, StatusInProgress},
+			To: []Status{StatusBlocked}, Who: produce, Reasons: []StatusReason{ReasonManual, ReasonNoResponse}, Force: true,
+		},
+		{
+			ID: "T-21", Op: OpTaskUnblock, From: []Status{StatusBlocked}, To: []Status{StatusReady, StatusInbox},
+			Who: produce, Reasons: []StatusReason{ReasonUnblocked},
+		},
 		{ID: "T-22", Op: OpTaskDrop, From: open, To: []Status{StatusDropped}, Who: produce, Force: true},
-		{ID: "T-23", Op: OpTaskClose, From: slices.DeleteFunc(slices.Clone(open), func(s Status) bool { return s == StatusInReview }),
-			To: []Status{StatusDone}, Who: produce, Force: true},
-		{ID: "T-24", Op: OpTaskReopen, From: []Status{StatusDone, StatusDropped}, To: []Status{StatusInbox, StatusReady},
-			Who: produce, Reasons: []StatusReason{ReasonReopened}},
-		{ID: "T-25", Op: OpTaskUpdate, From: []Status{StatusReady}, To: []Status{StatusNeedsOwner}, Who: produce,
-			Reasons: []StatusReason{ReasonApproval}},
+		{
+			ID: "T-23", Op: OpTaskClose, From: slices.DeleteFunc(slices.Clone(open), func(s Status) bool { return s == StatusInReview }),
+			To: []Status{StatusDone}, Who: produce, Force: true,
+		},
+		{
+			ID: "T-24", Op: OpTaskReopen, From: []Status{StatusDone, StatusDropped}, To: []Status{StatusInbox, StatusReady},
+			Who: produce, Reasons: []StatusReason{ReasonReopened},
+		},
+		{
+			ID: "T-25", Op: OpTaskUpdate, From: []Status{StatusReady}, To: []Status{StatusNeedsOwner}, Who: produce,
+			Reasons: []StatusReason{ReasonApproval},
+		},
 	}
 }
 
@@ -246,13 +266,17 @@ func AllowedFrom(s Status) []string {
 }
 
 func invalidTransition(s Status) error {
-	return &RefusalError{Code: CodeInvalidTransition, Status: s, Allowed: AllowedFrom(s),
-		Detail: fmt.Sprintf("the state machine allows no such move from %q", s)}
+	return &RefusalError{
+		Code: CodeInvalidTransition, Status: s, Allowed: AllowedFrom(s),
+		Detail: fmt.Sprintf("the state machine allows no such move from %q", s),
+	}
 }
 
 func invalidField(name, problem string) error {
-	return &RefusalError{Code: CodeValidationFailed, Detail: "the move is not valid",
-		Fields: []FieldProblem{{Field: name, Problem: problem}}}
+	return &RefusalError{
+		Code: CodeValidationFailed, Detail: "the move is not valid",
+		Fields: []FieldProblem{{Field: name, Problem: problem}},
+	}
 }
 
 func dropResolutions() []Resolution {
