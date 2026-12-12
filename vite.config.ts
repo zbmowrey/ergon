@@ -24,6 +24,8 @@ export default defineConfig({
             '*.yaml',
             'package.json',
             'commitlint.config.js',
+            // Written by release-please on every release PR, in its own style.
+            '.release-please-manifest.json',
         ],
     },
     plugins: lazyPlugins(() => [
