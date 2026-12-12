@@ -11,101 +11,101 @@ worker default while an owner question is open (section 5). "Phase" is the build
 which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it lands in phase N
 (`11-roadmap.md` section 7).
 
-| Story | Title | Priority | Size | Docs | Pending owner | Phase (T17) |
-|---|---|---|---|---|---|---|
-| P-01 | File a task from the owner's words in one call | must | M | 02#4.2, 02#16.2, 04#6.1, 05#7.1, 08#4.1 |  | 2 |
-| P-02 | Retry a filing without creating a duplicate | must | S | 04#4, 05#5.5, 08#11.2 |  | 2 |
-| P-03 | Record where a task came from | must | S | 02#3, 02#4.2, 04#3.3 |  | 2 |
-| P-04 | Find existing tasks before filing | must | M | 02#16.3, 04#7.6, 05#8 |  | 3 |
-| P-05 | File several related tasks in one call | should | M | 02#16.2, 04#6.1, 05#7.1 |  | 3 |
-| P-06 | Classify a task | must | S | 02#4.3, 02#5, 02#6 |  | 2 |
-| P-07 | Set priority and place a task in the list | must | M | 02#13.5, 04#5 |  | 2 |
-| P-08 | Estimate effort, impact, confidence and reversibility | should | S | 02#4.5 |  | 2 |
-| P-09 | Write the work contract on a task | must | M | 02#4.7, 02#19, 08#6 |  | 2 |
-| P-10 | Add a note while the work is discussed | must | S | 02#8 |  | 2 |
-| P-11 | Attach a file | must | M | 02#9, 01#8, 04#9, 05#10 | answered 2026-12-11 | 3 |
-| P-12 | Link a task to things outside Ergon | must | S | 02#9 |  | 2 |
-| P-13 | Update a task as details emerge, without overwriting someone else | must | M | 02#12, 04#5, 05#5.4 |  | 2 |
-| P-14 | Relate tasks to each other | must | M | 02#7 |  | 2 |
-| P-15 | Split a task into smaller ones | should | M | 02#13.6 |  | 3 |
-| P-16 | Route a task to the right worker | must | S | 02#4.6, 02#6, 02#11, 08#4.3 |  | 2 |
-| P-17 | Mark a task ready to be pulled | must | S | 02#13.2 | answered 2026-12-11 | 2 |
-| P-18 | Close a task that will not be worked | must | S | 02#5, 02#13.3, 02#13.7 | answered 2026-12-11 | 2 |
-| P-19 | Record the owner's answer to a question | must | S | 02#11, 08#8 |  | 4 |
-| P-20 | Confirm to the owner what was filed | must | S | 02#16.3, 05#8, 07#8, 01#10 |  | 2 |
-| P-21 | Set when work may start and when it is due | could | S | 02#4.9, 02#14 |  | 2 |
-| P-22 | Store a field Ergon has no name for | could | S | 02#4.10, 02#18 |  | 2 |
-| C-01 | Pull the next ready task for my lane | must | M | 02#6, 02#14, 04#6.1, 05#7.4, 08#5 |  | 4 |
-| C-02 | Never be handed a task that cannot start yet | must | M | 02#7, 02#14 |  | 4 |
-| C-03 | Claim a task directly by id | should | S | 02#14, 08#5 |  | 4 |
-| C-04 | Hold a lease and keep it alive | must | M | 02#10.1, 02#14, 08#9.1 |  | 4 |
-| C-05 | Give a task back without finishing it | must | S | 02#14 |  | 4 |
-| C-06 | Read everything I need in one read | must | M | 02#16.3, 04#8, 05#9.3 |  | 3 |
-| C-07 | Get a brief in Conductor's format, with nothing lost | must | S | 02#19, 04#8, 08#6 |  | 3 |
-| C-08 | Say that work has started and how it is going | must | S | 02#8, 02#13.3, 08#3 |  | 4 |
-| C-09 | Hand in a result | must | M | 02#10.2, 02#13.3, 08#7 |  | 4 |
-| C-10 | Ask the owner a question and wait without losing the task | must | M | 02#11, 08#8 |  | 4 |
-| C-11 | Pick up the owner's answer and carry on | must | M | 02#11, 08#8 | answered 2026-12-11 | 4 |
-| C-12 | Run a task in a different lane, inside the routing rules | should | S | 02#6, 08#4.3 |  | 4 |
-| C-13 | See stuck claims as data | must | M | 02#14, 02#15, 07#7.2, 08#9.2 |  | 4 |
-| C-14 | Learn at once when the task changed under me | must | M | 02#14, 04#5, 08#10 |  | 4 |
-| C-15 | Retry safely after a lost connection | must | S | 04#4, 05#5.5, 08#11 |  | 4 |
-| C-16 | Act under my own identity | must | S | 02#3, 04#3, 08#2.1 |  | 4 (from 2) |
-| C-17 | See the queue for each lane | should | S | 02#16.3, 08#5 |  | 4 |
-| C-18 | Pause handing work to a borrowed worker | could | S | 02#14, 05#7.5, 08#9.3 |  | 4 |
-| C-19 | Record what an attempt cost | could | S | 02#10.3 |  | 4 |
-| O-01 | See every task in a list | must | M | 07#3.1, 07#12 |  | 5 |
-| O-02 | Filter and sort the list | must | M | 04#7.2, 07#3.1 |  | 5 |
-| O-03 | Open any task in a detail pane | must | M | 07#5 |  | 5 |
-| O-04 | Read a task's history | must | S | 02#12, 07#5 |  | 5 |
-| O-05 | Read what each attempt was told and what it reported | must | S | 02#10, 07#5 |  | 5 |
-| O-06 | Watch views change without reloading | must | M | 06#6, 06#7, 07#6 |  | 5 |
-| O-07 | Watch work flow across a board | must | M | 07#3.2 |  | 5 |
-| O-08 | Spot stuck work at a glance | must | M | 02#15, 06#4.3, 07#7 |  | 6 |
-| O-09 | Spot slow work before it is stuck | should | S | 07#7.3, 07#7.4 |  | 6 |
-| O-10 | See what is waiting on me | must | S | 02#11, 07#3.3, 07#5, 08#8 | answered 2026-12-11 | 5 |
-| O-11 | See priority changes as they happen | should | S | 07#6 |  | 5 |
-| O-12 | Save and reuse a view | should | M | 07#8 |  | 6 |
-| O-13 | Tune what counts as slow and stuck | should | S | 07#3.6, 07#11 |  | 6 |
-| O-14 | Comment on any task | must | S | 02#8, 07#5 | answered 2026-12-11 | 5 |
-| O-15 | Edit a task when it needs a human | must | M | 02#13.3, 02#13.7, 07#9 | answered 2026-12-11 | 5 |
-| O-16 | Reorder priorities by hand | should | M | 02#13.5, 07#9.3 |  | 5 |
-| O-17 | Take a task back from the agent holding it | should | S | 02#14, 07#9.1 |  | 6 |
-| O-18 | See who is working on what | should | S | 07#3.4 |  | 6 |
-| O-19 | Link straight to a task or a view | should | S | 07#8 |  | 6 (from 5) |
-| O-20 | Read the flow numbers | could | M | 07#3.5, 07#10 |  | 6 |
-| S-01 | The README says what Ergon is by saying what the name means | must | S | 09#8 |  | 1 |
-| S-21 | Nothing private in the public repo | must | S | 03#2, 09#4, 10#3 |  | 1 |
-| S-24 | The repo refuses bad commits and keeps history linear | must | M | 09#2, 09#5, 09#9 | answered 2026-12-11 | 1 |
-| S-29 | The core stays free of the framework | must | S | 01#5.3, 09#3 |  | 1 |
-| S-02 | Issue, rotate and revoke tokens | must | M | 04#3.1, 05#4 |  | 2 |
-| S-03 | Refuse every call without the identity and capability it needs | must | M | 02#3, 04#3.2, 05#4 |  | 2 |
-| S-04 | The owner signs in to the dashboard | must | S | 04#3.4, 01#10 |  | 2 |
-| S-05 | Every change is one audited event | must | M | 02#12, 01#7.4 |  | 2 |
-| S-06 | Redact private content stored by mistake | should | S | 02#12, 10#8 |  | 3 |
-| S-07 | One error format with stable codes | must | S | 04#10, 05#13, 02#16.4 |  | 2 |
-| S-08 | Size, count and rate limits | must | S | 02#18, 04#11 |  | 3 (from 2) |
-| S-09 | One contract, two surfaces, kept in step | must | M | 01#6, 04#12, 05#14, 05#16, 03#5 |  | 2 |
-| S-10 | MCP shows each caller only its tools and keeps answers small | must | M | 05#4, 05#9 |  | 3 |
-| S-11 | Expired leases end on their own, but not because Ergon restarted | must | S | 02#14, 01#3 |  | 4 |
-| S-28 | A forced stop reaches the holder within one heartbeat interval | must | S | 02#14, 08#10 |  | 4 |
-| S-12 | Read the events after a sequence number, with no gaps | must | S | 04#7.5, 01#7.4, 06#6.3 |  | 2 |
-| S-13 | Realtime signals carry no content | must | S | 06#4 |  | 4 (from 2) |
-| S-14 | Only the owner's session may listen | must | S | 06#5 |  | 2 |
-| S-15 | Catch up after a gap or a reconnect | must | S | 06#6.3 |  | 5 |
-| S-16 | Every page works with the socket off | must | S | 06#6.5, 06#8, 03#2 |  | 5 (from 1) |
-| S-17 | Clock-driven markers refresh with no event | should | S | 06#6.4, 07#6 |  | 6 |
-| S-18 | Back up continuously and prove a restore | must | M | 10#8, 01#8 |  | 4 (from 1) |
-| S-19 | Logs, metrics and alerts for the service | must | M | 10#7, 01#12 |  | 4 (from 1) |
-| S-20 | No secret or owner content in logs, fixtures or diffs | must | S | 03#2, 10#7, 04#3.1 |  | 4 (from 1) |
-| S-22 | A deploy proves itself in a stability window, or rolls back | must | S | 10#9 |  | 5 (from 1) |
-| S-23 | Only a signed release reaches the cluster | must | M | 10#6 |  | 1 |
-| S-25 | The dispatcher reconciles before it pulls | must | S | 08#11.4 |  | 4 |
-| S-26 | A journalled write is replayed once and in order | must | S | 08#11.2, 04#4 |  | 4 (from 3) |
-| S-27 | A filing replayed after its key expired is refused as a duplicate | should | S | 08#11.2, 04#4, 02#4.1 |  | 4 |
-| S-30 | Every view is accessible | must | M | 07#12, 03#2 |  | 5 |
-| S-31 | Review handed-in work before it is done | should | S | 02#13.3, 02#16.2 |  | 4 |
-| S-32 | Set up lanes, actors and tags | must | M | 02#3, 02#6, 08#2 |  | 2 |
+| Story | Title | Priority | Size | Docs | Pending owner | Phase (T17) | Status |
+|---|---|---|---|---|---|---|---|
+| P-01 | File a task from the owner's words in one call | must | M | 02#4.2, 02#16.2, 04#6.1, 05#7.1, 08#4.1 |  | 2 |  |
+| P-02 | Retry a filing without creating a duplicate | must | S | 04#4, 05#5.5, 08#11.2 |  | 2 |  |
+| P-03 | Record where a task came from | must | S | 02#3, 02#4.2, 04#3.3 |  | 2 |  |
+| P-04 | Find existing tasks before filing | must | M | 02#16.3, 04#7.6, 05#8 |  | 3 |  |
+| P-05 | File several related tasks in one call | should | M | 02#16.2, 04#6.1, 05#7.1 |  | 3 |  |
+| P-06 | Classify a task | must | S | 02#4.3, 02#5, 02#6 |  | 2 |  |
+| P-07 | Set priority and place a task in the list | must | M | 02#13.5, 04#5 |  | 2 |  |
+| P-08 | Estimate effort, impact, confidence and reversibility | should | S | 02#4.5 |  | 2 |  |
+| P-09 | Write the work contract on a task | must | M | 02#4.7, 02#19, 08#6 |  | 2 |  |
+| P-10 | Add a note while the work is discussed | must | S | 02#8 |  | 2 |  |
+| P-11 | Attach a file | must | M | 02#9, 01#8, 04#9, 05#10 | answered 2026-12-11 | 3 |  |
+| P-12 | Link a task to things outside Ergon | must | S | 02#9 |  | 2 |  |
+| P-13 | Update a task as details emerge, without overwriting someone else | must | M | 02#12, 04#5, 05#5.4 |  | 2 |  |
+| P-14 | Relate tasks to each other | must | M | 02#7 |  | 2 |  |
+| P-15 | Split a task into smaller ones | should | M | 02#13.6 |  | 3 |  |
+| P-16 | Route a task to the right worker | must | S | 02#4.6, 02#6, 02#11, 08#4.3 |  | 2 |  |
+| P-17 | Mark a task ready to be pulled | must | S | 02#13.2 | answered 2026-12-11 | 2 |  |
+| P-18 | Close a task that will not be worked | must | S | 02#5, 02#13.3, 02#13.7 | answered 2026-12-11 | 2 |  |
+| P-19 | Record the owner's answer to a question | must | S | 02#11, 08#8 |  | 4 |  |
+| P-20 | Confirm to the owner what was filed | must | S | 02#16.3, 05#8, 07#8, 01#10 |  | 2 |  |
+| P-21 | Set when work may start and when it is due | could | S | 02#4.9, 02#14 |  | 2 |  |
+| P-22 | Store a field Ergon has no name for | could | S | 02#4.10, 02#18 |  | 2 |  |
+| C-01 | Pull the next ready task for my lane | must | M | 02#6, 02#14, 04#6.1, 05#7.4, 08#5 |  | 4 |  |
+| C-02 | Never be handed a task that cannot start yet | must | M | 02#7, 02#14 |  | 4 |  |
+| C-03 | Claim a task directly by id | should | S | 02#14, 08#5 |  | 4 |  |
+| C-04 | Hold a lease and keep it alive | must | M | 02#10.1, 02#14, 08#9.1 |  | 4 |  |
+| C-05 | Give a task back without finishing it | must | S | 02#14 |  | 4 |  |
+| C-06 | Read everything I need in one read | must | M | 02#16.3, 04#8, 05#9.3 |  | 3 |  |
+| C-07 | Get a brief in Conductor's format, with nothing lost | must | S | 02#19, 04#8, 08#6 |  | 3 |  |
+| C-08 | Say that work has started and how it is going | must | S | 02#8, 02#13.3, 08#3 |  | 4 |  |
+| C-09 | Hand in a result | must | M | 02#10.2, 02#13.3, 08#7 |  | 4 |  |
+| C-10 | Ask the owner a question and wait without losing the task | must | M | 02#11, 08#8 |  | 4 |  |
+| C-11 | Pick up the owner's answer and carry on | must | M | 02#11, 08#8 | answered 2026-12-11 | 4 |  |
+| C-12 | Run a task in a different lane, inside the routing rules | should | S | 02#6, 08#4.3 |  | 4 |  |
+| C-13 | See stuck claims as data | must | M | 02#14, 02#15, 07#7.2, 08#9.2 |  | 4 |  |
+| C-14 | Learn at once when the task changed under me | must | M | 02#14, 04#5, 08#10 |  | 4 |  |
+| C-15 | Retry safely after a lost connection | must | S | 04#4, 05#5.5, 08#11 |  | 4 |  |
+| C-16 | Act under my own identity | must | S | 02#3, 04#3, 08#2.1 |  | 4 (from 2) |  |
+| C-17 | See the queue for each lane | should | S | 02#16.3, 08#5 |  | 4 |  |
+| C-18 | Pause handing work to a borrowed worker | could | S | 02#14, 05#7.5, 08#9.3 |  | 4 |  |
+| C-19 | Record what an attempt cost | could | S | 02#10.3 |  | 4 |  |
+| O-01 | See every task in a list | must | M | 07#3.1, 07#12 |  | 5 |  |
+| O-02 | Filter and sort the list | must | M | 04#7.2, 07#3.1 |  | 5 |  |
+| O-03 | Open any task in a detail pane | must | M | 07#5 |  | 5 |  |
+| O-04 | Read a task's history | must | S | 02#12, 07#5 |  | 5 |  |
+| O-05 | Read what each attempt was told and what it reported | must | S | 02#10, 07#5 |  | 5 |  |
+| O-06 | Watch views change without reloading | must | M | 06#6, 06#7, 07#6 |  | 5 |  |
+| O-07 | Watch work flow across a board | must | M | 07#3.2 |  | 5 |  |
+| O-08 | Spot stuck work at a glance | must | M | 02#15, 06#4.3, 07#7 |  | 6 |  |
+| O-09 | Spot slow work before it is stuck | should | S | 07#7.3, 07#7.4 |  | 6 |  |
+| O-10 | See what is waiting on me | must | S | 02#11, 07#3.3, 07#5, 08#8 | answered 2026-12-11 | 5 |  |
+| O-11 | See priority changes as they happen | should | S | 07#6 |  | 5 |  |
+| O-12 | Save and reuse a view | should | M | 07#8 |  | 6 |  |
+| O-13 | Tune what counts as slow and stuck | should | S | 07#3.6, 07#11 |  | 6 |  |
+| O-14 | Comment on any task | must | S | 02#8, 07#5 | answered 2026-12-11 | 5 |  |
+| O-15 | Edit a task when it needs a human | must | M | 02#13.3, 02#13.7, 07#9 | answered 2026-12-11 | 5 |  |
+| O-16 | Reorder priorities by hand | should | M | 02#13.5, 07#9.3 |  | 5 |  |
+| O-17 | Take a task back from the agent holding it | should | S | 02#14, 07#9.1 |  | 6 |  |
+| O-18 | See who is working on what | should | S | 07#3.4 |  | 6 |  |
+| O-19 | Link straight to a task or a view | should | S | 07#8 |  | 6 (from 5) |  |
+| O-20 | Read the flow numbers | could | M | 07#3.5, 07#10 |  | 6 |  |
+| S-01 | The README says what Ergon is by saying what the name means | must | S | 09#8 |  | 1 |  |
+| S-21 | Nothing private in the public repo | must | S | 03#2, 09#4, 10#3 |  | 1 |  |
+| S-24 | The repo refuses bad commits and keeps history linear | must | M | 09#2, 09#5, 09#9 | answered 2026-12-11 | 1 |  |
+| S-29 | The core stays free of the framework | must | S | 01#5.3, 09#3 |  | 1 |  |
+| S-02 | Issue, rotate and revoke tokens | must | M | 04#3.1, 05#4 |  | 2 |  |
+| S-03 | Refuse every call without the identity and capability it needs | must | M | 02#3, 04#3.2, 05#4 |  | 2 |  |
+| S-04 | The owner signs in to the dashboard | must | S | 04#3.4, 01#10 |  | 2 |  |
+| S-05 | Every change is one audited event | must | M | 02#12, 01#7.4 |  | 2 |  |
+| S-06 | Redact private content stored by mistake | should | S | 02#12, 10#8 |  | 3 |  |
+| S-07 | One error format with stable codes | must | S | 04#10, 05#13, 02#16.4 |  | 2 |  |
+| S-08 | Size, count and rate limits | must | S | 02#18, 04#11 |  | 3 (from 2) |  |
+| S-09 | One contract, two surfaces, kept in step | must | M | 01#6, 04#12, 05#14, 05#16, 03#5 |  | 2 |  |
+| S-10 | MCP shows each caller only its tools and keeps answers small | must | M | 05#4, 05#9 |  | 3 |  |
+| S-11 | Expired leases end on their own, but not because Ergon restarted | must | S | 02#14, 01#3 |  | 4 |  |
+| S-28 | A forced stop reaches the holder within one heartbeat interval | must | S | 02#14, 08#10 |  | 4 |  |
+| S-12 | Read the events after a sequence number, with no gaps | must | S | 04#7.5, 01#7.4, 06#6.3 |  | 2 |  |
+| S-13 | Realtime signals carry no content | must | S | 06#4 |  | 4 (from 2) |  |
+| S-14 | Only the owner's session may listen | must | S | 06#5 |  | 2 |  |
+| S-15 | Catch up after a gap or a reconnect | must | S | 06#6.3 |  | 5 |  |
+| S-16 | Every page works with the socket off | must | S | 06#6.5, 06#8, 03#2 |  | 5 (from 1) |  |
+| S-17 | Clock-driven markers refresh with no event | should | S | 06#6.4, 07#6 |  | 6 |  |
+| S-18 | Back up continuously and prove a restore | must | M | 10#8, 01#8 |  | 4 (from 1) |  |
+| S-19 | Logs, metrics and alerts for the service | must | M | 10#7, 01#12 |  | 4 (from 1) |  |
+| S-20 | No secret or owner content in logs, fixtures or diffs | must | S | 03#2, 10#7, 04#3.1 |  | 4 (from 1) |  |
+| S-22 | A deploy proves itself in a stability window, or rolls back | must | S | 10#9 |  | 5 (from 1) |  |
+| S-23 | Only a signed release reaches the cluster | must | M | 10#6 |  | 1 |  |
+| S-25 | The dispatcher reconciles before it pulls | must | S | 08#11.4 |  | 4 |  |
+| S-26 | A journalled write is replayed once and in order | must | S | 08#11.2, 04#4 |  | 4 (from 3) |  |
+| S-27 | A filing replayed after its key expired is refused as a duplicate | should | S | 08#11.2, 04#4, 02#4.1 |  | 4 |  |
+| S-30 | Every view is accessible | must | M | 07#12, 03#2 |  | 5 |  |
+| S-31 | Review handed-in work before it is done | should | S | 02#13.3, 02#16.2 |  | 4 |  |
+| S-32 | Set up lanes, actors and tags | must | M | 02#3, 02#6, 08#2 |  | 2 |  |
 
 ## 2. Operations to stories
 
@@ -255,3 +255,34 @@ The owner answered every question on 2026-12-11 (`owner-answers-2026-12-11.md`, 
 - **RQ-05** Review (`in_review`) and instance set-up (lanes, actors, tags) had no story; added as
   S-31 and S-32. `question.withdraw` stays without a story; `comment.edit` is O-14 criterion 5
   since the owner's answer (FX-09).
+
+## 8. Status, read by the story checks
+
+The story checks of `11-roadmap.md` section 4.4 (`tools/stories`, run by `just stories` inside
+`just check`) read this file and the four story files.
+
+- **Story status** is the last column of section 1: empty (not started), `in work` or `done`. The
+  task that starts a story marks it `in work` in its pull request; from then on every numbered
+  criterion needs a test named with the story id and the criterion number (`C04_AC2`, DOD-S-7).
+- **Phase status** is the table below: `open` or `done`. A phase may be marked `done` only when
+  every story whose phase it is, is `done` (DOD-P-1).
+- **Dependency exceptions** are the only stories allowed to depend on a story of a later phase
+  (DOR-4). Each row names the decision that allows it. None is open: PH-08's exception ended when
+  S-28's dependency line was corrected to C-04, C-05.
+
+Rule ids the checks report: TR-1 a story missing from section 1; TR-2 a row for an unknown story,
+or a story twice; TR-3 a row with no phase; TR-4 a dependency on a later phase, or on an unknown
+story; TR-5 an unknown status; TR-6 a phase marked done with a story not done; CT-1 a criterion of
+a story in work or done with no test; CT-2 a test that names a criterion that does not exist.
+
+| Phase | Status |
+|---|---|
+| 1 | open |
+| 2 | open |
+| 3 | open |
+| 4 | open |
+| 5 | open |
+| 6 | open |
+
+| Story | Depends on | Decision |
+|---|---|---|

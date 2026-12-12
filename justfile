@@ -14,7 +14,7 @@ bootstrap:
     go tool lefthook install
 
 # Everything CI runs as the check job.
-check: fmt-check vet sqlc-check test tidy-check lint-workflows arch frontend build-repro
+check: fmt-check vet sqlc-check test coverage isolation stories tidy-check lint-workflows arch frontend test-frontend build-repro
 
 # Fail when a Go file is not gofmt-formatted.
 fmt-check:
@@ -28,8 +28,59 @@ vet:
     go vet ./...
 
 # The shell's tests need PostgreSQL (DATABASE_URL; the user must be able to create databases).
+# T1 (03#6): race detector, shuffled order, a timeout per package. One coverage profile across
+# packages (-coverpkg), so a package tested from another counts; `just coverage` reads it.
+# The acceptance suite (TS-12) builds Ergon and drives it over HTTP from here too.
 test:
-    go test -race -shuffle=on ./...
+    @mkdir -p .tools
+    go test -race -shuffle=on -timeout=5m -coverpkg=./... -coverprofile=.tools/coverage.out ./...
+
+# T2 (03#6): every package at or above its floor and the change's lines at or above the diff
+# floor (tools/testframe/coverage.json). The change is measured against ERGON_COVERAGE_BASE
+# (CI: the parent of the merge commit), else the merge base with origin/main. Run after test.
+coverage:
+    go run ./tools/testframe coverage
+
+# T6 (03#6): every Go package with tests checks for leaked goroutines (goleak in TestMain).
+isolation:
+    go run ./tools/testframe isolation
+
+# The two story checks of docs/11-roadmap.md 4.4: story-id traceability (DOR-3, DOD-P-1) and
+# criterion-to-test match (DOD-S-7), over docs/requirements and every test name.
+stories:
+    go run ./tools/stories
+
+# T1 for the front end: Vitest, shuffled, no focused test, every test asserts (vite.config.ts).
+# The Laravel plugin refuses to load under CI without the bypass; tests start no dev server.
+test-frontend:
+    LARAVEL_BYPASS_ENV_CHECK=1 pnpm exec vp test run
+
+# T3 (03#6): mutation testing with gremlins, from its own module. Floors (test efficacy): 70% on
+# the core, 50% on the adapters; generated code is not mutated. Scheduled (scheduled.yml), not
+# in check: a surviving mutant is listed as LIVED with its file and line.
+gremlins := "go tool -modfile=tools/gremlins/go.mod gremlins unleash --exclude-files sqlcdb/"
+
+mutation:
+    {{gremlins}} --threshold-efficacy 70 ./internal/core/...
+    {{gremlins}} --threshold-efficacy 50 ./internal/store/... ./internal/transport ./internal/rest ./internal/mcp
+
+# E9 and TS-13: run every fuzz target for fuzz_time each. The seed corpora already run in test.
+# A failure leaves the failing input under the package's testdata/fuzz and prints it.
+fuzz fuzz_time="60s":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    found=0
+    for pkg in $(go list ./...); do
+      for target in $(go test -list '^Fuzz' "$pkg" | grep '^Fuzz' || true); do
+        found=1
+        echo "fuzz: $pkg $target for {{fuzz_time}}"
+        if ! go test -run '^$' -fuzz "^$target\$" -fuzztime {{fuzz_time}} "$pkg"; then
+          git status --porcelain --untracked-files=all -- '*testdata/fuzz/*' | while read -r _ f; do echo "--- $f"; cat "$f"; done
+          exit 1
+        fi
+      done
+    done
+    [ "$found" = 1 ] || { echo "fuzz: no fuzz target found"; exit 2; }
 
 # The store's generated SQL code (docs/01-architecture.md 7.1, AR-06), from sqlc pinned in its
 # own module. Regenerate after changing internal/store/postgres/{schema,queries}/*.sql.
@@ -63,7 +114,8 @@ rolemap-check:
 rolemap-write:
     go run ./tools/rolemap -write
 
-# golangci-lint (only depguard is enabled), from its own module so it never moves the app's versions.
+# golangci-lint, from its own module so it never moves the app's versions: depguard (D1) and the
+# test linters (T1 skips, T7 helpers and parallel use) of .golangci.yml.
 depguard:
     go tool -modfile=tools/lint/go.mod golangci-lint run ./...
 

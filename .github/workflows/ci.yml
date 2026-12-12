@@ -36,9 +36,13 @@ jobs:
           --health-retries 12
     env:
       DATABASE_URL: postgres://postgres@127.0.0.1:5432/ergon
+      # T2 diff coverage (03#6) measures the change against the merge commit's first parent: the
+      # base branch on a pull request, the previous main on a push.
+      ERGON_COVERAGE_BASE: HEAD^1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 2
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
