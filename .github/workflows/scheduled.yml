@@ -132,7 +132,8 @@ jobs:
       - name: just settings-check
         run: just settings-check
 
-  # Links to the outside world in the docs and the root files.
+  # Links to the outside world in the docs and the root files. Advisory (B7) until 2027-01-31: by
+  # then this job is made a gate or the control is dropped (control-states B7).
   links:
     name: links
     if: github.event.schedule != '43 3 * * *'
