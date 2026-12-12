@@ -509,13 +509,20 @@ ends with its canaries run (section 10).
 
 A gate is done when it has been seen to refuse something, not when it is wired.
 
-- **Self-test in the repo (G11):** `testdata/canaries/<control>/` holds a bad and a good input per
-  tool-level gate. `just gates-selftest` runs each gate on each input in a temporary copy and
-  asserts the bad one fails **with the expected rule id** (not just a non-zero exit) and the good one
-  passes. It runs in CI whenever a gate config, a tool version or a canary changes, and weekly.
+- **Self-test in the repo (G11):** the canaries live in three places. `just gates-selftest` (in the
+  `justfile`) builds its bad and good inputs from parts in a temporary directory (E3, D-19,
+  SC-floor, G10-floor) or reads them from `testdata/canaries/D3/`. `just gates-selftest-controls`
+  (`tools/selftest/controls.sh`, with `linters.sh`) makes a bad and a good input per control in a
+  scratch directory and runs the gate's own recipe or tool on each. Both assert the bad one fails
+  **with the expected rule id or message** (not just a non-zero exit) and the good one passes. They
+  run in CI whenever a gate config, a tool version or a canary changes, and weekly.
 - **Scan failed is not findings:** every scanner wrapper (trivy, osv-scanner, govulncheck,
   betterleaks, CodeQL upload) fails with its own message when the tool could not run (no image, no
-  network, no database), and that case has its own canary.
+  network, no database), and that case has its own canary. For betterleaks, govulncheck and
+  osv-scanner, `tools/selftest/scanfail-shim.sh` stands in for the `scanners` prefix and makes one
+  tool exit 2 while the rest run; for trivy, a scan of a missing directory and of an image that
+  cannot be found. Each case (`SF-*` in `controls.sh`) asserts exit 2 and the recipe's "scan failed
+  (<tool> could not run)" line, so a recipe that turned exit 2 into 1 (findings) or 0 fails it.
 - **Host-level canaries,** run once in phase 1 and again whenever a ruleset or setting changes;
   each result (refused, with the message) is recorded in the phase 1 exit evidence:
 
@@ -541,6 +548,10 @@ A gate is done when it has been seen to refuse something, not when it is wired.
 | `E6-unpinned`: an action used by tag | pinact and zizmor fail |
 | `D19-private`: a private address in a doc | the D-19 check fails |
 | `SC-floor`: lower a floor's actual by removing `SECURITY.md` on a branch scan | the floor job fails (run on a fork or a branch scan, never on `main`) |
+| `G10-floor-lowered`: a pull request that lowers a value in `.github/scorecard-floor.json` | `floor-guard` fails naming the check and both values (tool level: `gates-selftest`) |
+| `G10-floor-removed`: a pull request that removes a check from the floor file | `floor-guard` fails, naming the check as removed |
+| `G10-floor-raised`: a pull request that raises a value | `floor-guard` passes; the floor moves only up |
+| `G10-floor-unreadable`: a floor file without a `floor` object | `floor-guard` exits 2, "scan failed", never a pass |
 
 Canary pull requests are closed, never merged; their links are the evidence.
 
