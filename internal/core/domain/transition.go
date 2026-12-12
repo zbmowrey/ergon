@@ -1,0 +1,284 @@
+package domain
+
+import (
+	"fmt"
+	"slices"
+	"time"
+)
+
+// The operations that move a task in phase 2 (02#16.2), by their catalogue names.
+const (
+	OpTaskCreate         = "task.create"
+	OpTaskReady          = "task.ready"
+	OpTaskUnready        = "task.unready"
+	OpTaskDecideApproval = "task.decide_approval"
+	OpTaskBlock          = "task.block"
+	OpTaskUnblock        = "task.unblock"
+	OpTaskDrop           = "task.drop"
+	OpTaskClose          = "task.close"
+	OpTaskReopen         = "task.reopen"
+	OpTaskUpdate         = "task.update"
+)
+
+// Transition is one row of the transition table (02#13.3): the operation that may move a task
+// from one of From to one of To, who may call it, and the status reasons it may set.
+type Transition struct {
+	ID      string
+	Op      string
+	From    []Status
+	To      []Status
+	Who     []Capability
+	Reasons []StatusReason
+	// Force marks the rows that end someone else's open attempt only with force (F-1).
+	Force bool
+}
+
+// Transitions returns the transition table as data: the rows of 13.3 that phase 2 ships (T-01
+// to T-04, T-13, T-14, T-20 to T-25). Any other change of status is refused (invalid_transition).
+// The claim and attempt rows come with the phases that build claims.
+func Transitions() []Transition {
+	open := []Status{
+		StatusInbox, StatusReady, StatusClaimed, StatusInProgress, StatusNeedsOwner,
+		StatusBlocked, StatusInReview,
+	}
+	produce, owner := []Capability{CapProduce}, []Capability{CapAdmin, CapRelay}
+	return []Transition{
+		{ID: "T-01", Op: OpTaskCreate, From: []Status{StatusNew}, To: []Status{StatusInbox}, Who: produce},
+		{ID: "T-02", Op: OpTaskReady, From: []Status{StatusInbox}, To: []Status{StatusReady}, Who: produce},
+		{
+			ID: "T-03", Op: OpTaskReady, From: []Status{StatusInbox}, To: []Status{StatusNeedsOwner}, Who: produce,
+			Reasons: []StatusReason{ReasonApproval},
+		},
+		{
+			ID: "T-04", Op: OpTaskUnready, From: []Status{StatusReady, StatusClaimed, StatusInProgress},
+			To: []Status{StatusInbox}, Who: produce, Reasons: []StatusReason{ReasonUnreadied}, Force: true,
+		},
+		{
+			ID: "T-13", Op: OpTaskDecideApproval, From: []Status{StatusNeedsOwner}, To: []Status{StatusReady, StatusInbox},
+			Who: owner, Reasons: []StatusReason{ReasonApproved},
+		},
+		{
+			ID: "T-14", Op: OpTaskDecideApproval, From: []Status{StatusNeedsOwner}, To: []Status{StatusInbox},
+			Who: owner, Reasons: []StatusReason{ReasonApprovalDeclined},
+		},
+		{
+			ID: "T-20", Op: OpTaskBlock, From: []Status{StatusInbox, StatusReady, StatusClaimed, StatusInProgress},
+			To: []Status{StatusBlocked}, Who: produce, Reasons: []StatusReason{ReasonManual, ReasonNoResponse}, Force: true,
+		},
+		{
+			ID: "T-21", Op: OpTaskUnblock, From: []Status{StatusBlocked}, To: []Status{StatusReady, StatusInbox},
+			Who: produce, Reasons: []StatusReason{ReasonUnblocked},
+		},
+		{ID: "T-22", Op: OpTaskDrop, From: open, To: []Status{StatusDropped}, Who: produce, Force: true},
+		{
+			ID: "T-23", Op: OpTaskClose, From: slices.DeleteFunc(slices.Clone(open), func(s Status) bool { return s == StatusInReview }),
+			To: []Status{StatusDone}, Who: produce, Force: true,
+		},
+		{
+			ID: "T-24", Op: OpTaskReopen, From: []Status{StatusDone, StatusDropped}, To: []Status{StatusInbox, StatusReady},
+			Who: produce, Reasons: []StatusReason{ReasonReopened},
+		},
+		{
+			ID: "T-25", Op: OpTaskUpdate, From: []Status{StatusReady}, To: []Status{StatusNeedsOwner}, Who: produce,
+			Reasons: []StatusReason{ReasonApproval},
+		},
+	}
+}
+
+// Move asks for a change of status: the operation and what the caller gave with it.
+type Move struct {
+	Op         string
+	Note       *string      // the reason given; required by task.block, task.drop and task.close
+	Code       StatusReason // task.block: manual (the default) or no_response
+	Resolution Resolution   // task.drop: any but completed
+	BlockedOn  *string      // task.block: what the task waits for
+	Approved   bool         // task.decide_approval: approved, else declined
+	Ready      bool         // task.reopen: go on to ready if the ready rule holds
+	Force      bool         // F-1
+	ByHolder   bool         // the caller is one of the open attempt's actors
+	Facts      ReadyFacts
+}
+
+// Step is a decided move: the row taken and the status fields it sets (F-4).
+type Step struct {
+	Transition   string
+	From, To     Status
+	Reason       *StatusReason
+	Note         *string
+	ResumeStatus *Status
+	Resolution   *Resolution
+	BlockedOn    *string
+}
+
+// Transit decides where m takes t, by the table: the row, the target and the status fields. It
+// changes nothing. A move with no row from t's status is refused with invalid_transition, which
+// lists the operations allowed from it.
+func Transit(t *Task, m Move) (Step, error) {
+	rows := rowsFor(m.Op, t.Status)
+	if len(rows) == 0 {
+		return Step{}, invalidTransition(t.Status)
+	}
+	if rows[0].Force && t.CurrentAttemptID != nil && !m.ByHolder && !m.Force {
+		return Step{}, &RefusalError{Code: CodeTaskHeld, Detail: "someone else holds the task; force ends their attempt"}
+	}
+	s, err := decide(t, m)
+	if err != nil {
+		return Step{}, err
+	}
+	s.From, s.Note = t.Status, m.Note
+	i := slices.IndexFunc(rows, func(r Transition) bool { return r.ID == s.Transition })
+	if i < 0 || !slices.Contains(rows[i].To, s.To) {
+		return Step{}, invalidTransition(t.Status)
+	}
+	return s, nil
+}
+
+func decide(t *Task, m Move) (Step, error) {
+	switch m.Op {
+	case OpTaskCreate:
+		return Step{Transition: "T-01", To: StatusInbox}, nil
+	case OpTaskReady:
+		return ready(t, m)
+	case OpTaskUnready:
+		return Step{Transition: "T-04", To: StatusInbox, Reason: new(ReasonUnreadied)}, nil
+	case OpTaskDecideApproval:
+		if !m.Approved {
+			return Step{Transition: "T-14", To: StatusInbox, Reason: new(ReasonApprovalDeclined)}, nil
+		}
+		return Step{Transition: "T-13", To: resume(t, m.Facts, true), Reason: new(ReasonApproved)}, nil
+	case OpTaskBlock:
+		return block(t, m)
+	case OpTaskUnblock:
+		return Step{Transition: "T-21", To: resume(t, m.Facts, false), Reason: new(ReasonUnblocked)}, nil
+	case OpTaskDrop:
+		if !slices.Contains(dropResolutions(), m.Resolution) {
+			return Step{}, invalidField("resolution", "must be wont_do, duplicate, superseded or obsolete")
+		}
+		return closing("T-22", StatusDropped, m.Resolution, m.Note)
+	case OpTaskClose:
+		return closing("T-23", StatusDone, ResolutionCompleted, m.Note)
+	case OpTaskReopen:
+		return reopen(t, m), nil
+	default: // task.update, the only other operation with a row (T-25, rule AP-3)
+		return waitFor(ReasonApproval, "T-25"), nil
+	}
+}
+
+func ready(t *Task, m Move) (Step, error) {
+	if missing := ReadyMissing(t, m.Facts); len(missing) > 0 {
+		return Step{}, &RefusalError{Code: CodeNotReady, Detail: "the ready rule does not hold", Missing: missing}
+	}
+	if ApprovalPending(t) {
+		return waitFor(ReasonApproval, "T-03"), nil
+	}
+	return Step{Transition: "T-02", To: StatusReady}, nil
+}
+
+func reopen(t *Task, m Move) Step {
+	to := StatusInbox
+	if m.Ready && len(ReadyMissing(t, m.Facts)) == 0 && !ApprovalPending(t) {
+		to = StatusReady
+	}
+	return Step{Transition: "T-24", To: to, Reason: new(ReasonReopened)}
+}
+
+func block(t *Task, m Move) (Step, error) {
+	if m.Note == nil {
+		return Step{}, invalidField("reason", "is required")
+	}
+	code := m.Code
+	if code == "" {
+		code = ReasonManual
+	}
+	if code != ReasonManual && code != ReasonNoResponse {
+		return Step{}, invalidField("reason_code", "must be manual or no_response")
+	}
+	back := StatusReady
+	if t.Status == StatusInbox {
+		back = StatusInbox
+	}
+	return Step{Transition: "T-20", To: StatusBlocked, Reason: &code, ResumeStatus: &back, BlockedOn: m.BlockedOn}, nil
+}
+
+func closing(id string, to Status, r Resolution, note *string) (Step, error) {
+	if note == nil {
+		return Step{}, invalidField("reason", "is required")
+	}
+	return Step{Transition: id, To: to, Resolution: &r}, nil
+}
+
+// waitFor is a move to needs_owner that returns to ready when the wait ends (AP-1, AP-3).
+func waitFor(reason StatusReason, id string) Step {
+	return Step{Transition: id, To: StatusNeedsOwner, Reason: &reason, ResumeStatus: new(StatusReady)}
+}
+
+// resume is where a task goes when a wait ends: its resume status, but ready only while the
+// ready rule holds and no approval is pending (T-13, T-21); inbox otherwise.
+func resume(t *Task, f ReadyFacts, approved bool) Status {
+	to := StatusReady
+	if t.ResumeStatus != nil {
+		to = *t.ResumeStatus
+	}
+	if to == StatusReady && (len(ReadyMissing(t, f)) > 0 || (ApprovalPending(t) && !approved)) {
+		return StatusInbox
+	}
+	return to
+}
+
+// ApplyStep writes a decided step to t at now (F-4): status, reason, note and the time it
+// changed; resume status and blocked_on only while waiting or blocked; resolution and
+// closed_at only while closed, so a reopen clears them with result_attempt_id.
+func ApplyStep(t *Task, s Step, now time.Time) {
+	now = StorageTime(now)
+	if !s.From.Open() && s.From != StatusNew {
+		t.ResultAttemptID = nil
+	}
+	t.Status, t.StatusReason, t.StatusNote, t.StatusChangedAt = s.To, s.Reason, s.Note, now
+	t.ResumeStatus, t.BlockedOn, t.Resolution, t.ClosedAt = s.ResumeStatus, s.BlockedOn, s.Resolution, nil
+	switch s.To {
+	case StatusReady:
+		t.ReadyAt = &now
+		if t.FirstReadyAt == nil {
+			t.FirstReadyAt = &now
+		}
+	case StatusDone, StatusDropped:
+		t.ClosedAt = &now
+	case StatusNew, StatusInbox, StatusClaimed, StatusInProgress, StatusNeedsOwner, StatusBlocked, StatusInReview:
+	}
+}
+
+func rowsFor(op string, from Status) []Transition {
+	return slices.DeleteFunc(Transitions(), func(r Transition) bool {
+		return r.Op != op || !slices.Contains(r.From, from)
+	})
+}
+
+// AllowedFrom lists the operations the table allows from status s, sorted.
+func AllowedFrom(s Status) []string {
+	var ops []string
+	for _, r := range Transitions() {
+		if slices.Contains(r.From, s) && !slices.Contains(ops, r.Op) {
+			ops = append(ops, r.Op)
+		}
+	}
+	slices.Sort(ops)
+	return ops
+}
+
+func invalidTransition(s Status) error {
+	return &RefusalError{
+		Code: CodeInvalidTransition, Status: s, Allowed: AllowedFrom(s),
+		Detail: fmt.Sprintf("the state machine allows no such move from %q", s),
+	}
+}
+
+func invalidField(name, problem string) error {
+	return &RefusalError{
+		Code: CodeValidationFailed, Detail: "the move is not valid",
+		Fields: []FieldProblem{{Field: name, Problem: problem}},
+	}
+}
+
+func dropResolutions() []Resolution {
+	return []Resolution{ResolutionWontDo, ResolutionDuplicate, ResolutionSuperseded, ResolutionObsolete}
+}

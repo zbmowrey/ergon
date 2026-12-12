@@ -75,8 +75,10 @@ func itoa(n int) string {
 func coverage(t *testing.T, dir string, extra ...string) (int, string) {
 	t.Helper()
 	var out bytes.Buffer
-	args := append([]string{"coverage", "-profile", filepath.Join(dir, "cover.out"), "-config",
-		filepath.Join(dir, "coverage.json"), "-root", dir, "-base", "HEAD"}, extra...)
+	args := append([]string{
+		"coverage", "-profile", filepath.Join(dir, "cover.out"), "-config",
+		filepath.Join(dir, "coverage.json"), "-root", dir, "-base", "HEAD",
+	}, extra...)
 	code := run(args, &out)
 	return code, out.String()
 }

@@ -3,6 +3,7 @@ package mcp_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -161,5 +162,28 @@ func remarshal(t *testing.T, from, to any) {
 	}
 	if err := json.Unmarshal(b, to); err != nil {
 		t.Fatalf("%s: %v", b, err)
+	}
+}
+
+// MCP-09: a deadline is "unavailable" and retryable, anything else "internal" with the request id only.
+func TestADeadlineIsUnavailableAndOtherErrorsAreInternal(t *testing.T) {
+	t.Parallel()
+	caller := domain.Caller{RequestID: "req-1"}
+	for _, c := range []struct {
+		err  error
+		code string
+	}{
+		{context.DeadlineExceeded, "unavailable"},
+		{errors.New("disk on fire"), "internal"},
+	} {
+		res := mcp.ToolErrorOf(context.Background(), caller, c.err)
+		var te mcp.ToolError
+		remarshal(t, res.StructuredContent, &te)
+		if !res.IsError || te.Code != c.code || !te.Retryable || te.Details["request_id"] != "req-1" {
+			t.Errorf("%v: isError %v, %+v; want %s, retryable, request id req-1", c.err, res.IsError, te, c.code)
+		}
+		if strings.Contains(te.Message, "disk") {
+			t.Errorf("%v: the message leaks the cause: %q", c.err, te.Message)
+		}
 	}
 }
