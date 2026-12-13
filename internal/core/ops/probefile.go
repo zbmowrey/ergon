@@ -37,6 +37,7 @@ func (c *Core) ProbeUpload(ctx context.Context, caller domain.Caller, in domain.
 	consumed := false
 	return write(ctx, c, caller, writeOp[domain.ProbeUploadInput, domain.ProbeFile]{
 		op: OpProbeUpload, in: in, validate: domain.ValidateProbeUpload,
+		keyless: true,
 		body: func(ctx context.Context, in domain.ProbeUploadInput, now time.Time) (domain.ProbeFile, []effect, error) {
 			if consumed {
 				return domain.ProbeFile{}, nil, ErrBodyConsumed
