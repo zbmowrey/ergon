@@ -18,7 +18,7 @@ import (
 // pathValues fill a route's parameters for the refusal suite; a route with a parameter not here
 // fails the suite until it is added.
 var pathValues = map[string]string{
-	"task": "ERG-1", "actor": "agent-1", "lane": "any", "tag": "bug", "credential": harness.CountingID(1).String(),
+	"task": "ERG-1", "actor": "agent-1", "lane": "any", "tag": "bug", "credential": harness.CountingID(1).String(), "key": "lease.seconds",
 }
 
 var param = regexp.MustCompile(`\{([a-z]+)\}`)

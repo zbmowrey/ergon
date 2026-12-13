@@ -8,10 +8,43 @@ import (
 	"pgregory.net/rapid"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
+	"github.com/zbmowrey/ergon/internal/core/ops"
 )
 
 // The model's settings (TS-2, W2-15): the JSON value of each setting set, by key; a setting not
 // here has its default.
+
+var settingKeys = []string{"lease.seconds", "lease.seconds", "flow.aging.mode", "no.such.setting"}
+
+func (m *model) settingSet(rt *rapid.T) {
+	c := setupCaller(rt)
+	in := ops.SettingSetInput{
+		Key:   rapid.SampledFrom(settingKeys).Draw(rt, "key"),
+		Value: json.RawMessage(rapid.SampledFrom([]string{"900", "1800", `"fixed"`, `"adaptive"`, "0", `"x"`}).Draw(rt, "value")),
+	}
+	before := m.written()
+	got, err := m.h.SetSetting(context.Background(), c, in)
+	code := m.admits(rt, c, domain.CapAdmin)
+	if code == "" {
+		_, refusal := domain.CheckSetting(in.Key, in.Value)
+		code = codeOf(refusal)
+	}
+	switch {
+	case code != "":
+		refusedWith(rt, "setting.set", err, code)
+		m.nothingWritten(rt, before, "a refused setting.set")
+	case err != nil || string(got.Value) != string(in.Value) || got.UpdatedAt == nil:
+		rt.Fatalf("setting.set answered %+v (error %v); want %s", got, err, in.Value)
+	case m.settings[in.Key] == string(in.Value):
+		m.nothingWritten(rt, before, "a setting.set to the value it holds")
+	default:
+		m.oneEvent(rt, before, ops.OpSettingSet, domain.EntitySetting)
+		if m.settings == nil {
+			m.settings = map[string]string{}
+		}
+		m.settings[in.Key] = string(in.Value)
+	}
+}
 
 func (m *model) metaDescribe(rt *rapid.T) {
 	c := caller(rt)

@@ -83,19 +83,25 @@ func (c *Core) DescribeMeta(ctx context.Context, caller domain.Caller) (Meta, er
 
 // settingValues is every setting of domain.Settings with its value now.
 func (c *Core) settingValues(ctx context.Context) ([]SettingValue, error) {
-	stored, err := c.ports.Settings.Settings(ctx)
+	set, err := c.storedSettings(ctx)
 	if err != nil {
 		return nil, err
-	}
-	set := map[string]StoredSetting{}
-	for _, s := range stored {
-		set[s.Key] = s
 	}
 	out := make([]SettingValue, 0, len(domain.Settings()))
 	for _, d := range domain.Settings() {
 		out = append(out, settingValue(d, set))
 	}
 	return out, nil
+}
+
+// storedSettings is every setting that was set, by key.
+func (c *Core) storedSettings(ctx context.Context) (map[string]StoredSetting, error) {
+	stored, err := c.ports.Settings.Settings(ctx)
+	set := make(map[string]StoredSetting, len(stored))
+	for _, s := range stored {
+		set[s.Key] = s
+	}
+	return set, err
 }
 
 func settingValue(d domain.SettingDef, set map[string]StoredSetting) SettingValue {
