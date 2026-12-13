@@ -7,10 +7,87 @@ import (
 	"maps"
 	"slices"
 	"strings"
+
+	"go.yaml.in/yaml/v3"
 )
 
 // node is a decoded YAML or JSON document, or any part of one.
 type node = map[string]any
+
+// methods are the operations of an OpenAPI path item.
+var methods = []string{"get", "put", "post", "patch", "delete"} //nolint:gochecknoglobals // a read-only list
+
+// restBreaks is every break of the REST contract from base to head, two openapi.yaml files
+// (04#12): an operation gone, its arguments (parameters by "in name", and the body) and its
+// success answers compared as schema compares them, and a success status gone.
+func restBreaks(base, head []byte) ([]string, error) {
+	var b, h node
+	if err := yaml.Unmarshal(base, &b); err != nil {
+		return nil, fmt.Errorf("the base openapi.yaml: %w", err)
+	}
+	if err := yaml.Unmarshal(head, &h); err != nil {
+		return nil, fmt.Errorf("the tree's openapi.yaml: %w", err)
+	}
+	c := &cmp{base: b, head: h}
+	bp, hp := obj(b["paths"]), obj(h["paths"])
+	for _, path := range slices.Sorted(maps.Keys(bp)) {
+		for _, m := range methods {
+			bo, ok := obj(bp[path])[m].(node)
+			if !ok {
+				continue
+			}
+			at := fmt.Sprintf("%s %s (%v)", strings.ToUpper(m), path, bo["operationId"])
+			if ho, ok := obj(hp[path])[m].(node); ok {
+				c.operation(at, bo, ho)
+			} else {
+				c.add(at, "the operation is gone")
+			}
+		}
+	}
+	return c.found, nil
+}
+
+// operation compares one REST operation's arguments, as one object, and its success answers.
+func (c *cmp) operation(at string, bo, ho node) {
+	c.schema(at, args(c, c.base, bo), args(c, c.head, ho), true, 0)
+	bres, hres := obj(bo["responses"]), obj(ho["responses"])
+	for _, status := range slices.Sorted(maps.Keys(bres)) {
+		if !strings.HasPrefix(status, "2") {
+			continue
+		}
+		if _, ok := hres[status]; !ok {
+			c.add(at, "the %s answer is gone", status)
+			continue
+		}
+		c.schema(at+" "+status, jsonSchema(c.ref(c.base, bres[status])), jsonSchema(c.ref(c.head, hres[status])), false, 0)
+	}
+}
+
+// args is an operation's arguments as one object schema: each parameter by "in name" and the
+// body as "body", required as the operation says.
+func args(c *cmp, root, op node) node {
+	props, req := node{}, []any{}
+	for _, v := range list(op["parameters"]) {
+		p := c.ref(root, v)
+		key := fmt.Sprint(p["in"], " ", p["name"])
+		props[key] = p["schema"]
+		if p["required"] == true {
+			req = append(req, key)
+		}
+	}
+	if b := c.ref(root, op["requestBody"]); b != nil {
+		props["body"] = jsonSchema(b)
+		if b["required"] == true {
+			req = append(req, "body")
+		}
+	}
+	return node{"type": "object", "properties": props, "required": req}
+}
+
+// jsonSchema is the application/json schema of a body or an answer.
+func jsonSchema(n node) any {
+	return obj(obj(n["content"])["application/json"])["schema"]
+}
 
 // mcpBreaks is every break of the MCP contract from base to head, two tools/list goldens of one
 // tool a line (05#16): a tool gone, and the breaks schema finds in its input and output.

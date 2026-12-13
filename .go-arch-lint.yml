@@ -178,3 +178,4 @@ deps:
       - tools
     canUse:
       - go-uber-org-goleak
+      - go-yaml-in-yaml-v3

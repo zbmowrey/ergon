@@ -2,9 +2,11 @@
 # shellcheck disable=SC2154,SC2034 # sourced by controls.sh: t, here and fail are its variables
 # Canaries for the generated contract of W2-16 (09#4 G8, D6; T5): in a copy of the tree, a hand
 # edit of docs/openapi.yaml fails its regenerate-and-diff test by name (G8-contract), and so does
-# a hand edit of the MCP tools/list golden (D6-mcp-golden); the tree itself passes both. And for
-# TS-6 (W2-17): an operation added to REST alone is refused by the list of gaps (PAR-rest-only),
-# and a tool that drops an argument REST keeps is refused by the parity table (PAR-diverge).
+# a hand edit of the MCP tools/list golden (D6-mcp-golden); the tree itself passes both. The lock
+# (W2-17) names a field dropped from the contract, refused with no breaking-change commit and
+# passed with one (D6-breaking; W2-19 repeats it against a release). And for TS-6 (W2-17): an
+# operation added to REST alone is refused by the list of gaps (PAR-rest-only), and a tool that
+# drops an argument REST keeps is refused by the parity table (PAR-diverge).
 g8="$t/g8"
 mkdir -p "$g8"
 g8ref="$(git stash create)"
@@ -20,6 +22,13 @@ g8rest='^TestTheContractFileIsGenerated$'
 g8plant docs/openapi.yaml 's/^  title: Ergon REST API$/  title: Ergon REST API, edited by hand/'
 expect G8-contract bad 1 'docs/openapi.yaml is not what the catalogue generates' -- in_dir "$g8" go test -count=1 -run "$g8rest" ./internal/rest
 expect G8-contract good 0 '' -- go test -count=1 -run "$g8rest" ./internal/rest
+mv "$g8/docs/openapi.yaml.bak" "$g8/docs/openapi.yaml"
+g8plant docs/openapi.yaml 's/^        title:$/        headline:/'
+printf 'feat(api): rename title\0' >"$t/d6-plain"
+printf 'feat(api)!: rename title\0' >"$t/d6-bang"
+go build -o "$t/contractlock" ./tools/contractlock
+expect D6-breaking bad 1 'D6-breaking: REST .*the field title is gone' -- "$t/contractlock" check -base . -head "$g8" -messages "$t/d6-plain"
+expect D6-breaking good 0 'named by the breaking-change commit' -- "$t/contractlock" check -base . -head "$g8" -messages "$t/d6-bang"
 mv "$g8/docs/openapi.yaml.bak" "$g8/docs/openapi.yaml"
 g8mcp='^TestToolsListIsTheGolden$'
 g8plant internal/mcp/testdata/tools_list.golden.jsonl 's/"Read every actor, by handle"/"Read every actor"/'

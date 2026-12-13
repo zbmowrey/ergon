@@ -285,7 +285,7 @@ maps; they only tighten (G10).
 | D3 cycles | n/a, the compiler refuses import cycles | dependency-cruiser `no-circular` | ci |
 | D4 structural conventions | revive naming, errname, `testpackage` | check-file, barrel-file ban | ci |
 | D5 public API lock | n/a: Ergon is an application, not a library; its public surface is REST and MCP (D6) | n/a | |
-| D6 contract and schema lock | oasdiff `breaking` of `openapi.yaml` against the last release; a golden of the MCP `tools/list` output diffed the same way (custom, EXT); generated code regenerated then `git diff --exit-code` | none: no generated API client in v1 (AR-05) | ci |
+| D6 contract and schema lock | `tools/contractlock` (W2-17b; oasdiff `breaking` was the plan) over `openapi.yaml` and the golden of the MCP `tools/list` output, against the last release (W2-17a); generated code regenerated then `git diff --exit-code` | none: no generated API client in v1 (AR-05) | ci |
 | D7 dependency policy | depguard (deny `unsafe`, `reflect` outside an allow-list, the framework outside the shell), `gomodguard_v2` (module allow-list), gomoddirectives (no `replace`) | pnpm `blockExoticSubdeps`, `allowBuilds`, `overrides` | ci |
 
 D6 is how "one core, three adapters" (D-03) stays true: a change that alters the API or MCP
@@ -546,7 +546,7 @@ A gate is done when it has been seen to refuse something, not when it is wired.
 | `G6-token`: release PR opened by the App | its required checks run |
 | `D1-core-imports-framework`: core imports `go.laravel.com/...` | depguard and go-arch-lint fail naming the rule |
 | `D3-page-imports-page`: a page that imports another page | `just frontend` fails naming the rule (dependency-cruiser); a run that reads no source file is "scan failed", never a pass |
-| `D6-breaking`: remove a response field without `!` | oasdiff breaking and the pairing check fail |
+| `D6-breaking`: remove a response field without `!` | `just contract-lock` fails naming the field (W2-17c) |
 | `E3-secret`: commit a test-format private key | betterleaks fails; push protection blocks the push |
 | `E4-vuln`: canary module pinned to a version with a known advisory, with the vulnerable function called | govulncheck fails (it reports only reachable code, so the call is required) |
 | `E5-gpl`: add a GPL-licensed module | go-licenses fails |
