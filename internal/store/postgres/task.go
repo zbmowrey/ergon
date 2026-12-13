@@ -68,18 +68,16 @@ func (s *Store) UpdateTask(ctx context.Context, t domain.Task) error {
 	if _, err := found(q.LockTask(ctx, t.ID)); err != nil {
 		return err
 	}
-	if err := q.UpdateTask(ctx, sqlcdb.UpdateTaskParams(taskRow(t))); err != nil {
-		return err
-	}
-	if err := q.DeleteTaskTags(ctx, t.ID); err != nil {
-		return err
+	err := q.UpdateTask(ctx, sqlcdb.UpdateTaskParams(taskRow(t)))
+	if err == nil {
+		err = q.DeleteTaskTags(ctx, t.ID)
 	}
 	for _, tag := range t.Tags {
-		if err := q.InsertTaskTag(ctx, sqlcdb.InsertTaskTagParams{TaskID: t.ID, Tag: tag}); err != nil {
-			return err
+		if err == nil {
+			err = q.InsertTaskTag(ctx, sqlcdb.InsertTaskTagParams{TaskID: t.ID, Tag: tag})
 		}
 	}
-	return nil
+	return err
 }
 
 // TaskIDByNumber finds a task by its number.
