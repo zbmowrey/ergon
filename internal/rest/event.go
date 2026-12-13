@@ -88,7 +88,7 @@ func pageJSON(p ops.EventPage, highWater bool) map[string]any {
 	for _, e := range p.Events {
 		items = append(items, transport.EventJSON(e))
 	}
-	out := map[string]any{"items": items, "next_cursor": nil}
+	out := map[string]any{itemsKey: items, "next_cursor": nil}
 	if p.More {
 		out["next_cursor"] = strconv.FormatInt(p.Events[len(p.Events)-1].Seq, 10)
 	}

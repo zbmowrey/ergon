@@ -45,7 +45,9 @@ func TestPropertyModelCoversTheCatalogue(t *testing.T) {
 func modelProperty(tb testing.TB, change ...func(*ops.Ports)) func(*rapid.T) {
 	tb.Helper()
 	return func(rt *rapid.T) {
-		m := &model{h: harness.NewCore(tb, change...), keys: map[keyID]keyed{}}
+		m := &model{
+			h: harness.NewCore(tb, change...), keys: map[keyID]keyed{},
+		}
 		rt.Repeat(m.actions())
 	}
 }
@@ -58,6 +60,7 @@ type model struct {
 	events []modelEvent
 	keys   map[keyID]keyed
 	sent   []sent
+	actors map[string]domain.Actor // by handle; see model_actor_read_test.go
 }
 
 // sent is a write call made, which the model may send again: a retry with the same key.
@@ -95,6 +98,8 @@ func (m *model) actions() map[string]func(*rapid.T) {
 		ops.OpTaskHistory:        m.history,
 		ops.OpEventList:          m.list,
 		ops.OpTaskCount:          m.count,
+		ops.OpActorList:          m.actorReads,
+		ops.OpActorMe:            m.actorReads,
 		"clock": func(rt *rapid.T) {
 			m.h.Clock.Advance(rapid.SampledFrom([]time.Duration{time.Hour, 25 * time.Hour, time.Second, 23 * time.Hour}).Draw(rt, "advance"))
 		},

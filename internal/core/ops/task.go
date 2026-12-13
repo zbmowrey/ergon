@@ -48,17 +48,8 @@ func (c *Core) createTask(by uuid.UUID) func(context.Context, TaskInput, time.Ti
 		if err != nil {
 			return nil, nil, err
 		}
-		if t.ExternalRef != nil {
-			other, lookupErr := c.ports.Tasks.TaskIDByExternalRef(ctx, *t.ExternalRef)
-			switch {
-			case lookupErr == nil:
-				return nil, nil, &domain.RefusalError{
-					Code: domain.CodeDuplicate, Detail: "external_ref is already on task " + other.String(),
-					Fields: []domain.FieldProblem{{Field: "external_ref", Problem: "is already on task " + other.String()}},
-				}
-			case !errors.Is(lookupErr, ErrNotFound):
-				return nil, nil, lookupErr
-			}
+		if err = c.fileable(ctx, t, now); err != nil {
+			return nil, nil, err
 		}
 		last, err := c.ports.Tasks.LastOrdinal(ctx, t.Priority)
 		if err != nil {
@@ -78,6 +69,29 @@ func (c *Core) createTask(by uuid.UUID) func(context.Context, TaskInput, time.Ti
 		}
 		return &t, []effect{{event: e, task: &t}}, nil
 	}
+}
+
+// fileable checks what a new task needs besides its own row: its external_ref is free.
+func (c *Core) fileable(ctx context.Context, t domain.Task, _ time.Time) error {
+	return c.refFree(ctx, t.ExternalRef)
+}
+
+// refFree refuses an external_ref another task holds (duplicate, naming it).
+func (c *Core) refFree(ctx context.Context, ref *string) error {
+	if ref == nil {
+		return nil
+	}
+	other, err := c.ports.Tasks.TaskIDByExternalRef(ctx, *ref)
+	switch {
+	case err == nil:
+		return &domain.RefusalError{
+			Code: domain.CodeDuplicate, Detail: "external_ref is already on task " + other.String(),
+			Fields: []domain.FieldProblem{{Field: "external_ref", Problem: "is already on task " + other.String()}},
+		}
+	case errors.Is(err, ErrNotFound):
+		return nil
+	}
+	return err
 }
 
 // GetTask reads one task by its id or its key (OP-2). A deleted task is still returned
