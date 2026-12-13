@@ -4,12 +4,16 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
 	"github.com/zbmowrey/ergon/internal/harness"
+	"github.com/zbmowrey/ergon/internal/store/memory"
 )
 
 var ownerUI = domain.Caller{ActorID: domain.OwnerActorID(), Surface: domain.SurfaceUI, RequestID: "r"}
@@ -105,5 +109,53 @@ func TestAuthenticateWritesLastUsedAtMostOnceAMinute(t *testing.T) {
 	h.Clock.Advance(time.Second)
 	if got := lastUsed(); !got.Equal(h.Clock.Now()) {
 		t.Errorf("used a minute later: last_used_at %v, want %v", got, h.Clock.Now())
+	}
+}
+
+// unverifiable is the memory store with the verifier's reads or its write failing, once flipped.
+type unverifiable struct {
+	*memory.Store
+	fail *string
+}
+
+func (u unverifiable) CredentialByHash(ctx context.Context, h string) (domain.Credential, error) {
+	if *u.fail == "CredentialByHash" {
+		return domain.Credential{}, errBroken
+	}
+	return u.Store.CredentialByHash(ctx, h)
+}
+
+func (u unverifiable) Actor(ctx context.Context, id uuid.UUID) (domain.Actor, error) {
+	if *u.fail == "Actor" {
+		return domain.Actor{}, errBroken
+	}
+	return u.Store.Actor(ctx, id)
+}
+
+func (u unverifiable) TouchCredential(ctx context.Context, id uuid.UUID, at time.Time) error {
+	if *u.fail == "TouchCredential" {
+		return errBroken
+	}
+	return u.Store.TouchCredential(ctx, id, at)
+}
+
+func TestAuthenticateReportsAStoreFailureAsItself(t *testing.T) {
+	for _, fail := range []string{"CredentialByHash", "Actor", "TouchCredential"} {
+		u := unverifiable{fail: new("")}
+		h := harness.NewCore(t, func(p *ops.Ports) {
+			if s, ok := p.Credentials.(*memory.Store); ok {
+				u.Store = s
+			}
+			p.Credentials, p.Actors = u, u
+		})
+		issued := issue(t, h, "laptop")
+		*u.fail = fail
+		if _, err := h.Authenticate(context.Background(), issued.Secret); !errors.Is(err, errBroken) {
+			t.Errorf("%s failing: %v", fail, err)
+		}
+	}
+	err := error(&domain.NotAuthenticatedError{Detail: "The bearer token was revoked."})
+	if !strings.Contains(err.Error(), "revoked") {
+		t.Errorf("Error() = %q", err.Error())
 	}
 }
