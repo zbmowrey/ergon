@@ -1,0 +1,38 @@
+package mcp_test
+
+import (
+	"testing"
+)
+
+// S-08 criterion 4 on MCP: meta_describe's index lists the parts with their sizes, and a part is
+// the same content REST returns.
+func TestS08_AC4_MetaDescribeOverMCP(t *testing.T) {
+	cs, _, err := connect(t, "t")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var index struct {
+		Parts []struct {
+			Part  string `json:"part"`
+			Bytes int    `json:"bytes"`
+		} `json:"parts"`
+	}
+	res := call(t, cs, "meta_describe", map[string]any{})
+	remarshal(t, res.StructuredContent, &index)
+	if res.IsError || len(index.Parts) != 4 || index.Parts[2].Part != "limits" || index.Parts[2].Bytes < 100 {
+		t.Fatalf("index: %+v", index)
+	}
+	var part struct {
+		Limits map[string]struct {
+			Value int64 `json:"value"`
+		} `json:"limits"`
+	}
+	res = call(t, cs, "meta_describe", map[string]any{"part": "limits"})
+	remarshal(t, res.StructuredContent, &part)
+	if res.IsError || part.Limits["rate_writes"].Value != 300 || part.Limits["title"].Value != 200 {
+		t.Errorf("limits: %+v", part)
+	}
+	if code := toolCode(t, call(t, cs, "meta_describe", map[string]any{"part": "rules"})); code != "validation_failed" {
+		t.Errorf("an unknown part: %q", code)
+	}
+}

@@ -73,6 +73,7 @@ var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is
 	{Name: OpLaneList, Kind: KindRead, Needs: domain.CapRead, Surfaces: apiMCP, Summary: "Read the lanes by position, archived ones when asked"},
 	{Name: OpTagUpdate, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: api, Summary: "Set a used tag's description and color"},
 	{Name: OpTagList, Kind: KindRead, Needs: domain.CapRead, Surfaces: apiMCP, Summary: "Read a page of tags by name, each with how many tasks hold it"},
+	{Name: OpMetaDescribe, Kind: KindRead, Needs: domain.CapRead, Surfaces: apiMCP, Summary: "Read what is valid: the enums, the task's fields with their rules, every limit and every setting with its value"},
 	// The credential family is on REST and the dashboard, never MCP (F-04, MCP-16).
 	{Name: OpCredentialIssue, Kind: KindWrite, Needs: domain.CapAdmin, Surfaces: apiUI, Summary: "Issue a token for an actor with chosen scopes; its secret is shown once"},
 	// list and revoke: admin for any credential, any actor for its own (04#3.1); read is the floor
