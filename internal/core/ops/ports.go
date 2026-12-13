@@ -110,6 +110,30 @@ type LaneStore interface {
 	LockLanes(ctx context.Context) error
 }
 
+// TagStore keeps the tags (02#6). A tag is created the first time a task uses it.
+type TagStore interface {
+	// Tag reads one tag by name, or returns ErrNotFound.
+	Tag(ctx context.Context, name string) (domain.Tag, error)
+	// Tags reads at most q.Limit tags whose name sorts after q.After, by name, with their use.
+	Tags(ctx context.Context, q TagQuery) ([]TagUse, error)
+	// PutTag stores t in place of the tag with its id; a name never changes.
+	PutTag(ctx context.Context, t domain.Tag) error
+	// AddTags stores each tag whose name is not there yet, and leaves the others alone.
+	AddTags(ctx context.Context, tags []domain.Tag) error
+}
+
+// TagQuery selects a page of tags by name.
+type TagQuery struct {
+	After string
+	Limit int
+}
+
+// TagUse is a tag and how many tasks hold it.
+type TagUse struct {
+	Tag  domain.Tag
+	Uses int
+}
+
 // EventStore keeps the audit events (02#12). Nothing changes or removes one (E-3).
 type EventStore interface {
 	// AppendEvent gives e the next seq, stores it and, for an event about a task, sets the
