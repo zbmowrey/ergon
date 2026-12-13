@@ -10,7 +10,21 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/zbmowrey/ergon/internal/store/postgres/pgarray"
 )
+
+type Actor struct {
+	ID           uuid.UUID
+	Handle       string
+	DisplayName  string
+	Kind         string
+	AgentKind    sql.NullString
+	Capabilities pgarray.Text
+	IsOwner      bool
+	CreatedAt    time.Time
+	DisabledAt   sql.NullTime
+	LastSeenAt   sql.NullTime
+}
 
 type Event struct {
 	Seq            int64

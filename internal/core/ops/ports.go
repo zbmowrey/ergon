@@ -85,6 +85,19 @@ type TaskStore interface {
 	CountTasks(ctx context.Context) (int, error)
 }
 
+// ActorStore keeps the actors (02#3). An actor is never deleted: events point at it. The built-in
+// actors (domain.BuiltinActors) are there from the first migration.
+type ActorStore interface {
+	// Actor and ActorByHandle read one actor, or return ErrNotFound.
+	Actor(ctx context.Context, id uuid.UUID) (domain.Actor, error)
+	ActorByHandle(ctx context.Context, handle string) (domain.Actor, error)
+	// Actors reads every actor, by handle.
+	Actors(ctx context.Context) ([]domain.Actor, error)
+	// PutActor stores a, as a new actor or in place of the one with its id; the handle and
+	// is_owner of a stored actor never change.
+	PutActor(ctx context.Context, a domain.Actor) error
+}
+
 // EventStore keeps the audit events (02#12). Nothing changes or removes one (E-3).
 type EventStore interface {
 	// AppendEvent gives e the next seq, stores it and, for an event about a task, sets the
