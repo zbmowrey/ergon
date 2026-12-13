@@ -1,0 +1,142 @@
+package acceptance_test
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"strconv"
+	"testing"
+	"time"
+
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+// The two surfaces as a client sees them: REST under /api/v1 and MCP at /mcp, each with the
+// bearer (TS-12: nothing from the implementation is imported).
+
+// api sends one REST request with the bearer, and the idempotency key when key is not empty,
+// and returns the status and the decoded JSON body.
+func api(t *testing.T, method, path string, body any, key string) (int, map[string]any) {
+	t.Helper()
+	var r io.Reader
+	if body != nil {
+		b, err := json.Marshal(body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r = bytes.NewReader(b)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, method, baseURL+"/api/v1"+path, r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if key != "" {
+		req.Header.Set("Idempotency-Key", key)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("%s %s: %v", method, path, err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	var out map[string]any
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil && err != io.EOF {
+		t.Fatalf("%s %s: %d, the body is not JSON: %v", method, path, resp.StatusCode, err)
+	}
+	return resp.StatusCode, out
+}
+
+type bearer struct{}
+
+func (bearer) RoundTrip(r *http.Request) (*http.Response, error) {
+	r = r.Clone(r.Context())
+	r.Header.Set("Authorization", "Bearer "+token)
+	return http.DefaultTransport.RoundTrip(r)
+}
+
+// mcpSession connects an MCP client to /mcp with the bearer.
+func mcpSession(t *testing.T) *sdk.ClientSession {
+	t.Helper()
+	client := sdk.NewClient(&sdk.Implementation{Name: "acceptance", Version: "1"}, nil)
+	cs, err := client.Connect(context.Background(), &sdk.StreamableClientTransport{
+		Endpoint: baseURL + "/mcp", HTTPClient: &http.Client{Transport: bearer{}}, DisableStandaloneSSE: true, MaxRetries: -1,
+	}, nil)
+	if err != nil {
+		t.Fatalf("connect to /mcp: %v", err)
+	}
+	t.Cleanup(func() { _ = cs.Close() })
+	return cs
+}
+
+// tool calls one tool and returns its structured result, and the tool error's code when it
+// refused ("" when it did not).
+func tool(t *testing.T, cs *sdk.ClientSession, name string, args map[string]any) (map[string]any, string) {
+	t.Helper()
+	res, err := cs.CallTool(context.Background(), &sdk.CallToolParams{Name: name, Arguments: args})
+	if err != nil {
+		t.Fatalf("%s: a protocol error: %v", name, err)
+	}
+	b, err := json.Marshal(res.StructuredContent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out map[string]any
+	if err := json.Unmarshal(b, &out); err != nil {
+		t.Fatalf("%s: %s: %v", name, b, err)
+	}
+	if res.IsError {
+		code, _ := out["code"].(string)
+		return out, code
+	}
+	return out, ""
+}
+
+// highWater is the highest seq Ergon hands out now.
+func highWater(t *testing.T) int64 {
+	t.Helper()
+	status, page := api(t, http.MethodGet, "/events?limit=1", nil, "")
+	if status != http.StatusOK {
+		t.Fatalf("event.list: %d %v", status, page)
+	}
+	return int64(num(page["high_water_seq"]))
+}
+
+// eventsAfter reads every event after seq, page by page, following next_cursor.
+func eventsAfter(t *testing.T, seq int64, limit int) []map[string]any {
+	t.Helper()
+	var out []map[string]any
+	path := "/events?after_seq=" + strconv.FormatInt(seq, 10) + "&limit=" + strconv.Itoa(limit)
+	for {
+		status, page := api(t, http.MethodGet, path, nil, "")
+		if status != http.StatusOK {
+			t.Fatalf("event.list %s: %d %v", path, status, page)
+		}
+		items, _ := page["items"].([]any)
+		for _, item := range items {
+			e, _ := item.(map[string]any)
+			out = append(out, e)
+		}
+		next, _ := page["next_cursor"].(string)
+		if next == "" {
+			return out
+		}
+		path = "/events?cursor=" + next + "&limit=" + strconv.Itoa(limit)
+	}
+}
+
+func num(v any) float64 {
+	n, _ := v.(float64)
+	return n
+}
+
+func str(v any) string {
+	s, _ := v.(string)
+	return s
+}
