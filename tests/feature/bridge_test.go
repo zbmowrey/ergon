@@ -37,9 +37,8 @@ func taskInput() ops.TaskInput {
 	}}
 }
 
-func caller(s *services.Services) domain.Caller {
-	return domain.Caller{ActorID: s.Ports.IDs.New(), Surface: domain.SurfaceSystem, RequestID: "test"}
-}
+// ownerCaller is who the shell's tests call as: the built-in owner, who may do everything.
+var ownerCaller = domain.Caller{ActorID: domain.OwnerActorID(), Surface: domain.SurfaceSystem, RequestID: "test"}
 
 // recorder is the signals port in shell tests. check runs at each delivery, before it is kept.
 type recorder struct {
@@ -84,14 +83,14 @@ func TestA4AndB6StoreJoinsTheShellsTransactionAndItsRollback(t *testing.T) {
 		client := tests.New(t)
 		ctx := client.Context()
 		s := services.From(ctx)
-		w, err := s.Core.CreateTask(ctx, caller(s), taskInput())
+		w, err := s.Core.CreateTask(ctx, ownerCaller, taskInput())
 		if err != nil {
 			t.Fatalf("CreateTask: %v", err)
 		}
 		written = w
 		client.AssertDatabaseHas("tasks", db.Values{"id": w.ID, "title": w.Title})
 
-		got, err := s.Core.GetTask(ctx, caller(s), w.ID.String())
+		got, err := s.Core.GetTask(ctx, ownerCaller, w.ID.String())
 		if err != nil {
 			t.Fatalf("GetTask: %v", err)
 		}
@@ -134,7 +133,7 @@ func TestB5InsideTheClientsTransaction(t *testing.T) {
 	failing := rebuild(t, s, func(p *ops.Ports) { p.Signals = rec; p.Tasks = failAfterInsert{p.Tasks} })
 	input := taskInput()
 	input.Fields["title"] = "B5 inside " + strconv.FormatInt(time.Now().UnixNano(), 36) // the deadlock test's task stays
-	if _, err := failing.CreateTask(ctx, caller(s), input); !errors.Is(err, errAfterInsert) {
+	if _, err := failing.CreateTask(ctx, ownerCaller, input); !errors.Is(err, errAfterInsert) {
 		t.Fatalf("want the store's error, got %v", err)
 	}
 	client.AssertDatabaseMissing("tasks", db.Values{"title": input.Fields["title"]})
@@ -143,7 +142,7 @@ func TestB5InsideTheClientsTransaction(t *testing.T) {
 	}
 
 	good := rebuild(t, s, func(p *ops.Ports) { p.Signals = rec })
-	task, err := good.CreateTask(ctx, caller(s), input)
+	task, err := good.CreateTask(ctx, ownerCaller, input)
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -249,7 +248,7 @@ func TestB5ADeadlockIsRetriedAndSignalledOnceAfterTheCommit(t *testing.T) {
 	}}
 	core := rebuild(t, s, func(p *ops.Ports) { p.Signals = rec; p.Tasks = store })
 
-	if _, err := core.CreateTask(outside, caller(s), taskInput()); err != nil {
+	if _, err := core.CreateTask(outside, ownerCaller, taskInput()); err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
 	if err := <-store.helper; err != nil {

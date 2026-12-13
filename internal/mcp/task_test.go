@@ -59,6 +59,22 @@ func TestTaskCreateAndGetOverMCP(t *testing.T) {
 	}
 }
 
+func TestTheSessionHeadersReachTheEvent(t *testing.T) {
+	cs, h, err := connectWith(t, bearer{token: "t", extra: map[string]string{
+		transport.SessionRefHeader: "session-9", transport.WorkerLabelHeader: "gamma",
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res := call(t, cs, "task_create", map[string]any{"title": "x"}); res.IsError {
+		t.Fatalf("task_create: %+v", res)
+	}
+	events, err := h.Store.Events(context.Background(), ops.EventQuery{Through: 1, Limit: 1})
+	if err != nil || len(events) != 1 || *events[0].SessionRef != "session-9" || *events[0].WorkerLabel != "gamma" {
+		t.Fatalf("events: %+v %v", events, err)
+	}
+}
+
 func TestTaskToolsRefuseAsToolErrors(t *testing.T) {
 	cs, _, err := connect(t, "t")
 	if err != nil {

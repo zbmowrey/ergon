@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
 	"github.com/zbmowrey/ergon/internal/store/memory"
 )
@@ -80,6 +81,20 @@ func (r *Recorder) Batches() [][]ops.Signal {
 // Epoch is where the test clock starts.
 var Epoch = time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC) //nolint:gochecknoglobals // the fixed test epoch; time.Time cannot be a const
 
+// agents is how many test agents a Core's store holds.
+const agents = 10
+
+// Agent is the n-th of the test agents every Core's store holds besides the built-in actors: id
+// CountingID(900+n), handle agent-n, with read, produce and consume (no admin, no relay). A test
+// that needs admin calls as the owner (domain.OwnerActorID).
+func Agent(n uint64) domain.Actor {
+	return domain.Actor{
+		ID: CountingID(900 + n), Handle: fmt.Sprintf("agent-%d", n), DisplayName: "Test agent", Kind: domain.ActorAgent,
+		AgentKind: new("test"), Capabilities: []domain.Capability{domain.CapRead, domain.CapProduce, domain.CapConsume},
+		CreatedAt: Epoch,
+	}
+}
+
 // Core is a core over the memory store with a test clock, counting ids and a recorder: what
 // TS-1 starts (01#11).
 type Core struct {
@@ -96,7 +111,13 @@ func NewCore(t testing.TB, change ...func(*ops.Ports)) Core {
 	h := Core{Clock: NewClock(Epoch), IDs: &CountingIDs{}, Signals: &Recorder{}, Store: memory.New()}
 	ports := ops.Ports{
 		Clock: h.Clock, IDs: h.IDs, Unit: h.Store, Signals: h.Signals,
-		Tasks: h.Store, Events: h.Store, Idempotency: h.Store, Settings: h.Store,
+		Tasks: h.Store, Actors: h.Store, Lanes: h.Store, Tags: h.Store, Events: h.Store, Idempotency: h.Store,
+		Settings: h.Store,
+	}
+	for n := range uint64(agents) {
+		if err := h.Store.PutActor(context.Background(), Agent(n)); err != nil {
+			t.Fatalf("harness: put agent %d: %v", n, err)
+		}
 	}
 	for _, c := range change {
 		c(&ports)

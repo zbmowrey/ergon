@@ -76,5 +76,13 @@ func Caller(r *http.Request, surface domain.Surface) domain.Caller {
 		Surface:        surface,
 		RequestID:      RequestIDFrom(r.Context()),
 		IdempotencyKey: r.Header.Get("Idempotency-Key"),
+		SessionRef:     r.Header.Get(SessionRefHeader),
+		WorkerLabel:    r.Header.Get(WorkerLabelHeader),
 	}
 }
+
+// The session context a caller states about itself on any call (04#3.3, rule A-2).
+const (
+	SessionRefHeader  = "Ergon-Session-Ref"
+	WorkerLabelHeader = "Ergon-Worker-Label"
+)

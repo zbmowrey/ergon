@@ -74,12 +74,17 @@ func TestGuardLetsTheTokenThroughAsTheActor(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/x", nil)
 		req.Header.Set("Authorization", header)
 		req.Header.Set("Idempotency-Key", "k-1")
+		req.Header.Set(transport.SessionRefHeader, "s-1")
+		req.Header.Set(transport.WorkerLabelHeader, "alpha")
 		rec := httptest.NewRecorder()
 		transport.RequestID(transport.Guard(cfg)(next)).ServeHTTP(rec, req)
 		if !next.called {
 			t.Fatalf("%q: refused (%d)", header, rec.Code)
 		}
-		want := domain.Caller{ActorID: cfg.Actor, Surface: domain.SurfaceAPI, RequestID: rec.Header().Get("X-Request-Id"), IdempotencyKey: "k-1"}
+		want := domain.Caller{
+			ActorID: cfg.Actor, Surface: domain.SurfaceAPI, RequestID: rec.Header().Get("X-Request-Id"), IdempotencyKey: "k-1",
+			SessionRef: "s-1", WorkerLabel: "alpha",
+		}
 		if next.caller != want || want.RequestID == "" {
 			t.Errorf("%q: caller %+v, want %+v", header, next.caller, want)
 		}

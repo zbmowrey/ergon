@@ -11,7 +11,6 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
-	"github.com/zbmowrey/ergon/models"
 	"github.com/zbmowrey/ergon/realtime"
 	"github.com/zbmowrey/ergon/services"
 )
@@ -29,7 +28,7 @@ type Task struct {
 // own channel (R2; the detail pane of phase 5 takes its place).
 func Show(r *web.Request) *web.Response {
 	core := services.From(r).Core
-	caller := services.UserCaller(models.CurrentUser(r).ID, "")
+	caller := services.UserCaller("")
 
 	props := inertia.Props{
 		"tasks": inertia.Lazy(func(ctx context.Context) (int, error) {

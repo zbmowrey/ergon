@@ -45,8 +45,13 @@ func newRig(t *testing.T, s Subject, change ...func(*ops.Ports)) rig {
 	t.Helper()
 	r := rig{clock: &clock{now: at}, signals: &recorder{}, caller: domain.Caller{ActorID: user, Surface: domain.SurfaceAPI, RequestID: "req"}}
 	ports := ops.Ports{
-		Clock: r.clock, IDs: ids{}, Unit: s.Unit, Signals: r.signals, Tasks: s.Tasks, Events: s.Events,
-		Idempotency: s.Idempotency, Settings: s.Settings,
+		Clock: r.clock, IDs: ids{}, Unit: s.Unit, Signals: r.signals, Tasks: s.Tasks, Actors: s.Actors, Lanes: s.Lanes,
+		Tags: s.Tags, Events: s.Events, Idempotency: s.Idempotency, Settings: s.Settings,
+	}
+	filer := worker("filer")
+	filer.ID, filer.Capabilities = user, []domain.Capability{domain.CapRead, domain.CapProduce}
+	if err := putActor(t, s, filer); err != nil {
+		t.Fatalf("put the rig's actor: %v", err)
 	}
 	for _, c := range change {
 		c(&ports)

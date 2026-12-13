@@ -21,25 +21,36 @@ import (
 
 var cfg = transport.Config{Token: "t", Actor: harness.CountingID(900)}
 
-// bearer adds the token to every request the SDK client sends.
-type bearer struct{ token string }
+// bearer adds the token, and any extra headers, to every request the SDK client sends.
+type bearer struct {
+	token string
+	extra map[string]string
+}
 
 func (b bearer) RoundTrip(r *http.Request) (*http.Response, error) {
 	r = r.Clone(r.Context())
 	if b.token != "" {
 		r.Header.Set("Authorization", "Bearer "+b.token)
 	}
+	for k, v := range b.extra {
+		r.Header.Set(k, v)
+	}
 	return http.DefaultTransport.RoundTrip(r)
 }
 
 func connect(t *testing.T, token string, change ...func(*ops.Ports)) (*sdk.ClientSession, harness.Core, error) {
+	t.Helper()
+	return connectWith(t, bearer{token: token}, change...)
+}
+
+func connectWith(t *testing.T, rt bearer, change ...func(*ops.Ports)) (*sdk.ClientSession, harness.Core, error) {
 	t.Helper()
 	h := harness.NewCore(t, change...)
 	srv := httptest.NewServer(mcp.New(h.Core, cfg))
 	t.Cleanup(srv.Close)
 	client := sdk.NewClient(&sdk.Implementation{Name: "mcp-test", Version: "1"}, nil)
 	cs, err := client.Connect(context.Background(), &sdk.StreamableClientTransport{
-		Endpoint: srv.URL, HTTPClient: &http.Client{Transport: bearer{token}}, DisableStandaloneSSE: true, MaxRetries: -1,
+		Endpoint: srv.URL, HTTPClient: &http.Client{Transport: rt}, DisableStandaloneSSE: true, MaxRetries: -1,
 	}, nil)
 	if err == nil {
 		t.Cleanup(func() { _ = cs.Close() })

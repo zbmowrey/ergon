@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/db"
 
 	"github.com/zbmowrey/ergon/database/bridge"
+	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
 	"github.com/zbmowrey/ergon/internal/mcp"
 	"github.com/zbmowrey/ergon/internal/rest"
@@ -25,9 +26,6 @@ import (
 // tokens are S-02 (W2-14); this one lives on for one release as a read-only smoke actor and W2-20
 // deletes it (P2-h).
 const ProbeTokenEnv = "ERGON_PROBE_TOKEN" //nolint:gosec // G101: this is the name of an environment variable, not a credential
-
-// ProbeActor is the actor a request with the probe token speaks as (phase 1 has no actors table).
-var ProbeActor = uuid.NewSHA1(uuid.NameSpaceURL, []byte("urn:ergon:actor:probe")) //nolint:gochecknoglobals // a constant-like value derived once; a Go array or UUID cannot be a const
 
 // Services is the composition root's result (01#2): the core, built once, the ports it was
 // built with (so a shell test can rebuild it with one port replaced), and the two plain
@@ -49,7 +47,10 @@ func New(env *config.Env, app *laravel.App) Services {
 	if err != nil {
 		panic(err) // every port is set above; a missing one is a wiring bug
 	}
-	cfg := transport.Config{Token: env.String(ProbeTokenEnv, ""), Actor: ProbeActor, OnActor: logActor, OnTool: countTool}
+	// Until credentials (W2-14), the token speaks as the owner, the one actor that may do
+	// everything the skeleton's smoke and the acceptance suite do (decision W2-13a); W2-14 makes it
+	// the read-only smoke actor (P2-h).
+	cfg := transport.Config{Token: env.String(ProbeTokenEnv, ""), Actor: domain.OwnerActorID(), OnActor: logActor, OnTool: countTool}
 	// The failed counter of each job starts at 0, so the queue-failing alert sees the first
 	// failure as an increase (10#7).
 	metrics.QueueJobs.Add(0, realtime.Publish{}.JobName(), "failed")
@@ -71,6 +72,9 @@ func Ports() ops.Ports {
 		Signals: realtime.Adapter{},
 
 		Tasks:       store,
+		Actors:      store,
+		Lanes:       store,
+		Tags:        store,
 		Events:      store,
 		Idempotency: store,
 		Settings:    store,
