@@ -16,13 +16,6 @@ sql:
         out: sqlcdb
         sql_package: database/sql
         emit_exported_queries: false
-        overrides:
-          # B6: in database/sql mode sqlc reads and writes text[] through github.com/lib/pq, a
-          # second driver and a new dependency. The store's own type does it (decision W1-07b).
-          - column: probes.tags
-            go_type:
-              import: github.com/zbmowrey/ergon/internal/store/postgres/pgarray
-              type: Text
 rules:
   # (SELECT * needs no rule: sqlc writes out the columns before it vets, so the text never shows it.)
   - name: no-ddl-in-queries

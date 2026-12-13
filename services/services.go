@@ -22,7 +22,8 @@ import (
 
 // ProbeTokenEnv names the environment variable that holds phase 1's one bearer value
 // (docs/11-roadmap.md section 4.2). Unset or empty refuses every REST and MCP request. Real
-// tokens are S-02 in phase 2, which deletes this with the probe.
+// tokens are S-02 (W2-14); this one lives on for one release as a read-only smoke actor and W2-20
+// deletes it (P2-h).
 const ProbeTokenEnv = "ERGON_PROBE_TOKEN" //nolint:gosec // G101: this is the name of an environment variable, not a credential
 
 // ProbeActor is the actor a request with the probe token speaks as (phase 1 has no actors table).
@@ -73,7 +74,6 @@ func Ports() ops.Ports {
 		Events:      store,
 		Idempotency: store,
 		Settings:    store,
-		Probes:      store,
 	}
 }
 

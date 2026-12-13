@@ -97,7 +97,6 @@ func NewCore(t testing.TB, change ...func(*ops.Ports)) Core {
 	ports := ops.Ports{
 		Clock: h.Clock, IDs: h.IDs, Unit: h.Store, Signals: h.Signals,
 		Tasks: h.Store, Events: h.Store, Idempotency: h.Store, Settings: h.Store,
-		Probes: h.Store,
 	}
 	for _, c := range change {
 		c(&ports)

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"maps"
 	"slices"
 	"sync"
@@ -28,7 +27,6 @@ type Store struct {
 
 // rows is everything a unit of work may roll back.
 type rows struct {
-	probes   map[uuid.UUID]domain.Probe
 	tasks    map[uuid.UUID]domain.Task
 	events   []domain.Event // in seq order: events[i].Seq is i+1
 	keys     map[keyOf]ops.IdempotencyRecord
@@ -43,8 +41,7 @@ type keyOf struct {
 // clone copies the maps and the event list; the values in them are never changed in place.
 func (r rows) clone() rows {
 	return rows{
-		probes: maps.Clone(r.probes),
-		tasks:  maps.Clone(r.tasks), events: slices.Clone(r.events), keys: maps.Clone(r.keys),
+		tasks: maps.Clone(r.tasks), events: slices.Clone(r.events), keys: maps.Clone(r.keys),
 		settings: maps.Clone(r.settings),
 	}
 }
@@ -52,13 +49,12 @@ func (r rows) clone() rows {
 // New returns an empty store.
 func New() *Store {
 	return &Store{rows: rows{
-		probes: map[uuid.UUID]domain.Probe{}, tasks: map[uuid.UUID]domain.Task{},
-		keys: map[keyOf]ops.IdempotencyRecord{}, settings: map[string]json.RawMessage{},
+		tasks: map[uuid.UUID]domain.Task{},
+		keys:  map[keyOf]ops.IdempotencyRecord{}, settings: map[string]json.RawMessage{},
 	}}
 }
 
 var (
-	_ ops.ProbeStore       = (*Store)(nil)
 	_ ops.UnitOfWork       = (*Store)(nil)
 	_ ops.TaskStore        = (*Store)(nil)
 	_ ops.EventStore       = (*Store)(nil)
@@ -99,43 +95,3 @@ func (s *Store) Do(ctx context.Context, fn func(ctx context.Context) error) (err
 
 // ErrDuplicate is returned for a second row with an id that exists.
 var ErrDuplicate = errors.New("memory: duplicate key")
-
-// InsertProbe stores a copy of p.
-func (s *Store) InsertProbe(_ context.Context, p domain.Probe) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if _, ok := s.rows.probes[p.ID]; ok {
-		return fmt.Errorf("%w: probe %s", ErrDuplicate, p.ID)
-	}
-	s.rows.probes[p.ID] = clone(p)
-	return nil
-}
-
-// Probe returns a copy of the row, or ops.ErrNotFound.
-func (s *Store) Probe(_ context.Context, id uuid.UUID) (domain.Probe, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	p, ok := s.rows.probes[id]
-	if !ok {
-		return domain.Probe{}, ops.ErrNotFound
-	}
-	return clone(p), nil
-}
-
-// CountProbes returns the number of rows.
-func (s *Store) CountProbes(context.Context) (int, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return len(s.rows.probes), nil
-}
-
-func clone(p domain.Probe) domain.Probe {
-	p.Tags = append([]string{}, p.Tags...)
-	p.Payload = append([]byte(nil), p.Payload...)
-	p.Bytes = append([]byte{}, p.Bytes...)
-	if p.SeenAt != nil {
-		seen := *p.SeenAt
-		p.SeenAt = &seen
-	}
-	return p
-}

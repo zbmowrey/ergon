@@ -1,23 +1,17 @@
 package storetest
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
-	"reflect"
 	"testing"
 	"time"
 
-	"github.com/google/uuid"
-
-	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
 )
 
 // Subject is one store under test: its storage ports and the unit of work its rows join.
 type Subject struct {
-	Probes      ops.ProbeStore
 	Unit        ops.UnitOfWork
 	Tasks       ops.TaskStore
 	Events      ops.EventStore
@@ -33,11 +27,6 @@ func Run(t *testing.T, newSubject func(t *testing.T) Subject) {
 		name string
 		fn   func(t *testing.T, s Subject)
 	}{
-		{"ProbeRoundTripsEveryColumnType", probeRoundTrip},
-		{"ProbeEmptyValuesReadBackEmpty", probeEmptyValues},
-		{"ProbeMissingIsNotFound", probeMissing},
-		{"ProbeDuplicateIDIsRefused", probeDuplicate},
-		{"ProbeCountCountsCommittedRows", probeCount},
 		{"UnitCommitsOnSuccess", unitCommits},
 		{"UnitRollsBackOnError", unitRollsBack},
 		{"UnitRollsBackOnPanic", unitRollsBackOnPanic},
@@ -53,146 +42,41 @@ func Run(t *testing.T, newSubject func(t *testing.T) Subject) {
 
 var errBoom = errors.New("storetest: the unit's function failed")
 
-func fullProbe() domain.Probe {
-	seen := time.Date(2026, 12, 12, 1, 2, 3, 456789000, time.UTC)
-	return domain.Probe{
-		ID:        uuid.Must(uuid.NewV7()),
-		Label:     "probe ünïcödé 日本 🙂",
-		Tags:      []string{"plain", "with space", "quote\"", "back\\slash", "{brace}", "comma,", "NULL", ""},
-		Payload:   json.RawMessage(`{"nested":{"list":[1,2.5,"three",null,true]},"text":"ü\n"}`),
-		Bytes:     allBytes(),
-		CreatedAt: time.Date(2026, 12, 12, 0, 0, 0, 123456000, time.UTC),
-		SeenAt:    &seen,
-	}
+// The unit-of-work cases write settings: the one table whose rows a test may write freely.
+
+var setAt = time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC) //nolint:gochecknoglobals // a fixed test time; time.Time cannot be a const
+
+func put(ctx context.Context, s Subject, key string) error {
+	return s.Settings.PutSetting(ctx, key, json.RawMessage(`"v"`), setAt)
 }
 
-func allBytes() []byte {
-	b := make([]byte, 256)
-	for i := range b {
-		b[i] = byte(i)
-	}
-	return b
-}
-
-// equal compares two probes. JSON is compared by meaning: PostgreSQL's jsonb does not keep
-// white space or key order.
-func equal(t *testing.T, got, want domain.Probe) {
+func committed(t *testing.T, s Subject, key string) {
 	t.Helper()
-	var gj, wj any
-	if err := json.Unmarshal(got.Payload, &gj); err != nil {
-		t.Fatalf("payload read back is not JSON: %v", err)
-	}
-	if err := json.Unmarshal(want.Payload, &wj); err != nil {
-		t.Fatalf("payload written is not JSON: %v", err)
-	}
-	if !reflect.DeepEqual(gj, wj) {
-		t.Errorf("payload: got %s, want %s", got.Payload, want.Payload)
-	}
-	if got.ID != want.ID || got.Label != want.Label {
-		t.Errorf("id, label: got %v %q, want %v %q", got.ID, got.Label, want.ID, want.Label)
-	}
-	if !reflect.DeepEqual(got.Tags, want.Tags) {
-		t.Errorf("tags: got %#v, want %#v", got.Tags, want.Tags)
-	}
-	if !bytes.Equal(got.Bytes, want.Bytes) || got.Bytes == nil {
-		t.Errorf("bytes: got %v, want %v (never nil)", got.Bytes, want.Bytes)
-	}
-	if !got.CreatedAt.Equal(want.CreatedAt) || got.CreatedAt.Location() != time.UTC {
-		t.Errorf("created_at: got %v, want %v in UTC", got.CreatedAt, want.CreatedAt)
-	}
-	switch {
-	case (got.SeenAt == nil) != (want.SeenAt == nil):
-		t.Errorf("seen_at: got %v, want %v", got.SeenAt, want.SeenAt)
-	case got.SeenAt != nil && (!got.SeenAt.Equal(*want.SeenAt) || got.SeenAt.Location() != time.UTC):
-		t.Errorf("seen_at: got %v, want %v in UTC", *got.SeenAt, *want.SeenAt)
+	if err := s.Unit.Do(context.Background(), func(ctx context.Context) error { return put(ctx, s, key) }); err != nil {
+		t.Fatalf("PutSetting: %v", err)
 	}
 }
 
-func insert(t *testing.T, s Subject, p domain.Probe) {
+func present(t *testing.T, s Subject, key string) bool {
 	t.Helper()
-	err := s.Unit.Do(context.Background(), func(ctx context.Context) error { return s.Probes.InsertProbe(ctx, p) })
-	if err != nil {
-		t.Fatalf("InsertProbe: %v", err)
+	_, err := s.Settings.Setting(context.Background(), key)
+	if err != nil && !errors.Is(err, ops.ErrNotFound) {
+		t.Fatalf("Setting(%s): %v", key, err)
 	}
-}
-
-func get(t *testing.T, s Subject, id uuid.UUID) domain.Probe {
-	t.Helper()
-	p, err := s.Probes.Probe(context.Background(), id)
-	if err != nil {
-		t.Fatalf("Probe(%s): %v", id, err)
-	}
-	return p
-}
-
-func probeRoundTrip(t *testing.T, s Subject) {
-	want := fullProbe()
-	insert(t, s, want)
-	equal(t, get(t, s, want.ID), want)
-}
-
-func probeEmptyValues(t *testing.T, s Subject) {
-	want := domain.NewProbe(uuid.Must(uuid.NewV7()), time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC), domain.ProbeInput{Label: "empty"})
-	insert(t, s, want)
-	got := get(t, s, want.ID)
-	equal(t, got, want)
-	if got.Tags == nil {
-		t.Error("tags: an empty list read back as nil")
-	}
-}
-
-func probeMissing(t *testing.T, s Subject) {
-	_, err := s.Probes.Probe(context.Background(), uuid.Must(uuid.NewV7()))
-	if !errors.Is(err, ops.ErrNotFound) {
-		t.Fatalf("want ops.ErrNotFound, got %v", err)
-	}
-}
-
-func probeDuplicate(t *testing.T, s Subject) {
-	p := fullProbe()
-	insert(t, s, p)
-	err := s.Unit.Do(context.Background(), func(ctx context.Context) error { return s.Probes.InsertProbe(ctx, p) })
-	if err == nil {
-		t.Fatal("a second row with the same id was stored")
-	}
-}
-
-func probeCount(t *testing.T, s Subject) {
-	count := func() int {
-		t.Helper()
-		n, err := s.Probes.CountProbes(context.Background())
-		if err != nil {
-			t.Fatalf("CountProbes: %v", err)
-		}
-		return n
-	}
-	if n := count(); n != 0 {
-		t.Fatalf("an empty store counts %d probes", n)
-	}
-	insert(t, s, fullProbe())
-	insert(t, s, fullProbe())
-	_ = s.Unit.Do(context.Background(), func(ctx context.Context) error {
-		if err := s.Probes.InsertProbe(ctx, fullProbe()); err != nil {
-			return err
-		}
-		return errBoom
-	})
-	if n := count(); n != 2 {
-		t.Fatalf("want 2 probes (a rolled-back row is not counted), got %d", n)
-	}
+	return err == nil
 }
 
 func unitCommits(t *testing.T, s Subject) {
-	p := fullProbe()
-	insert(t, s, p)
-	get(t, s, p.ID)
+	committed(t, s, "test.kept")
+	if !present(t, s, "test.kept") {
+		t.Fatal("a committed unit's row is missing")
+	}
 }
 
 func unitRollsBack(t *testing.T, s Subject) {
-	kept, lost := fullProbe(), fullProbe()
-	insert(t, s, kept)
+	committed(t, s, "test.kept")
 	err := s.Unit.Do(context.Background(), func(ctx context.Context) error {
-		if err := s.Probes.InsertProbe(ctx, lost); err != nil {
+		if err := put(ctx, s, "test.lost"); err != nil {
 			return err
 		}
 		return errBoom
@@ -200,14 +84,15 @@ func unitRollsBack(t *testing.T, s Subject) {
 	if !errors.Is(err, errBoom) {
 		t.Fatalf("Do: want the function's error, got %v", err)
 	}
-	if _, err := s.Probes.Probe(context.Background(), lost.ID); !errors.Is(err, ops.ErrNotFound) {
-		t.Fatalf("a failed unit's row survived (rule OP-3): %v", err)
+	if present(t, s, "test.lost") {
+		t.Fatal("a failed unit's row survived (rule OP-3)")
 	}
-	get(t, s, kept.ID) // the row committed before is untouched
+	if !present(t, s, "test.kept") {
+		t.Fatal("the row committed before was lost")
+	}
 }
 
 func unitRollsBackOnPanic(t *testing.T, s Subject) {
-	lost := fullProbe()
 	func() {
 		defer func() {
 			if recover() == nil {
@@ -215,29 +100,24 @@ func unitRollsBackOnPanic(t *testing.T, s Subject) {
 			}
 		}()
 		_ = s.Unit.Do(context.Background(), func(ctx context.Context) error {
-			if err := s.Probes.InsertProbe(ctx, lost); err != nil {
+			if err := put(ctx, s, "test.lost"); err != nil {
 				return err
 			}
 			panic("storetest: the unit's function panicked")
 		})
 	}()
-	if _, err := s.Probes.Probe(context.Background(), lost.ID); !errors.Is(err, ops.ErrNotFound) {
-		t.Fatalf("a panicking unit's row survived: %v", err)
+	if present(t, s, "test.lost") {
+		t.Fatal("a panicking unit's row survived")
 	}
 }
 
 func unitReadsOwnWrites(t *testing.T, s Subject) {
-	p := fullProbe()
 	err := s.Unit.Do(context.Background(), func(ctx context.Context) error {
-		if err := s.Probes.InsertProbe(ctx, p); err != nil {
+		if err := put(ctx, s, "test.own"); err != nil {
 			return err
 		}
-		got, err := s.Probes.Probe(ctx, p.ID)
-		if err != nil {
-			return err
-		}
-		equal(t, got, p)
-		return nil
+		_, err := s.Settings.Setting(ctx, "test.own")
+		return err
 	})
 	if err != nil {
 		t.Fatalf("Do: %v", err)
