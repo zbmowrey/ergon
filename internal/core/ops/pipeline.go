@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -291,7 +292,7 @@ func read[O any](ctx context.Context, c *Core, caller domain.Caller, op string, 
 
 // authorize is step 2 (02#3): the caller's actor must exist, not be disabled, and hold the
 // capability the catalogue entry needs; the refusal names it. Its session context must fit the
-// events. Token scopes narrow this with credentials (S-02, W2-14).
+// events. A token's scopes narrow the actor's capabilities (04#3.2).
 func (c *Core) authorize(ctx context.Context, caller domain.Caller, op string) error {
 	e, ok := entry(op)
 	if !ok {
@@ -310,6 +311,8 @@ func (c *Core) authorize(ctx context.Context, caller domain.Caller, op string) e
 		return &domain.RefusalError{Code: domain.CodeForbidden, Detail: "actor " + a.Handle + " is disabled"}
 	case !a.Can(e.Needs):
 		return &domain.RefusalError{Code: domain.CodeForbidden, Detail: op + " needs the " + string(e.Needs) + " capability"}
+	case caller.Scopes != nil && !slices.Contains(caller.Scopes, e.Needs):
+		return &domain.RefusalError{Code: domain.CodeForbidden, Detail: op + " needs the " + string(e.Needs) + " scope, which the token lacks"}
 	}
 	return domain.CheckSession(caller)
 }

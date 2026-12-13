@@ -29,6 +29,7 @@ func newCore(t *testing.T, pool *sql.DB) *ops.Core {
 	core, err := ops.New(ops.Ports{
 		Clock: harness.NewClock(harness.Epoch), IDs: &harness.CountingIDs{}, Unit: unit, Signals: &harness.Recorder{},
 		Tasks: store, Actors: store, Lanes: store, Tags: store, Events: store, Idempotency: store, Settings: store,
+		Credentials: store, Secrets: &harness.CountingSecrets{},
 	})
 	if err != nil {
 		t.Fatal(err)
