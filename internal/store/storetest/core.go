@@ -46,7 +46,7 @@ func newRig(t *testing.T, s Subject, change ...func(*ops.Ports)) rig {
 	r := rig{clock: &clock{now: at}, signals: &recorder{}, caller: domain.Caller{ActorID: user, Surface: domain.SurfaceAPI, RequestID: "req"}}
 	ports := ops.Ports{
 		Clock: r.clock, IDs: ids{}, Unit: s.Unit, Signals: r.signals, Tasks: s.Tasks, Events: s.Events,
-		Idempotency: s.Idempotency, Settings: s.Settings, Probes: s.Probes,
+		Idempotency: s.Idempotency, Settings: s.Settings,
 	}
 	for _, c := range change {
 		c(&ports)

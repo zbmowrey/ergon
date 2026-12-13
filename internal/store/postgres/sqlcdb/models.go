@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/zbmowrey/ergon/internal/store/postgres/pgarray"
 )
 
 type Event struct {
@@ -53,7 +52,7 @@ type IdempotencyKey struct {
 type Probe struct {
 	ID        uuid.UUID
 	Label     string
-	Tags      pgarray.Text
+	Tags      []string
 	Payload   json.RawMessage
 	Bytes     []byte
 	CreatedAt time.Time

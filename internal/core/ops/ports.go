@@ -136,10 +136,3 @@ type SettingStore interface {
 	// PutSetting stores a setting's value as of at.
 	PutSetting(ctx context.Context, key string, value json.RawMessage, at time.Time) error
 }
-
-// ProbeStore stores the walking skeleton's probe rows (deleted in phase 2 with the probe).
-type ProbeStore interface {
-	InsertProbe(ctx context.Context, p domain.Probe) error
-	Probe(ctx context.Context, id uuid.UUID) (domain.Probe, error)
-	CountProbes(ctx context.Context) (int, error)
-}

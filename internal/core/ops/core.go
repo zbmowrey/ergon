@@ -17,7 +17,6 @@ type Ports struct {
 	Events      EventStore
 	Idempotency IdempotencyStore
 	Settings    SettingStore
-	Probes      ProbeStore
 }
 
 // Core is the task core: the operations, each run through the pipeline (01#6).
@@ -32,7 +31,6 @@ func New(p Ports) (*Core, error) {
 		"Clock": p.Clock != nil, "IDs": p.IDs != nil, "Unit": p.Unit != nil,
 		"Signals": p.Signals != nil, "Tasks": p.Tasks != nil, "Events": p.Events != nil,
 		"Idempotency": p.Idempotency != nil, "Settings": p.Settings != nil,
-		"Probes": p.Probes != nil,
 	} {
 		if !set {
 			missing = append(missing, errors.New("ops.New: port "+name+" is not set"))

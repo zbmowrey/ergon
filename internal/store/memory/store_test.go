@@ -11,7 +11,7 @@ func TestMemoryStorePassesTheContract(t *testing.T) {
 	storetest.Run(t, func(*testing.T) storetest.Subject {
 		s := memory.New()
 		return storetest.Subject{
-			Probes: s, Unit: s, Tasks: s, Events: s, Idempotency: s, Settings: s,
+			Unit: s, Tasks: s, Events: s, Idempotency: s, Settings: s,
 		}
 	})
 }
