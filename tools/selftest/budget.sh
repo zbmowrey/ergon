@@ -41,6 +41,18 @@ seq "$((budget * 3))" >"$db/pnpm-lock.yaml"
 git -C "$db" add pnpm-lock.yaml
 git -C "$db" -c user.name=canary -c user.email=canary@example.test -c commit.gpgsign=false commit -q -m lock
 expect G5-diff-budget-lockfile good 0 '0 changed lines' -- dbjust pull_request
+# Nor does the generated contract (`just contract` writes both files); a hand-written file over the
+# budget beside it still fails, counted alone.
+mkdir -p "$db/docs" "$db/internal/mcp/testdata"
+seq "$((budget * 3))" >"$db/docs/openapi.yaml"
+seq "$((budget * 3))" >"$db/internal/mcp/testdata/tools_list.golden.jsonl"
+git -C "$db" add docs internal
+git -C "$db" -c user.name=canary -c user.email=canary@example.test -c commit.gpgsign=false commit -q -m contract
+expect G5-diff-budget-generated good 0 '0 changed lines' -- dbjust pull_request
+seq "$((budget + 1))" >"$db/change.txt"
+git -C "$db" add change.txt
+git -C "$db" -c user.name=canary -c user.email=canary@example.test -c commit.gpgsign=false commit -q -m by-hand
+expect G5-diff-budget-generated bad 1 "findings \\($((budget + 1)) changed lines" -- dbjust pull_request
 # A base that is no commit is "scan failed", not a pass.
 expect G5-diff-budget-nobase unreadable 2 'scan failed' -- env GITHUB_EVENT_NAME=pull_request ERGON_DIFF_BASE=0000000000000000000000000000000000000000 bash tools/diffbudget/diffbudget.sh
 

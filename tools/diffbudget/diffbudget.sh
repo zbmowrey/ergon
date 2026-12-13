@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # G5 (docs/09-repo-guard-rails.md; decision W2-04a): the diff budget. A pull request may change at
 # most 400 lines (added plus deleted, against the base), not counting lockfiles, checksum files,
-# the generated store code, release-please's changelog and fuzz corpora. The only waiver is the
+# the generated store code, the generated contract (docs/openapi.yaml and the MCP tools/list golden,
+# which `just contract` writes and their regenerate-and-diff tests hold to the catalogue),
+# release-please's changelog and fuzz corpora. The only waiver is the
 # `size-exception` label, read from the pull_request event (GITHUB_EVENT_PATH), which the check
 # prints, so a waived run is on record in its log.
 #
@@ -39,6 +41,7 @@ excluded=(
   ':(exclude,glob)**/pnpm-lock.yaml' ':(exclude,glob)**/package-lock.json' ':(exclude,glob)**/go.sum'
   ':(exclude,glob)**/requirements.txt' ':(exclude)CHANGELOG.md'
   ':(exclude)internal/store/postgres/sqlcdb' ':(exclude,glob)**/testdata/fuzz/**'
+  ':(exclude)docs/openapi.yaml' ':(exclude,glob)internal/mcp/testdata/*.golden.jsonl'
 )
 stat="$(git diff --numstat -M "$base" HEAD -- . "${excluded[@]}")" || {
   echo "diff-budget: scan failed (git diff could not run)"; exit 2
