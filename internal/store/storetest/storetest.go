@@ -56,6 +56,7 @@ func Run(t *testing.T, newSubject func(t *testing.T) Subject) {
 	}
 	cases = append(cases, taskCases...)
 	cases = append(cases, eventCases...)
+	cases = append(cases, coreCases...)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) { c.fn(t, newSubject(t)) })
 	}
