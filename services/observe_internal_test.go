@@ -55,11 +55,12 @@ func TestTheStatusRecorderKeepsTheFirstStatus(t *testing.T) {
 func TestRESTRoutesAreLabelledByPatternNeverByPath(t *testing.T) {
 	route := restRoute()
 	cases := map[string]string{
-		"POST /api/v1/probes":                           "POST /api/v1/probes",
-		"GET /api/v1/probes/0193c1d2-aaaa":              "GET /api/v1/probes/{probe}",
-		"GET /api/v1/probe-files/0193c1d2-bbbb/content": "GET /api/v1/probe-files/{file}/content",
-		"GET /api/v1/nothing/here":                      "unmatched",
-		"DELETE /api/v1/probes":                         "unmatched",
+		"POST /api/v1/tasks":              "POST /api/v1/tasks",
+		"GET /api/v1/tasks/ERG-1":         "GET /api/v1/tasks/{task}",
+		"GET /api/v1/tasks/ERG-1/history": "GET /api/v1/tasks/{task}/history",
+		"GET /api/v1/events?after_seq=1":  "GET /api/v1/events",
+		"GET /api/v1/nothing/here":        "unmatched",
+		"DELETE /api/v1/tasks":            "unmatched",
 	}
 	for req, want := range cases {
 		method, path, _ := bytes.Cut([]byte(req), []byte(" "))
@@ -81,8 +82,8 @@ func TestObservedCountsAndTimesEachAnswer(t *testing.T) {
 	if got := metrics.HTTPRequests.Value(SurfaceMCP, "/test-observed", "5xx"); got != before+1 {
 		t.Errorf("5xx count %v, want %v", got, before+1)
 	}
-	countTool("probe_write", "ok")
-	if metrics.MCPToolCalls.Value("probe_write", "ok") < 1 {
+	countTool("task_create", "ok")
+	if metrics.MCPToolCalls.Value("task_create", "ok") < 1 {
 		t.Error("countTool did not count")
 	}
 }

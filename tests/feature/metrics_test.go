@@ -32,8 +32,8 @@ func TestS19_AC2EverySurfaceIsCountedByRoutePattern(t *testing.T) {
 	want := []key{
 		{services.SurfacePage, "/", "2xx"},
 		{services.SurfaceAPI, "/api/version", "2xx"},
-		{services.SurfaceAPI, "POST /api/v1/probes", "2xx"},
-		{services.SurfaceAPI, "GET /api/v1/probes/{probe}", "4xx"},
+		{services.SurfaceAPI, "POST /api/v1/tasks", "2xx"},
+		{services.SurfaceAPI, "GET /api/v1/tasks/{task}", "4xx"},
 		{services.SurfaceAPI, "unmatched", "4xx"},
 		{services.SurfaceMCP, "/mcp", "2xx"},
 	}
@@ -41,17 +41,17 @@ func TestS19_AC2EverySurfaceIsCountedByRoutePattern(t *testing.T) {
 	for _, k := range want {
 		before[k] = counted(k.surface, k.route, k.class)
 	}
-	toolsBefore := metrics.MCPToolCalls.Value("probe_write", "ok")
+	toolsBefore := metrics.MCPToolCalls.Value("task_create", "ok")
 
 	client.Get("/")
 	client.Get("/api/version")
-	if res := authed(client).PostJSON("/api/v1/probes", map[string]any{"label": "counted"}); res.Status != http.StatusCreated {
-		t.Fatalf("POST /api/v1/probes: %d %s", res.Status, res.Body)
+	if res := authed(client).PostJSON("/api/v1/tasks", map[string]any{"title": "counted"}); res.Status != http.StatusCreated {
+		t.Fatalf("POST /api/v1/tasks: %d %s", res.Status, res.Body)
 	}
-	authed(client).Get("/api/v1/probes/0193c1d2-0000-7000-8000-000000000001")
+	authed(client).Get("/api/v1/tasks/0193c1d2-0000-7000-8000-000000000001")
 	authed(client).Get("/api/v1/nothing")
 	c := &rpc{t: t, client: authed(client)}
-	c.call("tools/call", map[string]any{"name": "probe_write", "arguments": map[string]any{"label": "counted"}},
+	c.call("tools/call", map[string]any{"name": "task_create", "arguments": map[string]any{"title": "counted"}},
 		map[string]string{"Mcp-Protocol-Version": "2025-11-25"})
 
 	for _, k := range want {
@@ -59,7 +59,7 @@ func TestS19_AC2EverySurfaceIsCountedByRoutePattern(t *testing.T) {
 			t.Errorf("%+v: %v, want at least %v", k, got, before[k]+1)
 		}
 	}
-	if metrics.MCPToolCalls.Value("probe_write", "ok") < toolsBefore+1 {
+	if metrics.MCPToolCalls.Value("task_create", "ok") < toolsBefore+1 {
 		t.Error("the MCP tool call was not counted")
 	}
 	if metrics.HTTPDuration.Count(services.SurfaceAPI) == 0 {
@@ -108,14 +108,14 @@ func TestS19_AC1TheAnswerAndTheLogLinesShareOneRequestID(t *testing.T) {
 		}),
 		laraveltest.RefreshDatabase)
 
-	res := authed(client).PostJSON("/api/v1/probes", map[string]any{"label": "logged"})
+	res := authed(client).PostJSON("/api/v1/tasks", map[string]any{"title": "logged"})
 	id := res.Header.Get("X-Request-Id")
 	if res.Status != http.StatusCreated || id == "" {
 		t.Fatalf("POST: %d, request id %q", res.Status, id)
 	}
 	found := false
 	for _, line := range sink.all(t) {
-		if line["msg"] == "POST /api/v1/probes 201" {
+		if line["msg"] == "POST /api/v1/tasks 201" {
 			found = true
 			if line["request_id"] != id {
 				t.Errorf("the request line's id %v differs from the answer's %s", line["request_id"], id)
