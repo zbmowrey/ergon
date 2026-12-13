@@ -30,6 +30,17 @@ func TestPropertyModel(t *testing.T) {
 	rapid.Check(t, modelProperty(t))
 }
 
+// TestPropertyModelCoversTheCatalogue holds rule 2 of 11#5.1.1: an operation enters the
+// catalogue with its action in the model.
+func TestPropertyModelCoversTheCatalogue(t *testing.T) {
+	actions := (&model{}).actions()
+	for _, e := range ops.Catalogue() {
+		if _, ok := actions[e.Name]; !ok {
+			t.Errorf("%s is in the catalogue but not in the property model (TS-2): add its action to model.actions", e.Name)
+		}
+	}
+}
+
 // modelProperty is one drawn sequence on a new core; change replaces ports, as for harness.NewCore.
 func modelProperty(tb testing.TB, change ...func(*ops.Ports)) func(*rapid.T) {
 	tb.Helper()
@@ -74,12 +85,15 @@ type keyed struct {
 	at     time.Time
 }
 
-// actions are the steps rapid draws from: the operations of the catalogue, a retry, and the clock.
+// actions are the steps rapid draws from, one per operation of the catalogue, and the clock.
 func (m *model) actions() map[string]func(*rapid.T) {
 	return map[string]func(*rapid.T){
 		"":                       m.check,
 		ops.OpTaskCreate:         m.create,
 		"task.create sent again": m.resend,
+		ops.OpTaskGet:            m.get,
+		ops.OpTaskHistory:        m.history,
+		ops.OpEventList:          m.list,
 		ops.OpTaskCount:          m.count,
 		"clock": func(rt *rapid.T) {
 			m.h.Clock.Advance(rapid.SampledFrom([]time.Duration{time.Hour, 25 * time.Hour, time.Second, 23 * time.Hour}).Draw(rt, "advance"))
