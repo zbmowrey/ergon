@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/queuetest"
 
 	"github.com/zbmowrey/ergon/database/factories"
+	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
 	"github.com/zbmowrey/ergon/realtime"
 	"github.com/zbmowrey/ergon/services"
@@ -21,35 +22,25 @@ import (
 // The signal path of docs/06-realtime.md with no socket server (TS-8, 06#10): the adapter, the
 // queued Publish job, the envelope, the channels and their authorisation. Task W1-09.
 
-func writeProbe(t *testing.T, client *laraveltest.Client) string {
-	t.Helper()
-	s := services.From(client.Context())
-	p, err := s.Core.ProbeWrite(client.Context(), caller(s), probeInput())
-	if err != nil {
-		t.Fatalf("ProbeWrite: %v", err)
-	}
-	return p.ID.String()
-}
-
 func TestACommittedWriteQueuesOnePublishJobPerSignal(t *testing.T) {
 	client := tests.New(t)
 	queued := queuetest.New(client)
 	client.Freeze()
 
-	id := writeProbe(t, client)
+	id := fileTask(t, client)
 
 	queued.AssertPushedTimes[realtime.Publish](1)
 	queued.AssertPushed(func(job queuetest.Job[realtime.Publish]) bool {
 		e := job.Job.Envelope
-		return e.TaskID != nil && *e.TaskID == id && e.Action == ops.SignalProbeWritten &&
-			e.Seq == nil && e.TaskVersion == nil && job.Job.QueuedAt.Equal(client.Now())
+		return e.TaskID != nil && *e.TaskID == id && e.Action == ops.OpTaskCreate &&
+			e.Seq != nil && e.TaskVersion != nil && *e.TaskVersion == 1 && job.Job.QueuedAt.Equal(client.Now())
 	})
 }
 
 // The write is committed when the adapter runs, so a context with no application (a wiring
 // mistake) loses the signal and never fails the write (PL-4).
 func TestTheAdapterNeverPanicsTheCaller(_ *testing.T) {
-	realtime.Adapter{}.Committed(context.Background(), []ops.Signal{{Action: ops.SignalProbeWritten}})
+	realtime.Adapter{}.Committed(context.Background(), []ops.Signal{{Action: ops.OpTaskCreate}})
 }
 
 func TestARefusedWriteQueuesNothing(t *testing.T) {
@@ -57,11 +48,9 @@ func TestARefusedWriteQueuesNothing(t *testing.T) {
 	queued := queuetest.New(client)
 
 	s := services.From(client.Context())
-	in := probeInput()
-	in.Label = ""
-	_, err := s.Core.ProbeWrite(client.Context(), caller(s), in)
+	_, err := s.Core.CreateTask(client.Context(), caller(s), ops.TaskInput{Fields: domain.Input{}})
 	if err == nil {
-		t.Fatal("a probe with no label was stored")
+		t.Fatal("a task with no title was filed")
 	}
 	queued.AssertNothingPushed()
 }
@@ -71,10 +60,10 @@ func TestARefusedWriteQueuesNothing(t *testing.T) {
 func TestPublishSendsExactlyTheEnvelopeOnBothChannels(t *testing.T) {
 	client := tests.New(t)
 	broadcasts := broadcasttest.New(client)
-	id := "0193b6c2-7a1e-7c3d-9a51-2f0c8e4d1b77"
+	id, seq, version := "0193b6c2-7a1e-7c3d-9a51-2f0c8e4d1b77", int64(7), int64(1)
 
 	client.Attempt(realtime.Publish{
-		Envelope: realtime.Envelope{TaskID: &id, Action: ops.SignalProbeWritten},
+		Envelope: realtime.Envelope{TaskID: &id, Action: ops.OpTaskCreate, Seq: &seq, TaskVersion: &version},
 		QueuedAt: client.Now(),
 	}).AssertSucceeded()
 
@@ -94,7 +83,7 @@ func TestPublishSendsExactlyTheEnvelopeOnBothChannels(t *testing.T) {
 	if len(channels) != 2 || channels[0] != want[0] || channels[1] != want[1] {
 		t.Errorf("channels: got %v, want %v", channels, want)
 	}
-	golden := `{"task_id":"` + id + `","action":"probe.written","seq":null,"task_version":null}`
+	golden := `{"task_id":"` + id + `","action":"task.create","seq":7,"task_version":1}`
 	if string(b.Data) != golden {
 		t.Errorf("payload:\n got %s\nwant %s", b.Data, golden)
 	}
@@ -115,7 +104,7 @@ func TestPublishDropsASignalOlderThanItsMaxAge(t *testing.T) {
 	id := "0193b6c2-7a1e-7c3d-9a51-2f0c8e4d1b77"
 	job := func(age time.Duration) realtime.Publish {
 		return realtime.Publish{
-			Envelope: realtime.Envelope{TaskID: &id, Action: ops.SignalProbeWritten},
+			Envelope: realtime.Envelope{TaskID: &id, Action: ops.OpTaskCreate},
 			QueuedAt: client.Now().Add(-age),
 		}
 	}
@@ -137,7 +126,7 @@ func TestAFailedPublishFailsTheJobWithoutARetry(t *testing.T) {
 	id := "0193b6c2-7a1e-7c3d-9a51-2f0c8e4d1b77"
 
 	client.Attempt(realtime.Publish{
-		Envelope: realtime.Envelope{TaskID: &id, Action: ops.SignalProbeWritten},
+		Envelope: realtime.Envelope{TaskID: &id, Action: ops.OpTaskCreate},
 		QueuedAt: client.Now(),
 	}).AssertFailed()
 }

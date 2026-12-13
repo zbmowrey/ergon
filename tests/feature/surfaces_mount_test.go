@@ -61,29 +61,29 @@ func wantProblem(t *testing.T, res *webtest.Response, status int, code string) m
 
 func TestB1RESTReachesTheCoreBuiltAtStart(t *testing.T) {
 	client := surfaces(t)
-	res := authed(client).PostJSON("/api/v1/probes", map[string]any{
-		"label": "through the mount", "tags": []string{"b1"}, "payload": map[string]any{"k": 1},
-		"bytes": "AAH/", "seen_at": "2026-12-12T01:02:03.456789Z",
+	res := authed(client).PostJSON("/api/v1/tasks", map[string]any{
+		"title": "through the mount", "tags": []string{"b1"}, "custom": map[string]any{"k": 1},
+		"effort": 2, "due_at": "2026-12-12T01:02:03.456789Z",
 	})
 	if res.Status != http.StatusCreated {
-		t.Fatalf("POST /api/v1/probes: %d %s", res.Status, res.Body)
+		t.Fatalf("POST /api/v1/tasks: %d %s", res.Status, res.Body)
 	}
 	p := decode(t, res)
 	id, _ := p["id"].(string)
-	if res.Header.Get("Location") != "/api/v1/probes/"+id {
+	if res.Header.Get("Location") != "/api/v1/tasks/"+id {
 		t.Errorf("Location: %q", res.Header.Get("Location"))
 	}
-	client.AssertDatabaseHas("probes", db.Values{"id": id, "label": "through the mount"})
+	client.AssertDatabaseHas("tasks", db.Values{"id": id, "title": "through the mount"})
 
-	got := decode(t, authed(client).GetJSON("/api/v1/probes/"+id).AssertOK())
-	if got["label"] != "through the mount" || got["bytes"] != "AAH/" || got["seen_at"] != "2026-12-12T01:02:03.456789Z" {
+	got := decode(t, authed(client).GetJSON("/api/v1/tasks/"+id).AssertOK())
+	if got["title"] != "through the mount" || got["effort"] != float64(2) || got["due_at"] != "2026-12-12T01:02:03.456789Z" {
 		t.Errorf("read back %v", got)
 	}
 }
 
 func TestTheBearerCheckGuardsBothMounts(t *testing.T) {
 	client := surfaces(t)
-	for _, path := range []string{"/api/v1/probes", "/api/v1/nothing", "/mcp"} {
+	for _, path := range []string{"/api/v1/tasks", "/api/v1/nothing", "/mcp"} {
 		for _, auth := range []string{"", "Bearer wrong", "Basic " + probeToken, "Bearer"} {
 			req := httptest.NewRequest(http.MethodPost, path, strings.NewReader("{}"))
 			req.Header.Set("Content-Type", "application/json")
@@ -97,26 +97,25 @@ func TestTheBearerCheckGuardsBothMounts(t *testing.T) {
 			}
 		}
 	}
-	client.AssertDatabaseCount("probes", 0)
 }
 
 // With no token configured, every request is refused, the right one included.
 func TestNoConfiguredTokenRefusesEveryRequest(t *testing.T) {
 	client := tests.New(t)
-	wantProblem(t, authed(client).PostJSON("/api/v1/probes", map[string]any{"label": "x"}), http.StatusUnauthorized, "unauthenticated")
+	wantProblem(t, authed(client).PostJSON("/api/v1/tasks", map[string]any{"title": "x"}), http.StatusUnauthorized, "unauthenticated")
 }
 
 func TestRESTAnswersItsOwnProblemsForUnknownRoutes(t *testing.T) {
 	client := authed(surfaces(t))
 	wantProblem(t, client.GetJSON("/api/v1/nothing/here"), http.StatusNotFound, "not_found")
 	wantProblem(t, client.GetJSON("/api/v1/"), http.StatusNotFound, "not_found")
-	res := client.DeleteJSON("/api/v1/probes")
+	res := client.DeleteJSON("/api/v1/tasks")
 	wantProblem(t, res, http.StatusMethodNotAllowed, "method_not_allowed")
 	if res.Header.Get("Allow") != "POST" {
 		t.Errorf("Allow: %q", res.Header.Get("Allow"))
 	}
-	wantProblem(t, client.PostBody("/api/v1/probes", "text/plain", []byte("label")), http.StatusUnsupportedMediaType, "unsupported_media_type")
-	p := wantProblem(t, client.PostJSON("/api/v1/probes", map[string]any{"label": ""}), http.StatusUnprocessableEntity, "validation_failed")
+	wantProblem(t, client.PostBody("/api/v1/tasks", "text/plain", []byte("title")), http.StatusUnsupportedMediaType, "unsupported_media_type")
+	p := wantProblem(t, client.PostJSON("/api/v1/tasks", map[string]any{"title": ""}), http.StatusUnprocessableEntity, "validation_failed")
 	if errs, _ := p["errors"].([]any); len(errs) != 1 {
 		t.Errorf("errors: %v", p["errors"])
 	}
@@ -185,39 +184,39 @@ func TestA3MCPAnswersInitializeAndAToolCall(t *testing.T) {
 		}
 		names = append(names, field[string](t, toolMap, "name"))
 	}
-	if !slices.Contains(names, "probe_write") || slices.Contains(names, "probe_upload") || slices.Contains(names, "probe_download") {
-		t.Errorf("tools/list: %v (the file pair is REST only, MCP-14)", names)
+	if !slices.Contains(names, "task_create") || slices.Contains(names, "task_count") {
+		t.Errorf("tools/list: %v (task.count is ui and system only)", names)
 	}
 
 	// A tool call in the legacy protocol: no session, no handshake state kept.
-	_, wrote := c.call("tools/call", map[string]any{"name": "probe_write", "arguments": map[string]any{
-		"label": "over mcp", "tags": []string{"a3"}, "payload": map[string]any{"n": 1}, "bytes": "AAH/",
+	_, wrote := c.call("tools/call", map[string]any{"name": "task_create", "arguments": map[string]any{
+		"title": "over mcp", "tags": []string{"a3"}, "custom": map[string]any{"n": 1}, "effort": 1,
 	}}, map[string]string{"Mcp-Protocol-Version": "2025-11-25"})
 	wr := result(t, wrote)
 	if wr["isError"] == true {
-		t.Fatalf("probe_write: %v", wr)
+		t.Fatalf("task_create: %v", wr)
 	}
-	probe := field[map[string]any](t, wr, "structuredContent")
-	id := field[string](t, probe, "id")
-	client.AssertDatabaseHas("probes", db.Values{"id": id, "label": "over mcp"})
+	ref := field[map[string]any](t, field[map[string]any](t, wr, "structuredContent"), "task")
+	id := field[string](t, ref, "id")
+	client.AssertDatabaseHas("tasks", db.Values{"id": id, "title": "over mcp"})
 
 	// A tool call in the 2026-07-28 protocol: no initialize at all; version and capabilities in
 	// _meta and mirrored in headers (MCP-02).
 	_, read := c.call("tools/call", map[string]any{
-		"name": "probe_read", "arguments": map[string]any{"id": id},
+		"name": "task_get", "arguments": map[string]any{"task": id},
 		"_meta": map[string]any{
 			"io.modelcontextprotocol/protocolVersion":    "2026-07-28",
 			"io.modelcontextprotocol/clientCapabilities": map[string]any{},
 			"io.modelcontextprotocol/clientInfo":         map[string]any{"name": "a3-test", "version": "1"},
 		},
-	}, map[string]string{"Mcp-Protocol-Version": "2026-07-28", "Mcp-Method": "tools/call", "Mcp-Name": "probe_read"})
+	}, map[string]string{"Mcp-Protocol-Version": "2026-07-28", "Mcp-Method": "tools/call", "Mcp-Name": "task_get"})
 	rr := result(t, read)
-	if got := field[map[string]any](t, rr, "structuredContent"); got["label"] != "over mcp" || got["bytes"] != "AAH/" {
-		t.Errorf("probe_read: %v", rr)
+	if got := field[map[string]any](t, rr, "structuredContent"); got["title"] != "over mcp" || got["effort"] != float64(1) {
+		t.Errorf("task_get: %v", rr)
 	}
 
 	// A refusal is a tool result with isError and the code (MCP-09), not a protocol error.
-	_, refused := c.call("tools/call", map[string]any{"name": "probe_write", "arguments": map[string]any{"label": ""}},
+	_, refused := c.call("tools/call", map[string]any{"name": "task_create", "arguments": map[string]any{"title": ""}},
 		map[string]string{"Mcp-Protocol-Version": "2025-11-25"})
 	fr := result(t, refused)
 	if fr["isError"] != true || field[map[string]any](t, fr, "structuredContent")["code"] != "validation_failed" {
@@ -240,17 +239,17 @@ func TestMCPRefusesWhatTheTransportForbids(t *testing.T) {
 // answer with the API's problem, not the framework's.
 func TestB3TransportsLimitsHoldOnTheMounts(t *testing.T) {
 	client := authed(surfaces(t))
-	jsonOver := append([]byte(`{"label":"x","payload":"`), bytes.Repeat([]byte("a"), 2<<20)...)
+	jsonOver := append([]byte(`{"title":"x","description":"`), bytes.Repeat([]byte("a"), 2<<20)...)
 	jsonOver = append(jsonOver, '"', '}')
 
 	t.Run("JSON over 2 MiB, declared", func(t *testing.T) {
-		p := wantProblem(t, client.PostBody("/api/v1/probes", "application/json", jsonOver), http.StatusRequestEntityTooLarge, "limit_exceeded")
+		p := wantProblem(t, client.PostBody("/api/v1/tasks", "application/json", jsonOver), http.StatusRequestEntityTooLarge, "limit_exceeded")
 		if p["limit"] != "body" || p["max"] != float64(2<<20) {
 			t.Errorf("problem: %v", p)
 		}
 	})
 	t.Run("JSON over 2 MiB, not declared", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodPost, "/api/v1/probes", io.MultiReader(bytes.NewReader(jsonOver)))
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/tasks", io.MultiReader(bytes.NewReader(jsonOver)))
 		req.Header.Set("Content-Type", "application/json")
 		req.ContentLength = -1
 		wantProblem(t, client.Do(req), http.StatusRequestEntityTooLarge, "limit_exceeded")

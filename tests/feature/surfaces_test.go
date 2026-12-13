@@ -76,24 +76,24 @@ func TestB2OneWildcardRoutePassesEveryRequestUntouched(t *testing.T) {
 	manyFields := strings.Repeat("a=1&", 1500) + "b=2"
 	big := bytes.Repeat([]byte("x"), 3<<20) // over the framework's 2 MiB body default
 	cases := []passCase{
-		{name: "GET", method: "GET", target: "/api/v1/probes"},
-		{name: "HEAD", method: "HEAD", target: "/api/v1/probes/1"},
-		{name: "POST JSON", method: "POST", target: "/api/v1/probes", contentType: "application/json", body: []byte(`{"label":" padded ","x":""}`)},
+		{name: "GET", method: "GET", target: "/api/v1/tasks"},
+		{name: "HEAD", method: "HEAD", target: "/api/v1/tasks/1"},
+		{name: "POST JSON", method: "POST", target: "/api/v1/tasks", contentType: "application/json", body: []byte(`{"title":" padded ","x":""}`)},
 		{name: "PUT", method: "PUT", target: "/api/v1/x", body: []byte("put")},
 		{name: "PATCH", method: "PATCH", target: "/api/v1/x", body: []byte("patch")},
 		{name: "DELETE", method: "DELETE", target: "/api/v1/x"},
 		{name: "OPTIONS", method: "OPTIONS", target: "/api/v1/x"},
 		{
-			name: "CORS preflight", method: "OPTIONS", target: "/api/v1/probes",
+			name: "CORS preflight", method: "OPTIONS", target: "/api/v1/tasks",
 			header: map[string]string{"Origin": "https://elsewhere.example", "Access-Control-Request-Method": "POST"},
 		},
-		{name: "cross-origin GET", method: "GET", target: "/api/v1/probes", header: map[string]string{"Origin": "https://elsewhere.example"}},
+		{name: "cross-origin GET", method: "GET", target: "/api/v1/tasks", header: map[string]string{"Origin": "https://elsewhere.example"}},
 		{name: "method override header", method: "POST", target: "/api/v1/x", header: map[string]string{"X-HTTP-Method-Override": "DELETE"}},
 		{name: "method override query", method: "POST", target: "/api/v1/x?_method=PATCH", wantQ: "_method=PATCH"},
 		{name: "method override form", method: "POST", target: "/api/v1/x", contentType: "application/x-www-form-urlencoded", body: []byte("_method=PUT&a=+b+")},
 		// The kernel trims a trailing slash before routing, for every route (decision W1-08b):
 		// the API has no path that ends in a slash, so the handler sees the same resource.
-		{name: "trailing slash", method: "GET", target: "/api/v1/probes/", wantEscaped: "/api/v1/probes"},
+		{name: "trailing slash", method: "GET", target: "/api/v1/tasks/", wantEscaped: "/api/v1/tasks"},
 		{name: "root of the prefix", method: "GET", target: "/api/v1/", wantEscaped: "/api/v1"},
 		{name: "prefix alone", method: "GET", target: "/api/v1"},
 		{name: "escaped slash", method: "GET", target: "/api/v1/a%2Fb", wantEscaped: "/api/v1/a%2Fb"},

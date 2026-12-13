@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -20,18 +22,19 @@ import (
 	"github.com/zbmowrey/ergon/tests"
 )
 
-// Risk checks A4, B5 and B6 of docs/01-architecture.md section 13, run through the framework's
-// test client on the walking skeleton's probe (docs/11-roadmap.md section 4.2, task W1-07).
+// Risk checks A4, B5 and B6 of docs/01-architecture.md section 13 (task W1-07), run through the
+// framework's test client on task.create since the probe went (W2-12).
 
-func probeInput() domain.ProbeInput {
-	seen := time.Date(2026, 12, 12, 1, 2, 3, 456789000, time.UTC)
-	return domain.ProbeInput{
-		Label:   "probe ünïcödé 🙂",
-		Tags:    []string{"plain", "with space", "quote\"", "back\\slash", "{brace}", "comma,", "NULL", " "},
-		Payload: json.RawMessage(`{"nested":{"list":[1,2.5,"three",null,true]}}`),
-		Bytes:   []byte{0, 1, 127, 128, 254, 255},
-		SeenAt:  &seen,
-	}
+// taskInput holds a value of each column type a task uses: text, markdown, an enum, a set of
+// tags, integers, a boolean, times and a JSON object.
+func taskInput() ops.TaskInput {
+	due := time.Date(2026, 12, 12, 1, 2, 3, 456789000, time.UTC)
+	return ops.TaskInput{Fields: domain.Input{
+		"title": "task ünïcödé 🙂", "description": "line one\nline \"two\" \\ {brace}", "priority": "high",
+		"tags":   []string{"plain", "with-dash", "a.b", "c:d", "e/f", "null"},
+		"effort": int64(3), "reversible": true, "due_at": due,
+		"custom": json.RawMessage(`{"nested":{"list":[1,2.5,"three",null,true]}}`),
+	}}
 }
 
 func caller(s *services.Services) domain.Caller {
@@ -74,48 +77,47 @@ func rebuild(t *testing.T, s *services.Services, change func(*ops.Ports)) *ops.C
 
 // A4: the store (no framework import) runs its queries inside the test client's transaction
 // through db.From(ctx), and the client's rollback undoes them.
-// B6: the generated code reads back every column type the probe holds on the framework's handle.
+// B6: the generated code reads back every column type a task holds on the framework's handle.
 func TestA4AndB6StoreJoinsTheShellsTransactionAndItsRollback(t *testing.T) {
-	var written domain.Probe
+	var written domain.Task
 	t.Run("write inside the client's transaction", func(t *testing.T) {
 		client := tests.New(t)
 		ctx := client.Context()
 		s := services.From(ctx)
-		p, err := s.Core.ProbeWrite(ctx, caller(s), probeInput())
+		w, err := s.Core.CreateTask(ctx, caller(s), taskInput())
 		if err != nil {
-			t.Fatalf("ProbeWrite: %v", err)
+			t.Fatalf("CreateTask: %v", err)
 		}
-		written = p
-		client.AssertDatabaseHas("probes", db.Values{"id": p.ID, "label": p.Label})
+		written = w
+		client.AssertDatabaseHas("tasks", db.Values{"id": w.ID, "title": w.Title})
 
-		got, err := s.Core.ProbeRead(ctx, caller(s), p.ID)
+		got, err := s.Core.GetTask(ctx, caller(s), w.ID.String())
 		if err != nil {
-			t.Fatalf("ProbeRead: %v", err)
+			t.Fatalf("GetTask: %v", err)
 		}
-		if !reflect.DeepEqual(got.Tags, p.Tags) || string(got.Bytes) != string(p.Bytes) ||
-			!got.CreatedAt.Equal(p.CreatedAt) || got.SeenAt == nil || !got.SeenAt.Equal(*p.SeenAt) {
-			t.Errorf("B6: read back %+v, wrote %+v", got, p)
-		}
+		// jsonb keeps the meaning of custom, not its bytes, so custom is compared decoded.
+		changed := slices.DeleteFunc(domain.Changed(&w, &got), func(f string) bool { return f == "custom" })
 		var gj, wj any
-		_ = json.Unmarshal(got.Payload, &gj)
-		_ = json.Unmarshal(p.Payload, &wj)
-		if !reflect.DeepEqual(gj, wj) {
-			t.Errorf("B6: payload read back %s, wrote %s", got.Payload, p.Payload)
+		if json.Unmarshal(got.Custom, &gj) != nil || json.Unmarshal(w.Custom, &wj) != nil || !reflect.DeepEqual(gj, wj) {
+			changed = append(changed, "custom")
+		}
+		if len(changed) > 0 {
+			t.Errorf("B6: read back differs in %v: %+v, wrote %+v", changed, got, w)
 		}
 	})
-	if written.Label == "" {
+	if written.Title == "" {
 		t.Fatal("the write did not run")
 	}
 	// The first client's transaction ended with its subtest and was rolled back.
-	tests.New(t).AssertDatabaseMissing("probes", db.Values{"id": written.ID})
+	tests.New(t).AssertDatabaseMissing("tasks", db.Values{"id": written.ID})
 }
 
-type failAfterInsert struct{ ops.ProbeStore }
+type failAfterInsert struct{ ops.TaskStore }
 
 var errAfterInsert = errors.New("failed after the insert")
 
-func (f failAfterInsert) InsertProbe(ctx context.Context, p domain.Probe) error {
-	if err := f.ProbeStore.InsertProbe(ctx, p); err != nil {
+func (f failAfterInsert) InsertTask(ctx context.Context, task domain.Task) error {
+	if err := f.TaskStore.InsertTask(ctx, task); err != nil {
 		return err
 	}
 	return errAfterInsert
@@ -129,55 +131,58 @@ func TestB5InsideTheClientsTransaction(t *testing.T) {
 	s := services.From(ctx)
 	rec := &recorder{}
 
-	failing := rebuild(t, s, func(p *ops.Ports) { p.Signals = rec; p.Probes = failAfterInsert{p.Probes} })
-	if _, err := failing.ProbeWrite(ctx, caller(s), probeInput()); !errors.Is(err, errAfterInsert) {
+	failing := rebuild(t, s, func(p *ops.Ports) { p.Signals = rec; p.Tasks = failAfterInsert{p.Tasks} })
+	input := taskInput()
+	input.Fields["title"] = "B5 inside " + strconv.FormatInt(time.Now().UnixNano(), 36) // the deadlock test's task stays
+	if _, err := failing.CreateTask(ctx, caller(s), input); !errors.Is(err, errAfterInsert) {
 		t.Fatalf("want the store's error, got %v", err)
 	}
-	client.AssertDatabaseCount("probes", 0)
+	client.AssertDatabaseMissing("tasks", db.Values{"title": input.Fields["title"]})
 	if rec.count() != 0 {
 		t.Fatalf("a failed unit sent %d signal batches", rec.count())
 	}
 
 	good := rebuild(t, s, func(p *ops.Ports) { p.Signals = rec })
-	p, err := good.ProbeWrite(ctx, caller(s), probeInput())
+	task, err := good.CreateTask(ctx, caller(s), input)
 	if err != nil {
-		t.Fatalf("ProbeWrite: %v", err)
+		t.Fatalf("CreateTask: %v", err)
 	}
-	client.AssertDatabaseHas("probes", db.Values{"id": p.ID})
+	client.AssertDatabaseHas("tasks", db.Values{"id": task.ID})
 	if rec.count() != 1 {
 		t.Fatalf("signal batches: got %d, want 1", rec.count())
 	}
 }
 
-// deadlockOnce makes the first run of InsertProbe lose a real deadlock against a second
-// connection; later runs insert as usual.
+// deadlockOnce makes the first run of InsertTask lose a real deadlock against a second
+// connection, on two settings rows; later runs insert as usual.
 type deadlockOnce struct {
-	ops.ProbeStore
+	ops.TaskStore
 	outside    context.Context // a context with the application, outside any transaction
-	rowA, rowB any
+	rowA, rowB string
 	mu         sync.Mutex
 	runs       int
 	helper     chan error
 }
 
-func (d *deadlockOnce) InsertProbe(ctx context.Context, p domain.Probe) error {
+func (d *deadlockOnce) InsertTask(ctx context.Context, task domain.Task) error {
 	d.mu.Lock()
 	d.runs++
 	run := d.runs
 	d.mu.Unlock()
 	if run > 1 {
-		return d.ProbeStore.InsertProbe(ctx, p)
+		return d.TaskStore.InsertTask(ctx, task)
 	}
 	exec := func(ctx context.Context, q string, args ...any) error {
 		_, err := db.From(ctx).ExecContext(ctx, q, args...)
 		return err
 	}
+	const lock = "SELECT 1 FROM settings WHERE key = $1 FOR UPDATE"
 	// This run waits first and checks for a deadlock first, so PostgreSQL cancels it, not
 	// the helper (SET LOCAL deadlock_timeout needs a superuser, as in CI and local dev).
 	if err := exec(ctx, "SET LOCAL deadlock_timeout = '500ms'"); err != nil {
 		return err
 	}
-	if err := exec(ctx, "SELECT 1 FROM probes WHERE id = $1 FOR UPDATE", d.rowA); err != nil {
+	if err := exec(ctx, lock, d.rowA); err != nil {
 		return err
 	}
 	helperHasB := make(chan struct{})
@@ -186,12 +191,12 @@ func (d *deadlockOnce) InsertProbe(ctx context.Context, p domain.Probe) error {
 			if err := exec(hctx, "SET LOCAL deadlock_timeout = '30s'"); err != nil {
 				return err
 			}
-			if err := exec(hctx, "SELECT 1 FROM probes WHERE id = $1 FOR UPDATE", d.rowB); err != nil {
+			if err := exec(hctx, lock, d.rowB); err != nil {
 				return err
 			}
 			close(helperHasB)
 			time.Sleep(100 * time.Millisecond) // the run below is waiting for B by now
-			return exec(hctx, "SELECT 1 FROM probes WHERE id = $1 FOR UPDATE", d.rowA)
+			return exec(hctx, lock, d.rowA)
 		})
 	}()
 	select {
@@ -200,7 +205,7 @@ func (d *deadlockOnce) InsertProbe(ctx context.Context, p domain.Probe) error {
 		d.helper <- err
 		return fmt.Errorf("the helper transaction failed before it locked B: %w", err)
 	}
-	return exec(ctx, "SELECT 1 FROM probes WHERE id = $1 FOR UPDATE", d.rowB)
+	return exec(ctx, lock, d.rowB)
 }
 
 // B5 outside any test transaction. Under the test client every transaction, db.Outside
@@ -208,7 +213,8 @@ func (d *deadlockOnce) InsertProbe(ctx context.Context, p domain.Probe) error {
 // once and cannot be retried. This test therefore opens a framework connection of its own to
 // the client's database copy: the bridge runs db.TransactionWithAttempts on it for real. A real
 // deadlock makes it run the operation again, and the signal is sent once, after the outermost
-// commit (the row is visible to another connection when the signal arrives).
+// commit (the row is visible to another connection when the signal arrives). The task it files
+// stays in the copy: its event may not be deleted (E-3), so other tests read counts, not zero.
 func TestB5ADeadlockIsRetriedAndSignalledOnceAfterTheCommit(t *testing.T) {
 	client := tests.New(t)
 	s := services.From(client.Context())
@@ -218,41 +224,34 @@ func TestB5ADeadlockIsRetriedAndSignalledOnceAfterTheCommit(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = conn.Close() })
 	outside := conn.Context(context.Background())
-	base := rebuild(t, s, func(*ops.Ports) {})
 
-	a, err := base.ProbeWrite(outside, caller(s), probeInput())
-	if err != nil {
-		t.Fatal(err)
+	run := strconv.FormatInt(time.Now().UnixNano(), 36)
+	rows := []string{"test.b5.a." + run, "test.b5.b." + run}
+	for _, key := range rows {
+		if _, err := conn.ExecContext(outside, "INSERT INTO settings (key, value, updated_at) VALUES ($1, '0', now())", key); err != nil {
+			t.Fatal(err)
+		}
 	}
-	b, err := base.ProbeWrite(outside, caller(s), probeInput())
-	if err != nil {
-		t.Fatal(err)
-	}
-	created := []any{a.ID, b.ID}
 	t.Cleanup(func() {
-		for _, id := range created {
-			if _, delErr := conn.ExecContext(context.Background(), "DELETE FROM probes WHERE id = $1", id); delErr != nil {
-				t.Errorf("cleanup: %v", delErr)
-			}
+		if _, delErr := conn.ExecContext(context.Background(), "DELETE FROM settings WHERE key = ANY($1)", rows); delErr != nil {
+			t.Errorf("cleanup: %v", delErr)
 		}
 	})
 
-	store := &deadlockOnce{ProbeStore: s.Ports.Probes, outside: outside, rowA: a.ID, rowB: b.ID, helper: make(chan error, 1)}
+	store := &deadlockOnce{TaskStore: s.Ports.Tasks, outside: outside, rowA: rows[0], rowB: rows[1], helper: make(chan error, 1)}
 	rec := &recorder{check: func(ctx context.Context, signals []ops.Signal) {
 		var n int
 		// A query on the pool from another session: it sees only committed rows.
-		countErr := conn.Pool().QueryRowContext(ctx, "SELECT count(*) FROM probes WHERE id = $1", *signals[0].TaskID).Scan(&n)
+		countErr := conn.Pool().QueryRowContext(ctx, "SELECT count(*) FROM tasks WHERE id = $1", *signals[0].TaskID).Scan(&n)
 		if countErr != nil || n != 1 {
 			t.Errorf("the signal arrived before the row was committed (count %d, err %v)", n, countErr)
 		}
 	}}
-	core := rebuild(t, s, func(p *ops.Ports) { p.Signals = rec; p.Probes = store })
+	core := rebuild(t, s, func(p *ops.Ports) { p.Signals = rec; p.Tasks = store })
 
-	p, err := core.ProbeWrite(outside, caller(s), probeInput())
-	if err != nil {
-		t.Fatalf("ProbeWrite: %v", err)
+	if _, err := core.CreateTask(outside, caller(s), taskInput()); err != nil {
+		t.Fatalf("CreateTask: %v", err)
 	}
-	created = append(created, p.ID)
 	if err := <-store.helper; err != nil {
 		t.Fatalf("the helper transaction failed, so it, not the operation, lost the deadlock: %v", err)
 	}
