@@ -44,6 +44,9 @@ func send(ctx context.Context, h http.Handler, token string, c call) int {
 	if body != "" {
 		req.Header.Set("Content-Type", "application/json")
 	}
+	if method != http.MethodGet {
+		req.Header.Set("Idempotency-Key", freshKey())
+	}
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	return rec.Code

@@ -43,8 +43,8 @@ func (o Operation) Args(surface domain.Surface) *Schema {
 		}
 	}
 	if e, ok := ops.EntryNamed(o.Name); surface == domain.SurfaceMCP && ok && e.Kind == ops.KindWrite {
-		members = append(members, opt("idempotency_key", described(&Schema{Type: typeString, MaxLength: new(200)},
-			"A fresh key for each write, reused only to retry it (OP-4).")))
+		members = append(members, req("idempotency_key", described(&Schema{Type: typeString, MinLength: new(1), MaxLength: new(200)},
+			"Required on every write: a fresh key for each write, reused only to retry it (OP-4).")))
 	}
 	args := object("", members...)
 	args.AdditionalProperties = &Schema{Not: &Schema{}} // a name not listed is refused (unknown_field)

@@ -36,6 +36,10 @@ func addTool[In, Out any](s *sdk.Server, e ops.Entry, ann *sdk.ToolAnnotations, 
 		if err := decodeArgs(req.Params.Arguments, &in); err != nil {
 			return toolError(ctx, caller(req), err), nil
 		}
+		if e.Kind == ops.KindWrite && !keyed(req.Params.Arguments) {
+			return toolError(ctx, caller(req), invalid(argIdempotencyKey, domain.FieldRequired,
+				"is required on every write: a fresh key for each call, the same key only to retry it (OP-4)")), nil
+		}
 		res, out, err := h(ctx, req, in)
 		if res != nil || err != nil {
 			return res, err
@@ -46,6 +50,14 @@ func addTool[In, Out any](s *sdk.Server, e ops.Entry, ann *sdk.ToolAnnotations, 
 		}
 		return &sdk.CallToolResult{StructuredContent: json.RawMessage(b), Content: []sdk.Content{&sdk.TextContent{Text: string(b)}}}, nil
 	})
+}
+
+// keyed reports whether a write's arguments carry a non-empty idempotency key (05#5.3, W2-25c).
+func keyed(raw json.RawMessage) bool {
+	var args struct {
+		Key string `json:"idempotency_key"`
+	}
+	return json.Unmarshal(raw, &args) == nil && args.Key != ""
 }
 
 // decodeArgs reads a tool's arguments into v. A typed argument list refuses a name it does not

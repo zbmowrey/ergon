@@ -2,6 +2,7 @@ package feature_test
 
 import (
 	"bytes"
+	"crypto/rand"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -67,9 +68,17 @@ func wantProblem(t *testing.T, res *webtest.Response, status int, code string) m
 	return p
 }
 
+// keyed is client with a fresh Idempotency-Key, as a client sends for each new write (IK-1).
+func keyed(client *laraveltest.Client) *laraveltest.Client {
+	return client.WithHeader("Idempotency-Key", freshKey())
+}
+
+// freshKey is a new idempotency key, unlike any other.
+func freshKey() string { return "feature-" + rand.Text() }
+
 func TestB1RESTReachesTheCoreBuiltAtStart(t *testing.T) {
 	client := surfaces(t)
-	res := authed(client).PostJSON("/api/v1/tasks", map[string]any{
+	res := keyed(authed(client)).PostJSON("/api/v1/tasks", map[string]any{
 		"title": "through the mount", "tags": []string{"b1"}, "custom": map[string]any{"k": 1},
 		"effort": 2, "due_at": "2026-12-12T01:02:03.456789Z",
 	})
@@ -120,7 +129,8 @@ func TestTheEnvironmentTokenOnlyReads(t *testing.T) {
 	if actor, _ := me["actor"].(map[string]any); actor["handle"] != "smoke" {
 		t.Errorf("the environment's token speaks as %v", me["actor"])
 	}
-	wantProblem(t, client.PostJSON("/api/v1/tasks", map[string]any{"title": "x"}), http.StatusForbidden, "forbidden")
+	wantProblem(t, keyed(client).PostJSON("/api/v1/tasks", map[string]any{"title": "x"}), http.StatusForbidden, "forbidden")
+	wantProblem(t, client.PostJSON("/api/v1/tasks", map[string]any{"title": "x"}), http.StatusBadRequest, "idempotency_key_required")
 }
 
 func TestRESTAnswersItsOwnProblemsForUnknownRoutes(t *testing.T) {
@@ -132,8 +142,8 @@ func TestRESTAnswersItsOwnProblemsForUnknownRoutes(t *testing.T) {
 	if res.Header.Get("Allow") != "GET, HEAD, POST" {
 		t.Errorf("Allow: %q", res.Header.Get("Allow"))
 	}
-	wantProblem(t, client.PostBody("/api/v1/tasks", "text/plain", []byte("title")), http.StatusUnsupportedMediaType, "unsupported_media_type")
-	p := wantProblem(t, client.PostJSON("/api/v1/tasks", map[string]any{"title": ""}), http.StatusUnprocessableEntity, "validation_failed")
+	wantProblem(t, keyed(client).PostBody("/api/v1/tasks", "text/plain", []byte("title")), http.StatusUnsupportedMediaType, "unsupported_media_type")
+	p := wantProblem(t, keyed(client).PostJSON("/api/v1/tasks", map[string]any{"title": ""}), http.StatusUnprocessableEntity, "validation_failed")
 	if errs, _ := p["errors"].([]any); len(errs) != 1 {
 		t.Errorf("errors: %v", p["errors"])
 	}
@@ -209,6 +219,7 @@ func TestA3MCPAnswersInitializeAndAToolCall(t *testing.T) {
 	// A tool call in the legacy protocol: no session, no handshake state kept.
 	_, wrote := c.call("tools/call", map[string]any{"name": "task_create", "arguments": map[string]any{
 		"title": "over mcp", "tags": []string{"a3"}, "custom": map[string]any{"n": 1}, "effort": 1,
+		"idempotency_key": freshKey(),
 	}}, map[string]string{"Mcp-Protocol-Version": "2025-11-25"})
 	wr := result(t, wrote)
 	if wr["isError"] == true {
@@ -261,7 +272,7 @@ func TestB3TransportsLimitsHoldOnTheMounts(t *testing.T) {
 	jsonOver = append(jsonOver, '"', '}')
 
 	t.Run("JSON over 2 MiB, declared", func(t *testing.T) {
-		p := wantProblem(t, client.PostBody("/api/v1/tasks", "application/json", jsonOver), http.StatusRequestEntityTooLarge, "limit_exceeded")
+		p := wantProblem(t, keyed(client).PostBody("/api/v1/tasks", "application/json", jsonOver), http.StatusRequestEntityTooLarge, "limit_exceeded")
 		if p["limit"] != "body" || p["max"] != float64(2<<20) {
 			t.Errorf("problem: %v", p)
 		}
@@ -269,6 +280,7 @@ func TestB3TransportsLimitsHoldOnTheMounts(t *testing.T) {
 	t.Run("JSON over 2 MiB, not declared", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/tasks", io.MultiReader(bytes.NewReader(jsonOver)))
 		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Idempotency-Key", freshKey())
 		req.ContentLength = -1
 		wantProblem(t, client.Do(req), http.StatusRequestEntityTooLarge, "limit_exceeded")
 	})

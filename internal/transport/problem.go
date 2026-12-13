@@ -23,6 +23,8 @@ const (
 	// CodeVersionRequired answers a write that must say which version it was based on and did not
 	// (04#5): the core's field problem on expected_version (W2-22a).
 	CodeVersionRequired = "version_required"
+	// CodeIdempotencyKeyRequired answers a write sent without an Idempotency-Key (IK-1, IK-1a).
+	CodeIdempotencyKeyRequired = "idempotency_key_required"
 )
 
 // titles are fixed per code (04#10); detail says what to do next.
@@ -54,6 +56,8 @@ var titles = map[string]string{ //nolint:gochecknoglobals // a read-only table o
 	CodeIdempotencyInProgress: "A call with this idempotency key is still running",
 	CodeVersionRequired:       "Send the version you read as expected_version",
 	CodeRateLimited:           "Too many calls; wait and send it again",
+
+	CodeIdempotencyKeyRequired: "Send an Idempotency-Key with every write",
 }
 
 // Title is the fixed title of a problem code, and whether the code has one (04#10).

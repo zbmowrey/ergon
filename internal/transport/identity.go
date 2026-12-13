@@ -85,12 +85,15 @@ func Caller(r *http.Request, surface domain.Surface) domain.Caller {
 		Credential:     id.Credential,
 		Surface:        surface,
 		RequestID:      RequestIDFrom(r.Context()),
-		IdempotencyKey: r.Header.Get("Idempotency-Key"),
+		IdempotencyKey: r.Header.Get(IdempotencyKeyHeader),
 		SessionRef:     r.Header.Get(SessionRefHeader),
 		WorkerLabel:    r.Header.Get(WorkerLabelHeader),
 		Replayed:       replayNoteFrom(r.Context()),
 	}
 }
+
+// IdempotencyKeyHeader carries a write's idempotency key over REST (04#4).
+const IdempotencyKeyHeader = "Idempotency-Key"
 
 // replayNoteKey keys the note WithReplayNote puts in a request's context.
 type replayNoteKey struct{}

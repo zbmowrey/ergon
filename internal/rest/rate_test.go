@@ -45,6 +45,7 @@ func TestS08_AC2_AnActorsRateHoldsAcrossItsTokens(t *testing.T) {
 		req := httptest.NewRequest(method, path, strings.NewReader(body))
 		req.Header.Set("Authorization", "Bearer "+token)
 		req.Header.Set("Content-Type", "application/json")
+		keyWrite(req)
 		rec := httptest.NewRecorder()
 		srv.ServeHTTP(rec, req)
 		return replyOf(t, rec)

@@ -39,10 +39,10 @@ func TestS19_AC2EachToolCallIsReportedWithItsOutcome(t *testing.T) {
 	t.Cleanup(func() { _ = cs.Close() })
 
 	ctx := context.Background()
-	if _, err := cs.CallTool(ctx, &sdk.CallToolParams{Name: "task_create", Arguments: map[string]any{"title": "ok"}}); err != nil {
+	if _, err := cs.CallTool(ctx, &sdk.CallToolParams{Name: "task_create", Arguments: map[string]any{"title": "ok", "idempotency_key": "observe-ok"}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := cs.CallTool(ctx, &sdk.CallToolParams{Name: "task_create", Arguments: map[string]any{"title": ""}}); err != nil {
+	if _, err := cs.CallTool(ctx, &sdk.CallToolParams{Name: "task_create", Arguments: map[string]any{"title": "", "idempotency_key": "observe-refused"}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := cs.CallTool(ctx, &sdk.CallToolParams{Name: "no_such_tool_" + "x", Arguments: map[string]any{}}); err == nil {

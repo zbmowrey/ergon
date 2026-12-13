@@ -3,6 +3,8 @@ package mcp_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -76,9 +78,30 @@ func (s toolRefusals) tool(e ops.Entry) {
 			t.Errorf("%s lacking %s: %+v %v", name, e.Needs, te, err)
 		}
 	}
+	if e.Kind == ops.KindWrite {
+		s.keyless(name, e)
+	}
 	over := string(body) + strings.Repeat(" ", int(transport.LimitMCP.Body)+1-len(body))
 	if status, code := post(t, s.url, s.owner, over); status != http.StatusRequestEntityTooLarge || code != transport.CodeLimitExceeded {
 		t.Errorf("%s over the limit: %d %s", name, status, code)
+	}
+}
+
+// keyless calls the write without an idempotency_key, as the owner and as a caller lacking its
+// capability: both are validation_failed on idempotency_key, the key checked first (IK-1, IK-1a).
+func (s toolRefusals) keyless(name string, e ops.Entry) {
+	t := s.t
+	args := maps.Clone(s.args[name])
+	delete(args, "idempotency_key")
+	for _, token := range []string{s.owner, s.lacking[e.Needs][0]} {
+		res, err := session(t, s.url, token).CallTool(context.Background(), &sdk.CallToolParams{Name: name, Arguments: args})
+		var te mcp.ToolError
+		if err == nil {
+			remarshal(t, res.StructuredContent, &te)
+		}
+		if err != nil || !res.IsError || te.Code != "validation_failed" || !strings.Contains(fmt.Sprint(te.Details), "idempotency_key") {
+			t.Errorf("%s without a key: %+v %v", name, te, err)
+		}
 	}
 }
 

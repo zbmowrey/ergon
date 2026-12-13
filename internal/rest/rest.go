@@ -116,10 +116,18 @@ func New(core *ops.Core, cfg transport.Config) http.Handler {
 	}))
 }
 
-// replays marks a write's answer that the core gave from the key's record with
+// replays refuses a write sent without an Idempotency-Key with 400 idempotency_key_required
+// (IK-1), and marks a write's answer that the core gave from the key's record with
 // Idempotent-Replay: true (IK-4); the status and body are those of the first answer.
 func replays(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get(transport.IdempotencyKeyHeader) == "" {
+			transport.WriteProblem(w, r, transport.Problem{
+				Status: http.StatusBadRequest, Code: transport.CodeIdempotencyKeyRequired,
+				Detail: "Every write needs an Idempotency-Key header: a fresh key for each call, the same key only to retry it.",
+			})
+			return
+		}
 		ctx, replayed := transport.WithReplayNote(r.Context())
 		next.ServeHTTP(&replayWriter{ResponseWriter: w, replayed: replayed}, r.WithContext(ctx))
 	})
