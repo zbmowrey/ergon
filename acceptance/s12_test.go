@@ -6,6 +6,16 @@ import (
 	"strconv"
 	"sync"
 	"testing"
+	"time"
+)
+
+// A reader reading while writers file pauses readerPause when it has caught up, and reads at most
+// readerBudget times before the writers finish (then once more to the end). Every read counts
+// against the owner's 600 reads a minute (04#11), which the whole suite shares; unpaced, two
+// readers spun through it on a fast runner and the suite failed with rate_limited.
+const (
+	readerPause  = 10 * time.Millisecond
+	readerBudget = 60
 )
 
 // S-12: read the events after a sequence number, with no gaps (docs/requirements/system.md).
@@ -38,30 +48,52 @@ func writeConcurrently(t *testing.T, n int) [][]float64 {
 }
 
 // readUntil reads event.list from after, page by page, until stop is closed and a last read
-// after it is done, and returns every seq in the order it saw them.
+// after it is done, and returns every seq in the order it saw them. It keeps within its read
+// budget: caught up, it pauses; out of budget, it waits for stop.
 func readUntil(t *testing.T, read func(after int64) ([]int64, bool), after int64, stop <-chan struct{}) []int64 {
 	t.Helper()
 	var seen []int64
+	reads := 0
 	for done := false; ; {
+		if reads >= readerBudget {
+			<-stop
+		}
 		select {
 		case <-stop:
 			done = true
-		default:
+		case <-time.After(readerPause):
 		}
-		for {
-			seqs, more := read(after)
-			seen = append(seen, seqs...)
-			if len(seqs) > 0 {
-				after = seqs[len(seqs)-1]
-			}
-			if !more {
-				break
-			}
+		limit := readerBudget - reads
+		if done {
+			limit = -1
+		}
+		seqs, n := readPages(read, after, limit)
+		reads += n
+		seen = append(seen, seqs...)
+		if len(seqs) > 0 {
+			after = seqs[len(seqs)-1]
 		}
 		if done {
 			return seen
 		}
 	}
+}
+
+// readPages reads page after page from after until there is no more or it has read limit pages
+// (no limit when limit < 0), and returns the seqs and how many reads it took.
+func readPages(read func(after int64) ([]int64, bool), after int64, limit int) (seen []int64, reads int) {
+	for limit < 0 || reads < limit {
+		seqs, more := read(after)
+		reads++
+		seen = append(seen, seqs...)
+		if len(seqs) > 0 {
+			after = seqs[len(seqs)-1]
+		}
+		if !more {
+			break
+		}
+	}
+	return seen, reads
 }
 
 func restReader(t *testing.T) func(int64) ([]int64, bool) {
