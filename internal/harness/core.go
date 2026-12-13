@@ -1,13 +1,11 @@
 package harness
 
 import (
-	"bytes"
 	"context"
 	"fmt"
 	"sync"
 	"testing"
 	"time"
-	"unicode/utf8"
 
 	"github.com/google/uuid"
 
@@ -79,23 +77,6 @@ func (r *Recorder) Batches() [][]ops.Signal {
 	return out
 }
 
-// Media is the media sniffer in tests (01#6 ports table): a table of a few first bytes.
-type Media struct{}
-
-// Detect names a PNG, a PDF or UTF-8 text by their first bytes; anything else is
-// application/octet-stream.
-func (Media) Detect(head []byte) string {
-	switch {
-	case bytes.HasPrefix(head, []byte("\x89PNG\r\n\x1a\n")):
-		return "image/png"
-	case bytes.HasPrefix(head, []byte("%PDF-")):
-		return "application/pdf"
-	case len(head) > 0 && utf8.Valid(head):
-		return "text/plain; charset=utf-8"
-	}
-	return "application/octet-stream"
-}
-
 // Epoch is where the test clock starts.
 var Epoch = time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC) //nolint:gochecknoglobals // the fixed test epoch; time.Time cannot be a const
 
@@ -116,7 +97,7 @@ func NewCore(t testing.TB, change ...func(*ops.Ports)) Core {
 	ports := ops.Ports{
 		Clock: h.Clock, IDs: h.IDs, Unit: h.Store, Signals: h.Signals,
 		Tasks: h.Store, Events: h.Store, Idempotency: h.Store, Settings: h.Store,
-		Probes: h.Store, ProbeFiles: h.Store, Blobs: h.Store, Media: Media{},
+		Probes: h.Store, ProbeFiles: h.Store, Blobs: h.Store,
 	}
 	for _, c := range change {
 		c(&ports)

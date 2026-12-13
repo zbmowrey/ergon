@@ -20,7 +20,6 @@ type Ports struct {
 	Probes      ProbeStore
 	ProbeFiles  ProbeFileStore
 	Blobs       Blobs
-	Media       MediaTypes
 }
 
 // Core is the task core: the operations, each run through the pipeline (01#6).
@@ -36,7 +35,7 @@ func New(p Ports) (*Core, error) {
 		"Signals": p.Signals != nil, "Tasks": p.Tasks != nil, "Events": p.Events != nil,
 		"Idempotency": p.Idempotency != nil, "Settings": p.Settings != nil,
 		"Probes": p.Probes != nil, "ProbeFiles": p.ProbeFiles != nil,
-		"Blobs": p.Blobs != nil, "Media": p.Media != nil,
+		"Blobs": p.Blobs != nil,
 	} {
 		if !set {
 			missing = append(missing, errors.New("ops.New: port "+name+" is not set"))

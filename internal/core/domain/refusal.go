@@ -67,11 +67,6 @@ type RefusalError struct {
 	Version int64 `json:"version,omitempty"`
 }
 
-// LimitExceeded is the refusal for a value over one of the limits of 02#18.
-func LimitExceeded(limit string, maxValue int64, detail string) *RefusalError {
-	return &RefusalError{Code: CodeLimitExceeded, Detail: detail, Limit: limit, Max: maxValue}
-}
-
 func (r *RefusalError) Error() string {
 	if len(r.Fields) == 0 {
 		return fmt.Sprintf("%s: %s", r.Code, r.Detail)

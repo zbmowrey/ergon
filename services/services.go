@@ -77,14 +77,8 @@ func Ports() ops.Ports {
 
 		ProbeFiles: store,
 		Blobs:      store,
-		Media:      sniffer{},
 	}
 }
-
-// sniffer is the media sniffer port: the standard library's detector (01#6).
-type sniffer struct{}
-
-func (sniffer) Detect(head []byte) string { return http.DetectContentType(head) }
 
 // From returns the services built for the request's application.
 func From(ctx context.Context) *Services {

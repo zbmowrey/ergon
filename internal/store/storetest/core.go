@@ -47,7 +47,6 @@ func newRig(t *testing.T, s Subject, change ...func(*ops.Ports)) rig {
 	ports := ops.Ports{
 		Clock: r.clock, IDs: ids{}, Unit: s.Unit, Signals: r.signals, Tasks: s.Tasks, Events: s.Events,
 		Idempotency: s.Idempotency, Settings: s.Settings, Probes: s.Probes, ProbeFiles: s.Files, Blobs: s.Blobs,
-		Media: media{},
 	}
 	for _, c := range change {
 		c(&ports)
@@ -317,10 +316,6 @@ func (r *recorder) batches() [][]ops.Signal {
 	defer r.mu.Unlock()
 	return slices.Clone(r.all)
 }
-
-type media struct{}
-
-func (media) Detect([]byte) string { return "application/octet-stream" }
 
 func coreCount(t *testing.T, s Subject) {
 	r := newRig(t, s)

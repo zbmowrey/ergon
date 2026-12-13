@@ -161,9 +161,3 @@ type Blobs interface {
 	// ctx; an id with nothing stored reads as empty.
 	OpenBlob(ctx context.Context, id uuid.UUID) (io.ReadCloser, error)
 }
-
-// MediaTypes detects a file's media type from its first bytes (01#6, the media sniffer: the
-// standard library's detector lives in net/http, so the composition root passes it in).
-type MediaTypes interface {
-	Detect(head []byte) string
-}
