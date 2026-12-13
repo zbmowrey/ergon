@@ -1,0 +1,11 @@
+id: suppression-reason-bash
+valid:
+  - "# shellcheck disable=SC2086 # the words must split here\necho $x"
+  - "# shellcheck source=tools/selftest/linters.sh\n. ./linters.sh"
+  - "key=abc # gitleaks:allow -- a made-up example value"
+  - "# shellcheck runs on every script"
+invalid:
+  - "# shellcheck disable=SC2086\necho $x"
+  - "# shellcheck disable=SC2086 -- this form breaks the directive\necho $x"
+  - "key=abc # gitleaks:allow"
+  - "echo $x # ast-grep-ignore"

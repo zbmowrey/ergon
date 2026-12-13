@@ -241,7 +241,7 @@ func TestB5ADeadlockIsRetriedAndSignalledOnceAfterTheCommit(t *testing.T) {
 	rec := &recorder{check: func(ctx context.Context, signals []ops.Signal) {
 		var n int
 		// A query on the pool from another session: it sees only committed rows.
-		countErr := conn.Pool().QueryRowContext(ctx, "SELECT count(*) FROM probes WHERE id = $1", signals[0].ID).Scan(&n)
+		countErr := conn.Pool().QueryRowContext(ctx, "SELECT count(*) FROM probes WHERE id = $1", *signals[0].TaskID).Scan(&n)
 		if countErr != nil || n != 1 {
 			t.Errorf("the signal arrived before the row was committed (count %d, err %v)", n, countErr)
 		}

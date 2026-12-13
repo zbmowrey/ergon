@@ -2,6 +2,7 @@ package ops
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"time"
@@ -31,11 +32,30 @@ type UnitOfWork interface {
 	Do(ctx context.Context, fn func(ctx context.Context) error) error
 }
 
-// Signal tells listeners that something was committed (SP-6). The probe's signal names the
-// action and the row; the real ones carry task_id, action, seq and task_version (RT-03).
+// Signal tells listeners that something was committed (SP-6): the four fields of rule E-8 and
+// nothing else (RT-03). It is an allow-list, filled from a committed event by SignalOf; a field
+// added here is a change of the envelope (RT-E4). The probe's signals name the probe row as the
+// task and carry no seq (it writes no event; deleted with it, W2-12).
 type Signal struct {
-	Action string
-	ID     uuid.UUID
+	TaskID      *uuid.UUID
+	Action      string
+	Seq         *int64
+	TaskVersion *int64
+}
+
+// SignalOf is the signal of one committed event (E-8): its task, action, seq and the task's
+// version after it, and nothing else of the event.
+func SignalOf(e domain.Event) Signal {
+	s := Signal{Action: e.Action, Seq: &e.Seq}
+	if e.TaskID != nil {
+		id := *e.TaskID
+		s.TaskID = &id
+	}
+	if e.TaskVersion != nil {
+		v := *e.TaskVersion
+		s.TaskVersion = &v
+	}
+	return s
 }
 
 // Signals receives the signals of one committed unit of work, once, after the commit (PL-3).
@@ -46,6 +66,76 @@ type Signals interface {
 
 // ErrNotFound is what a store returns when no row matches.
 var ErrNotFound = errors.New("store: no such row")
+
+// TaskStore keeps task rows (01#7.2). A task's tags travel with its row; its key is not stored
+// (the core derives it from the prefix setting and the number).
+type TaskStore interface {
+	// NextTaskNumber takes the next number of the instance's one sequence. A number is never
+	// handed out twice, even when the unit that took it rolls back (gaps are allowed).
+	NextTaskNumber(ctx context.Context) (int64, error)
+	// LastOrdinal is the greatest ordinal, byte by byte, of the tasks with priority p, "" when
+	// there are none (OR-1).
+	LastOrdinal(ctx context.Context, p domain.Priority) (string, error)
+	// InsertTask stores a new task with its tags.
+	InsertTask(ctx context.Context, t domain.Task) error
+	// Task reads one task with its tags, or returns ErrNotFound. Key is left empty.
+	Task(ctx context.Context, id uuid.UUID) (domain.Task, error)
+	// TaskIDByNumber and TaskIDByExternalRef find a task's id, or return ErrNotFound.
+	TaskIDByNumber(ctx context.Context, number int64) (uuid.UUID, error)
+	TaskIDByExternalRef(ctx context.Context, ref string) (uuid.UUID, error)
+}
+
+// EventStore keeps the audit events (02#12). Nothing changes or removes one (E-3).
+type EventStore interface {
+	// AppendEvent gives e the next seq, stores it and, for an event about a task, sets the
+	// task's last_event_seq to it; it returns the seq. It must run inside a unit of work, as the
+	// last write of it: the counter stays taken until the commit, so units that write events
+	// commit in seq order and seq has no gaps (AR-08).
+	AppendEvent(ctx context.Context, e domain.Event) (int64, error)
+	// Events returns, in seq order, at most q.Limit events that match q.
+	Events(ctx context.Context, q EventQuery) ([]domain.Event, error)
+	// HighWaterSeq is the highest seq committed: every event up to it can be read (04#7.5).
+	HighWaterSeq(ctx context.Context) (int64, error)
+}
+
+// EventQuery selects events: seq above After and at most Through, and the filters that are set.
+type EventQuery struct {
+	After, Through int64
+	Limit          int
+	TaskID         *uuid.UUID
+	Action         *string
+	Entity         *domain.Entity
+}
+
+// IdempotencyRecord is what Ergon remembers of a write sent with a key (04#4): which operation,
+// a fingerprint of its input and the answer to replay. A key belongs to one actor (IK-3).
+type IdempotencyRecord struct {
+	Actor       uuid.UUID
+	Key         string
+	Operation   string
+	Fingerprint [32]byte
+	Answer      []byte
+	CreatedAt   time.Time
+}
+
+// IdempotencyStore keeps the idempotency records.
+type IdempotencyStore interface {
+	// TryLockIdempotencyKey takes the key's lock for the unit of work of ctx, without waiting:
+	// false means a unit that is still running holds it (IK-5).
+	TryLockIdempotencyKey(ctx context.Context, actor uuid.UUID, key string) (bool, error)
+	// IdempotencyRecord reads the record of the actor's key, or returns ErrNotFound.
+	IdempotencyRecord(ctx context.Context, actor uuid.UUID, key string) (IdempotencyRecord, error)
+	// PutIdempotencyRecord stores r, in place of an earlier record of the same actor and key.
+	PutIdempotencyRecord(ctx context.Context, r IdempotencyRecord) error
+}
+
+// SettingStore keeps the settings of 02#18 that were set; a setting never set has its default.
+type SettingStore interface {
+	// Setting reads a setting's JSON value, or returns ErrNotFound when it was never set.
+	Setting(ctx context.Context, key string) (json.RawMessage, error)
+	// PutSetting stores a setting's value as of at.
+	PutSetting(ctx context.Context, key string, value json.RawMessage, at time.Time) error
+}
 
 // ProbeStore stores the walking skeleton's probe rows (deleted in phase 2 with the probe).
 type ProbeStore interface {

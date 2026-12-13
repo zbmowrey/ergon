@@ -319,8 +319,9 @@ secret and a CI step greps the tree with it; the same list is applied locally be
 push of the doc set (section 9, step 1). The same step scans every pull request's title,
 description and commit messages (PS-c), and `just scan-private-history` scans the history after
 the commit the owner accepted: messages, authors and committers, added lines (PS-d, on schedule).
-The public exceptions, GitHub noreply addresses and that accepted history, are in
-`tools/privatescan/exceptions.txt` (PS-a, PS-b).
+The public exceptions, GitHub noreply addresses, the account's name next to one in an identity
+line or trailer, and that accepted history, are in `tools/privatescan/exceptions.txt` (PS-a, PS-b,
+PS-g).
 
 ### F. Budgets and release checks
 
@@ -373,7 +374,7 @@ and where they run; this doc only guarantees that CI runs whatever T05 names ins
 | `codeql.yml` | pull request, push to main, weekly | `codeql` | `security-events: write` on the job |
 | `release.yml` | push to main | release-please; on `release_created`: GoReleaser, SBOM, cosign, provenance, image push | App token for release-please; `contents: write`, `packages: write`, `id-token: write`, `attestations: write` on the release job only |
 | `scorecard.yml` | push to main, weekly, `branch_protection_rule` | `scorecard` (publish, SARIF) | `security-events: write`, `id-token: write` on the job |
-| `scheduled.yml` | daily and weekly | full-history E3, E8 on the latest release, fuzzing, outside links, Scorecard floor, OSPS report, settings drift | `contents: read` |
+| `scheduled.yml` | daily and weekly | full-history E3, E8 on the latest release, fuzzing, outside links, Scorecard floor, OSPS report, settings drift, the long property run (daily, E2.3) | `contents: read` |
 
 Every workflow: `permissions: contents: read` at the top, actions pinned by full SHA with the
 version in a comment, no `pull_request_target`, untrusted values through `env:`, runners
@@ -553,11 +554,15 @@ A gate is done when it has been seen to refuse something, not when it is wired.
 | `D19-private`: a private address in a doc | the D-19 check fails |
 | `D19-private-message`: a pull request with a listed private string in a commit message or the title | the security job's private-strings step fails, naming the commit or the title and the line (tool level: `gates-selftest-controls`) |
 | `D19-private-history`: a commit after the accepted one with a listed string in its message, author or added lines | `just scan-private-history` fails naming the commit and the line; a commit before the boundary passes; a boundary not in the history is "scan failed" (tool level: `gates-selftest-controls`) |
+| `TS2-property-long`: a property that breaks, planted in a scratch module | `just property-long` fails, printing rapid's fail file; a holding property passes; no property is exit 2 (tool level: `gates-selftest-controls`; the job: a dispatched `scheduled.yml` run on a canary branch) |
 | `SC-floor`: lower a floor's actual by removing `SECURITY.md` on a branch scan | the floor job fails (run on a fork or a branch scan, never on `main`) |
 | `G10-floor-lowered`: a pull request that lowers a value in `.github/scorecard-floor.json` | `floor-guard` fails naming the check and both values (tool level: `gates-selftest`) |
 | `G10-floor-removed`: a pull request that removes a check from the floor file | `floor-guard` fails, naming the check as removed |
 | `G10-floor-raised`: a pull request that raises a value | `floor-guard` passes; the floor moves only up |
 | `G10-floor-unreadable`: a floor file without a `floor` object | `floor-guard` exits 2, "scan failed", never a pass |
+| `G5-diff-budget`: a change of 401 lines (the budget plus one, read from the script) in a scratch repository | `diff-budget` fails naming the count and the budget; at the budget it passes; with the `size-exception` label in the event it passes and prints that the label is present; a lockfile of any size does not count (tool level: `gates-selftest-controls`) |
+| `G10-coverage-floor`, `G10-efficacy-floor`, `G10-lint-ceiling`: a lowered coverage floor, a lowered mutation efficacy floor, a raised complexity or length ceiling, a removed value, an added coverage exemption | `threshold-guard` fails naming the value and both numbers; a raised floor passes (tool level: `gates-selftest-controls`) |
+| `B7-links-offline`: a docs page with a relative link to a file that is not there | `links-offline` fails naming the link target; a page whose links resolve passes (tool level: `gates-selftest-controls`) |
 
 Canary pull requests are closed, never merged; their links are the evidence.
 

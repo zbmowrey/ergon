@@ -1,10 +1,11 @@
 # Scheduled jobs. Test strength (docs/03-definition-of-done.md section 6, DOD-P-3): mutation
 # testing (T3) and time-boxed fuzzing (E9, TS-13). Guard rails (docs/09-repo-guard-rails.md
 # section 5): the full-history secret scan, the image rescan, outside links, the Scorecard floor,
-# the OSPS report, settings drift and the gate self-test. None is a required check: a red run is
-# fixed the same week, and a mutation score under its floor blocks the next phase exit.
-# Daily (03:43 UTC): secrets-history, image-rescan, settings-drift. Weekly (Monday 04:17 UTC) and by
-# hand: all jobs.
+# the OSPS report, settings drift and the gate self-test. The long property run (E2.3, TS-2). None is
+# a required check: a red run is fixed the same week, and a mutation score under its floor blocks the
+# next phase exit.
+# Daily (03:43 UTC): secrets-history, image-rescan, settings-drift, property-long. Weekly (Monday
+# 04:17 UTC): all jobs but property-long, which already ran that day. By hand: all jobs.
 name: scheduled
 
 on:
@@ -74,6 +75,49 @@ jobs:
           just-version: 1.59.0
       - name: just fuzz
         run: just fuzz 5m
+
+  # E2.3 and TS-2 (P2-k, W2-08): every property with many more cases than `just test` gives it, daily,
+  # so that a phase exit can show three green runs in a row. PostgreSQL for the store's tests (and
+  # the full concurrency run of E2.4, W2-42). A failure keeps rapid's fail files, which replay the
+  # failing case (`go test -run <test> -rapid.failfile=<file>`).
+  property-long:
+    name: property-long
+    if: github.event.schedule != '17 4 * * 1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:18-alpine@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgres://postgres@127.0.0.1:5432/ergon
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+        with:
+          just-version: 1.59.0
+      - name: just property-long
+        run: just property-long
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: rapid-fail-files
+          path: "**/testdata/rapid/"
+          if-no-files-found: ignore
+          retention-days: 90
 
   # E3 over every commit of the branch, not just the tree (09#5), and D-19's private list over the
   # history after the commit the owner accepted (PS-d).

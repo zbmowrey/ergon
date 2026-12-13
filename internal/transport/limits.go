@@ -50,6 +50,7 @@ func Limited(l Limit, next http.Handler) http.Handler {
 		ctx, cancel := context.WithTimeout(r.Context(), l.Timeout)
 		defer cancel()
 		rc := http.NewResponseController(w)
+		// ast-grep-ignore: pl2-clock-port -- the connection's read deadline is kept by the operating system on its own clock; no core time
 		if rc.SetReadDeadline(time.Now().Add(l.Timeout)) == nil {
 			defer func() { _ = rc.SetReadDeadline(time.Time{}) }()
 		}

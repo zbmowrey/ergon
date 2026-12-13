@@ -9,6 +9,19 @@ version: "2"
 run:
   tests: true
 
+# A1: gofumpt (stricter gofmt) and goimports (import groups, the module's own last), run by
+# `golangci-lint fmt` in `just fmt-check` and the pre-commit hook (decision W2-03a).
+formatters:
+  enable:
+    - gofumpt
+    - goimports
+  settings:
+    gofumpt:
+      module-path: github.com/zbmowrey/ergon
+    goimports:
+      local-prefixes:
+        - github.com/zbmowrey/ergon
+
 # Every finding is shown, none hidden behind a per-linter cap.
 issues:
   max-issues-per-linter: 0
@@ -417,6 +430,15 @@ linters:
           deny:
             - pkg: "go.laravel.com"
               desc: "D1 role tools (tools) may not import the framework (docs/01-architecture.md section 4)"
+        reflect-allow-list:
+          list-mode: lax
+          files:
+            - "**/*.go"
+            - "!$test"
+            - "!**/internal/store/storetest/**"
+          deny:
+            - pkg: "reflect"
+              desc: "D7 (09#4): package reflect only in tests and the store test kit; see reflectAllow in tools/rolemap/roles.json"
     # END rolemap
     # T1: a committed skip fails. A skip that must stay is suppressed in place with the linter
     # named and a reason (//nolint:forbidigo // why), which nolintlint requires.

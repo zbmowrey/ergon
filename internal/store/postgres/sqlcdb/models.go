@@ -13,6 +13,43 @@ import (
 	"github.com/zbmowrey/ergon/internal/store/postgres/pgarray"
 )
 
+type Event struct {
+	Seq            int64
+	ID             uuid.UUID
+	OccurredAt     time.Time
+	ActorID        uuid.UUID
+	OnBehalfOf     uuid.NullUUID
+	SessionRef     sql.NullString
+	WorkerLabel    sql.NullString
+	Surface        string
+	Action         string
+	Entity         string
+	EntityID       uuid.UUID
+	TaskID         uuid.NullUUID
+	AttemptID      uuid.NullUUID
+	Changes        json.RawMessage
+	Reason         sql.NullString
+	FromStatus     sql.NullString
+	ToStatus       sql.NullString
+	TaskVersion    sql.NullInt64
+	RequestID      sql.NullString
+	IdempotencyKey sql.NullString
+}
+
+type EventCounter struct {
+	One bool
+	Seq int64
+}
+
+type IdempotencyKey struct {
+	ActorID     uuid.UUID
+	Key         string
+	Operation   string
+	Fingerprint []byte
+	Answer      json.RawMessage
+	CreatedAt   time.Time
+}
+
 type Probe struct {
 	ID        uuid.UUID
 	Label     string
@@ -36,4 +73,81 @@ type ProbeFile struct {
 	Sha256    []byte
 	MediaType string
 	CreatedAt time.Time
+}
+
+type Setting struct {
+	Key       string
+	Value     json.RawMessage
+	UpdatedAt time.Time
+}
+
+type Task struct {
+	ID               uuid.UUID
+	Number           int64
+	Title            string
+	Description      sql.NullString
+	Type             string
+	ExternalRef      sql.NullString
+	CreatedBy        uuid.UUID
+	SourceKind       sql.NullString
+	SourceRef        sql.NullString
+	SourceUrl        sql.NullString
+	OwnerWords       sql.NullString
+	Project          sql.NullString
+	Repo             sql.NullString
+	Area             sql.NullString
+	Status           string
+	StatusReason     sql.NullString
+	StatusNote       sql.NullString
+	BlockedOn        sql.NullString
+	ResumeStatus     sql.NullString
+	Resolution       sql.NullString
+	Priority         string
+	Ordinal          string
+	Version          int64
+	Effort           sql.NullInt64
+	Impact           sql.NullInt64
+	Confidence       sql.NullInt64
+	Risk             sql.NullString
+	Reversible       sql.NullBool
+	ExpectedMinutes  sql.NullInt64
+	Lane             sql.NullString
+	ReasoningEffort  sql.NullString
+	AgentKind        sql.NullString
+	RequiresApproval bool
+	ApprovedAt       sql.NullTime
+	ApprovedBy       uuid.NullUUID
+	ReviewRequired   bool
+	Goal             sql.NullString
+	Scope            sql.NullString
+	AllowedChanges   sql.NullString
+	Verification     sql.NullString
+	Prohibited       sql.NullString
+	DataHandling     sql.NullString
+	KnownContext     sql.NullString
+	Deliverable      sql.NullString
+	Escalation       sql.NullString
+	ParentID         uuid.NullUUID
+	CurrentAttemptID uuid.NullUUID
+	AttemptCount     int64
+	ResultAttemptID  uuid.NullUUID
+	LastEventSeq     int64
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+	LastActivityAt   time.Time
+	StatusChangedAt  time.Time
+	FirstReadyAt     sql.NullTime
+	ReadyAt          sql.NullTime
+	FirstClaimedAt   sql.NullTime
+	FirstStartedAt   sql.NullTime
+	ClosedAt         sql.NullTime
+	DueAt            sql.NullTime
+	NotBefore        sql.NullTime
+	DeletedAt        sql.NullTime
+	Custom           json.RawMessage
+}
+
+type TaskTag struct {
+	TaskID uuid.UUID
+	Tag    string
 }

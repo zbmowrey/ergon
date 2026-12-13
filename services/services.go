@@ -68,7 +68,12 @@ func Ports() ops.Ports {
 		IDs:     uuidV7{},
 		Unit:    bridge.Unit{Attempts: bridge.DefaultAttempts},
 		Signals: realtime.Adapter{},
-		Probes:  store,
+
+		Tasks:       store,
+		Events:      store,
+		Idempotency: store,
+		Settings:    store,
+		Probes:      store,
 
 		ProbeFiles: store,
 		Blobs:      store,

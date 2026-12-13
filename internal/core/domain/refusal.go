@@ -6,32 +6,65 @@ import (
 	"strings"
 )
 
-// Code names a refusal (docs/02-domain-model.md section 16.4). Phase 1 uses four of them.
+// Code names a refusal (docs/02-domain-model.md section 16.4).
 type Code string
 
-// The refusal codes the walking skeleton can return. Phase 2 adds the rest of 16.4.
+// The named refusals of 16.4, in its order.
 const (
-	CodeValidationFailed Code = "validation_failed"
-	CodeNotFound         Code = "not_found"
-	CodeForbidden        Code = "forbidden"
-	CodeLimitExceeded    Code = "limit_exceeded"
+	CodeValidationFailed    Code = "validation_failed"
+	CodeFieldNotWritable    Code = "field_not_writable"
+	CodeNotFound            Code = "not_found"
+	CodeForbidden           Code = "forbidden"
+	CodeVersionConflict     Code = "version_conflict"
+	CodeIdempotencyConflict Code = "idempotency_conflict"
+	CodeInvalidTransition   Code = "invalid_transition"
+	CodeNotReady            Code = "not_ready"
+	CodeNotEligible         Code = "not_eligible"
+	CodeTaskHeld            Code = "task_held"
+	CodeAttemptEnded        Code = "attempt_ended"
+	CodeActorHeld           Code = "actor_held"
+	CodeEvidenceRequired    Code = "evidence_required"
+	CodeOpenChildren        Code = "open_children"
+	CodeCycle               Code = "cycle"
+	CodeDuplicate           Code = "duplicate"
+	CodeQuestionClosed      Code = "question_closed"
+	CodeLimitExceeded       Code = "limit_exceeded"
 )
+
+// Codes returns every code of 16.4, in its order: the list the adapters' mappings are checked
+// against (W2-15).
+func Codes() []Code {
+	return []Code{
+		CodeValidationFailed, CodeFieldNotWritable, CodeNotFound, CodeForbidden, CodeVersionConflict,
+		CodeIdempotencyConflict, CodeInvalidTransition, CodeNotReady, CodeNotEligible, CodeTaskHeld,
+		CodeAttemptEnded, CodeActorHeld, CodeEvidenceRequired, CodeOpenChildren, CodeCycle,
+		CodeDuplicate, CodeQuestionClosed, CodeLimitExceeded,
+	}
+}
 
 // FieldProblem names one field of an input and what is wrong with it.
 type FieldProblem struct {
-	Field   string
-	Problem string
+	Field   string `json:"field"`
+	Problem string `json:"problem"`
 }
 
 // RefusalError is an operation's answer when it will not do what was asked (rule PL-5). It is a
 // value: each adapter maps it to its own form. Any other error is an internal error.
 type RefusalError struct {
-	Code   Code
-	Detail string
-	Fields []FieldProblem
+	Code   Code           `json:"code"`
+	Detail string         `json:"detail"`
+	Fields []FieldProblem `json:"fields,omitempty"`
 	// Limit and Max name the limit a limit_exceeded refusal hit and its value.
-	Limit string
-	Max   int64
+	Limit string `json:"limit,omitempty"`
+	Max   int64  `json:"max,omitempty"`
+	// Status and Allowed: an invalid_transition names the task's status and the operations
+	// allowed from it.
+	Status  Status   `json:"status,omitempty"`
+	Allowed []string `json:"allowed,omitempty"`
+	// Missing lists what the ready rule lacks, for not_ready (02#13.2).
+	Missing []string `json:"missing,omitempty"`
+	// Version is the stored version, for version_conflict (OP-5).
+	Version int64 `json:"version,omitempty"`
 }
 
 // LimitExceeded is the refusal for a value over one of the limits of 02#18.

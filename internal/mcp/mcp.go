@@ -59,13 +59,13 @@ const (
 )
 
 func callerInfo(_ context.Context, _ string, r *http.Request) (*sdkauth.TokenInfo, error) {
-	actor, ok := transport.ActorFrom(r.Context())
-	if !ok {
+	c := transport.Caller(r, domain.SurfaceMCP)
+	if c.ActorID == uuid.Nil {
 		return nil, sdkauth.ErrInvalidToken
 	}
 	return &sdkauth.TokenInfo{
-		UserID: actor.String(),
-		Extra:  map[string]any{extraActor: actor, extraRequestID: transport.RequestIDFrom(r.Context())},
+		UserID: c.ActorID.String(),
+		Extra:  map[string]any{extraActor: c.ActorID, extraRequestID: c.RequestID},
 	}, nil
 }
 
@@ -149,13 +149,17 @@ func refusalToolError(ref *domain.RefusalError) ToolError {
 // toolError turns err into a tool result with isError (MCP-09): a refusal with its code, a
 // deadline as unavailable, anything else as internal with only the request id.
 func toolError(ctx context.Context, c domain.Caller, err error) *sdk.CallToolResult {
-	te := ToolError{Code: "internal", Retryable: true, Message: "Something failed inside Ergon; retry with the same idempotency key.",
-		Details: map[string]any{"request_id": c.RequestID}}
+	te := ToolError{
+		Code: "internal", Retryable: true, Message: "Something failed inside Ergon; retry with the same idempotency key.",
+		Details: map[string]any{"request_id": c.RequestID},
+	}
 	if ref, ok := domain.RefusalOf(err); ok {
 		te = refusalToolError(ref)
 	} else if errors.Is(err, context.DeadlineExceeded) {
-		te = ToolError{Code: "unavailable", Retryable: true, Message: "The call ran out of time and was rolled back; retry it with the same idempotency key.",
-			Details: map[string]any{"request_id": c.RequestID}}
+		te = ToolError{
+			Code: "unavailable", Retryable: true, Message: "The call ran out of time and was rolled back; retry it with the same idempotency key.",
+			Details: map[string]any{"request_id": c.RequestID},
+		}
 	} else {
 		slog.ErrorContext(ctx, "mcp: internal error", "error", err) // request_id comes from the context (W1-16b)
 	}

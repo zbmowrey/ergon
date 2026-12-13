@@ -1,0 +1,23 @@
+# G9 (09#4): a suppression names its reason, in YAML (workflows, configs).
+id: suppression-reason-yaml
+language: yaml
+severity: error
+message: "G9: a suppression without a reason; end the marker with \" -- <why>\""
+note: |
+  zizmor, ast-grep-ignore and gitleaks:allow each take a reason after " -- ", as in
+  # zizmor: ignore[artipacked] -- the job pushes with the checkout's credentials on purpose
+rule:
+  kind: comment
+  regex: ^#\s*(zizmor:\s*ignore|ast-grep-ignore|gitleaks:allow)
+  not:
+    regex: ' -- \S'
+---
+# yamllint's directives must end the comment (any text after them switches them off), and an
+# inline trivy:ignore could not be shown to work on YAML: neither can carry a reason.
+id: suppression-form-yaml
+language: yaml
+severity: error
+message: "G9: this marker cannot carry a reason; change .yamllint.yaml (or trivy's config) with a comment that says why"
+rule:
+  kind: comment
+  regex: ^#\s*(yamllint\s+disable|trivy:ignore)

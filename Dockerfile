@@ -10,7 +10,7 @@ WORKDIR /src
 COPY tools/pnpm/package.json tools/pnpm/package-lock.json /opt/pnpm/
 RUN npm ci --prefix /opt/pnpm --ignore-scripts --no-fund --no-audit
 ENV PATH="/opt/pnpm/node_modules/.bin:$PATH"
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY vite.config.ts tsconfig.json ./
 COPY resources ./resources

@@ -20,10 +20,14 @@ import (
 
 // Subject is one store under test: its storage ports and the unit of work its rows join.
 type Subject struct {
-	Probes ops.ProbeStore
-	Files  ops.ProbeFileStore
-	Blobs  ops.Blobs
-	Unit   ops.UnitOfWork
+	Probes      ops.ProbeStore
+	Files       ops.ProbeFileStore
+	Blobs       ops.Blobs
+	Unit        ops.UnitOfWork
+	Tasks       ops.TaskStore
+	Events      ops.EventStore
+	Idempotency ops.IdempotencyStore
+	Settings    ops.SettingStore
 }
 
 // Run runs the contract suite. newSubject returns a store with no rows; it is called once per
@@ -50,6 +54,9 @@ func Run(t *testing.T, newSubject func(t *testing.T) Subject) {
 		{"BlobRollsBackWithItsUnit", blobRollsBack},
 		{"BlobPutStopsAtTheReadersError", blobReaderError},
 	}
+	cases = append(cases, taskCases...)
+	cases = append(cases, eventCases...)
+	cases = append(cases, coreCases...)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) { c.fn(t, newSubject(t)) })
 	}
@@ -136,7 +143,7 @@ func probeRoundTrip(t *testing.T, s Subject) {
 }
 
 func probeEmptyValues(t *testing.T, s Subject) {
-	want := domain.NewProbe(uuid.Must(uuid.NewV7()), time.Now(), domain.ProbeInput{Label: "empty"})
+	want := domain.NewProbe(uuid.Must(uuid.NewV7()), time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC), domain.ProbeInput{Label: "empty"})
 	insert(t, s, want)
 	got := get(t, s, want.ID)
 	equal(t, got, want)

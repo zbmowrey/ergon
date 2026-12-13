@@ -1,7 +1,8 @@
 # The Python-packaged lint tools of 09#4 A3 and A4, pinned by version and wheel hashes (H1, E6):
-# yamllint and check-jsonschema (A3), rumdl for Markdown (A3), typos (A4). Installed by
+# yamllint and check-jsonschema (A3), rumdl for Markdown (A3), typos (A4), shellcheck (A6, the
+# shellcheck-py wheel bundles the binary). Installed by
 # `just pytools` into .tools/pytools. Regenerate:
-# printf 'yamllint\ncheck-jsonschema\nrumdl\ntypos\n' | uv pip compile - --generate-hashes --universal --no-header --python-version 3.12 -o tools/pytools/requirements.txt
+# printf 'yamllint\ncheck-jsonschema\nrumdl\ntypos\nshellcheck-py\n' | uv pip compile - --generate-hashes --universal --no-header --python-version 3.12 -o tools/pytools/requirements.txt
 attrs==26.1.0 \
     --hash=sha256:c647aa4a12dfbad9333ca4e71fe62ddc36f4e63b2d260a37a8b83d2f043ac309 \
     --hash=sha256:d03ceb89cb322a8fd706d4fb91940737b6642aa36998fe130a9bc96c985eff32
@@ -559,6 +560,12 @@ rumdl==0.4.2 \
     --hash=sha256:710f648707165036adfbec2173bc15c9991f04ff27e44b983b6ed12828b2f9db \
     --hash=sha256:9b9629c4c31dccc6578a6a3eb250fdb71a26cc48dcc1bbbf29288e199d8dab09 \
     --hash=sha256:efc7ebda06cde9ca6c02081923031d69e79a709ba279c386f56584ae14d0d8b4
+shellcheck-py==0.11.0.1 \
+    --hash=sha256:1b274df81de5b000ff78db433e7328b87e52e3c38481c60f8e488c3095beef05 \
+    --hash=sha256:5c620c88901e8f1d3be5934b31ea99e3310065e1245253741eafd0a275c8c9cc \
+    --hash=sha256:6b88d0a244c82ed07e06a53e444da841f69330ca59ae15d4a66c391655dae7a0 \
+    --hash=sha256:784156289ecb17e91c692cd783ab5152333309588cabb10032a047331c63e759 \
+    --hash=sha256:b6a3fee28efda2e16e38d6e6d59faf7224300256456639727370d404730849e8
 typing-extensions==4.16.0 ; python_full_version < '3.13' \
     --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8 \
     --hash=sha256:dc983d19a509c94dba722ee6abd33940f7c05a89e243c47e907eb4db6f1a43e5
