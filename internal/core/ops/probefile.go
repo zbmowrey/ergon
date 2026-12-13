@@ -67,7 +67,7 @@ func (c *Core) ProbeUpload(ctx context.Context, caller domain.Caller, in domain.
 			if err := c.ports.ProbeFiles.InsertProbeFile(ctx, f); err != nil {
 				return domain.ProbeFile{}, nil, err
 			}
-			return f, []Signal{{Action: SignalProbeUploaded, ID: f.ID}}, nil
+			return f, []Signal{{Action: SignalProbeUploaded, TaskID: &f.ID}}, nil
 		},
 	})
 }

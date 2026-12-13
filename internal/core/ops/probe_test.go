@@ -58,7 +58,7 @@ func TestProbeWriteStoresTheRowAndSignalsItOnce(t *testing.T) {
 	if !reflect.DeepEqual(got, p) {
 		t.Errorf("read back %+v, wrote %+v", got, p)
 	}
-	want := [][]ops.Signal{{{Action: ops.SignalProbeWritten, ID: p.ID}}}
+	want := [][]ops.Signal{{{Action: ops.SignalProbeWritten, TaskID: &p.ID}}}
 	if b := h.Signals.Batches(); !reflect.DeepEqual(b, want) {
 		t.Errorf("signals: got %v, want %v", b, want)
 	}
@@ -153,7 +153,7 @@ func TestProbeWriteSignalsOnceWhenTheUnitRunsTwice(t *testing.T) {
 	if _, err := h.Store.Probe(context.Background(), harness.CountingID(1)); !errors.Is(err, ops.ErrNotFound) {
 		t.Errorf("the rolled-back run's row survived: %v", err)
 	}
-	want := [][]ops.Signal{{{Action: ops.SignalProbeWritten, ID: p.ID}}}
+	want := [][]ops.Signal{{{Action: ops.SignalProbeWritten, TaskID: &p.ID}}}
 	if b := h.Signals.Batches(); !reflect.DeepEqual(b, want) {
 		t.Errorf("signals: got %v, want one batch for the committed run %v", b, want)
 	}
