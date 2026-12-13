@@ -88,7 +88,7 @@ func NewServer(core *ops.Core) *sdk.Server {
 	maps.Copy(adders, metaTools(core))
 	maps.Copy(adders, tagTools(core))
 	for _, e := range ops.Catalogue() {
-		if !offers(e, domain.SurfaceMCP) {
+		if !onMCP(e) {
 			continue
 		}
 		add, ok := adders[e.Name]
@@ -109,8 +109,8 @@ func ToolName(op string) string {
 	return strings.ReplaceAll(op, ".", "_")
 }
 
-func offers(e ops.Entry, s domain.Surface) bool {
-	return slices.Contains(e.Surfaces, s)
+func onMCP(e ops.Entry) bool {
+	return slices.Contains(e.Surfaces, domain.SurfaceMCP)
 }
 
 // caller builds the caller record from what the guard let through (01#6 step 1).

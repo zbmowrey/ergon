@@ -13,20 +13,20 @@ import (
 
 // TaskHistoryInput is task_history's arguments.
 type TaskHistoryInput struct {
-	Task     string `json:"task" jsonschema:"the task's id or key"`
-	AfterSeq int64  `json:"after_seq,omitempty" jsonschema:"return the events after this seq"`
-	Limit    int    `json:"limit,omitempty" jsonschema:"1 to 200, default 50"`
-	Cursor   string `json:"cursor,omitempty" jsonschema:"next_cursor of the page before"`
+	Task     string `json:"task"`
+	AfterSeq int64  `json:"after_seq,omitempty"`
+	Limit    int    `json:"limit,omitempty"`
+	Cursor   string `json:"cursor,omitempty"`
 }
 
 // EventListInput is event_list's arguments.
 type EventListInput struct {
-	AfterSeq int64          `json:"after_seq" jsonschema:"return the events after this seq"`
-	Task     *string        `json:"task,omitempty" jsonschema:"only this task's events, by id or key"`
-	Action   *string        `json:"action,omitempty" jsonschema:"only events of this operation, such as task.create"`
-	Entity   *domain.Entity `json:"entity,omitempty" jsonschema:"only events about this kind of row"`
-	Limit    int            `json:"limit,omitempty" jsonschema:"1 to 200, default 50"`
-	Cursor   string         `json:"cursor,omitempty" jsonschema:"next_cursor of the page before"`
+	AfterSeq int64          `json:"after_seq"`
+	Task     *string        `json:"task,omitempty"`
+	Action   *string        `json:"action,omitempty"`
+	Entity   *domain.Entity `json:"entity,omitempty"`
+	Limit    int            `json:"limit,omitempty"`
+	Cursor   string         `json:"cursor,omitempty"`
 }
 
 // EventPage is a page of events (05#6 Page): next_cursor is absent on the last page.
@@ -40,7 +40,7 @@ func eventTools(core *ops.Core) map[string]func(*sdk.Server, ops.Entry) {
 	read := &sdk.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: closedWorld}
 	return map[string]func(*sdk.Server, ops.Entry){
 		ops.OpTaskHistory: func(s *sdk.Server, e ops.Entry) {
-			sdk.AddTool(s, &sdk.Tool{Name: ToolName(e.Name), Description: e.Summary, Annotations: read},
+			addTool(s, e, read,
 				func(ctx context.Context, req *sdk.CallToolRequest, in TaskHistoryInput) (*sdk.CallToolResult, EventPage, error) {
 					c := caller(req)
 					page, err := pageOf(in.AfterSeq, in.Cursor, in.Limit)
@@ -55,7 +55,7 @@ func eventTools(core *ops.Core) map[string]func(*sdk.Server, ops.Entry) {
 				})
 		},
 		ops.OpEventList: func(s *sdk.Server, e ops.Entry) {
-			sdk.AddTool(s, &sdk.Tool{Name: ToolName(e.Name), Description: e.Summary, Annotations: read},
+			addTool(s, e, read,
 				func(ctx context.Context, req *sdk.CallToolRequest, in EventListInput) (*sdk.CallToolResult, EventPage, error) {
 					c := caller(req)
 					page, err := pageOf(in.AfterSeq, in.Cursor, in.Limit)

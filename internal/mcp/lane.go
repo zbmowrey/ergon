@@ -11,13 +11,13 @@ import (
 
 // LaneListInput is lane_list's arguments.
 type LaneListInput struct {
-	IncludeArchived bool `json:"include_archived,omitempty" jsonschema:"list archived lanes too"`
+	IncludeArchived bool `json:"include_archived,omitempty"`
 }
 
 func laneTools(core *ops.Core) map[string]func(*sdk.Server, ops.Entry) {
 	return map[string]func(*sdk.Server, ops.Entry){
 		ops.OpLaneList: func(s *sdk.Server, e ops.Entry) {
-			sdk.AddTool(s, &sdk.Tool{Name: ToolName(e.Name), Description: e.Summary, Annotations: readOnly()},
+			addTool(s, e, readOnly(),
 				func(ctx context.Context, req *sdk.CallToolRequest, in LaneListInput) (*sdk.CallToolResult, Items, error) {
 					c := caller(req)
 					lanes, err := core.ListLanes(ctx, c, in.IncludeArchived)

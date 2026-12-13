@@ -19,7 +19,7 @@ func TestS08_AC4_MetaDescribeOverMCP(t *testing.T) {
 	}
 	res := call(t, cs, "meta_describe", map[string]any{})
 	remarshal(t, res.StructuredContent, &index)
-	if res.IsError || len(index.Parts) != 4 || index.Parts[2].Part != "limits" || index.Parts[2].Bytes < 100 {
+	if res.IsError || len(index.Parts) != 6 || index.Parts[2].Part != "limits" || index.Parts[2].Bytes < 100 {
 		t.Fatalf("index: %+v", index)
 	}
 	var part struct {
@@ -32,7 +32,22 @@ func TestS08_AC4_MetaDescribeOverMCP(t *testing.T) {
 	if res.IsError || part.Limits["rate_writes"].Value != 300 || part.Limits["title"].Value != 200 {
 		t.Errorf("limits: %+v", part)
 	}
-	if code := toolCode(t, call(t, cs, "meta_describe", map[string]any{"part": "rules"})); code != "validation_failed" {
+	var rest struct {
+		Rules []struct {
+			ID, Operation string
+		} `json:"rules"`
+		Tools []struct {
+			Name, Operation, Kind, Needs string
+		} `json:"tools"`
+	}
+	remarshal(t, call(t, cs, "meta_describe", map[string]any{"part": "rules"}).StructuredContent, &rest)
+	remarshal(t, call(t, cs, "meta_describe", map[string]any{"part": "tools"}).StructuredContent, &rest)
+	if len(rest.Rules) == 0 || rest.Rules[0].ID != "T-01" || len(rest.Tools) == 0 || rest.Tools[0] != (struct{ Name, Operation, Kind, Needs string }{
+		"task_create", "task.create", "write", "produce",
+	}) {
+		t.Errorf("rules and tools: %+v", rest)
+	}
+	if code := toolCode(t, call(t, cs, "meta_describe", map[string]any{"part": "nope"})); code != "validation_failed" {
 		t.Errorf("an unknown part: %q", code)
 	}
 }

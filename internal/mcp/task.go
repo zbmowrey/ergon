@@ -27,7 +27,7 @@ type TaskCreated struct {
 
 // TaskGetInput is task_get's arguments.
 type TaskGetInput struct {
-	Task string `json:"task" jsonschema:"the task's id or key"`
+	Task string `json:"task"`
 }
 
 func refOf(t domain.Task) TaskRef {
@@ -45,10 +45,7 @@ var closedWorld = new(bool) //nolint:gochecknoglobals // openWorldHint false on 
 func taskTools(core *ops.Core) map[string]func(*sdk.Server, ops.Entry) {
 	return map[string]func(*sdk.Server, ops.Entry){
 		ops.OpTaskCreate: func(s *sdk.Server, e ops.Entry) {
-			sdk.AddTool(s, &sdk.Tool{
-				Name: ToolName(e.Name), Description: e.Summary,
-				Annotations: &sdk.ToolAnnotations{DestructiveHint: new(bool), OpenWorldHint: closedWorld},
-			}, func(ctx context.Context, req *sdk.CallToolRequest, args map[string]any) (*sdk.CallToolResult, TaskCreated, error) {
+			addTool(s, e, &sdk.ToolAnnotations{DestructiveHint: new(bool), OpenWorldHint: closedWorld}, func(ctx context.Context, req *sdk.CallToolRequest, args map[string]any) (*sdk.CallToolResult, TaskCreated, error) {
 				c := caller(req)
 				in, key, err := taskInput(args)
 				if err != nil {
@@ -65,10 +62,7 @@ func taskTools(core *ops.Core) map[string]func(*sdk.Server, ops.Entry) {
 			})
 		},
 		ops.OpTaskGet: func(s *sdk.Server, e ops.Entry) {
-			sdk.AddTool(s, &sdk.Tool{
-				Name: ToolName(e.Name), Description: e.Summary,
-				Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: closedWorld},
-			}, func(ctx context.Context, req *sdk.CallToolRequest, in TaskGetInput) (*sdk.CallToolResult, map[string]any, error) {
+			addTool(s, e, &sdk.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: closedWorld}, func(ctx context.Context, req *sdk.CallToolRequest, in TaskGetInput) (*sdk.CallToolResult, map[string]any, error) {
 				c := caller(req)
 				t, err := core.GetTask(ctx, c, in.Task)
 				if err != nil {

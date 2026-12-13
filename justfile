@@ -800,6 +800,11 @@ floor-guard:
 threshold-guard:
     bash tools/thresholdguard/thresholdguard.sh
 
+# Write the golden files from the code (T5): the MCP tools/list answer (05#16). CI never writes
+# them; their tests fail on any difference, so review the diff this leaves.
+golden:
+    ERGON_WRITE_GOLDEN=1 go test ./internal/mcp -run TestToolsListIsTheGolden -count=1
+
 # G5 (decision W2-04a): the change is at most 400 changed lines against ERGON_DIFF_BASE (CI: HEAD^1),
 # lockfiles, checksums and generated code excluded, unless the pull request carries the size-exception
 # label (read from the event file the runner sets). Not judged on a push: main took the pull request.

@@ -7,7 +7,6 @@ import (
 	"github.com/google/uuid"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
 	"github.com/zbmowrey/ergon/internal/transport"
 )
@@ -36,7 +35,7 @@ func rateTools(rates *transport.Rates) sdk.Middleware {
 func toolClasses() map[string]transport.Class {
 	classes := map[string]transport.Class{}
 	for _, e := range ops.Catalogue() {
-		if !offers(e, domain.SurfaceMCP) {
+		if !onMCP(e) {
 			continue
 		}
 		classes[ToolName(e.Name)] = transport.ClassWrite
