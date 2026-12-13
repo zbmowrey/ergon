@@ -55,6 +55,7 @@ export DATABASE_URL=postgres://postgres@127.0.0.1/ergon APP_URL=http://localhost
 export APP_KEY="$(./ergon key:generate --show)"
 ./ergon migrate --force
 ./ergon credential:owner-token   # prints the owner's first API token, once
+./ergon user:owner-login you@example.com   # the dashboard sign-in; asks for the password (or reads a pipe)
 ./ergon serve
 ```
 
