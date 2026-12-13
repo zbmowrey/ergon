@@ -59,11 +59,7 @@ func connectWith(t *testing.T, rt bearer, change ...func(*ops.Ports)) (*sdk.Clie
 }
 
 func TestEveryCatalogueOperationOnMCPHasOneTool(t *testing.T) {
-	cs, _, err := connect(t, "t")
-	if err != nil {
-		t.Fatal(err)
-	}
-	list, err := cs.ListTools(context.Background(), nil)
+	list, err := ownerSession(t).ListTools(context.Background(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,6 +78,17 @@ func TestEveryCatalogueOperationOnMCPHasOneTool(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Errorf("tools %v, catalogue offers %v on mcp (PL-6)", got, want)
 	}
+}
+
+// ownerSession connects with an owner's token of every scope, which sees every tool (MCP-05).
+func ownerSession(t *testing.T) *sdk.ClientSession {
+	t.Helper()
+	h := harness.NewCore(t)
+	c := cfg
+	c.Verify = h.Authenticate
+	srv := httptest.NewServer(mcp.New(h.Core, c))
+	t.Cleanup(srv.Close)
+	return session(t, srv.URL, harness.Token(t, h, domain.OwnerHandle, nil, domain.AllCapabilities()))
 }
 
 func TestRefusalsAreToolErrors(t *testing.T) {

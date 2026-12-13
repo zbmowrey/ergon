@@ -40,11 +40,7 @@ func TestToolsListIsWithinItsBudget(t *testing.T) {
 
 func toolsList(t *testing.T) []byte {
 	t.Helper()
-	cs, _, err := connect(t, "t")
-	if err != nil {
-		t.Fatal(err)
-	}
-	list, err := cs.ListTools(context.Background(), nil)
+	list, err := ownerSession(t).ListTools(context.Background(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

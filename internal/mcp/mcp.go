@@ -36,6 +36,7 @@ var Versions = []string{"2026-07-28", "2025-11-25"} //nolint:gochecknoglobals //
 // W1-17.
 func New(core *ops.Core, cfg transport.Config) http.Handler {
 	server := NewServer(core)
+	server.AddReceivingMiddleware(listTools(core))
 	if cfg.Rates != nil {
 		server.AddReceivingMiddleware(rateTools(cfg.Rates))
 	}
@@ -113,25 +114,30 @@ func onMCP(e ops.Entry) bool {
 	return slices.Contains(e.Surfaces, domain.SurfaceMCP)
 }
 
-// caller builds the caller record from what the guard let through (01#6 step 1).
+// caller builds the caller record of a tool call from what the guard let through (01#6 step 1).
 func caller(req *sdk.CallToolRequest) domain.Caller {
+	return callerOf(req.Extra)
+}
+
+// callerOf builds the caller record of any request from what the guard let through.
+func callerOf(x *sdk.RequestExtra) domain.Caller {
 	c := domain.Caller{Surface: domain.SurfaceMCP}
-	if req.Extra == nil || req.Extra.TokenInfo == nil {
+	if x == nil || x.TokenInfo == nil {
 		return c
 	}
-	if actor, ok := req.Extra.TokenInfo.Extra[extraActor].(uuid.UUID); ok {
+	if actor, ok := x.TokenInfo.Extra[extraActor].(uuid.UUID); ok {
 		c.ActorID = actor
 	}
-	if scopes, ok := req.Extra.TokenInfo.Extra[extraScopes].([]domain.Capability); ok {
+	if scopes, ok := x.TokenInfo.Extra[extraScopes].([]domain.Capability); ok {
 		c.Scopes = scopes
 	}
-	if cred, ok := req.Extra.TokenInfo.Extra[extraCred].(uuid.UUID); ok {
+	if cred, ok := x.TokenInfo.Extra[extraCred].(uuid.UUID); ok {
 		c.Credential = cred
 	}
-	if id, ok := req.Extra.TokenInfo.Extra[extraRequestID].(string); ok {
+	if id, ok := x.TokenInfo.Extra[extraRequestID].(string); ok {
 		c.RequestID = id
 	}
-	if h := req.Extra.Header; h != nil {
+	if h := x.Header; h != nil {
 		c.IdempotencyKey = h.Get("Idempotency-Key")
 		c.SessionRef, c.WorkerLabel = h.Get(transport.SessionRefHeader), h.Get(transport.WorkerLabelHeader)
 	}
