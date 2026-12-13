@@ -4,7 +4,10 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"time"
+
+	"github.com/google/uuid"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
 )
@@ -13,8 +16,9 @@ import (
 //
 //nolint:gosec // G101: the names of operations, not credentials
 const (
-	OpCredentialIssue = "credential.issue"
-	OpCredentialList  = "credential.list"
+	OpCredentialIssue  = "credential.issue"
+	OpCredentialList   = "credential.list"
+	OpCredentialRevoke = "credential.revoke"
 )
 
 // CredentialIssueInput is what credential.issue takes: the credential's fields and the reason.
@@ -87,6 +91,55 @@ func (c *Core) ListCredentials(ctx context.Context, caller domain.Caller) ([]dom
 			return c.ports.Credentials.Credentials(ctx, nil)
 		}
 		return c.ports.Credentials.Credentials(ctx, &caller.ActorID)
+	})
+}
+
+// CredentialRevokeInput is what credential.revoke takes: the credential and why (required).
+type CredentialRevokeInput struct {
+	ID     uuid.UUID `json:"id"`
+	Reason string    `json:"reason"`
+}
+
+// RevokeCredential revokes a credential: the next call with it is refused, and its row stays
+// (S-02 criterion 2). An admin revokes any; anyone else only its own. Revoked already is no
+// change (E-2).
+func (c *Core) RevokeCredential(ctx context.Context, caller domain.Caller, in CredentialRevokeInput) (domain.Credential, error) {
+	return write(ctx, c, caller, writeOp[CredentialRevokeInput, domain.Credential]{
+		op: OpCredentialRevoke, in: in,
+		validate: func(in CredentialRevokeInput) error {
+			if strings.TrimSpace(in.Reason) == "" {
+				return &domain.RefusalError{
+					Code: domain.CodeValidationFailed, Detail: "a revocation needs a reason",
+					Fields: []domain.FieldProblem{{Field: "reason", Problem: "is required"}},
+				}
+			}
+			return domain.CheckReason(&in.Reason)
+		},
+		body: func(ctx context.Context, in CredentialRevokeInput, now time.Time) (domain.Credential, []effect, error) {
+			before, err := c.ports.Credentials.Credential(ctx, in.ID)
+			if errors.Is(err, ErrNotFound) {
+				return domain.Credential{}, nil, &domain.RefusalError{Code: domain.CodeNotFound, Detail: "no credential " + in.ID.String()}
+			} else if err != nil {
+				return domain.Credential{}, nil, err
+			}
+			if admin, err := c.callerCan(ctx, caller, domain.CapAdmin); err != nil || (!admin && before.Actor != caller.ActorID) {
+				return domain.Credential{}, nil, errors.Join(err, &domain.RefusalError{
+					Code: domain.CodeForbidden, Detail: "revoking another actor's credential needs the admin capability",
+				})
+			}
+			after, changed := domain.RevokeCredential(before, caller.ActorID, in.Reason, now)
+			if !changed {
+				return after, nil, nil
+			}
+			if err := c.ports.Credentials.PutCredential(ctx, after); err != nil {
+				return domain.Credential{}, nil, err
+			}
+			e := &domain.Event{
+				Action: OpCredentialRevoke, Entity: domain.EntityCredential, EntityID: after.ID,
+				Changes: domain.CredentialChanges(&before, after), Reason: &in.Reason,
+			}
+			return after, []effect{{event: e}}, nil
+		},
 	})
 }
 
