@@ -23,7 +23,12 @@ func TestS07_AC2_EachFailingFieldHasItsCode(t *testing.T) {
 		t.Errorf("errors: %v", errs)
 	}
 	p = wantProblem(t, a.do("GET", "/api/v1/events?limit=many", "", nil), 400, "invalid_parameter")
-	if errs, _ := p["errors"].([]any); len(errs) != 1 || fieldOf(errs[0]) != "limit" || errs[0].(map[string]any)["code"] != "wrong_type" {
+	errs, _ = p["errors"].([]any)
+	var first map[string]any
+	if len(errs) == 1 {
+		first, _ = errs[0].(map[string]any)
+	}
+	if first["field"] != "limit" || first["code"] != "wrong_type" {
 		t.Errorf("invalid_parameter errors: %v", p["errors"])
 	}
 }
