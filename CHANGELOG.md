@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.7.0](https://github.com/zbmowrey/ergon/compare/v0.6.1...v0.7.0) (2026-12-13)
+
+
+### Features
+
+* **api:** the generated openapi.yaml, diffed in check (W2-16) ([#180](https://github.com/zbmowrey/ergon/issues/180)) ([f25f96a](https://github.com/zbmowrey/ergon/commit/f25f96adb886245c7f9e2c67a0b59161b08ae582))
+* **mcp:** list only the tools a caller may call (MCP-05) ([#185](https://github.com/zbmowrey/ergon/issues/185)) ([582cc08](https://github.com/zbmowrey/ergon/commit/582cc089ba9a6b0f9c0b6f120172bbb2acaf6339))
+
+
+### Bug Fixes
+
+* **deploy:** ergon on PATH; console commands skip metrics ([#187](https://github.com/zbmowrey/ergon/issues/187)) ([a5a4f51](https://github.com/zbmowrey/ergon/commit/a5a4f51c13e4fdd1b1d91734622f9c3793380456))
+
 ## [0.6.1](https://github.com/zbmowrey/ergon/compare/v0.6.0...v0.6.1) (2026-12-13)
 
 
