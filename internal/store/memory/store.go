@@ -33,9 +33,11 @@ type rows struct {
 	tags   map[string]domain.Tag
 	// attachments are kept in the order they were added.
 	attachments []domain.Attachment
-	events      []domain.Event // in seq order: events[i].Seq is i+1
-	keys        map[keyOf]ops.IdempotencyRecord
-	settings    map[string]ops.StoredSetting
+	// links are kept in the order they were added.
+	links    []domain.Link
+	events   []domain.Event // in seq order: events[i].Seq is i+1
+	keys     map[keyOf]ops.IdempotencyRecord
+	settings map[string]ops.StoredSetting
 	// credentials are kept by id (04#3.1).
 	credentials map[uuid.UUID]domain.Credential
 }
@@ -48,7 +50,7 @@ type keyOf struct {
 // clone copies the maps and the event list; the values in them are never changed in place.
 func (r rows) clone() rows {
 	return rows{
-		tasks: maps.Clone(r.tasks), actors: maps.Clone(r.actors), lanes: maps.Clone(r.lanes), tags: maps.Clone(r.tags), attachments: slices.Clone(r.attachments), events: slices.Clone(r.events), keys: maps.Clone(r.keys),
+		tasks: maps.Clone(r.tasks), actors: maps.Clone(r.actors), lanes: maps.Clone(r.lanes), tags: maps.Clone(r.tags), attachments: slices.Clone(r.attachments), links: slices.Clone(r.links), events: slices.Clone(r.events), keys: maps.Clone(r.keys),
 		settings: maps.Clone(r.settings), credentials: maps.Clone(r.credentials),
 	}
 }

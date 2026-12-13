@@ -109,6 +109,16 @@ type Lane struct {
 	ArchivedAt   sql.NullTime
 }
 
+type Link struct {
+	ID         uuid.UUID
+	FromTaskID uuid.UUID
+	ToTaskID   uuid.UUID
+	Kind       string
+	Note       sql.NullString
+	CreatedBy  uuid.UUID
+	CreatedAt  time.Time
+}
+
 type Setting struct {
 	Key       string
 	Value     json.RawMessage
