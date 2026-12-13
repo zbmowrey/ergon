@@ -1,0 +1,81 @@
+package domain_test
+
+import (
+	"encoding/json"
+	"slices"
+	"testing"
+
+	"github.com/zbmowrey/ergon/internal/core/domain"
+)
+
+func TestEverySettingsDefaultIsValidAndKeysAreUnique(t *testing.T) {
+	seen := map[string]bool{}
+	for _, s := range domain.Settings() {
+		if seen[s.Key] {
+			t.Errorf("%s twice", s.Key)
+		}
+		seen[s.Key] = true
+		raw, err := json.Marshal(s.Default)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := domain.CheckSetting(s.Key, raw); err != nil {
+			t.Errorf("%s: its default %s is refused: %v", s.Key, raw, err)
+		}
+	}
+	// 02#18's table and 07#11's, by key (the aging keys per status of 07#7.3).
+	for _, key := range []string{
+		"instance.key_prefix", "lease.seconds", "lease.heartbeat_seconds", "lease.late_after_seconds", "lease.sweep_seconds",
+		"lease.max_expired_attempts", "attachments.max_total_bytes", "flow.start_after_seconds", "flow.over_expected_factor",
+		"flow.retried_after_attempts", "flow.aging.inbox.slow_seconds", "flow.aging.in_review.stuck_seconds", "flow.aging.mode",
+		"flow.aging.adaptive_factor", "flow.aging.min_samples", "flow.aging.window_days", "flow.min_samples", "instance.time_zone",
+		"dashboard.closed_window_days", "dashboard.idle_window_hours", "dashboard.refresh_seconds",
+	} {
+		if !seen[key] {
+			t.Errorf("setting %s of 02#18 or 07#11 is missing", key)
+		}
+	}
+}
+
+func TestCheckSettingRefusesWhatTheRuleDoesNot(t *testing.T) {
+	for _, c := range []struct {
+		key, value string
+		code       domain.Code
+		field      domain.FieldCode
+	}{
+		{"no.such.setting", "1", domain.CodeNotFound, ""},
+		{"lease.seconds", `"1800"`, domain.CodeValidationFailed, domain.FieldWrongType},
+		{"lease.seconds", "1.5", domain.CodeValidationFailed, domain.FieldWrongType},
+		{"lease.seconds", "0", domain.CodeValidationFailed, domain.FieldOutOfRange},
+		{"flow.over_expected_factor", "0.5", domain.CodeValidationFailed, domain.FieldOutOfRange},
+		{"flow.aging.mode", `"sometimes"`, domain.CodeValidationFailed, domain.FieldNotAllowed},
+		{"flow.aging.mode", "3", domain.CodeValidationFailed, domain.FieldWrongType},
+		{"instance.key_prefix", `"erg-1"`, domain.CodeValidationFailed, domain.FieldMalformed},
+		{"instance.key_prefix", `"ABCDEFGHIJK"`, domain.CodeValidationFailed, domain.FieldMalformed},
+		{"instance.time_zone", `"Mars/Olympus"`, domain.CodeValidationFailed, domain.FieldNotAllowed},
+		{"instance.time_zone", `"Local"`, domain.CodeValidationFailed, domain.FieldNotAllowed},
+	} {
+		_, err := domain.CheckSetting(c.key, json.RawMessage(c.value))
+		r, ok := domain.RefusalOf(err)
+		if !ok || r.Code != c.code || c.field != "" && (len(r.Fields) != 1 || r.Fields[0].Code != c.field || r.Fields[0].Field != "value") {
+			t.Errorf("%s = %s: %v, want %s %s", c.key, c.value, err, c.code, c.field)
+		}
+	}
+	got, err := domain.CheckSetting("flow.over_expected_factor", json.RawMessage(" 2.25 "))
+	if err != nil || string(got) != "2.25" {
+		t.Errorf("a good value: %s, %v", got, err)
+	}
+	if got, err := domain.CheckSetting("instance.time_zone", json.RawMessage(`"Europe/Paris"`)); err != nil || string(got) != `"Europe/Paris"` {
+		t.Errorf("a zone: %s, %v", got, err)
+	}
+}
+
+func TestLimitsAreNamedOnceAndPositive(t *testing.T) {
+	var names []string
+	for _, l := range domain.Limits() {
+		if slices.Contains(names, l.Name) || l.Value <= 0 || l.Unit == "" || l.Rule == "" {
+			t.Errorf("limit %+v", l)
+		}
+		names = append(names, l.Name)
+	}
+}
