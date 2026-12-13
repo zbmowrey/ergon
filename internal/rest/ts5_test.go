@@ -34,6 +34,7 @@ func TestTS5_EveryRouteAnswersAsTheContractSays(t *testing.T) {
 		{ops.OpEventList, http.MethodGet, "/events?after_seq=0&limit=2", ""},
 		{ops.OpTaskCreate, http.MethodPost, "/tasks", `{"title":"TS-5 dependency"}`},
 		{ops.OpLinkAdd, http.MethodPost, "/links", `{"from":"{first}","to":"{task}","kind":"depends_on","note":"walk","reason":"walk"}`},
+		{ops.OpLinkRemove, http.MethodDelete, "/links/{link}?reason=walk", ""},
 		{ops.OpActorSave, http.MethodPut, "/actors/ts5-worker", `{"display_name":"TS-5","kind":"agent","agent_kind":"claude-code","capabilities":["read"]}`},
 		{ops.OpActorList, http.MethodGet, "/actors", ""},
 		{ops.OpActorMe, http.MethodGet, "/actors/me", ""},

@@ -45,6 +45,13 @@ func (b brokenLinks) DependsOn(ctx context.Context, task uuid.UUID) ([]domain.Li
 	return b.Store.DependsOn(ctx, task)
 }
 
+func (b brokenLinks) DeleteLink(ctx context.Context, id uuid.UUID) error {
+	if err := b.err("DeleteLink"); err != nil {
+		return err
+	}
+	return b.Store.DeleteLink(ctx, id)
+}
+
 func (b brokenLinks) TaskForUpdate(ctx context.Context, id uuid.UUID) (domain.Task, error) {
 	if err := b.err("TaskForUpdate"); err != nil {
 		return domain.Task{}, err
@@ -92,5 +99,32 @@ func linkWithFailing(t *testing.T, method string) {
 	}
 	if after, _ := h.Store.HighWaterSeq(ctx); after != before {
 		t.Errorf("%d events written", after-before)
+	}
+}
+
+// A store failure inside link.remove is its error and leaves the link where it was.
+func TestALinkRemoveStoreFailureLeavesTheLink(t *testing.T) {
+	for _, method := range []string{"DeleteLink", "TaskForUpdate"} {
+		t.Run(method, func(t *testing.T) {
+			fail := ""
+			h := harness.NewCore(t, func(p *ops.Ports) {
+				store, _ := p.Tasks.(*memory.Store)
+				b := brokenLinks{Store: store, fail: &fail}
+				p.Links, p.Tasks = b, b
+			})
+			ctx, agent := context.Background(), domain.Caller{ActorID: harness.Agent(0).ID}
+			k := file(t, h, agent, 2)
+			added, err := link(h, agent, k[0], k[1], domain.LinkRelatedTo)
+			if err != nil {
+				t.Fatal(err)
+			}
+			fail = method
+			if _, err = h.RemoveLink(ctx, agent, ops.LinkRemove{Link: added.Link.ID.String()}); !errors.Is(err, errBroken) {
+				t.Errorf("link.remove: %v; want the store's failure", err)
+			}
+			if _, err = h.Store.Link(ctx, added.Link.ID); err != nil {
+				t.Errorf("the link is gone: %v", err)
+			}
+		})
 	}
 }

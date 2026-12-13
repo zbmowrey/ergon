@@ -53,7 +53,7 @@ func resultNames() map[string]string {
 	const task = "Task"
 	return map[string]string{
 		ops.OpTaskCreate: "TaskCreated", ops.OpTaskUpdate: task, ops.OpTaskGet: "TaskGot", ops.OpTaskList: "TaskPage", ops.OpTaskHistory: "EventPage", ops.OpEventList: "EventPage",
-		ops.OpLinkAdd:   "Link",
+		ops.OpLinkAdd: "Link", ops.OpLinkRemove: "Link",
 		ops.OpActorSave: "Actor", ops.OpActorDisable: "Actor", ops.OpActorList: "ActorList", ops.OpActorMe: "ActorMe",
 		ops.OpLaneSave: "Lane", ops.OpLaneArchive: "Lane", ops.OpLaneList: "LaneList", ops.OpTagUpdate: "Tag",
 		ops.OpAttachmentAdd: "Attachment", ops.OpTagList: "TagPage", ops.OpSettingSet: "Setting", ops.OpMetaDescribe: "Meta",
@@ -151,7 +151,7 @@ func operation(rt Route, o Operation, e ops.Entry, result string, schemas map[st
 		if inPath[name] {
 			continue
 		}
-		if rt.Method == http.MethodGet {
+		if rt.Method == http.MethodGet || rt.Method == http.MethodDelete { // a DELETE has no body (04#6.1)
 			params = append(params, doc{{keyName, name}, {"in", "query"}, {keyRequired, slices.Contains(args.Required, name)}, {keySchema, args.Properties[name]}})
 			continue
 		}
@@ -169,7 +169,7 @@ func operation(rt Route, o Operation, e ops.Entry, result string, schemas map[st
 		{"x-ergon-capability", []string{string(e.Needs)}},
 		{"parameters", params},
 	}
-	if rt.Method != http.MethodGet {
+	if rt.Method != http.MethodGet && rt.Method != http.MethodDelete {
 		body := pascal(o.Name)
 		schemas[body] = rest
 		item = append(item, kv{"requestBody", doc{
@@ -195,7 +195,7 @@ func responses(rt Route, o Operation, e ops.Entry, result string) doc {
 	if e.Kind == ops.KindWrite {
 		codes = append(codes, "409")
 	}
-	if rt.Method != http.MethodGet {
+	if rt.Method != http.MethodGet && rt.Method != http.MethodDelete {
 		codes = append(codes, "413", "415")
 	}
 	if o.versioned() {

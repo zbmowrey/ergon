@@ -10,8 +10,11 @@ import (
 	"github.com/zbmowrey/ergon/internal/core/domain"
 )
 
-// OpLinkAdd relates two tasks (02#16.2): produce, on REST and MCP.
-const OpLinkAdd = "link.add"
+// The link operations (02#16.2): produce, on REST and MCP.
+const (
+	OpLinkAdd    = "link.add"
+	OpLinkRemove = "link.remove"
+)
 
 // LinkAdd is what link.add takes: the two tasks, the kind, the note and the event's reason.
 type LinkAdd struct {
@@ -19,7 +22,14 @@ type LinkAdd struct {
 	Reason *string          `json:"reason,omitempty"`
 }
 
-// LinkAnswer is link.add's answer: the link and its two tasks; From carries the event's seq.
+// LinkRemove is what link.remove takes: the link's id and the event's reason.
+type LinkRemove struct {
+	Link   string  `json:"link"`
+	Reason *string `json:"reason,omitempty"`
+}
+
+// LinkAnswer is link.add's and link.remove's answer: the link and its two tasks; From carries the
+// event's seq.
 type LinkAnswer struct {
 	Link domain.Link `json:"link"`
 	From domain.Task `json:"from"`
@@ -131,4 +141,49 @@ func (c *Core) touch(ctx context.Context, task uuid.UUID, now time.Time) (domain
 	}
 	t.LastActivityAt = now
 	return t, c.ports.Tasks.UpdateTask(ctx, t)
+}
+
+// RemoveLink deletes a link (LK-4): both tasks lose it, and its event keeps what it was.
+func (c *Core) RemoveLink(ctx context.Context, caller domain.Caller, in LinkRemove) (LinkAnswer, error) {
+	out, err := write(ctx, c, caller, writeOp[LinkRemove, *LinkAnswer]{
+		op: OpLinkRemove, in: in,
+		validate: func(in LinkRemove) error { return domain.CheckReason(in.Reason) },
+		body: func(ctx context.Context, in LinkRemove, now time.Time) (*LinkAnswer, []effect, error) {
+			l, err := c.link(ctx, in.Link)
+			if err != nil {
+				return nil, nil, err
+			}
+			if err = c.ports.Links.DeleteLink(ctx, l.ID); err != nil {
+				return nil, nil, err
+			}
+			from, to, err := c.linkEnds(ctx, l.From.String(), l.To.String())
+			if err != nil {
+				return nil, nil, err
+			}
+			if from, err = c.touch(ctx, from.ID, now); err != nil {
+				return nil, nil, err
+			}
+			out := &LinkAnswer{Link: l, From: from, To: to}
+			e := &domain.Event{Action: OpLinkRemove, Entity: domain.EntityLink, EntityID: l.ID, Changes: domain.LinkChanges(l, true), Reason: in.Reason}
+			return out, []effect{{event: e, task: &out.From}}, nil
+		},
+	})
+	if err != nil {
+		return LinkAnswer{}, err
+	}
+	return *out, nil
+}
+
+// link reads the link ref names by its id; anything else is not_found.
+func (c *Core) link(ctx context.Context, ref string) (domain.Link, error) {
+	missing := &domain.RefusalError{Code: domain.CodeNotFound, Entity: domain.EntityLink, Detail: "no link " + ref}
+	id, err := uuid.Parse(ref)
+	if err != nil {
+		return domain.Link{}, missing
+	}
+	l, err := c.ports.Links.Link(ctx, id)
+	if errors.Is(err, ErrNotFound) {
+		return domain.Link{}, missing
+	}
+	return l, err
 }
