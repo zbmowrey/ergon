@@ -67,6 +67,26 @@ func (c *Core) IssueCredential(ctx context.Context, caller domain.Caller, in Cre
 	})
 }
 
+// IssueOwnerToken is the bootstrap of 04#3.1: the owner's first token, with every scope. It is
+// refused while the owner holds a live credential, so it never mints a second one (decision
+// W2-14e); every other token is issued with credential.issue. A race of two runs ends at the
+// live-name rule: both use one name.
+func (c *Core) IssueOwnerToken(ctx context.Context, caller domain.Caller) (CredentialIssued, error) {
+	owner := domain.OwnerActorID()
+	held, err := c.ports.Credentials.Credentials(ctx, &owner)
+	if err != nil {
+		return CredentialIssued{}, err
+	}
+	if slices.ContainsFunc(held, func(h domain.Credential) bool { return h.Live(c.now()) }) {
+		return CredentialIssued{}, &domain.RefusalError{
+			Code: domain.CodeDuplicate, Detail: "the owner holds a live credential already; issue more over the API (POST /api/v1/credentials)",
+		}
+	}
+	return c.IssueCredential(ctx, caller, CredentialIssueInput{Credential: domain.CredentialIssue{
+		Actor: domain.OwnerHandle, Name: "owner bootstrap", Scopes: domain.AllCapabilities(),
+	}})
+}
+
 // liveNameFree refuses a second live credential with one name of one actor (decision W2-14b).
 func (c *Core) liveNameFree(ctx context.Context, cred domain.Credential) error {
 	held, err := c.ports.Credentials.Credentials(ctx, &cred.Actor)

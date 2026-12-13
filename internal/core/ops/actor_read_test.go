@@ -15,7 +15,7 @@ func TestActorListAndMe(t *testing.T) {
 	h := harness.NewCore(t)
 	ctx := context.Background()
 	all, err := h.ListActors(ctx, domain.Caller{ActorID: harness.Agent(3).ID})
-	if err != nil || len(all) != 12 || all[0].Handle != "agent-0" || all[10].Handle != domain.OwnerHandle {
+	if err != nil || len(all) != 13 || all[0].Handle != "agent-0" || all[10].Handle != domain.OwnerHandle {
 		t.Fatalf("list: %d %v", len(all), err)
 	}
 	me, err := h.Me(ctx, domain.Caller{ActorID: harness.Agent(3).ID})

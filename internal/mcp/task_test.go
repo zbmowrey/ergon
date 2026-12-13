@@ -93,7 +93,7 @@ func TestActorReadsOverMCP(t *testing.T) {
 	}
 	var items mcp.Items
 	remarshal(t, call(t, cs, "actor_list", nil).StructuredContent, &items)
-	if len(items.Items) != 12 || items.Items[0]["handle"] != "agent-0" {
+	if len(items.Items) != 13 || items.Items[0]["handle"] != "agent-0" {
 		t.Fatalf("actor_list: %v", items)
 	}
 	var answer struct {

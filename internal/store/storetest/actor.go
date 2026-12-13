@@ -39,10 +39,10 @@ func worker(handle string) domain.Actor {
 func actorBuiltins(t *testing.T, s Subject) {
 	ctx := context.Background()
 	all, err := s.Actors.Actors(ctx)
-	if err != nil || len(all) != 2 || all[0].Handle != domain.OwnerHandle || all[1].Handle != domain.SystemHandle {
+	if err != nil || len(all) != 3 || all[0].Handle != domain.OwnerHandle || all[1].Handle != domain.SmokeHandle || all[2].Handle != domain.SystemHandle {
 		t.Fatalf("Actors: %+v %v", all, err)
 	}
-	for _, want := range domain.BuiltinActors(at) {
+	for _, want := range append(domain.BuiltinActors(at), domain.SmokeActor(at)) {
 		got, err := s.Actors.Actor(ctx, want.ID)
 		if err != nil {
 			t.Fatalf("Actor(%s): %v", want.Handle, err)
