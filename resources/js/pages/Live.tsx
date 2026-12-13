@@ -25,12 +25,12 @@ export default function Live({ tasks, task }: Props) {
         <>
             <Head title="Live" />
 
-            <main className="mx-auto flex max-w-xl flex-col gap-6 p-8 text-[#1b1b18]">
+            <main className="mx-auto flex max-w-xl flex-col gap-6 p-8">
                 <header className="flex items-center justify-between">
                     <h1 className="text-lg font-medium">Live</h1>
                     <Form action="/logout" method="post">
                         <button type="submit" className="text-sm underline">
-                            Log out
+                            Sign out
                         </button>
                     </Form>
                 </header>
@@ -46,7 +46,7 @@ export default function Live({ tasks, task }: Props) {
                 </p>
 
                 <section>
-                    <p className="text-sm text-[#706f6c]">Tasks</p>
+                    <p className="text-sm text-muted">Tasks</p>
                     <p data-testid="tasks" className="text-4xl font-semibold">
                         {tasks}
                     </p>
@@ -54,7 +54,7 @@ export default function Live({ tasks, task }: Props) {
 
                 {task !== undefined && (
                     <section>
-                        <p className="text-sm text-[#706f6c]">Task</p>
+                        <p className="text-sm text-muted">Task</p>
                         <p data-testid="task">
                             {task ? `${task.key} ${task.title} (${task.created_at})` : 'not filed yet'}
                         </p>

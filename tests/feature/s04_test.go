@@ -3,6 +3,7 @@ package feature_test
 import (
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -54,23 +55,31 @@ func TestS04_AC1_AGuestSeesTheSignInPageAndNothingElse(t *testing.T) {
 func TestS04_AC2_WrongPasswordsAreRefusedAndSlowed(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
-	// signIn posts the form and reads the form again, as the browser does: the refusal is on it.
-	signIn := func(password string) string {
+	// signIn posts the form and reads the form again, as the browser does: the refusal is on it,
+	// as an error of the whole form (never of one field), with the wait it flashed, if any.
+	signIn := func(password string) (msg string, wait float64) {
 		client.WithoutRedirects().Post("/login", url.Values{"email": {user.Email}, "password": {password}}).AssertStatus(302)
-		errs, _ := pageObject(t, client.Get("/login").Body).Props["errors"].(map[string]any)
-		msg, _ := errs["email"].(string)
-		return msg
+		page := pageObject(t, client.Get("/login").Body)
+		errs, _ := page.Props["errors"].(map[string]any)
+		if len(errs) > 1 {
+			t.Fatalf("the refusal is on more than the whole form: %v", errs)
+		}
+		msg, _ = errs["form"].(string)
+		wait, _ = page.Flash["wait"].(float64)
+		return msg, wait
 	}
 
 	for i := range sessions.WrongTries {
-		if msg := signIn("wrong"); msg == "" || strings.Contains(msg, "Too many") {
-			t.Fatalf("wrong password %d: got %q, want the credential refusal", i+1, msg)
+		if msg, wait := signIn("wrong"); msg != sessions.Wrong || wait != 0 {
+			t.Fatalf("wrong password %d: got %q and a wait of %v, want %q and no wait", i+1, msg, wait, sessions.Wrong)
 		}
 		client.WithoutRedirects().Get("/live").AssertRedirect("/login")
 	}
-	// The limit is reached: the right password is refused too, with the wait.
-	if msg := signIn("password"); !strings.Contains(msg, "Too many tries") {
-		t.Fatalf("after %d wrong passwords: got %q, want the wait", sessions.WrongTries, msg)
+	// The limit is reached: the right password is refused too, with the wait in the sentence and,
+	// as a number for the page to count down, in the flash.
+	msg, wait := signIn("password")
+	if wait < 1 || wait > 60 || msg != strings.Replace(sessions.TooMany, ":seconds", strconv.Itoa(int(wait)), 1) {
+		t.Fatalf("after %d wrong passwords: got %q and a wait of %v, want the wait in both", sessions.WrongTries, msg, wait)
 	}
 	client.WithoutRedirects().Get("/live").AssertRedirect("/login")
 
@@ -131,6 +140,12 @@ func TestS04_AC4_SignOutEndsTheSessionOnTheServer(t *testing.T) {
 			client.NewBrowser().WithCookie(name, old).Get("/live").AssertOK()
 
 			client.WithoutRedirects().Post("/logout", nil).AssertRedirect("/login").AssertGuest()
+			// The sign-in page says so once.
+			for _, want := range []any{sessions.SignedOut, nil} {
+				if got := pageObject(t, client.Get("/login").Body).Props["status"]; got != want {
+					t.Errorf("the sign-in page's status after sign-out: got %v, want %v", got, want)
+				}
+			}
 
 			client.NewBrowser().WithCookie(name, old).WithoutRedirects().Get("/live").AssertRedirect("/login")
 			client.WithoutRedirects().Get("/live").AssertRedirect("/login")

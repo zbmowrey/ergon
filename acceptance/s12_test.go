@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"sync"
 	"testing"
+	"time"
 )
 
 // S-12: read the events after a sequence number, with no gaps (docs/requirements/system.md).
@@ -38,7 +39,9 @@ func writeConcurrently(t *testing.T, n int) [][]float64 {
 }
 
 // readUntil reads event.list from after, page by page, until stop is closed and a last read
-// after it is done, and returns every seq in the order it saw them.
+// after it is done, and returns every seq in the order it saw them. Between polls that reach the
+// end it waits pollEvery, so the readers stay well inside the actor's read rate (600 a minute,
+// 04#11), which every other test of the suite shares.
 func readUntil(t *testing.T, read func(after int64) ([]int64, bool), after int64, stop <-chan struct{}) []int64 {
 	t.Helper()
 	var seen []int64
@@ -61,8 +64,12 @@ func readUntil(t *testing.T, read func(after int64) ([]int64, bool), after int64
 		if done {
 			return seen
 		}
+		time.Sleep(pollEvery)
 	}
 }
+
+// pollEvery is how long a reader waits after reaching the end before it reads again.
+const pollEvery = 40 * time.Millisecond
 
 func restReader(t *testing.T) func(int64) ([]int64, bool) {
 	return func(after int64) ([]int64, bool) {
