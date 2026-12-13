@@ -21,7 +21,9 @@ type Caller struct {
 	ActorID uuid.UUID
 	// Scopes are the scopes of the token the call came with; nil for a call with no token (the
 	// dashboard's session, the ticks), which the actor's capabilities alone decide (04#3.2).
-	Scopes         []Capability
+	Scopes []Capability
+	// Credential is the credential the call came with; uuid.Nil for none.
+	Credential     uuid.UUID
 	Surface        Surface
 	RequestID      string
 	IdempotencyKey string

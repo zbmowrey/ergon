@@ -76,6 +76,7 @@ func Caller(r *http.Request, surface domain.Surface) domain.Caller {
 	return domain.Caller{
 		ActorID:        id.Actor,
 		Scopes:         id.Scopes,
+		Credential:     id.Credential,
 		Surface:        surface,
 		RequestID:      RequestIDFrom(r.Context()),
 		IdempotencyKey: r.Header.Get("Idempotency-Key"),

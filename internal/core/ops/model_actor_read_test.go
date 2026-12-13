@@ -56,7 +56,7 @@ func (m *model) actorReads(rt *rapid.T) {
 		if !reflect.DeepEqual(a, known[a.Handle]) || (i > 0 && list[i-1].Handle >= a.Handle) {
 			rt.Fatalf("actor.list's actor %d is %+v; want %+v, by handle", i, a, known[a.Handle])
 		}
-		if a.ID == c.ActorID && (meErr != nil || !reflect.DeepEqual(me, a)) {
+		if a.ID == c.ActorID && (meErr != nil || !reflect.DeepEqual(me.Actor, a) || !reflect.DeepEqual(me.Capabilities, a.Capabilities)) {
 			rt.Fatalf("actor.me answered %+v (error %v); want %+v", me, meErr, a)
 		}
 	}

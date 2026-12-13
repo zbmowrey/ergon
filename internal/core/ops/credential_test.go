@@ -114,6 +114,8 @@ func TestACredentialStoreFailureIsAnInternalError(t *testing.T) {
 		{"PutCredential", "revoke"},
 		{"Actor", "revoke"},
 		{"Actor", "list"},
+		{"Actor", "me"},
+		{"Credential", "me"},
 	} {
 		ctx := context.Background()
 		f := failing{fail: new(""), actors: new(0)}
@@ -133,6 +135,8 @@ func TestACredentialStoreFailureIsAnInternalError(t *testing.T) {
 			_, err = issueFor(ctx, h, harness.Agent(1).Handle, "new", domain.CapRead)
 		case "revoke":
 			_, err = h.RevokeCredential(ctx, ownerOnUI, ops.CredentialRevokeInput{ID: prior.Credential.ID, Reason: "x"})
+		case "me":
+			_, err = h.Me(ctx, domain.Caller{ActorID: harness.Agent(1).ID, Credential: prior.Credential.ID})
 		default:
 			_, err = h.ListCredentials(ctx, ownerOnUI)
 		}

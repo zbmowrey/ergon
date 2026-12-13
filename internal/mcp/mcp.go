@@ -56,6 +56,7 @@ func New(core *ops.Core, cfg transport.Config) http.Handler {
 const (
 	extraActor     = "ergon.actor"
 	extraScopes    = "ergon.scopes"
+	extraCred      = "ergon.credential" //nolint:gosec // G101: a context key's name, not a credential
 	extraRequestID = "ergon.request_id"
 )
 
@@ -66,7 +67,7 @@ func callerInfo(_ context.Context, _ string, r *http.Request) (*sdkauth.TokenInf
 	}
 	return &sdkauth.TokenInfo{
 		UserID: c.ActorID.String(),
-		Extra:  map[string]any{extraActor: c.ActorID, extraScopes: c.Scopes, extraRequestID: c.RequestID},
+		Extra:  map[string]any{extraActor: c.ActorID, extraScopes: c.Scopes, extraCred: c.Credential, extraRequestID: c.RequestID},
 	}, nil
 }
 
@@ -119,6 +120,9 @@ func caller(req *sdk.CallToolRequest) domain.Caller {
 	}
 	if scopes, ok := req.Extra.TokenInfo.Extra[extraScopes].([]domain.Capability); ok {
 		c.Scopes = scopes
+	}
+	if cred, ok := req.Extra.TokenInfo.Extra[extraCred].(uuid.UUID); ok {
+		c.Credential = cred
 	}
 	if id, ok := req.Extra.TokenInfo.Extra[extraRequestID].(string); ok {
 		c.RequestID = id
