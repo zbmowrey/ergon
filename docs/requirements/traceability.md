@@ -154,7 +154,7 @@ An operation with no story is kept by its rule alone; T17 decides whether it shi
 | `lease.sweep` | S-11 |
 | `credential.issue` / `credential.list` / `credential.revoke` | S-02 |
 | `task.get` | O-03, P-20 |
-| `task.list` | O-01, O-02 |
+| `task.list` | O-01, O-02; P-06, P-07, P-16, P-18 filter by it (W2-23, phase 2) |
 | `task.search` | P-04 |
 | `task.bundle` | C-06, C-07 |
 | `task.history` | O-04 |

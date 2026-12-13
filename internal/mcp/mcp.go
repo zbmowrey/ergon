@@ -89,6 +89,7 @@ func NewServer(core *ops.Core, appURL string) *sdk.Server {
 	maps.Copy(adders, metaTools(core))
 	maps.Copy(adders, tagTools(core))
 	maps.Copy(adders, attachmentTools(core))
+	maps.Copy(adders, taskListTools(core))
 	for _, e := range ops.Catalogue() {
 		if !onMCP(e) {
 			continue

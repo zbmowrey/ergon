@@ -591,7 +591,7 @@ paths:
           required: false
           schema:
             type: string
-            description: 'The statuses of these groups. Any of: repeat it or separate values with commas.'
+            description: The statuses of these groups; open (the default) unless status names closed ones.
             enum: [backlog, queued, active, waiting, closed, open]
         - name: include_closed
           in: query
@@ -741,13 +741,13 @@ paths:
           required: false
           schema:
             type: integer
-            description: How many, 1 to 200; 50 unless asked.
+            description: 'How many: REST 1 to 200, 50 unless asked; MCP 1 to 100, 20 unless asked.'
         - name: cursor
           in: query
           required: false
           schema:
             type: string
-            description: next_cursor of the page before.
+            description: next_cursor of the page before, with the same filters and order.
       responses:
         "200":
           description: Success
