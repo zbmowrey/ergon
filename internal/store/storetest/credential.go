@@ -20,6 +20,7 @@ var credentialCases = []struct { //nolint:gochecknoglobals // a read-only table 
 	{"CredentialRoundTripsAndIsRevoked", credentialRoundTrip},
 	{"CredentialHashAndLiveNameAreUnique", credentialUnique},
 	{"CredentialListIsNewestFirst", credentialList},
+	{"CredentialTouchMovesForward", credentialTouch},
 	{"CredentialMissingIsNotFound", credentialMissing},
 }
 
@@ -118,6 +119,31 @@ func credentialList(t *testing.T, s Subject) {
 	}
 	if got := names(&owner); !reflect.DeepEqual(got, []string{"c", "a"}) {
 		t.Errorf("the owner's: %v", got)
+	}
+}
+
+func credentialTouch(t *testing.T, s Subject) {
+	c := credential(domain.OwnerActorID(), "laptop", 0, 1)
+	if err := putCredential(t, s, c); err != nil {
+		t.Fatal(err)
+	}
+	touch := func(when time.Time) *time.Time {
+		t.Helper()
+		if err := unit(t, s, func(ctx context.Context) error { return s.Credentials.TouchCredential(ctx, c.ID, when) }); err != nil {
+			t.Fatal(err)
+		}
+		got, err := s.Credentials.Credential(context.Background(), c.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got.LastUsedAt
+	}
+	later := at.Add(time.Hour)
+	if got := touch(later); got == nil || !got.Equal(later) {
+		t.Fatalf("first use: %v", got)
+	}
+	if got := touch(at); got == nil || !got.Equal(later) {
+		t.Errorf("an older use moved last_used_at back: %v", got)
 	}
 }
 

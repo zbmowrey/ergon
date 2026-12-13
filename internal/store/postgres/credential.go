@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -49,6 +50,11 @@ func (s *Store) PutCredential(ctx context.Context, c domain.Credential) error {
 		CreatedAt: c.CreatedAt, CreatedBy: c.CreatedBy, ExpiresAt: c.ExpiresAt, LastUsedAt: ntime(c.LastUsedAt),
 		RevokedAt: ntime(c.RevokedAt), RevokedBy: nuuid(c.RevokedBy), RevokeReason: nstr(c.RevokeReason),
 	})
+}
+
+// TouchCredential moves last_used_at forward to at.
+func (s *Store) TouchCredential(ctx context.Context, id uuid.UUID, at time.Time) error {
+	return s.q(ctx).TouchCredential(ctx, sqlcdb.TouchCredentialParams{ID: id, LastUsedAt: ntime(&at)})
 }
 
 func credentialOrNotFound(r sqlcdb.Credential, err error) (domain.Credential, error) {
