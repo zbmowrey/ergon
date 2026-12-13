@@ -2,7 +2,7 @@ package mcp_test
 
 import "testing"
 
-func TestAttachmentAddOverMCP(t *testing.T) {
+func TestAttachmentAddAndTaskGetInclude(t *testing.T) {
 	cs, _, err := connect(t, "t")
 	if err != nil {
 		t.Fatal(err)
@@ -19,5 +19,14 @@ func TestAttachmentAddOverMCP(t *testing.T) {
 	}
 	if res := call(t, cs, "attachment_add", map[string]any{"task": "ERG-1", "kind": "link", "url": "example.test"}); toolCode(t, res) != "validation_failed" {
 		t.Errorf("a link with no scheme: %v", res.StructuredContent)
+	}
+	got := call(t, cs, "task_get", map[string]any{"task": "ERG-1", "include": []string{"attachments"}})
+	var task map[string]any
+	remarshal(t, got.StructuredContent, &task)
+	if list, _ := task["attachments"].([]any); got.IsError || len(list) != 1 {
+		t.Errorf("task_get with include: %v", task)
+	}
+	if res := call(t, cs, "task_get", map[string]any{"task": "ERG-1", "include": []string{"comments"}}); toolCode(t, res) != "validation_failed" {
+		t.Errorf("include=comments: %v", res.StructuredContent)
 	}
 }

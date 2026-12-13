@@ -65,14 +65,19 @@ func (a *api) taskUpdate(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, transport.TaskJSON(got.Task))
 }
 
-// taskGet reads one task by its id or its key (OP-2).
+// taskGet reads one task by its id or its key (OP-2), with the lists of include (04#7.4).
 func (a *api) taskGet(w http.ResponseWriter, r *http.Request) {
-	t, err := a.core.GetTask(r.Context(), transport.Caller(r, domain.SurfaceAPI), r.PathValue("task"))
+	include, problem := transport.ParseInclude(r.URL.Query()["include"])
+	if problem != "" {
+		badParameter(w, r, "include", domain.FieldNotAllowed, problem)
+		return
+	}
+	got, err := a.core.GetTaskWith(r.Context(), transport.Caller(r, domain.SurfaceAPI), r.PathValue("task"), include)
 	if err != nil {
 		fail(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, transport.TaskJSON(t))
+	writeJSON(w, http.StatusOK, transport.TaskWithJSON(got))
 }
 
 // taskList answers a page of tasks (04#7): the summary view unless view=full, and next_cursor,

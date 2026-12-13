@@ -52,7 +52,7 @@ func (d doc) MarshalJSON() ([]byte, error) {
 func resultNames() map[string]string {
 	const task = "Task"
 	return map[string]string{
-		ops.OpTaskCreate: "TaskCreated", ops.OpTaskUpdate: task, ops.OpTaskGet: task, ops.OpTaskList: "TaskPage", ops.OpTaskHistory: "EventPage", ops.OpEventList: "EventPage",
+		ops.OpTaskCreate: "TaskCreated", ops.OpTaskUpdate: task, ops.OpTaskGet: "TaskGot", ops.OpTaskList: "TaskPage", ops.OpTaskHistory: "EventPage", ops.OpEventList: "EventPage",
 		ops.OpActorSave: "Actor", ops.OpActorDisable: "Actor", ops.OpActorList: "ActorList", ops.OpActorMe: "ActorMe",
 		ops.OpLaneSave: "Lane", ops.OpLaneArchive: "Lane", ops.OpLaneList: "LaneList", ops.OpTagUpdate: "Tag",
 		ops.OpAttachmentAdd: "Attachment", ops.OpTagList: "TagPage", ops.OpSettingSet: "Setting", ops.OpMetaDescribe: "Meta",
