@@ -176,7 +176,7 @@ func (f Field) rangeProblem() string {
 func (f Field) checkString(s string) string {
 	switch {
 	case !utf8.ValidString(s):
-		return "is not valid UTF-8"
+		return notUTF8
 	case strings.TrimSpace(s) == "":
 		return "is empty; send null for no value"
 	case f.Kind == KindEnum:
