@@ -23,11 +23,9 @@ type Entry struct {
 // The probe's operations (docs/11-roadmap.md section 4.2), deleted by W2-12 a surface at a time
 // (decision W2-12f): no surface offers them; the core's own go next.
 const (
-	OpProbeWrite    = "probe.write"
-	OpProbeRead     = "probe.read"
-	OpProbeCount    = "probe.count"
-	OpProbeUpload   = "probe.upload"
-	OpProbeDownload = "probe.download"
+	OpProbeWrite = "probe.write"
+	OpProbeRead  = "probe.read"
+	OpProbeCount = "probe.count"
 )
 
 // The task core's first operations (W2-11), offered on REST and MCP by W2-12 (the switch).
@@ -73,14 +71,6 @@ var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is
 		Name: OpProbeCount, Kind: KindRead,
 		Surfaces: []domain.Surface{domain.SurfaceUI, domain.SurfaceSystem},
 		Summary:  "Count the probe rows: the live page's prop and the ticks' query (walking skeleton)",
-	},
-	{
-		Name: OpProbeUpload, Kind: KindWrite,
-		Summary: "Stream one file of up to 25 MB onto a probe row (walking skeleton, check B3)",
-	},
-	{
-		Name: OpProbeDownload, Kind: KindRead,
-		Summary: "Stream a probe file back (walking skeleton, check B3)",
 	},
 }
 
