@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -85,7 +86,7 @@ func TestGuardLetsTheTokenThroughAsTheActor(t *testing.T) {
 			ActorID: cfg.Actor, Surface: domain.SurfaceAPI, RequestID: rec.Header().Get("X-Request-Id"), IdempotencyKey: "k-1",
 			SessionRef: "s-1", WorkerLabel: "alpha",
 		}
-		if next.caller != want || want.RequestID == "" {
+		if !reflect.DeepEqual(next.caller, want) || want.RequestID == "" {
 			t.Errorf("%q: caller %+v, want %+v", header, next.caller, want)
 		}
 	}

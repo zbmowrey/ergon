@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"crypto/rand"
 	"net/http"
 	"time"
 
@@ -78,6 +79,8 @@ func Ports() ops.Ports {
 		Events:      store,
 		Idempotency: store,
 		Settings:    store,
+		Credentials: store,
+		Secrets:     cryptoSecrets{},
 	}
 }
 
@@ -89,6 +92,14 @@ func From(ctx context.Context) *Services {
 type systemClock struct{}
 
 func (systemClock) Now() time.Time { return time.Now() }
+
+type cryptoSecrets struct{}
+
+func (cryptoSecrets) Random() [32]byte {
+	var r [32]byte
+	_, _ = rand.Read(r[:]) // crypto/rand.Read never fails (Go 1.24)
+	return r
+}
 
 type uuidV7 struct{}
 

@@ -64,6 +64,7 @@ type model struct {
 	actors map[string]domain.Actor // by handle; see model_actor_read_test.go
 	lanes  map[string]domain.Lane  // by key; see model_lane_test.go
 	tags   map[string]domain.Tag   // by name, once a filed task used it; see model_tag_test.go
+	creds  []domain.Credential     // in the order issued; see model_credential_test.go
 }
 
 // sent is a write call made, which the model may send again: a retry with the same key.
@@ -110,6 +111,8 @@ func (m *model) actions() map[string]func(*rapid.T) {
 		ops.OpLaneList:           m.laneList,
 		ops.OpTagUpdate:          m.tagUpdate,
 		ops.OpTagList:            m.tagList,
+		ops.OpCredentialIssue:    m.credentialIssue,
+		ops.OpCredentialList:     m.credentialList,
 		"clock": func(rt *rapid.T) {
 			m.h.Clock.Advance(rapid.SampledFrom([]time.Duration{time.Hour, 25 * time.Hour, time.Second, 23 * time.Hour}).Draw(rt, "advance"))
 		},

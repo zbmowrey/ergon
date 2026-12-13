@@ -56,6 +56,24 @@ func CountingID(n uint64) uuid.UUID {
 	return uuid.MustParse(fmt.Sprintf("00000000-0000-7000-8000-%012x", n))
 }
 
+// CountingSecrets makes the random bytes of secrets 1, 2, 3, ... so a test can know them.
+type CountingSecrets struct {
+	mu sync.Mutex
+	n  byte
+}
+
+// Random returns the next value: 32 bytes, each the count.
+func (c *CountingSecrets) Random() [32]byte {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.n++
+	var r [32]byte
+	for i := range r {
+		r[i] = c.n
+	}
+	return r
+}
+
 // Recorder is the signals port in tests: it keeps every batch it is given, in order.
 type Recorder struct {
 	mu      sync.Mutex
@@ -103,16 +121,17 @@ type Core struct {
 	IDs     *CountingIDs
 	Signals *Recorder
 	Store   *memory.Store
+	Secrets *CountingSecrets
 }
 
 // NewCore builds a Core. Each change func may replace ports before the core is built.
 func NewCore(t testing.TB, change ...func(*ops.Ports)) Core {
 	t.Helper()
-	h := Core{Clock: NewClock(Epoch), IDs: &CountingIDs{}, Signals: &Recorder{}, Store: memory.New()}
+	h := Core{Clock: NewClock(Epoch), IDs: &CountingIDs{}, Signals: &Recorder{}, Store: memory.New(), Secrets: &CountingSecrets{}}
 	ports := ops.Ports{
 		Clock: h.Clock, IDs: h.IDs, Unit: h.Store, Signals: h.Signals,
 		Tasks: h.Store, Actors: h.Store, Lanes: h.Store, Tags: h.Store, Events: h.Store, Idempotency: h.Store,
-		Settings: h.Store,
+		Settings: h.Store, Credentials: h.Store, Secrets: h.Secrets,
 	}
 	for n := range uint64(agents) {
 		if err := h.Store.PutActor(context.Background(), Agent(n)); err != nil {

@@ -47,6 +47,7 @@ func newRig(t *testing.T, s Subject, change ...func(*ops.Ports)) rig {
 	ports := ops.Ports{
 		Clock: r.clock, IDs: ids{}, Unit: s.Unit, Signals: r.signals, Tasks: s.Tasks, Actors: s.Actors, Lanes: s.Lanes,
 		Tags: s.Tags, Events: s.Events, Idempotency: s.Idempotency, Settings: s.Settings,
+		Credentials: s.Credentials, Secrets: secrets{},
 	}
 	filer := worker("filer")
 	filer.ID, filer.Capabilities = user, []domain.Capability{domain.CapRead, domain.CapProduce}
@@ -304,6 +305,14 @@ func (c *clock) advance(d time.Duration) {
 type ids struct{}
 
 func (ids) New() uuid.UUID { return uuid.Must(uuid.NewV7()) }
+
+type secrets struct{}
+
+// Random is two new ids: unique, which is all a secret's bytes need to be in the suite.
+func (secrets) Random() [32]byte {
+	a, b := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	return [32]byte(append(a[:], b[:]...))
+}
 
 type recorder struct {
 	mu  sync.Mutex

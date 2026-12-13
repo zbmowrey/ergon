@@ -24,6 +24,12 @@ type IDs interface {
 	New() uuid.UUID
 }
 
+// Secrets makes the random bytes of a new credential's secret (crypto/rand in production, a
+// counting source in tests).
+type Secrets interface {
+	Random() [32]byte
+}
+
 // UnitOfWork runs fn atomically (SP-4): every store call made with the context fn receives
 // joins one transaction, which commits when fn returns nil and rolls back otherwise. It may run
 // fn again after a deadlock, so fn must have no effect outside the database (rule PL-3).
