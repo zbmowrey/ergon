@@ -4,34 +4,64 @@ import (
 	"context"
 	"crypto/sha256"
 	"crypto/subtle"
+	"errors"
+	"log/slog"
 	"net/http"
 	"strings"
+
+	"github.com/zbmowrey/ergon/internal/core/domain"
 )
 
 // Guard is the bearer check REST and MCP share (AR-04, MCP-12): plain middleware, so it
-// behaves the same under a test server, in the binary and behind any router. A missing,
-// malformed or wrong token gets the same 401 problem with WWW-Authenticate: Bearer; only the
-// detail differs (04#3.1). The token is compared by its SHA-256, in constant time.
+// behaves the same under a test server, in the binary and behind any router. A missing bearer,
+// or one that speaks for no one (malformed, unknown, expired, revoked, a disabled actor's) gets
+// the same 401 problem with WWW-Authenticate: Bearer; only the detail differs (04#3.1, S-02
+// criterion 5). The environment's token (cfg.Token) is compared by its SHA-256 in constant time
+// and speaks as cfg.Actor with no scopes (P2-h); any other bearer goes to cfg.Verify, the core's
+// token verifier.
 func Guard(cfg Config) func(http.Handler) http.Handler {
 	want := sha256.Sum256([]byte(cfg.Token))
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			token, ok := bearer(r.Header.Get("Authorization"))
 			got := sha256.Sum256([]byte(token))
+			var id domain.Identity
 			switch {
 			case !ok:
 				unauthenticated(w, r, "Send a bearer token in the Authorization header.")
-			case cfg.Token == "" || subtle.ConstantTimeCompare(got[:], want[:]) != 1:
+				return
+			case cfg.Token != "" && subtle.ConstantTimeCompare(got[:], want[:]) == 1:
+				id = domain.Identity{Actor: cfg.Actor}
+			case cfg.Verify == nil:
 				unauthenticated(w, r, "The bearer token is not valid.")
+				return
 			default:
-				ctx := context.WithValue(r.Context(), actorKey{}, cfg.Actor)
-				if cfg.OnActor != nil {
-					ctx = cfg.OnActor(ctx, cfg.Actor)
+				var err error
+				if id, err = cfg.Verify(r.Context(), token); err != nil {
+					refuse(w, r, err)
+					return
 				}
-				next.ServeHTTP(w, r.WithContext(ctx))
 			}
+			ctx := context.WithValue(r.Context(), identityKey{}, id)
+			if cfg.OnActor != nil {
+				ctx = cfg.OnActor(ctx, id.Actor)
+			}
+			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
+}
+
+// refuse answers a verifier's error: 401 for a token that speaks for no one, else 500.
+func refuse(w http.ResponseWriter, r *http.Request, err error) {
+	if na, ok := errors.AsType[*domain.NotAuthenticatedError](err); ok {
+		unauthenticated(w, r, na.Detail)
+		return
+	}
+	slog.ErrorContext(r.Context(), "transport: the token could not be checked", "error", err)
+	WriteProblem(w, r, Problem{
+		Status: http.StatusInternalServerError, Code: CodeInternal,
+		Detail: "Something failed inside Ergon while checking the token; retry, or report the request id.",
+	})
 }
 
 // bearer returns the token of an "Authorization: Bearer <token>" value (the scheme is

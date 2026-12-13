@@ -11,12 +11,14 @@ import (
 
 // Config is what transport is given once, by the composition root (SP-8).
 type Config struct {
-	// Token is the one bearer value phase 1 accepts (docs/11-roadmap.md section 4.2: one value
-	// from the environment). Real tokens, hashed and scoped, are S-02 in phase 2. An empty
-	// Token refuses every request.
+	// Token is the environment's bearer value, kept for one release beside credentials (P2-h);
+	// empty accepts none.
 	Token string
-	// Actor is the actor a request with that token speaks as.
+	// Actor is the actor a request with that token speaks as, with no scopes.
 	Actor uuid.UUID
+	// Verify is the core's token verifier (MCP-12): the identity a credential's secret speaks as,
+	// or a *domain.NotAuthenticatedError. Nil accepts no credential.
+	Verify func(ctx context.Context, secret string) (domain.Identity, error)
 	// OnActor, when set, is called with the actor the guard let through; the context it
 	// returns is the one the request goes on with. The shell uses it to put the actor id on
 	// every log line of the request (S-19 criterion 1), so transport needs no logger.
@@ -28,7 +30,7 @@ type Config struct {
 
 type (
 	requestIDKey struct{}
-	actorKey     struct{}
+	identityKey  struct{}
 )
 
 // RequestIDHeader carries the request id on every answer (04#2). Ergon makes the id; it does
@@ -61,18 +63,19 @@ func RequestIDFrom(ctx context.Context) string {
 	return id
 }
 
-// ActorFrom returns the actor the guard let through, and whether it let one through.
-func ActorFrom(ctx context.Context) (uuid.UUID, bool) {
-	id, ok := ctx.Value(actorKey{}).(uuid.UUID)
+// IdentityFrom returns the identity the guard let through, and whether it let one through.
+func IdentityFrom(ctx context.Context) (domain.Identity, bool) {
+	id, ok := ctx.Value(identityKey{}).(domain.Identity)
 	return id, ok
 }
 
 // Caller builds the caller record for a request that passed the guard (01#6 step 1). A
 // request that did not pass it gets a caller with no actor, which the core refuses.
 func Caller(r *http.Request, surface domain.Surface) domain.Caller {
-	actor, _ := ActorFrom(r.Context())
+	id, _ := IdentityFrom(r.Context())
 	return domain.Caller{
-		ActorID:        actor,
+		ActorID:        id.Actor,
+		Scopes:         id.Scopes,
 		Surface:        surface,
 		RequestID:      RequestIDFrom(r.Context()),
 		IdempotencyKey: r.Header.Get("Idempotency-Key"),
