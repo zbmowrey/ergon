@@ -135,3 +135,22 @@ func EventPage() *Schema {
 	page.PropertyOrder = append(page.PropertyOrder, "high_water_seq")
 	return page
 }
+
+// Problem is the RFC 9457 problem document every REST refusal answers (04#10); a code's own
+// members (capability, entity, limit, ...) are added beside these.
+func Problem() *Schema {
+	field := object("A field that failed, with its code.", req("field", str()), req("code", str()), req("message", str()),
+		opt("max", integer()))
+	return object("An RFC 9457 problem document (04-api.md section 10), with the members its code carries.",
+		req("type", str()), req("title", str()), req("status", integer()), opt("detail", str()), opt("instance", str()),
+		req("code", str()), req("request_id", str()), opt("errors", listOf(field)),
+		maybe("capability", enumOf("capability")), maybe("entity", enumOf("entity")), opt("current_version", integer()),
+		opt("changed_fields", listOf(str())), opt("allowed_operations", listOf(str())), opt("missing", listOf(str())),
+		opt("limit", str()), opt("max", integer()), opt("retry_after_seconds", integer()))
+}
+
+// ToolError is a refusal or failure as an MCP tool's result with isError (MCP-09, 05#13).
+func ToolError() *Schema {
+	return object("A tool error.", req("code", str()), req("message", str()), req("retryable", boolean()),
+		opt("details", &Schema{Type: typeObject}))
+}

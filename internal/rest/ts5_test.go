@@ -1,0 +1,90 @@
+package rest_test
+
+import (
+	"encoding/json"
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/zbmowrey/ergon/internal/core/ops"
+	"github.com/zbmowrey/ergon/internal/rest"
+	"github.com/zbmowrey/ergon/internal/transport/contract"
+)
+
+// ts5Step is one call of the walk: the operation, its route's method and path (with {name} filled
+// from what earlier answers gave) and its body.
+type ts5Step struct {
+	op, method, path, body string
+}
+
+// TS-5 (03#6, 04#12): every REST route, called with a body it accepts, answers the status the
+// contract states with a body valid against the operation's schema in openapi.yaml, naming no
+// member the schema lacks; and a refusal is a problem document.
+func TestTS5_EveryRouteAnswersAsTheContractSays(t *testing.T) {
+	a := asOwner(t)
+	vars := map[string]string{}
+	called := map[string]bool{}
+	for _, s := range []ts5Step{
+		{ops.OpTaskCreate, http.MethodPost, "/tasks", `{"title":"TS-5","tags":["ts5"],"reason":"walk"}`},
+		{ops.OpTaskGet, http.MethodGet, "/tasks/{task}", ""},
+		{ops.OpTaskHistory, http.MethodGet, "/tasks/{task}/history?limit=1", ""},
+		{ops.OpEventList, http.MethodGet, "/events?after_seq=0&limit=2", ""},
+		{ops.OpActorSave, http.MethodPut, "/actors/ts5-worker", `{"display_name":"TS-5","kind":"agent","agent_kind":"claude-code","capabilities":["read"]}`},
+		{ops.OpActorList, http.MethodGet, "/actors", ""},
+		{ops.OpActorMe, http.MethodGet, "/actors/me", ""},
+		{ops.OpCredentialIssue, http.MethodPost, "/credentials", `{"actor":"ts5-worker","name":"walk","scopes":["read"]}`},
+		{ops.OpCredentialList, http.MethodGet, "/credentials", ""},
+		{ops.OpCredentialRevoke, http.MethodPost, "/credentials/{credential}/revoke", `{"reason":"walk done"}`},
+		{ops.OpActorDisable, http.MethodPost, "/actors/ts5-worker/disable", ""},
+		{ops.OpLaneSave, http.MethodPut, "/lanes/ts5", `{"name":"TS-5","description":null}`},
+		{ops.OpLaneArchive, http.MethodPost, "/lanes/ts5/archive", `{"reason":"walk"}`},
+		{ops.OpLaneList, http.MethodGet, "/lanes?include_archived=true", ""},
+		{ops.OpTagUpdate, http.MethodPatch, "/tags/ts5", `{"description":"the walk's tag","color":null}`},
+		{ops.OpTagList, http.MethodGet, "/tags?limit=1", ""},
+		{ops.OpSettingSet, http.MethodPut, "/settings/lease.seconds", `{"value":1200}`},
+		{ops.OpMetaDescribe, http.MethodGet, "/meta", ""},
+	} {
+		path := s.path
+		for name, v := range vars {
+			path = strings.ReplaceAll(path, "{"+name+"}", v)
+		}
+		ct := map[bool]string{true: "application/json"}[s.body != ""]
+		res := a.do(s.method, rest.Prefix+path, ct, strings.NewReader(s.body))
+		o, _ := contract.OperationNamed(s.op)
+		if res.StatusCode != o.Status && (!o.Upsert || res.StatusCode != http.StatusCreated) {
+			t.Errorf("%s: %d %s, want %d", s.op, res.StatusCode, res.Body, o.Status)
+			continue
+		}
+		body := holdTo(t, s.op, o.Result, res.Body)
+		if id, ok := body["id"].(string); ok {
+			vars[map[string]string{ops.OpTaskCreate: "task", ops.OpCredentialIssue: "credential"}[s.op]] = id
+		}
+		called[s.op] = true
+	}
+	for _, rt := range rest.Routes() {
+		if !called[rt.Op] {
+			t.Errorf("TS-5 does not call %s %s (%s)", rt.Method, rt.Path, rt.Op)
+		}
+	}
+	holdTo(t, "a refusal", contract.Problem(), a.do(http.MethodGet, rest.Prefix+"/tasks/ERG-404", "", nil).Body)
+}
+
+// holdTo decodes an answer and fails unless it is valid against s and names nothing s lacks.
+func holdTo(t *testing.T, what string, s *contract.Schema, raw []byte) map[string]any {
+	t.Helper()
+	var doc map[string]any
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatalf("%s: not a JSON object: %v", what, err)
+	}
+	rs, err := s.Resolve(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := rs.Validate(doc); err != nil {
+		t.Errorf("%s: %v", what, err)
+	}
+	if extra := contract.Undeclared(s, doc); len(extra) > 0 {
+		t.Errorf("%s: members the contract does not name: %v", what, extra)
+	}
+	return doc
+}
