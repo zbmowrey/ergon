@@ -37,7 +37,8 @@ ENV APP_BASE_PATH=/app \
     APP_DEBUG=false \
     LOG_CHANNEL=stderr \
     SERVER_HOST=0.0.0.0 \
-    SERVER_PORT=8000
+    SERVER_PORT=8000 \
+    PATH=/app:/usr/local/bin:/usr/bin:/bin
 COPY --from=build /out/ergon /app/ergon
 COPY --from=build /src/public /app/public
 COPY --from=build --chown=65532:65532 /src/storage /app/storage

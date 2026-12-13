@@ -93,3 +93,23 @@ func TestReverbAddrNeedsHostAndPort(t *testing.T) {
 		t.Error("reverbAddr")
 	}
 }
+
+// Console commands share the web process's environment; only serve and queue:work bind the
+// metrics listener, so user:owner-login logs no "metrics listener not started" line.
+func TestOnlyTheServingProcessesStartTheMetricsListener(t *testing.T) {
+	cases := map[string]struct {
+		args []string
+		want bool
+	}{
+		"serve":            {[]string{"serve", "--quiet"}, true},
+		"queue:work":       {[]string{"queue:work", "--quiet"}, true},
+		"user:owner-login": {[]string{"user:owner-login", "owner@example.com"}, false},
+		"migrate":          {[]string{"migrate", "--force"}, false},
+		"no command":       {nil, false},
+	}
+	for name, c := range cases {
+		if got := servesMetrics(c.args); got != c.want {
+			t.Errorf("%s: servesMetrics(%q) = %v, want %v", name, c.args, got, c.want)
+		}
+	}
+}
