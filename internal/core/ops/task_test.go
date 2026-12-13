@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -138,6 +139,9 @@ func TestTheKeyPrefixIsASetting(t *testing.T) {
 	if _, err := create(t, h, "", domain.Input{"title": "y"}); err == nil || isRefusal(err) {
 		t.Errorf("a prefix setting that is not a string is an internal error, got %v", err)
 	}
+	if _, err := h.GetTask(ctx, filer, task.ID.String()); err == nil || isRefusal(err) {
+		t.Errorf("task.get with a prefix setting that is not a string: want an internal error, got %v", err)
+	}
 }
 
 // busyKeys is an idempotency store whose keys another unit always holds.
@@ -217,4 +221,90 @@ func (r *racingKeys) IdempotencyRecord(context.Context, uuid.UUID, string) (ops.
 func (r *racingKeys) PutIdempotencyRecord(ctx context.Context, rec ops.IdempotencyRecord) error {
 	r.puts++
 	return r.IdempotencyStore.PutIdempotencyRecord(ctx, rec)
+}
+
+func TestAKeyOlderThanItsRetentionIsANewCall(t *testing.T) {
+	h := harness.NewCore(t)
+	first, err := create(t, h, "k", domain.Input{"title": "x"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.Clock.Advance(ops.IdempotencyRetention - time.Second)
+	if again, againErr := create(t, h, "k", domain.Input{"title": "x"}); againErr != nil || again.ID != first.ID {
+		t.Fatalf("within retention: %v, %v", again.ID, againErr)
+	}
+	h.Clock.Advance(time.Second)
+	later, err := create(t, h, "k", domain.Input{"title": "x"})
+	if err != nil || later.ID == first.ID || later.Number != 2 {
+		t.Errorf("after retention the key is a new call (IK-7): %v %d, %v", later.ID, later.Number, err)
+	}
+}
+
+func TestTheSameKeyFromAnotherActorIsAnotherCall(t *testing.T) {
+	h := harness.NewCore(t)
+	first, err := create(t, h, "k", domain.Input{"title": "x"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := filer
+	other.ActorID, other.IdempotencyKey = harness.CountingID(901), "k"
+	second, err := h.CreateTask(context.Background(), other, ops.TaskInput{Fields: domain.Input{"title": "x"}})
+	if err != nil || second.ID == first.ID {
+		t.Errorf("IK-3: %v, %v", second.ID, err)
+	}
+}
+
+func TestGetAndHistoryRefuseWhatDoesNotExist(t *testing.T) {
+	h := harness.NewCore(t)
+	ctx := context.Background()
+	for _, ref := range []string{"ERG-1", harness.CountingID(5).String(), "", "ERG-x"} {
+		_, err := h.GetTask(ctx, filer, ref)
+		refused(t, err, domain.CodeNotFound)
+		_, err = h.TaskHistory(ctx, filer, ref, ops.Page{})
+		refused(t, err, domain.CodeNotFound)
+	}
+	_, err := h.GetTask(ctx, domain.Caller{}, "ERG-1")
+	refused(t, err, domain.CodeForbidden)
+}
+
+func TestEventListChecksItsFilter(t *testing.T) {
+	h := harness.NewCore(t)
+	ctx := context.Background()
+	task, _ := create(t, h, "", domain.Input{"title": "x"})
+	if _, err := create(t, h, "", domain.Input{"title": "y"}); err != nil {
+		t.Fatal(err)
+	}
+	bad := map[string]ops.EventFilter{
+		"after below 0":  {Page: ops.Page{After: -1}},
+		"limit below 0":  {Page: ops.Page{Limit: -1}},
+		"limit over max": {Page: ops.Page{Limit: ops.PageMax + 1}},
+		"entity":         {Entity: new(domain.Entity("probe"))},
+	}
+	for name, f := range bad {
+		_, err := h.ListEvents(ctx, filer, f)
+		if r, ok := domain.RefusalOf(err); !ok || r.Code != domain.CodeValidationFailed {
+			t.Errorf("%s: want validation_failed, got %v", name, err)
+		}
+	}
+	_, err := h.TaskHistory(ctx, filer, task.Key, ops.Page{Limit: ops.PageMax + 1})
+	refused(t, err, domain.CodeValidationFailed)
+	page, err := h.ListEvents(ctx, filer, ops.EventFilter{Task: &task.Key, Entity: new(domain.EntityTask), Action: new(ops.OpTaskCreate)})
+	if err != nil || len(page.Events) != 1 || page.Events[0].EntityID != task.ID || page.HighWaterSeq != 2 {
+		t.Errorf("filtered by task: %+v, %v", page, err)
+	}
+	_, err = h.ListEvents(ctx, filer, ops.EventFilter{Task: new("ERG-9")})
+	refused(t, err, domain.CodeNotFound)
+	if page, _ := h.ListEvents(ctx, filer, ops.EventFilter{After: 2}); page.Events == nil || len(page.Events) != 0 {
+		t.Errorf("an empty page is an empty list, not null: %#v", page.Events)
+	}
+}
+
+// TestNoOperationChangesOrRemovesAnEvent: the catalogue's only event operation reads (S-05
+// criterion 3; redaction, S-06, comes in phase 3).
+func TestNoOperationChangesOrRemovesAnEvent(t *testing.T) {
+	for _, e := range ops.Catalogue() {
+		if strings.HasPrefix(e.Name, "event.") && e.Kind != ops.KindRead {
+			t.Errorf("%s writes events", e.Name)
+		}
+	}
 }
