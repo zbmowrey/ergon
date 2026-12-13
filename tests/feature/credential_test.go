@@ -7,6 +7,8 @@ import (
 
 	"go.laravel.com/db"
 
+	"github.com/zbmowrey/ergon/commands"
+
 	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
 	"github.com/zbmowrey/ergon/services"
@@ -38,6 +40,9 @@ func TestACredentialSpeaksThroughTheShellUntilRevoked(t *testing.T) {
 // TestTheBootstrapCommandPrintsOneOwnerTokenOnce: on an instance whose owner holds no token, the
 // command prints one owner token, stored as its hash only; run again, it refuses (W2-14e).
 func TestTheBootstrapCommandPrintsOneOwnerTokenOnce(t *testing.T) {
+	if (&commands.OwnerToken{}).Description() == "" {
+		t.Error("the command has no description for its help")
+	}
 	client := surfaces(t)
 	first := client.Command("credential:owner-token").AssertSuccessful()
 	secret := strings.TrimSpace(first.Stdout)
