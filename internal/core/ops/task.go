@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -143,6 +144,34 @@ func (c *Core) addTags(ctx context.Context, names []string, now time.Time) error
 func (c *Core) GetTask(ctx context.Context, caller domain.Caller, ref string) (domain.Task, error) {
 	return read(ctx, c, caller, OpTaskGet, func(ctx context.Context) (domain.Task, error) {
 		return c.task(ctx, ref)
+	})
+}
+
+// IncludeAttachments is the list of a task's attachments, asked for with task.get's include
+// (04#7.4); IncludeMax caps each included list (04#7.4: the rest is for the list route).
+const (
+	IncludeAttachments = "attachments"
+	IncludeMax         = 50
+)
+
+// TaskWith is task.get's answer: the task and, for each list asked for, its first IncludeMax rows
+// (nil for a list not asked for).
+type TaskWith struct {
+	Task        domain.Task
+	Attachments []domain.Attachment
+}
+
+// GetTaskWith is GetTask with the lists named in include (04#7.4); only attachments exist so far.
+func (c *Core) GetTaskWith(ctx context.Context, caller domain.Caller, ref string, include []string) (TaskWith, error) {
+	return read(ctx, c, caller, OpTaskGet, func(ctx context.Context) (TaskWith, error) {
+		t, err := c.task(ctx, ref)
+		out := TaskWith{Task: t}
+		if err != nil || !slices.Contains(include, IncludeAttachments) {
+			return out, err
+		}
+		all, err := c.ports.Attachments.TaskAttachments(ctx, t.ID)
+		out.Attachments = all[:min(len(all), IncludeMax)]
+		return out, err
 	})
 }
 

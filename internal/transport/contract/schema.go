@@ -159,6 +159,15 @@ func TaskRow() *Schema {
 	return row
 }
 
+// TaskGot is task.get's answer: the task, and the lists asked for with include beside its fields.
+func TaskGot() *Schema {
+	s := Task().CloneSchemas()
+	s.Description = "A task: every field of the domain model's section 4 by name, and the lists asked for with include."
+	s.Properties["attachments"] = described(listOf(Attachment()), "The task's attachments, first 50: only with include=attachments.")
+	s.PropertyOrder = append(s.PropertyOrder, "attachments")
+	return s
+}
+
 // TaskCreate is task.create's arguments: the fields a Producer writes, null clearing one (OP-6),
 // and the reason. A field with no default that may not be null must be given (title).
 func TaskCreate() *Schema {

@@ -1,0 +1,50 @@
+package transport
+
+import (
+	"slices"
+	"strings"
+
+	"github.com/zbmowrey/ergon/internal/core/ops"
+)
+
+// Includable are the lists task.get can add (04#7.4); built are the ones whose rows exist so far.
+var (
+	includable = []string{"comments", "attachments", "links", "attempts", "questions", "children"} //nolint:gochecknoglobals // a read-only list of names
+	built      = []string{ops.IncludeAttachments}                                                  //nolint:gochecknoglobals // a read-only list of names
+)
+
+// ParseInclude reads task.get's include: names, or on REST one value of names with commas. It
+// returns the lists to add and, when a name is not one of the six or not built yet, what is wrong
+// (a 400 invalid_parameter on REST, a refused argument on MCP).
+func ParseInclude(names []string) ([]string, string) {
+	var out []string
+	for _, n := range names {
+		for name := range strings.SplitSeq(n, ",") {
+			switch {
+			case name == "":
+			case slices.Contains(built, name):
+				if !slices.Contains(out, name) {
+					out = append(out, name)
+				}
+			case slices.Contains(includable, name):
+				return nil, name + " is not included yet; include takes " + strings.Join(built, ", ") + "."
+			default:
+				return nil, name + " is not a list task.get includes; include takes " + strings.Join(includable, ", ") + "."
+			}
+		}
+	}
+	return out, ""
+}
+
+// TaskWithJSON is the task as TaskJSON and the lists asked for beside its fields.
+func TaskWithJSON(got ops.TaskWith) map[string]any {
+	out := TaskJSON(got.Task)
+	if got.Attachments != nil {
+		list := make([]map[string]any, 0, len(got.Attachments))
+		for _, a := range got.Attachments {
+			list = append(list, AttachmentJSON(a))
+		}
+		out[ops.IncludeAttachments] = list
+	}
+	return out
+}

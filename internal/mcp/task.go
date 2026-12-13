@@ -34,7 +34,8 @@ type TaskUpdated struct {
 
 // TaskGetInput is task_get's arguments.
 type TaskGetInput struct {
-	Task string `json:"task"`
+	Task    string   `json:"task"`
+	Include []string `json:"include,omitempty"`
 }
 
 func refOf(t domain.Task) TaskRef {
@@ -74,11 +75,15 @@ func taskTools(core *ops.Core, appURL string) map[string]func(*sdk.Server, ops.E
 		ops.OpTaskGet: func(s *sdk.Server, e ops.Entry) {
 			addTool(s, e, &sdk.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: closedWorld}, func(ctx context.Context, req *sdk.CallToolRequest, in TaskGetInput) (*sdk.CallToolResult, map[string]any, error) {
 				c := caller(req)
-				t, err := core.GetTask(ctx, c, in.Task)
+				include, problem := transport.ParseInclude(in.Include)
+				if problem != "" {
+					return toolError(ctx, c, invalid("include", domain.FieldNotAllowed, problem)), nil, nil
+				}
+				got, err := core.GetTaskWith(ctx, c, in.Task, include)
 				if err != nil {
 					return toolError(ctx, c, err), nil, nil
 				}
-				return nil, transport.Compact(transport.TaskJSON(t)), nil
+				return nil, transport.Compact(transport.TaskWithJSON(got)), nil
 			})
 		},
 	}
