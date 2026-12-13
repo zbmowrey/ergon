@@ -13,6 +13,6 @@ void createInertiaApp({
     serverHead: true,
     live: echo(),
     progress: {
-        color: '#F53003',
+        color: '#6366f1',
     },
 });
