@@ -35,7 +35,8 @@ func ts5Walk(t *testing.T, version string) {
 	called := map[string]bool{ops.OpTaskCreate: true}
 	for op, args := range map[string]map[string]any{
 		ops.OpTaskGet: {"task": task["key"]}, ops.OpTaskHistory: {"task": task["id"], "limit": 1},
-		ops.OpEventList: {"after_seq": 0, "limit": 2}, ops.OpActorList: {}, ops.OpActorMe: {},
+		ops.OpTaskUpdate: {"task": task["key"], "priority": "high", "owner_words": nil, "expected_version": 1},
+		ops.OpEventList:  {"after_seq": 0, "limit": 2}, ops.OpActorList: {}, ops.OpActorMe: {},
 		ops.OpLaneList: {"include_archived": true}, ops.OpTagList: {"limit": 1}, ops.OpMetaDescribe: {},
 	} {
 		ts5Call(t, cs, op, args)

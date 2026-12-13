@@ -61,3 +61,29 @@ func TestUpdateTaskRefuses(t *testing.T) {
 		}
 	}
 }
+
+// TestOwnerWordsChangeOnlyForTheOwner (P-01 criterion 3): the owner changes them, itself or
+// through relay, and the old text stays in the event's changes.
+func TestOwnerWordsChangeOnlyForTheOwner(t *testing.T) {
+	h := harness.NewCore(t)
+	relay := harness.Agent(5)
+	relay.Handle, relay.Capabilities = "relay-agent", append(relay.Capabilities, domain.CapRelay)
+	if err := h.Store.PutActor(context.Background(), relay); err != nil {
+		t.Fatal(err)
+	}
+	task, _ := create(t, h, "", domain.Input{"title": "Words", "owner_words": "first"})
+	owner := domain.Caller{ActorID: domain.OwnerActorID(), Surface: domain.SurfaceAPI}
+	relayed := domain.Caller{ActorID: relay.ID, Surface: domain.SurfaceMCP, OnBehalfOf: domain.OwnerHandle}
+	for i, c := range []domain.Caller{owner, relayed} {
+		words := []string{"second", "third"}[i]
+		got, err := update(h, c, task.Key, domain.Input{"owner_words": words})
+		if err != nil || *got.Task.OwnerWords != words {
+			t.Fatalf("change %d: %+v, %v", i, got, err)
+		}
+	}
+	events, _ := h.Store.Events(context.Background(), ops.EventQuery{Through: highWater(t, h), Limit: 10})
+	last := events[len(events)-1]
+	if string(last.Changes[0].Before) != `"second"` || last.OnBehalfOf == nil || *last.OnBehalfOf != domain.OwnerActorID() {
+		t.Errorf("the relayed change: %+v", last)
+	}
+}

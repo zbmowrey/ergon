@@ -25,6 +25,12 @@ type TaskCreated struct {
 	Task TaskRef `json:"task"`
 }
 
+// TaskUpdated is task_update's result (05#7.1).
+type TaskUpdated struct {
+	Task    TaskRef  `json:"task"`
+	Changed []string `json:"changed"`
+}
+
 // TaskGetInput is task_get's arguments.
 type TaskGetInput struct {
 	Task string `json:"task"`
@@ -61,6 +67,9 @@ func taskTools(core *ops.Core) map[string]func(*sdk.Server, ops.Entry) {
 				return nil, TaskCreated{Task: refOf(t)}, nil
 			})
 		},
+		ops.OpTaskUpdate: func(s *sdk.Server, e ops.Entry) {
+			addTool(s, e, &sdk.ToolAnnotations{DestructiveHint: new(true), IdempotentHint: true, OpenWorldHint: closedWorld}, taskUpdate(core))
+		},
 		ops.OpTaskGet: func(s *sdk.Server, e ops.Entry) {
 			addTool(s, e, &sdk.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: closedWorld}, func(ctx context.Context, req *sdk.CallToolRequest, in TaskGetInput) (*sdk.CallToolResult, map[string]any, error) {
 				c := caller(req)
@@ -74,26 +83,41 @@ func taskTools(core *ops.Core) map[string]func(*sdk.Server, ops.Entry) {
 	}
 }
 
+// taskUpdate is task_update's handler: the task, its fields, and the call's own arguments.
+func taskUpdate(core *ops.Core) handler[map[string]any, TaskUpdated] {
+	return func(ctx context.Context, req *sdk.CallToolRequest, args map[string]any) (*sdk.CallToolResult, TaskUpdated, error) {
+		c := caller(req)
+		raw, key, err := rawArgs(args)
+		task, ok := args["task"].(string)
+		delete(raw, "task")
+		var in ops.TaskUpdate
+		if err == nil && !ok {
+			err = invalid("task", domain.FieldRequired, "is required: the task's id or key")
+		}
+		if err == nil {
+			in, c.OnBehalfOf, err = transport.DecodeTaskUpdate(task, raw)
+		}
+		if key != "" {
+			c.IdempotencyKey = key
+		}
+		if err != nil {
+			return toolError(ctx, c, err), TaskUpdated{}, nil
+		}
+		got, err := core.UpdateTask(ctx, c, in)
+		if err != nil {
+			return toolError(ctx, c, err), TaskUpdated{}, nil
+		}
+		return nil, TaskUpdated{Task: refOf(got.Task), Changed: got.Changed}, nil
+	}
+}
+
 // taskInput splits task_create's arguments into the task's fields, the reason and the
 // idempotency key, which travels as an argument on MCP (05#5.3).
 func taskInput(args map[string]any) (ops.TaskInput, string, error) {
-	raw := make(map[string]json.RawMessage, len(args))
-	for name, v := range args {
-		b, err := json.Marshal(v)
-		if err != nil {
-			return ops.TaskInput{}, "", invalid(name, domain.FieldWrongType, "is not a JSON value")
-		}
-		raw[name] = b
-	}
-	var (
-		in  ops.TaskInput
-		key string
-	)
-	if b, ok := raw[argIdempotencyKey]; ok {
-		delete(raw, argIdempotencyKey)
-		if json.Unmarshal(b, &key) != nil {
-			return in, "", invalid(argIdempotencyKey, domain.FieldWrongType, "must be a string")
-		}
+	var in ops.TaskInput
+	raw, key, err := rawArgs(args)
+	if err != nil {
+		return in, "", err
 	}
 	if b, ok := raw[argReason]; ok {
 		delete(raw, argReason)
@@ -104,4 +128,25 @@ func taskInput(args map[string]any) (ops.TaskInput, string, error) {
 	fields, err := transport.DecodeTaskInput(raw)
 	in.Fields = fields
 	return in, key, err
+}
+
+// rawArgs is a write tool's arguments as JSON by name, without the idempotency key, which it
+// returns: the key travels as an argument on MCP (05#5.3).
+func rawArgs(args map[string]any) (map[string]json.RawMessage, string, error) {
+	raw := make(map[string]json.RawMessage, len(args))
+	for name, v := range args {
+		b, err := json.Marshal(v)
+		if err != nil {
+			return nil, "", invalid(name, domain.FieldWrongType, "is not a JSON value")
+		}
+		raw[name] = b
+	}
+	var key string
+	if b, ok := raw[argIdempotencyKey]; ok {
+		delete(raw, argIdempotencyKey)
+		if json.Unmarshal(b, &key) != nil {
+			return nil, "", invalid(argIdempotencyKey, domain.FieldWrongType, "must be a string")
+		}
+	}
+	return raw, key, nil
 }
