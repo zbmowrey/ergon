@@ -13,5 +13,6 @@ allow ^\s*(author|committer|co-authored-by:|signed-off-by:)\s+[^<>@]*<[0-9]+\+[a
 #
 # history-through <commit>: this commit and every commit before it were accepted as they are by
 # the owner (PS-a: E1.9 option B, 2026-12-12). just scan-private-history scans only what came
-# after it. It is moved once, to the last commit before the cut-over to the noreply address.
-history-through 9161ec46a0c03e9fed28c918224e759bb4f86b88
+# after it. It was moved once, to the last commit before the cut-over to the noreply address
+# (PS-h), and does not move again.
+history-through 54066cd8e418c0ddac3b87e9226ea4b1907b1463
