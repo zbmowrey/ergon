@@ -105,7 +105,7 @@ type ActorStore interface {
 }
 
 // CredentialStore keeps the credentials (04#3.1). A credential is never deleted, and what it was
-// issued with never changes: only the revocation is written again.
+// issued with never changes: only last_used_at and the revocation are written again.
 type CredentialStore interface {
 	// Credential and CredentialByHash read one credential, or return ErrNotFound.
 	Credential(ctx context.Context, id uuid.UUID) (domain.Credential, error)
@@ -116,6 +116,8 @@ type CredentialStore interface {
 	// PutCredential stores c, as a new credential or in place of the one with its id (only its
 	// last_used_at and revocation change).
 	PutCredential(ctx context.Context, c domain.Credential) error
+	// TouchCredential sets last_used_at to at, unless it is at or after at already.
+	TouchCredential(ctx context.Context, id uuid.UUID, at time.Time) error
 }
 
 // LaneStore keeps the lanes (02#6). A lane is never deleted; the built-in lane any is there from

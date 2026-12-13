@@ -153,3 +153,19 @@ func (q *Queries) PutCredential(ctx context.Context, arg PutCredentialParams) er
 	)
 	return err
 }
+
+const touchCredential = `-- name: TouchCredential :exec
+UPDATE credentials SET last_used_at = $2
+WHERE id = $1 AND (last_used_at IS NULL OR last_used_at < $2)
+`
+
+type TouchCredentialParams struct {
+	ID         uuid.UUID
+	LastUsedAt sql.NullTime
+}
+
+// last_used_at moves forward only; the core asks at most once a minute (04#3.1).
+func (q *Queries) TouchCredential(ctx context.Context, arg TouchCredentialParams) error {
+	_, err := q.db.ExecContext(ctx, touchCredential, arg.ID, arg.LastUsedAt)
+	return err
+}

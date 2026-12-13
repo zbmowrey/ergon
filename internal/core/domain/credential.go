@@ -164,6 +164,23 @@ func RevokeCredential(c Credential, by uuid.UUID, reason string, now time.Time) 
 	return c, true
 }
 
+// Identity is who a bearer token speaks as: its actor, and the credential with its scopes (the
+// environment's smoke token has none: Credential is uuid.Nil and Scopes nil; P2-h).
+type Identity struct {
+	Actor      uuid.UUID
+	Credential uuid.UUID
+	Scopes     []Capability
+}
+
+// NotAuthenticatedError answers a bearer token that speaks for no one: missing, malformed, unknown,
+// expired or revoked, or of a disabled actor. Each has its own detail and all share one code, so a
+// probe learns nothing (S-02 criterion 5; 04#3.1).
+type NotAuthenticatedError struct {
+	Detail string
+}
+
+func (e *NotAuthenticatedError) Error() string { return "unauthenticated: " + e.Detail }
+
 // EffectiveCapabilities is what a call with a credential of scopes may do for actor a: the
 // capabilities both hold (04#3.2), so narrowing an actor narrows its tokens at once.
 func EffectiveCapabilities(a Actor, scopes []Capability) []Capability {

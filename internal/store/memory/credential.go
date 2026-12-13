@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -73,6 +74,19 @@ func (s *Store) PutCredential(_ context.Context, c domain.Credential) error {
 	}
 	c.CreatedAt, c.ExpiresAt = domain.StorageTime(c.CreatedAt), domain.StorageTime(c.ExpiresAt)
 	s.rows.credentials[c.ID] = cloneCredential(c)
+	return nil
+}
+
+// TouchCredential moves last_used_at forward to at; an unknown id changes nothing.
+func (s *Store) TouchCredential(_ context.Context, id uuid.UUID, at time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	c, ok := s.rows.credentials[id]
+	if ok && (c.LastUsedAt == nil || c.LastUsedAt.Before(at)) {
+		at = domain.StorageTime(at)
+		c.LastUsedAt = &at
+		s.rows.credentials[id] = c
+	}
 	return nil
 }
 

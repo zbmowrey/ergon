@@ -19,3 +19,8 @@ revoked_at, revoked_by, revoke_reason
 ON CONFLICT (id) DO UPDATE SET
 last_used_at = excluded.last_used_at, revoked_at = excluded.revoked_at, revoked_by = excluded.revoked_by,
 revoke_reason = excluded.revoke_reason;
+
+-- name: TouchCredential :exec
+-- last_used_at moves forward only; the core asks at most once a minute (04#3.1).
+UPDATE credentials SET last_used_at = $2
+WHERE id = $1 AND (last_used_at IS NULL OR last_used_at < $2);
