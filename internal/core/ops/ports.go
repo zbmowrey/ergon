@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"time"
 
 	"github.com/google/uuid"
@@ -143,21 +142,4 @@ type ProbeStore interface {
 	InsertProbe(ctx context.Context, p domain.Probe) error
 	Probe(ctx context.Context, id uuid.UUID) (domain.Probe, error)
 	CountProbes(ctx context.Context) (int, error)
-}
-
-// ProbeFileStore stores the rows that describe the probe's files (deleted with the probe).
-type ProbeFileStore interface {
-	InsertProbeFile(ctx context.Context, f domain.ProbeFile) error
-	ProbeFile(ctx context.Context, id uuid.UUID) (domain.ProbeFile, error)
-}
-
-// Blobs keeps file bytes (01#8, the blob port: put a stream, open a stream). Memory per
-// transfer stays a few chunks, whatever the file's size.
-type Blobs interface {
-	// PutBlob stores what r yields until EOF under id, as a stream, inside the unit of work of
-	// ctx, and returns how many bytes it stored. An error from r ends it with that error.
-	PutBlob(ctx context.Context, id uuid.UUID, r io.Reader) (int64, error)
-	// OpenBlob streams the bytes stored under id. Bytes are read as the reader is read, on
-	// ctx; an id with nothing stored reads as empty.
-	OpenBlob(ctx context.Context, id uuid.UUID) (io.ReadCloser, error)
 }

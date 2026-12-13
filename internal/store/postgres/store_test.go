@@ -26,7 +26,7 @@ func TestPostgresStorePassesTheContract(t *testing.T) {
 		unit := postgres.TxUnit{DB: pool}
 		store := postgres.New(unit.Handle)
 		return storetest.Subject{
-			Probes: store, Files: store, Blobs: store, Unit: unit,
+			Probes: store, Unit: unit,
 			Tasks: store, Events: store, Idempotency: store, Settings: store,
 		}
 	})

@@ -1,12 +1,10 @@
 package memory
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"maps"
 	"slices"
 	"sync"
@@ -31,8 +29,6 @@ type Store struct {
 // rows is everything a unit of work may roll back.
 type rows struct {
 	probes   map[uuid.UUID]domain.Probe
-	files    map[uuid.UUID]domain.ProbeFile
-	blobs    map[uuid.UUID][]byte
 	tasks    map[uuid.UUID]domain.Task
 	events   []domain.Event // in seq order: events[i].Seq is i+1
 	keys     map[keyOf]ops.IdempotencyRecord
@@ -47,8 +43,8 @@ type keyOf struct {
 // clone copies the maps and the event list; the values in them are never changed in place.
 func (r rows) clone() rows {
 	return rows{
-		probes: maps.Clone(r.probes), files: maps.Clone(r.files), blobs: maps.Clone(r.blobs),
-		tasks: maps.Clone(r.tasks), events: slices.Clone(r.events), keys: maps.Clone(r.keys),
+		probes: maps.Clone(r.probes),
+		tasks:  maps.Clone(r.tasks), events: slices.Clone(r.events), keys: maps.Clone(r.keys),
 		settings: maps.Clone(r.settings),
 	}
 }
@@ -56,16 +52,13 @@ func (r rows) clone() rows {
 // New returns an empty store.
 func New() *Store {
 	return &Store{rows: rows{
-		probes: map[uuid.UUID]domain.Probe{}, files: map[uuid.UUID]domain.ProbeFile{},
-		blobs: map[uuid.UUID][]byte{}, tasks: map[uuid.UUID]domain.Task{},
+		probes: map[uuid.UUID]domain.Probe{}, tasks: map[uuid.UUID]domain.Task{},
 		keys: map[keyOf]ops.IdempotencyRecord{}, settings: map[string]json.RawMessage{},
 	}}
 }
 
 var (
 	_ ops.ProbeStore       = (*Store)(nil)
-	_ ops.ProbeFileStore   = (*Store)(nil)
-	_ ops.Blobs            = (*Store)(nil)
 	_ ops.UnitOfWork       = (*Store)(nil)
 	_ ops.TaskStore        = (*Store)(nil)
 	_ ops.EventStore       = (*Store)(nil)
@@ -127,54 +120,6 @@ func (s *Store) Probe(_ context.Context, id uuid.UUID) (domain.Probe, error) {
 		return domain.Probe{}, ops.ErrNotFound
 	}
 	return clone(p), nil
-}
-
-// InsertProbeFile stores a probe file row.
-func (s *Store) InsertProbeFile(_ context.Context, f domain.ProbeFile) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if _, ok := s.rows.files[f.ID]; ok {
-		return fmt.Errorf("%w: probe file %s", ErrDuplicate, f.ID)
-	}
-	if _, ok := s.rows.probes[f.ProbeID]; !ok {
-		return fmt.Errorf("memory: probe file %s names no probe %s", f.ID, f.ProbeID)
-	}
-	s.rows.files[f.ID] = f
-	return nil
-}
-
-// ProbeFile returns a probe file row, or ops.ErrNotFound.
-func (s *Store) ProbeFile(_ context.Context, id uuid.UUID) (domain.ProbeFile, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	f, ok := s.rows.files[id]
-	if !ok {
-		return domain.ProbeFile{}, ops.ErrNotFound
-	}
-	return f, nil
-}
-
-// PutBlob reads r to its end and keeps the bytes (the memory store is for tests; it does not
-// stream). An error from r stores nothing.
-func (s *Store) PutBlob(_ context.Context, id uuid.UUID, r io.Reader) (int64, error) {
-	b, err := io.ReadAll(r)
-	if err != nil {
-		return int64(len(b)), err
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if _, ok := s.rows.blobs[id]; ok {
-		return 0, fmt.Errorf("%w: blob %s", ErrDuplicate, id)
-	}
-	s.rows.blobs[id] = b
-	return int64(len(b)), nil
-}
-
-// OpenBlob returns a reader over a copy of the bytes kept under id; nothing kept reads empty.
-func (s *Store) OpenBlob(_ context.Context, id uuid.UUID) (io.ReadCloser, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return io.NopCloser(bytes.NewReader(bytes.Clone(s.rows.blobs[id]))), nil
 }
 
 // CountProbes returns the number of rows.
