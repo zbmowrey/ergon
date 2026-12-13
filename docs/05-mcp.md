@@ -584,7 +584,7 @@ rules, `expected_version` and `force`, the bundle's cut order, and every error c
 | `actor.hold` | `actor_hold` | write | yes |  |
 | `actor.unhold` | `actor_unhold` | write | yes |  |
 | `task.get` | `task_get` | read | yes | MCP default view is `summary` |
-| `task.list` | `task_list` | read | yes | 20 rows by default, 100 at most (REST: 50 and 200). No `deleted` argument: soft-deleted tasks always left out (REST: admin may ask for them, FX-26) |
+| `task.list` | none | read | yes | Until W2-23's tool lands (task 20261213-129): REST only. Then: 20 rows by default, 100 at most (REST: 50 and 200). No `deleted` argument: soft-deleted tasks always left out (REST: admin may ask for them, FX-26) |
 | `task.search` | `task_search` | read | yes | MCP default 5 rows |
 | `task.bundle` | `task_bundle` | read | yes | as `queue.claim`; with `format: "brief"` the text block is the Markdown (FX-23), on REST a `text/markdown` answer |
 | `task.history` | `task_history` | read | yes |  |

@@ -6,6 +6,7 @@ package contract
 
 import (
 	"encoding/json"
+	"slices"
 	"strconv"
 
 	"github.com/google/jsonschema-go/jsonschema"
@@ -147,6 +148,15 @@ func Task() *Schema {
 		members = append(members, member{name: f.Name, schema: fieldSchema(f), required: f.Null == domain.NullNever})
 	}
 	return object("A task: every field of the domain model's section 4 by name.", members...)
+}
+
+// TaskRow is a task in a list (04#7.3): the summary view's fields always, every field with view=full.
+func TaskRow() *Schema {
+	row := Task()
+	row.Description = "A task in a list: the summary view's fields, or every field with view=full."
+	summary := domain.SummaryFields()
+	row.Required = slices.DeleteFunc(row.Required, func(name string) bool { return !slices.Contains(summary, name) })
+	return row
 }
 
 // TaskCreate is task.create's arguments: the fields a Producer writes, null clearing one (OP-6),

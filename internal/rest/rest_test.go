@@ -116,6 +116,7 @@ func TestProblems(t *testing.T) {
 		{"prefix alone", "GET", "/api/v1", "", "", 404, "not_found"},
 		{"unclean path", "GET", "/api/v1/tasks/../tasks", "", "", 404, "not_found"},
 		{"wrong method", "DELETE", "/api/v1/tasks", "", "", 405, "method_not_allowed"},
+		{"unknown list argument", "GET", "/api/v1/tasks?holder=agent-1", "", "", 400, "invalid_parameter"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -126,7 +127,7 @@ func TestProblems(t *testing.T) {
 					t.Errorf("errors: %v", p["errors"])
 				}
 			}
-			if c.status == 405 && res.Header.Get("Allow") != "POST" {
+			if c.status == 405 && res.Header.Get("Allow") != "GET, HEAD, POST" {
 				t.Errorf("Allow %q", res.Header.Get("Allow"))
 			}
 		})

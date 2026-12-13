@@ -2,6 +2,7 @@ package rest
 
 import (
 	"encoding/json"
+	"errors"
 	"mime"
 	"net/http"
 
@@ -72,6 +73,36 @@ func (a *api) taskGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, transport.TaskJSON(t))
+}
+
+// taskList answers a page of tasks (04#7): the summary view unless view=full, and next_cursor,
+// null on the last page. An argument it cannot read is 400 invalid_parameter naming it (04#7.2).
+func (a *api) taskList(w http.ResponseWriter, r *http.Request) {
+	args, err := transport.ParseTaskList(r.URL.Query())
+	if p := (*transport.ParamError)(nil); errors.As(err, &p) {
+		badParameter(w, r, p.Name, p.Code, p.Name+" "+p.Problem+".")
+		return
+	}
+	page, err := a.core.ListTasks(r.Context(), transport.Caller(r, domain.SurfaceAPI), ops.TaskList{
+		Query: args.Query, Parent: args.Parent, CreatedBy: args.CreatedBy, After: args.After, Limit: args.Limit, QueryID: args.QueryID,
+	})
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	items := make([]map[string]any, 0, len(page.Tasks))
+	for _, t := range page.Tasks {
+		if args.Full {
+			items = append(items, transport.TaskJSON(t))
+		} else {
+			items = append(items, transport.TaskSummaryJSON(t))
+		}
+	}
+	var next any
+	if c := page.NextCursor(); c != "" {
+		next = c
+	}
+	writeJSON(w, http.StatusOK, map[string]any{itemsKey: items, keyNextCursor: next})
 }
 
 // readJSON decodes an application/json body into v, or answers 415 or 400 and reports false.

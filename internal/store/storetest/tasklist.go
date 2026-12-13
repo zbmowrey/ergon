@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math/rand/v2"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -19,6 +20,7 @@ var taskListCases = []struct { //nolint:gochecknoglobals // a read-only table of
 	fn   func(t *testing.T, s Subject)
 }{
 	{"TaskListAgreesWithTheDomainOnGeneratedTasks", taskListAgrees},
+	{"TaskListRoundTripsEveryField", taskListRoundTrip},
 }
 
 // pick is one of the values, or nil.
@@ -160,4 +162,22 @@ func numbersOf(tasks []domain.Task) []int64 {
 		out = append(out, t.Number)
 	}
 	return out
+}
+
+// taskListRoundTrip: a listed task holds every field as Task reads it.
+func taskListRoundTrip(t *testing.T, s Subject) {
+	ctx := context.Background()
+	parent := newTask(t, 1, domain.Input{})
+	full := fullTask(t, 2, parent.ID)
+	for _, task := range []domain.Task{parent, full} {
+		if err := s.Tasks.InsertTask(ctx, task); err != nil {
+			t.Fatalf("InsertTask: %v", err)
+		}
+	}
+	q := domain.TaskQuery{Filter: domain.TaskFilter{Deleted: domain.DeletedInclude, IncludeClosed: true}, Sort: domain.TaskSort{Key: domain.SortNumber}}
+	got, err := s.Tasks.ListTasks(ctx, ops.TaskListQuery{Query: q, Limit: 10})
+	want, werr := s.Tasks.Task(ctx, full.ID)
+	if err != nil || werr != nil || len(got) != 2 || !reflect.DeepEqual(got[1], want) {
+		t.Fatalf("ListTasks = %+v, %v; want the parent and %+v (%v)", got, err, want, werr)
+	}
 }

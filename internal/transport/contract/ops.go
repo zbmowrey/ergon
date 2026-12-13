@@ -99,6 +99,7 @@ func operations() []Operation {
 		{Name: ops.OpTaskUpdate, args: taskUpdateMembers(), Result: Task(), Tool: object("The task as changed.",
 			req("task", TaskRef()), req("changed", described(listOf(str()), "The fields that changed, in table order; none when nothing did."))), Status: ok},
 		{Name: ops.OpTaskGet, args: []member{taskArg()}, Result: Task(), Status: ok},
+		{Name: ops.OpTaskList, args: taskListMembers(), Result: Items(TaskRow()), Status: ok},
 		{Name: ops.OpTaskHistory, args: append([]member{taskArg(), afterSeq()}, page()...), Result: EventPage(), Status: ok},
 		{Name: ops.OpEventList, args: append([]member{
 			afterSeq(), opt("task", described(str(), "Only this task's events, by id or key.")),
@@ -139,6 +140,33 @@ func operations() []Operation {
 		{Name: ops.OpCredentialList, Result: Items(Credential()), Status: ok},
 		{Name: ops.OpCredentialRevoke, args: []member{req("credential", id()), reason()}, Result: Credential(), Status: ok},
 	}
+}
+
+// taskListMembers are task.list's arguments (04#7.2, 7.3); a list's values are "any of", repeated or
+// separated by commas.
+func taskListMembers() []member {
+	anyOf := func(s *Schema, about string) *Schema {
+		return described(s, about+" Any of: repeat it or separate values with commas.")
+	}
+	at := func(about string) *Schema { return described(when(), about) }
+	return append([]member{
+		opt("status", anyOf(enumOf("status"), "These statuses.")),
+		opt("status_group", anyOf(oneOfWords("backlog", "queued", "active", "waiting", "closed", "open"), "The statuses of these groups.")),
+		opt("include_closed", described(boolean(), "List closed tasks too; they are left out unless this or status names them.")),
+		opt("type", anyOf(enumOf("task_type"), "These types.")), opt("priority", anyOf(enumOf("priority"), "These priorities.")),
+		opt("lane", anyOf(str(), "In these lanes, by key.")), opt("project", anyOf(str(), "Of these projects.")),
+		opt("repo", anyOf(str(), "Of these repositories.")), opt("area", anyOf(str(), "Of these areas.")),
+		opt("risk", anyOf(enumOf("risk"), "Of these risks.")), opt("resolution", anyOf(enumOf("resolution"), "Closed with these resolutions.")),
+		opt("tag", described(str(), "Holds every tag named: repeat it for more.")), opt("any_tag", anyOf(str(), "Holds at least one of these tags.")),
+		opt("parent", described(str(), "Children of this task, by id or key; none for tasks with no parent.")),
+		opt("deleted", described(oneOfWords("exclude", "include", "only"), "Soft-deleted tasks: left out (exclude, the default); include and only need admin.")),
+		opt("created_by", described(str(), "Filed by this actor, by handle.")), opt("external_ref", described(str(), "This external reference, exactly.")),
+		opt("created_after", at("Created later than this.")), opt("created_before", at("Created earlier than this.")),
+		opt("updated_after", at("Changed later than this.")), opt("closed_after", at("Closed later than this.")),
+		opt("due_before", at("Due earlier than this.")),
+		opt("view", described(oneOfWords("summary", "full"), "summary (the default) or full: every field, as task.get.")),
+		opt("sort", described(str(), "order (the default), created_at, updated_at, status_changed_at, due_at or number; - for descending; ties by number.")),
+	}, page()...)
 }
 
 func afterSeq() member {
