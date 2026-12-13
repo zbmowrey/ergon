@@ -31,7 +31,7 @@ func (c *Core) UpdateTag(ctx context.Context, caller domain.Caller, in TagUpdate
 		body: func(ctx context.Context, in TagUpdateInput, _ time.Time) (domain.Tag, []effect, error) {
 			before, err := c.ports.Tags.Tag(ctx, domain.TagName(in.Name))
 			if errors.Is(err, ErrNotFound) {
-				return domain.Tag{}, nil, &domain.RefusalError{Code: domain.CodeNotFound, Detail: fmt.Sprintf("no task uses the tag %q", in.Name)}
+				return domain.Tag{}, nil, &domain.RefusalError{Code: domain.CodeNotFound, Entity: domain.EntityTag, Detail: fmt.Sprintf("no task uses the tag %q", in.Name)}
 			}
 			if err != nil {
 				return domain.Tag{}, nil, err

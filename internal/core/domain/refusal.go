@@ -104,6 +104,10 @@ type RefusalError struct {
 	Missing []string `json:"missing,omitempty"`
 	// Version is the stored version, for version_conflict (OP-5).
 	Version int64 `json:"version,omitempty"`
+	// Capability is the one a forbidden call lacks (16.4: "Names it").
+	Capability Capability `json:"capability,omitempty"`
+	// Entity is the kind of row a not_found looked for (04#10).
+	Entity Entity `json:"entity,omitempty"`
 }
 
 // FileMax is rule AT-1's limit on one file: 25 MB, in bytes of 10^6 (the docs write MiB where
