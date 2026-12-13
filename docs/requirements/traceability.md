@@ -15,7 +15,7 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 |---|---|---|---|---|---|---|---|
 | P-01 | File a task from the owner's words in one call | must | M | 02#4.2, 02#16.2, 04#6.1, 05#7.1, 08#4.1 |  | 2 | done |
 | P-02 | Retry a filing without creating a duplicate | must | S | 04#4, 05#5.5, 08#11.2 |  | 2 |  |
-| P-03 | Record where a task came from | must | S | 02#3, 02#4.2, 04#3.3 |  | 2 |  |
+| P-03 | Record where a task came from | must | S | 02#3, 02#4.2, 04#3.3 |  | 2 | done |
 | P-04 | Find existing tasks before filing | must | M | 02#16.3, 04#7.6, 05#8 |  | 3 |  |
 | P-05 | File several related tasks in one call | should | M | 02#16.2, 04#6.1, 05#7.1 |  | 3 |  |
 | P-06 | Classify a task | must | S | 02#4.3, 02#5, 02#6 |  | 2 |  |
@@ -114,7 +114,7 @@ An operation with no story is kept by its rule alone; T17 decides whether it shi
 
 | Operation | Stories |
 |---|---|
-| `task.create` | P-01 |
+| `task.create` | P-01, P-03 |
 | `task.create_batch` | P-05 |
 | `task.update` | P-06, P-08, P-09, P-13, P-16, P-21, P-22, O-15 |
 | `task.move` | P-07, O-16 |
