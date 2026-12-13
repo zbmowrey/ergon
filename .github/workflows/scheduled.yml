@@ -119,7 +119,8 @@ jobs:
           if-no-files-found: ignore
           retention-days: 90
 
-  # E3 over every commit of the branch, not just the tree (09#5).
+  # E3 over every commit of the branch, not just the tree (09#5), and D-19's private list over the
+  # history after the commit the owner accepted (PS-d).
   secrets-history:
     name: secrets-history
     runs-on: ubuntu-24.04
@@ -138,6 +139,16 @@ jobs:
           just-version: 1.59.0
       - name: just secrets-history
         run: just secrets-history
+      # The private list is a repository secret; without it the list file is empty and the step
+      # fails as "scan failed" (W1-05c).
+      - name: Private strings over the history (D-19)
+        if: ${{ !cancelled() }}
+        env:
+          PRIVATE_LIST: ${{ secrets.ERGON_PRIVATE_LIST }}
+        run: |
+          umask 077
+          printf '%s\n' "$PRIVATE_LIST" > "$RUNNER_TEMP/private-list"
+          ERGON_PRIVATE_LIST="$RUNNER_TEMP/private-list" just scan-private-history
 
   # E8 on the latest release's image, with today's vulnerability data (09#5).
   image-rescan:
