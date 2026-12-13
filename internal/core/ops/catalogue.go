@@ -67,6 +67,7 @@ var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is
 	{Name: OpLaneSave, Kind: KindWrite, Needs: domain.CapAdmin, Surfaces: api, Summary: "Create a lane by its key, or change it; a guarded lane is never accepted from (LN-3)"},
 	{Name: OpLaneArchive, Kind: KindWrite, Needs: domain.CapAdmin, Surfaces: api, Summary: "Archive a lane: it takes no new task, and its tasks stay readable"},
 	{Name: OpLaneList, Kind: KindRead, Needs: domain.CapRead, Surfaces: apiMCP, Summary: "Read the lanes by position, archived ones when asked"},
+	{Name: OpTagUpdate, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: api, Summary: "Set a used tag's description and color"},
 	{Name: OpTagList, Kind: KindRead, Needs: domain.CapRead, Surfaces: apiMCP, Summary: "Read a page of tags by name, each with how many tasks hold it"},
 }
 
