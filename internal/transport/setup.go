@@ -12,6 +12,13 @@ func LaneJSON(l domain.Lane) map[string]any {
 	}
 }
 
+// TagJSON is t as the fields of 02#6, with uses, how many tasks hold it.
+func TagJSON(t domain.Tag, uses int) map[string]any {
+	return map[string]any{
+		"name": t.Name, "description": orNil(t.Description), "color": orNil(t.Color), "created_at": wire(t.CreatedAt), "uses": uses,
+	}
+}
+
 // ActorJSON is a as the fields of 02#3; it never carries a credential.
 func ActorJSON(a domain.Actor) map[string]any {
 	caps := make([]string, 0, len(a.Capabilities))

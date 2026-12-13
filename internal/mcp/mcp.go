@@ -80,6 +80,7 @@ func NewServer(core *ops.Core) *sdk.Server {
 	maps.Copy(adders, eventTools(core))
 	maps.Copy(adders, actorTools(core))
 	maps.Copy(adders, laneTools(core))
+	maps.Copy(adders, tagTools(core))
 	for _, e := range ops.Catalogue() {
 		if !offers(e, domain.SurfaceMCP) {
 			continue

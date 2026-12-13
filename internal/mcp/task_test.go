@@ -128,6 +128,22 @@ func TestLaneListOverMCP(t *testing.T) {
 	}
 }
 
+func TestTagListOverMCP(t *testing.T) {
+	cs, _, err := connect(t, "t")
+	if err != nil {
+		t.Fatal(err)
+	}
+	call(t, cs, "task_create", map[string]any{"title": "x", "tags": []string{"bug", "ci"}})
+	var tags mcp.Items
+	remarshal(t, call(t, cs, "tag_list", map[string]any{"limit": 1}).StructuredContent, &tags)
+	if len(tags.Items) != 1 || tags.Items[0]["name"] != "bug" || tags.NextCursor != "bug" {
+		t.Fatalf("tag_list: %v", tags)
+	}
+	if code := toolCode(t, call(t, cs, "tag_list", map[string]any{"limit": 500})); code != "validation_failed" {
+		t.Errorf("tag_list with a limit too large: %q", code)
+	}
+}
+
 func TestTaskToolsRefuseAsToolErrors(t *testing.T) {
 	cs, _, err := connect(t, "t")
 	if err != nil {
