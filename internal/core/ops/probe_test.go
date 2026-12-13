@@ -176,7 +176,7 @@ func TestNewNamesEveryMissingPort(t *testing.T) {
 	if err == nil {
 		t.Fatal("ops.New accepted no ports")
 	}
-	for _, port := range []string{"Clock", "IDs", "Unit", "Signals", "Probes", "ProbeFiles", "Blobs", "Media"} {
+	for _, port := range []string{"Clock", "IDs", "Unit", "Signals", "Tasks", "Events", "Idempotency", "Settings", "Probes", "ProbeFiles", "Blobs", "Media"} {
 		if !strings.Contains(err.Error(), "port "+port+" ") {
 			t.Errorf("error does not name port %s: %v", port, err)
 		}
