@@ -74,9 +74,6 @@ func Ports() ops.Ports {
 		Idempotency: store,
 		Settings:    store,
 		Probes:      store,
-
-		ProbeFiles: store,
-		Blobs:      store,
 	}
 }
 

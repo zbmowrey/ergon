@@ -67,6 +67,13 @@ type RefusalError struct {
 	Version int64 `json:"version,omitempty"`
 }
 
+// FileMax is rule AT-1's limit on one file: 25 MB, in bytes of 10^6 (the docs write MiB where
+// they mean 2^20). attachment.upload (phase 3) enforces it.
+const FileMax int64 = 25_000_000
+
+// LimitFile names AT-1's limit in a limit_exceeded refusal.
+const LimitFile = "file"
+
 func (r *RefusalError) Error() string {
 	if len(r.Fields) == 0 {
 		return fmt.Sprintf("%s: %s", r.Code, r.Detail)
