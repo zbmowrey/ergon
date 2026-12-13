@@ -54,6 +54,32 @@ func (s *Store) Task(ctx context.Context, id uuid.UUID) (domain.Task, error) {
 	return t, nil
 }
 
+// TaskForUpdate takes the task's row lock (FOR UPDATE) and then reads it.
+func (s *Store) TaskForUpdate(ctx context.Context, id uuid.UUID) (domain.Task, error) {
+	if _, err := found(s.q(ctx).LockTask(ctx, id)); err != nil {
+		return domain.Task{}, err
+	}
+	return s.Task(ctx, id)
+}
+
+// UpdateTask writes the task row and replaces its task_tags rows.
+func (s *Store) UpdateTask(ctx context.Context, t domain.Task) error {
+	q := s.q(ctx)
+	if _, err := found(q.LockTask(ctx, t.ID)); err != nil {
+		return err
+	}
+	err := q.UpdateTask(ctx, sqlcdb.UpdateTaskParams(taskRow(t)))
+	if err == nil {
+		err = q.DeleteTaskTags(ctx, t.ID)
+	}
+	for _, tag := range t.Tags {
+		if err == nil {
+			err = q.InsertTaskTag(ctx, sqlcdb.InsertTaskTagParams{TaskID: t.ID, Tag: tag})
+		}
+	}
+	return err
+}
+
 // TaskIDByNumber finds a task by its number.
 func (s *Store) TaskIDByNumber(ctx context.Context, n int64) (uuid.UUID, error) {
 	return found(s.q(ctx).TaskIDByNumber(ctx, n))

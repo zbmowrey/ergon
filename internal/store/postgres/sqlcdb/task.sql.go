@@ -25,6 +25,15 @@ func (q *Queries) CountTasks(ctx context.Context) (int64, error) {
 	return column_1, err
 }
 
+const deleteTaskTags = `-- name: DeleteTaskTags :exec
+DELETE FROM task_tags WHERE task_id = $1
+`
+
+func (q *Queries) DeleteTaskTags(ctx context.Context, taskID uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, deleteTaskTags, taskID)
+	return err
+}
+
 const getTask = `-- name: GetTask :one
 SELECT
 tasks.id, tasks.number, tasks.title, tasks.description, tasks.type, tasks.external_ref, tasks.created_by, tasks.source_kind, tasks.source_ref, tasks.source_url, tasks.owner_words, tasks.project, tasks.repo, tasks.area, tasks.status, tasks.status_reason, tasks.status_note, tasks.blocked_on, tasks.resume_status, tasks.resolution, tasks.priority, tasks.ordinal, tasks.version, tasks.effort, tasks.impact, tasks.confidence, tasks.risk, tasks.reversible, tasks.expected_minutes, tasks.lane, tasks.reasoning_effort, tasks.agent_kind, tasks.requires_approval, tasks.approved_at, tasks.approved_by, tasks.review_required, tasks.goal, tasks.scope, tasks.allowed_changes, tasks.verification, tasks.prohibited, tasks.data_handling, tasks.known_context, tasks.deliverable, tasks.escalation, tasks.parent_id, tasks.current_attempt_id, tasks.attempt_count, tasks.result_attempt_id, tasks.last_event_seq, tasks.created_at, tasks.updated_at, tasks.last_activity_at, tasks.status_changed_at, tasks.first_ready_at, tasks.ready_at, tasks.first_claimed_at, tasks.first_started_at, tasks.closed_at, tasks.due_at, tasks.not_before, tasks.deleted_at, tasks.custom,
@@ -300,6 +309,18 @@ func (q *Queries) LastOrdinal(ctx context.Context, priority string) (string, err
 	return column_1, err
 }
 
+const lockTask = `-- name: LockTask :one
+SELECT id FROM tasks WHERE id = $1 FOR UPDATE
+`
+
+// Takes the task's row lock until the transaction ends, so two writers of one task go one at a time.
+func (q *Queries) LockTask(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRowContext(ctx, lockTask, id)
+	var id_2 uuid.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
 const nextTaskNumber = `-- name: NextTaskNumber :one
 SELECT nextval('task_number')::bigint
 `
@@ -331,4 +352,157 @@ func (q *Queries) TaskIDByNumber(ctx context.Context, number int64) (uuid.UUID, 
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const updateTask = `-- name: UpdateTask :exec
+UPDATE tasks SET
+number = $2, title = $3, description = $4, type = $5, external_ref = $6, created_by = $7,
+source_kind = $8, source_ref = $9, source_url = $10, owner_words = $11, project = $12, repo = $13,
+area = $14, status = $15, status_reason = $16, status_note = $17, blocked_on = $18, resume_status = $19,
+resolution = $20, priority = $21, ordinal = $22, version = $23, effort = $24, impact = $25,
+confidence = $26, risk = $27, reversible = $28, expected_minutes = $29, lane = $30, reasoning_effort = $31,
+agent_kind = $32, requires_approval = $33, approved_at = $34, approved_by = $35, review_required = $36, goal = $37,
+scope = $38, allowed_changes = $39, verification = $40, prohibited = $41, data_handling = $42, known_context = $43,
+deliverable = $44, escalation = $45, parent_id = $46, current_attempt_id = $47, attempt_count = $48, result_attempt_id = $49,
+last_event_seq = $50, created_at = $51, updated_at = $52, last_activity_at = $53, status_changed_at = $54, first_ready_at = $55,
+ready_at = $56, first_claimed_at = $57, first_started_at = $58, closed_at = $59, due_at = $60, not_before = $61,
+deleted_at = $62, custom = $63
+WHERE id = $1
+`
+
+type UpdateTaskParams struct {
+	ID               uuid.UUID
+	Number           int64
+	Title            string
+	Description      sql.NullString
+	Type             string
+	ExternalRef      sql.NullString
+	CreatedBy        uuid.UUID
+	SourceKind       sql.NullString
+	SourceRef        sql.NullString
+	SourceUrl        sql.NullString
+	OwnerWords       sql.NullString
+	Project          sql.NullString
+	Repo             sql.NullString
+	Area             sql.NullString
+	Status           string
+	StatusReason     sql.NullString
+	StatusNote       sql.NullString
+	BlockedOn        sql.NullString
+	ResumeStatus     sql.NullString
+	Resolution       sql.NullString
+	Priority         string
+	Ordinal          string
+	Version          int64
+	Effort           sql.NullInt64
+	Impact           sql.NullInt64
+	Confidence       sql.NullInt64
+	Risk             sql.NullString
+	Reversible       sql.NullBool
+	ExpectedMinutes  sql.NullInt64
+	Lane             sql.NullString
+	ReasoningEffort  sql.NullString
+	AgentKind        sql.NullString
+	RequiresApproval bool
+	ApprovedAt       sql.NullTime
+	ApprovedBy       uuid.NullUUID
+	ReviewRequired   bool
+	Goal             sql.NullString
+	Scope            sql.NullString
+	AllowedChanges   sql.NullString
+	Verification     sql.NullString
+	Prohibited       sql.NullString
+	DataHandling     sql.NullString
+	KnownContext     sql.NullString
+	Deliverable      sql.NullString
+	Escalation       sql.NullString
+	ParentID         uuid.NullUUID
+	CurrentAttemptID uuid.NullUUID
+	AttemptCount     int64
+	ResultAttemptID  uuid.NullUUID
+	LastEventSeq     int64
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+	LastActivityAt   time.Time
+	StatusChangedAt  time.Time
+	FirstReadyAt     sql.NullTime
+	ReadyAt          sql.NullTime
+	FirstClaimedAt   sql.NullTime
+	FirstStartedAt   sql.NullTime
+	ClosedAt         sql.NullTime
+	DueAt            sql.NullTime
+	NotBefore        sql.NullTime
+	DeletedAt        sql.NullTime
+	Custom           json.RawMessage
+}
+
+// Writes every column of the row but its id, in the order of InsertTask, so one row type fills both.
+// number, created_by and created_at are written back unchanged: no operation changes them.
+func (q *Queries) UpdateTask(ctx context.Context, arg UpdateTaskParams) error {
+	_, err := q.db.ExecContext(ctx, updateTask,
+		arg.ID,
+		arg.Number,
+		arg.Title,
+		arg.Description,
+		arg.Type,
+		arg.ExternalRef,
+		arg.CreatedBy,
+		arg.SourceKind,
+		arg.SourceRef,
+		arg.SourceUrl,
+		arg.OwnerWords,
+		arg.Project,
+		arg.Repo,
+		arg.Area,
+		arg.Status,
+		arg.StatusReason,
+		arg.StatusNote,
+		arg.BlockedOn,
+		arg.ResumeStatus,
+		arg.Resolution,
+		arg.Priority,
+		arg.Ordinal,
+		arg.Version,
+		arg.Effort,
+		arg.Impact,
+		arg.Confidence,
+		arg.Risk,
+		arg.Reversible,
+		arg.ExpectedMinutes,
+		arg.Lane,
+		arg.ReasoningEffort,
+		arg.AgentKind,
+		arg.RequiresApproval,
+		arg.ApprovedAt,
+		arg.ApprovedBy,
+		arg.ReviewRequired,
+		arg.Goal,
+		arg.Scope,
+		arg.AllowedChanges,
+		arg.Verification,
+		arg.Prohibited,
+		arg.DataHandling,
+		arg.KnownContext,
+		arg.Deliverable,
+		arg.Escalation,
+		arg.ParentID,
+		arg.CurrentAttemptID,
+		arg.AttemptCount,
+		arg.ResultAttemptID,
+		arg.LastEventSeq,
+		arg.CreatedAt,
+		arg.UpdatedAt,
+		arg.LastActivityAt,
+		arg.StatusChangedAt,
+		arg.FirstReadyAt,
+		arg.ReadyAt,
+		arg.FirstClaimedAt,
+		arg.FirstStartedAt,
+		arg.ClosedAt,
+		arg.DueAt,
+		arg.NotBefore,
+		arg.DeletedAt,
+		arg.Custom,
+	)
+	return err
 }

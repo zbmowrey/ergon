@@ -69,6 +69,29 @@ func (s *Store) Task(_ context.Context, id uuid.UUID) (domain.Task, error) {
 	return cloneTask(t), nil
 }
 
+// TaskForUpdate is Task: units of this store run one at a time, so the row needs no lock.
+func (s *Store) TaskForUpdate(ctx context.Context, id uuid.UUID) (domain.Task, error) {
+	return s.Task(ctx, id)
+}
+
+// UpdateTask writes a copy of t over the stored task with its id. Like the database it refuses
+// an external_ref another task holds; the key is not kept.
+func (s *Store) UpdateTask(_ context.Context, t domain.Task) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.rows.tasks[t.ID]; !ok {
+		return ops.ErrNotFound
+	}
+	for _, other := range s.rows.tasks {
+		if other.ID != t.ID && t.ExternalRef != nil && other.ExternalRef != nil && *other.ExternalRef == *t.ExternalRef {
+			return fmt.Errorf("%w: task %s", ErrDuplicate, t.ID)
+		}
+	}
+	t.Key = ""
+	s.rows.tasks[t.ID] = cloneTask(t)
+	return nil
+}
+
 // CountTasks counts the tasks not deleted.
 func (s *Store) CountTasks(context.Context) (int, error) {
 	s.mu.Lock()

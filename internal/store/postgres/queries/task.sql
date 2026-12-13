@@ -31,6 +31,30 @@ $57, $58, $59, $60, $61, $62,
 $63
 );
 
+-- name: UpdateTask :exec
+-- Writes every column of the row but its id, in the order of InsertTask, so one row type fills both.
+-- number, created_by and created_at are written back unchanged: no operation changes them.
+UPDATE tasks SET
+number = $2, title = $3, description = $4, type = $5, external_ref = $6, created_by = $7,
+source_kind = $8, source_ref = $9, source_url = $10, owner_words = $11, project = $12, repo = $13,
+area = $14, status = $15, status_reason = $16, status_note = $17, blocked_on = $18, resume_status = $19,
+resolution = $20, priority = $21, ordinal = $22, version = $23, effort = $24, impact = $25,
+confidence = $26, risk = $27, reversible = $28, expected_minutes = $29, lane = $30, reasoning_effort = $31,
+agent_kind = $32, requires_approval = $33, approved_at = $34, approved_by = $35, review_required = $36, goal = $37,
+scope = $38, allowed_changes = $39, verification = $40, prohibited = $41, data_handling = $42, known_context = $43,
+deliverable = $44, escalation = $45, parent_id = $46, current_attempt_id = $47, attempt_count = $48, result_attempt_id = $49,
+last_event_seq = $50, created_at = $51, updated_at = $52, last_activity_at = $53, status_changed_at = $54, first_ready_at = $55,
+ready_at = $56, first_claimed_at = $57, first_started_at = $58, closed_at = $59, due_at = $60, not_before = $61,
+deleted_at = $62, custom = $63
+WHERE id = $1;
+
+-- name: LockTask :one
+-- Takes the task's row lock until the transaction ends, so two writers of one task go one at a time.
+SELECT id FROM tasks WHERE id = $1 FOR UPDATE;
+
+-- name: DeleteTaskTags :exec
+DELETE FROM task_tags WHERE task_id = $1;
+
 -- name: InsertTaskTag :exec
 INSERT INTO task_tags (task_id, tag) VALUES ($1, $2);
 
