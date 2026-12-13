@@ -11,7 +11,7 @@ import (
 
 // actorSave is PUT /actors/{actor} (04#6.1): an upsert keyed by the handle in the path, answering
 // 201 with a new actor and 200 with a changed or unchanged one.
-func (a *api) actorSave(w http.ResponseWriter, r *http.Request) {
+func (a *api) actorSave(w http.ResponseWriter, r *http.Request) { //nolint:dupl // lane.save is the same upsert over another row; putRow holds what they share
 	putRow(w, r, func(in domain.ActorSave, reason *string) (map[string]any, bool, error) {
 		in.Handle = r.PathValue("actor")
 		saved, err := a.core.SaveActor(r.Context(), transport.Caller(r, domain.SurfaceAPI), ops.ActorSaveInput{Actor: in, Reason: reason})

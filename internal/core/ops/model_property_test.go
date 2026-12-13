@@ -104,6 +104,8 @@ func (m *model) actions() map[string]func(*rapid.T) {
 		ops.OpActorDisable:       m.actorDisable,
 		ops.OpActorList:          m.actorReads,
 		ops.OpActorMe:            m.actorReads,
+		ops.OpLaneSave:           m.laneSave,
+		ops.OpLaneArchive:        m.laneArchive,
 		ops.OpLaneList:           m.laneList,
 		"clock": func(rt *rapid.T) {
 			m.h.Clock.Advance(rapid.SampledFrom([]time.Duration{time.Hour, 25 * time.Hour, time.Second, 23 * time.Hour}).Draw(rt, "advance"))

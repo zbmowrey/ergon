@@ -64,6 +64,8 @@ var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is
 	{Name: OpActorDisable, Kind: KindWrite, Needs: domain.CapAdmin, Surfaces: api, Summary: "Disable an actor: it can no longer call Ergon, and its history stays"},
 	{Name: OpActorList, Kind: KindRead, Needs: domain.CapRead, Surfaces: apiMCP, Summary: "Read every actor, by handle"},
 	{Name: OpActorMe, Kind: KindRead, Needs: domain.CapRead, Surfaces: apiMCP, Summary: "Read the caller's own actor: who it is and what it may do"},
+	{Name: OpLaneSave, Kind: KindWrite, Needs: domain.CapAdmin, Surfaces: api, Summary: "Create a lane by its key, or change it; a guarded lane is never accepted from (LN-3)"},
+	{Name: OpLaneArchive, Kind: KindWrite, Needs: domain.CapAdmin, Surfaces: api, Summary: "Archive a lane: it takes no new task, and its tasks stay readable"},
 	{Name: OpLaneList, Kind: KindRead, Needs: domain.CapRead, Surfaces: apiMCP, Summary: "Read the lanes by position, archived ones when asked"},
 }
 
