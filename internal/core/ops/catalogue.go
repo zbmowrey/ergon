@@ -30,8 +30,7 @@ const (
 	OpProbeDownload = "probe.download"
 )
 
-// The task core's first operations (W2-11). W2-12 offers them on REST and MCP, one by one; the
-// parity tests then require a route and a tool for each.
+// The task core's first operations (W2-11), offered on REST and MCP by W2-12 (the switch).
 const (
 	OpTaskCreate  = domain.OpTaskCreate
 	OpTaskGet     = "task.get"
@@ -48,8 +47,14 @@ var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is
 		Name: OpTaskGet, Kind: KindRead, Surfaces: []domain.Surface{domain.SurfaceAPI, domain.SurfaceMCP},
 		Summary: "Read one task by its id or its key",
 	},
-	{Name: OpTaskHistory, Kind: KindRead, Summary: "Read a page of one task's events in seq order"},
-	{Name: OpEventList, Kind: KindRead, Summary: "Read the events after a seq, in seq order, with no gaps (S-12)"},
+	{
+		Name: OpTaskHistory, Kind: KindRead, Surfaces: []domain.Surface{domain.SurfaceAPI, domain.SurfaceMCP},
+		Summary: "Read a page of one task's events in seq order",
+	},
+	{
+		Name: OpEventList, Kind: KindRead, Surfaces: []domain.Surface{domain.SurfaceAPI, domain.SurfaceMCP},
+		Summary: "Read the events after a seq, in seq order, with no gaps (S-12)",
+	},
 	{
 		Name: OpProbeWrite, Kind: KindWrite,
 		Surfaces: []domain.Surface{domain.SurfaceAPI, domain.SurfaceMCP},
