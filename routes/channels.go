@@ -22,14 +22,13 @@ func instance(*web.Request, *models.User) (bool, error) {
 	return true, nil
 }
 
-// task admits a signed-in user who may read the task. The user is the owner (SP-10, decision
-// W2-13a), so the caller record does not need the user row.
-func task(r *web.Request, _ *models.User) (bool, error) {
+// task admits a signed-in user whose actor may read the task (SP-10, decision W2-18a).
+func task(r *web.Request, user *models.User) (bool, error) {
 	id, err := services.ParseID(r.PathValue("task"))
 	if err != nil {
 		return false, nil //nolint:nilerr // an id that does not parse names no task: the channel refuses, it does not fail
 	}
-	_, err = services.From(r).Core.GetTask(r, services.UserCaller(""), id.String())
+	_, err = services.From(r).Core.GetTask(r, services.UserCaller(user.ActorID, ""), id.String())
 	if _, refused := domain.RefusalOf(err); refused {
 		return false, nil
 	}

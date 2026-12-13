@@ -10,10 +10,15 @@ import (
 
 // The callers the shell hands the core for its own surfaces: the dashboard and the ticks.
 
-// UserCaller is a signed-in dashboard user's caller. v1 has one human, the owner (A-5, D-10), so
-// the session's login user is the owner actor (SP-10; decision W2-13a).
-func UserCaller(requestID string) domain.Caller {
-	return domain.Caller{ActorID: domain.OwnerActorID(), Surface: domain.SurfaceUI, RequestID: requestID}
+// UserCaller is a signed-in dashboard user's caller: the actor the login user row names (SP-10,
+// decision W2-18a), with surface ui. An id that does not parse names no actor, so the core
+// refuses the call (forbidden) rather than the shell guessing who it is.
+func UserCaller(actorID, requestID string) domain.Caller {
+	id, err := uuid.Parse(actorID)
+	if err != nil {
+		id = uuid.Nil
+	}
+	return domain.Caller{ActorID: id, Surface: domain.SurfaceUI, RequestID: requestID}
 }
 
 // SystemCaller is the caller of the ticks: the system actor (A-4).

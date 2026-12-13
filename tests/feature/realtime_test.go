@@ -122,7 +122,7 @@ func TestAFailedPublishFailsTheJobWithoutARetry(t *testing.T) {
 	if tries := (realtime.Publish{}).JobOptions().Tries; tries != 1 {
 		t.Fatalf("Publish allows %d tries; a failed publish must not be retried (RT-12)", tries)
 	}
-	client := tests.New(t, laraveltest.Env(reverbAt("127.0.0.1", "1")))
+	client := tests.New(t, laraveltest.Env(reverbNowhere()))
 	id := "0193b6c2-7a1e-7c3d-9a51-2f0c8e4d1b77"
 
 	client.Attempt(realtime.Publish{
@@ -131,17 +131,17 @@ func TestAFailedPublishFailsTheJobWithoutARetry(t *testing.T) {
 	}).AssertFailed()
 }
 
-// reverbAt is a reverb broadcast connection to host:port. Channel authorisation needs one,
-// because only Reverb's secret can sign a subscription; nothing listens there in these tests.
-func reverbAt(host, port string) map[string]string {
+// reverbNowhere is a reverb broadcast connection to a port nothing listens on. Channel
+// authorisation needs one, because only Reverb's secret can sign a subscription.
+func reverbNowhere() map[string]string {
 	//nolint:gosec // G101: fixed fake credentials for a Reverb that nothing listens on in these tests
 	return map[string]string{
 		"BROADCAST_CONNECTION": "reverb",
 		"REVERB_APP_ID":        "ergon-test",
 		"REVERB_APP_KEY":       "ergon-test-key",
 		"REVERB_APP_SECRET":    "ergon-test-secret",
-		"REVERB_HOST":          host,
-		"REVERB_PORT":          port,
+		"REVERB_HOST":          "127.0.0.1",
+		"REVERB_PORT":          "1",
 		"REVERB_SCHEME":        "http",
 	}
 }
@@ -153,7 +153,7 @@ func authorize(client *laraveltest.Client, channel string) int {
 
 // RT-06 and 06#5.2's deny cases, with no socket server.
 func TestChannelAuthorisation(t *testing.T) {
-	client := tests.New(t, laraveltest.Env(reverbAt("127.0.0.1", "1")))
+	client := tests.New(t, laraveltest.Env(reverbNowhere()))
 	user := client.Create(factories.User)
 	task := fileTask(t, client)
 	missing := "0193b6c2-7a1e-7c3d-9a51-2f0c8e4d1b77"
@@ -181,7 +181,7 @@ func TestChannelAuthorisation(t *testing.T) {
 }
 
 func TestAnAllowedSubscriptionIsSigned(t *testing.T) {
-	client := tests.New(t, laraveltest.Env(reverbAt("127.0.0.1", "1")))
+	client := tests.New(t, laraveltest.Env(reverbNowhere()))
 	user := client.Create(factories.User)
 
 	res := client.ActingAs(&user).Post("/broadcasting/auth",
