@@ -60,7 +60,7 @@ which process needs it, and leaves out the ones whose default is right.
 | `APP_URL` | all | no | `https://ergon.example.com`. Laravel Go answers 400 to any other Host by default, so clients must use this name, not an address |
 | `SERVER_HOST`, `SERVER_PORT` | web | no | The web listener. The default listens on the loopback only, so set the host for the pod |
 | `DATABASE_URL` | migrate, web, worker | yes | One role; the app needs no superuser |
-| `SESSION_DRIVER=database` | web | no | Unset means cookie sessions; the database keeps them revocable and in the one backup |
+| `SESSION_DRIVER=database` | web | no | The database keeps sessions revocable and in the one backup. Unset or `cookie` is read as `database` (W2-18c) |
 | `CACHE_STORE=database` | web, worker | no | Unset means memory; the worker's restart signal goes through the cache and must be shared |
 | `QUEUE_CONNECTION=database` | web, worker | no | The default once a database is set; stated so that it cannot change silently |
 | `BROADCAST_CONNECTION=reverb` | web, worker | no | With `log` or `discard` every private channel subscription is refused (ADR-001 section 8) |
@@ -72,7 +72,7 @@ which process needs it, and leaves out the ones whose default is right.
 
 Reverb itself runs with a ping interval of 30 seconds, shorter than every proxy's idle timeout on
 the path, and client events `none`: the socket carries only subscriptions and pings (ping: RT-13;
-client events: `06-realtime.md` section 3, D-04). The settings are `REVERB_APP_PING_INTERVAL=30` and `REVERB_APP_ACCEPT_CLIENT_EVENTS_FROM=none`, set on the reverb container (W1-14d) and running on the reference cluster.
+client events: `06-realtime.md` section 3, D-04). The settings are `REVERB_APP_PING_INTERVAL=30` and `REVERB_APP_ACCEPT_CLIENT_EVENTS_FROM=none`, set on the reverb container (W1-14d) and running on the reference cluster. From W2-18 the application also sets client events to none in code (W2-18d), so the variable can no longer open them.
 
 Agent and owner tokens are not configuration: they are issued through Ergon and stored hashed in
 Postgres (`04-api.md`). The first owner token comes from a one-off command of the binary,
