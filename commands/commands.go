@@ -7,4 +7,5 @@ import laravel "go.laravel.com"
 var All = []laravel.Command{ //nolint:gochecknoglobals // framework registry the Laravel Go scaffold reads at startup; never written after init
 	&Inspire{},
 	&OwnerToken{},
+	&OwnerLogin{},
 }
