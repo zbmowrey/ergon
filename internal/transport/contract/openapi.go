@@ -226,7 +226,7 @@ func components(schemas map[string]*Schema) doc {
 		name, codes string
 		headers     doc
 	}{
-		{"BadRequest", "invalid_parameter", nil},
+		{"BadRequest", "invalid_parameter, idempotency_key_required", nil},
 		{"Unauthenticated", "unauthenticated", doc{{"WWW-Authenticate", doc{{keySchema, str()}}}}},
 		{"Forbidden", "forbidden (names the capability)", nil},
 		{"NotFound", "not_found", nil},
@@ -245,8 +245,8 @@ func components(schemas map[string]*Schema) doc {
 		}
 		answers = append(answers, kv{a.name, d})
 	}
-	header := func(name, about string, s *Schema) doc {
-		return doc{{keyName, name}, {"in", "header"}, {keyRequired, false}, {keySchema, s}, {keyDesc, about}}
+	header := func(name, about string, s *Schema, required bool) doc {
+		return doc{{keyName, name}, {"in", "header"}, {keyRequired, required}, {keySchema, s}, {keyDesc, about}}
 	}
 	session := &Schema{Type: typeString, MaxLength: new(domain.SessionMax)}
 	return doc{
@@ -256,10 +256,10 @@ func components(schemas map[string]*Schema) doc {
 			{keyDesc, "An Ergon token (04-api.md section 3); its scopes are capabilities, and x-ergon-capability names what each operation needs."},
 		}}}},
 		{"parameters", doc{
-			{"IdempotencyKey", header("Idempotency-Key", "A fresh key for each write, reused only to retry it (04-api.md section 4).",
-				&Schema{Type: typeString, MinLength: new(1), MaxLength: new(200)})},
-			{"SessionRef", header("Ergon-Session-Ref", "The caller's session, recorded on every event (C-16).", session)},
-			{"WorkerLabel", header("Ergon-Worker-Label", "The worker's label, recorded on every event (C-16).", session)},
+			{"IdempotencyKey", header("Idempotency-Key", "Required on every write (IK-1): a fresh key for each write, reused only to retry it (04-api.md section 4).",
+				&Schema{Type: typeString, MinLength: new(1), MaxLength: new(200)}, true)},
+			{"SessionRef", header("Ergon-Session-Ref", "The caller's session, recorded on every event (C-16).", session, false)},
+			{"WorkerLabel", header("Ergon-Worker-Label", "The worker's label, recorded on every event (C-16).", session, false)},
 		}},
 		{keyAnswers, answers},
 		{"schemas", sorted(schemas)},

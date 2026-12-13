@@ -214,7 +214,13 @@ func (l *leakRun) toolCalls(e ops.Entry, body map[string]any) {
 			args[p] = v
 		}
 	}
-	call := func(a any) map[string]any { return map[string]any{"name": name, "arguments": a} }
+	call := func(a map[string]any) map[string]any {
+		if e.Kind == ops.KindWrite { // a fresh key for each new write (IK-1)
+			a = maps.Clone(a)
+			a["idempotency_key"] = freshKey()
+		}
+		return map[string]any{"name": name, "arguments": a}
+	}
 	if _, ok := args["expected_version"]; ok { // REST's accepted call moved the version on
 		args["expected_version"] = l.must(http.MethodGet, l.path("/tasks/{task}", l.paths), nil)["version"]
 	}
@@ -290,6 +296,9 @@ func (l *leakRun) send(method, path, bearer string, body []byte) *webtest.Respon
 	req.Header.Set("Accept", "application/json, text/event-stream")
 	req.Header.Set("Mcp-Protocol-Version", "2025-11-25")
 	req.Header.Set("Authorization", "Bearer "+bearer)
+	if method != http.MethodGet {
+		req.Header.Set("Idempotency-Key", freshKey()) // a fresh key for each new write (IK-1)
+	}
 	return l.client.Do(req)
 }
 

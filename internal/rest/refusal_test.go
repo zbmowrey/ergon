@@ -9,10 +9,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
+
 	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
 	"github.com/zbmowrey/ergon/internal/harness"
 	"github.com/zbmowrey/ergon/internal/rest"
+	"github.com/zbmowrey/ergon/internal/transport"
 )
 
 // pathValues fill a route's parameters for the refusal suite; a route with a parameter not here
@@ -65,26 +68,45 @@ func (s refusals) route(rt rest.Route) {
 		return v
 	})
 	for kind, token := range s.bad {
-		if p := s.send(rt.Method, path, token, 0); p.status != http.StatusUnauthorized || p.code != "unauthenticated" {
+		if p := s.send(rt.Method, path, token, 0, true); p.status != http.StatusUnauthorized || p.code != "unauthenticated" {
 			t.Errorf("%s %s with a %s token: %d %s", rt.Method, rt.Path, kind, p.status, p.code)
 		}
 	}
 	for which, token := range s.lacking[need] {
-		if p := s.send(rt.Method, path, token, 0); p.status != http.StatusForbidden || p.code != "forbidden" || !strings.Contains(p.detail, string(need)) {
+		if p := s.send(rt.Method, path, token, 0, true); p.status != http.StatusForbidden || p.code != "forbidden" || !strings.Contains(p.detail, string(need)) {
 			t.Errorf("%s %s with %s lacking %s: %d %s %q", rt.Method, rt.Path, []string{"the actor", "the scopes"}[which], need, p.status, p.code, p.detail)
 		}
 	}
-	if p := s.send(rt.Method, path, s.owner, rt.Limit.Body+1); p.status != http.StatusRequestEntityTooLarge || p.code != "limit_exceeded" {
+	if rt.Method != http.MethodGet {
+		s.keyless(rt, path)
+	}
+	if p := s.send(rt.Method, path, s.owner, rt.Limit.Body+1, true); p.status != http.StatusRequestEntityTooLarge || p.code != "limit_exceeded" {
 		t.Errorf("%s %s with a body over its limit: %d %s", rt.Method, rt.Path, p.status, p.code)
 	}
 }
 
-// send makes one request with "{}" as its body, declared as size bytes when size is not 0.
-func (s refusals) send(method, path, bearer string, size int64) problemOf {
+// keyless sends the write rt without an Idempotency-Key, from the owner and from a caller lacking
+// its capability: both are 400 idempotency_key_required, the key checked first (IK-1, IK-1a).
+func (s refusals) keyless(rt rest.Route, path string) {
+	t := s.t
+	i := slices.IndexFunc(ops.Catalogue(), func(e ops.Entry) bool { return e.Name == rt.Op })
+	for who, token := range map[string]string{"the owner": s.owner, "a caller lacking the capability": s.lacking[ops.Catalogue()[i].Needs][0]} {
+		if p := s.send(rt.Method, path, token, 0, false); p.status != http.StatusBadRequest || p.code != transport.CodeIdempotencyKeyRequired {
+			t.Errorf("%s %s without a key from %s: %d %s", rt.Method, rt.Path, who, p.status, p.code)
+		}
+	}
+}
+
+// send makes one request with "{}" as its body, declared as size bytes when size is not 0; a
+// write carries a fresh Idempotency-Key when keyed.
+func (s refusals) send(method, path, bearer string, size int64, keyed bool) problemOf {
 	req := httptest.NewRequest(method, path, strings.NewReader("{}"))
 	req.Header.Set("Content-Type", "application/json")
 	if bearer != "" {
 		req.Header.Set("Authorization", "Bearer "+bearer)
+	}
+	if keyed && method != http.MethodGet {
+		req.Header.Set(transport.IdempotencyKeyHeader, uuid.NewString())
 	}
 	if size > 0 {
 		req.ContentLength = size

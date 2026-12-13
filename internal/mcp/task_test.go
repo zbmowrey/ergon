@@ -2,6 +2,8 @@ package mcp_test
 
 import (
 	"context"
+	"maps"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -13,8 +15,19 @@ import (
 	"github.com/zbmowrey/ergon/internal/transport"
 )
 
+// call calls a tool. A write's arguments without an idempotency key get a fresh one, as a
+// client makes one for each new call (IK-1); a test of the key itself sends its own.
 func call(t *testing.T, cs *sdk.ClientSession, tool string, args map[string]any) *sdk.CallToolResult {
 	t.Helper()
+	if e, ok := ops.EntryNamed(strings.Replace(tool, "_", ".", 1)); ok && e.Kind == ops.KindWrite {
+		if _, sent := args["idempotency_key"]; !sent {
+			args = maps.Clone(args)
+			if args == nil {
+				args = map[string]any{}
+			}
+			args["idempotency_key"] = uuid.NewString()
+		}
+	}
 	res, err := cs.CallTool(context.Background(), &sdk.CallToolParams{Name: tool, Arguments: args})
 	if err != nil {
 		t.Fatalf("%s: a protocol error: %v", tool, err)

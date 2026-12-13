@@ -3,11 +3,15 @@ package acceptance_test
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"strconv"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -68,6 +72,9 @@ func send(bearer, method, path string, body any, key string) (int, map[string]an
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
+	if key == "" && method != http.MethodGet {
+		key = freshKey() // a fresh key for each new call (IK-1)
+	}
 	if key != "" {
 		req.Header.Set("Idempotency-Key", key)
 	}
@@ -123,6 +130,10 @@ func jsonInto(s string, v any) error { return json.Unmarshal([]byte(s), v) }
 // refused ("" when it did not).
 func tool(t *testing.T, cs *sdk.ClientSession, name string, args map[string]any) (map[string]any, string) {
 	t.Helper()
+	if _, sent := args["idempotency_key"]; !sent && takesKey(t, cs, name) {
+		args = maps.Clone(args)
+		args["idempotency_key"] = freshKey() // a fresh key for each new call (IK-1)
+	}
 	res, err := cs.CallTool(context.Background(), &sdk.CallToolParams{Name: name, Arguments: args})
 	if err != nil {
 		t.Fatalf("%s: a protocol error: %v", name, err)
@@ -140,6 +151,32 @@ func tool(t *testing.T, cs *sdk.ClientSession, name string, args map[string]any)
 		return out, code
 	}
 	return out, ""
+}
+
+// freshKey is a new idempotency key, unlike any other.
+func freshKey() string {
+	return "auto-" + rand.Text()
+}
+
+// keyed is, by tool name, whether the tool's arguments take an idempotency key: the writes.
+var (
+	keyedOnce sync.Once
+	keyed     = map[string]bool{}
+)
+
+// takesKey reads tools/list once and answers whether the tool is a write.
+func takesKey(t *testing.T, cs *sdk.ClientSession, name string) bool {
+	t.Helper()
+	keyedOnce.Do(func() {
+		list, err := cs.ListTools(context.Background(), nil)
+		if err != nil {
+			t.Fatalf("tools/list: %v", err)
+		}
+		for _, tl := range list.Tools {
+			keyed[tl.Name] = strings.Contains(toJSON(t, tl.InputSchema), `"idempotency_key"`)
+		}
+	})
+	return keyed[name]
 }
 
 // highWater is the highest seq Ergon hands out now.

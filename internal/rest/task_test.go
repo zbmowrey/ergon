@@ -23,6 +23,7 @@ func (a api) create(body string, header ...string) *reply {
 	for i := 0; i+1 < len(header); i += 2 {
 		req.Header.Set(header[i], header[i+1])
 	}
+	keyWrite(req)
 	rec := httptest.NewRecorder()
 	a.h.ServeHTTP(rec, req)
 	return replyOf(a.t, rec)

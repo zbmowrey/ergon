@@ -58,9 +58,18 @@ func (a api) do(method, path, contentType string, body io.Reader) *reply {
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
 	}
+	keyWrite(req)
 	rec := httptest.NewRecorder()
 	a.h.ServeHTTP(rec, req)
 	return replyOf(a.t, rec)
+}
+
+// keyWrite gives a write with no Idempotency-Key a fresh one, as a client does for each new call
+// (IK-1); a test of the key itself sets its own.
+func keyWrite(req *http.Request) {
+	if req.Method != http.MethodGet && req.Header.Get(transport.IdempotencyKeyHeader) == "" {
+		req.Header.Set(transport.IdempotencyKeyHeader, uuid.NewString())
+	}
 }
 
 func decode(t *testing.T, res *reply) map[string]any {

@@ -929,12 +929,12 @@ components:
     IdempotencyKey:
       name: Idempotency-Key
       in: header
-      required: false
+      required: true
       schema:
         type: string
         minLength: 1
         maxLength: 200
-      description: A fresh key for each write, reused only to retry it (04-api.md section 4).
+      description: 'Required on every write (IK-1): a fresh key for each write, reused only to retry it (04-api.md section 4).'
     SessionRef:
       name: Ergon-Session-Ref
       in: header
@@ -953,7 +953,7 @@ components:
       description: The worker's label, recorded on every event (C-16).
   responses:
     BadRequest:
-      description: invalid_parameter
+      description: invalid_parameter, idempotency_key_required
       content:
         application/problem+json:
           schema: {$ref: '#/components/schemas/Problem'}

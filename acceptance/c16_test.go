@@ -39,6 +39,7 @@ func fileAs(t *testing.T, s session, title string) string {
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Idempotency-Key", freshKey())
 	s.set(req.Header)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {

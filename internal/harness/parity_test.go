@@ -287,7 +287,7 @@ func snap(t *testing.T, h harness.Core) snapshot {
 // seed files ERG-1 over REST, the same on both cores.
 func seed(t *testing.T, h harness.Core) {
 	t.Helper()
-	res := restDo(t, rest.New(h.Core, cfg), cfg.Token, call{method: http.MethodPost, path: "/tasks", body: `{"title":"Seed"}`})
+	res := restDo(t, rest.New(h.Core, cfg), cfg.Token, call{method: http.MethodPost, path: "/tasks", body: `{"title":"Seed"}`, key: "seed-erg-1"})
 	if res.Code != http.StatusCreated {
 		t.Fatalf("seed: %d %s", res.Code, res.Body)
 	}

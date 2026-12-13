@@ -51,7 +51,7 @@ func TestACredentialsScopesNarrowItsTools(t *testing.T) {
 	if who.Credential.ID != issued.Credential.ID.String() || len(who.Credential.Scopes) != 1 || len(who.Effective) != 1 || who.Effective[0] != "read" {
 		t.Errorf("actor_me with a read token: %+v (04#3.3)", who)
 	}
-	res, err := cs.CallTool(ctx, &sdk.CallToolParams{Name: "task_create", Arguments: map[string]any{"title": "x"}})
+	res, err := cs.CallTool(ctx, &sdk.CallToolParams{Name: "task_create", Arguments: map[string]any{"title": "x", "idempotency_key": "read-token-write"}})
 	if err != nil {
 		t.Fatal(err)
 	}

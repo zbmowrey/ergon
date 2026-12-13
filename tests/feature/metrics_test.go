@@ -45,13 +45,13 @@ func TestS19_AC2EverySurfaceIsCountedByRoutePattern(t *testing.T) {
 
 	client.Get("/")
 	client.Get("/api/version")
-	if res := authed(client).PostJSON("/api/v1/tasks", map[string]any{"title": "counted"}); res.Status != http.StatusCreated {
+	if res := keyed(authed(client)).PostJSON("/api/v1/tasks", map[string]any{"title": "counted"}); res.Status != http.StatusCreated {
 		t.Fatalf("POST /api/v1/tasks: %d %s", res.Status, res.Body)
 	}
 	authed(client).Get("/api/v1/tasks/0193c1d2-0000-7000-8000-000000000001")
 	authed(client).Get("/api/v1/nothing")
 	c := &rpc{t: t, client: authed(client)}
-	c.call("tools/call", map[string]any{"name": "task_create", "arguments": map[string]any{"title": "counted"}},
+	c.call("tools/call", map[string]any{"name": "task_create", "arguments": map[string]any{"title": "counted", "idempotency_key": freshKey()}},
 		map[string]string{"Mcp-Protocol-Version": "2025-11-25"})
 
 	for _, k := range want {
@@ -108,7 +108,7 @@ func TestS19_AC1TheAnswerAndTheLogLinesShareOneRequestID(t *testing.T) {
 		}),
 		laraveltest.RefreshDatabase)
 
-	res := authed(client).PostJSON("/api/v1/tasks", map[string]any{"title": "logged"})
+	res := keyed(authed(client)).PostJSON("/api/v1/tasks", map[string]any{"title": "logged"})
 	id := res.Header.Get("X-Request-Id")
 	if res.Status != http.StatusCreated || id == "" {
 		t.Fatalf("POST: %d, request id %q", res.Status, id)

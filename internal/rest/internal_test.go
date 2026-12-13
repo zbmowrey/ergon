@@ -67,6 +67,7 @@ func TestS08_AC3_AWriteOverItsDeadlineIsUnavailableAndNothingIsStored(t *testing
 	a := newAPI(t, func(p *ops.Ports) { store = p.Tasks; p.Tasks = waitAfterInsert{p.Tasks} })
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/tasks", strings.NewReader(`{"title":"slow"}`))
 	req.Header.Set("Authorization", "Bearer t")
+	req.Header.Set("Idempotency-Key", "slow-write")
 	req.Header.Set("Content-Type", "application/json")
 	ctx, cancel := context.WithTimeout(req.Context(), 50e6)
 	defer cancel()
