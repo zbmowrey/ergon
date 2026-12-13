@@ -68,7 +68,7 @@ func TestProbeUploadStoresTheBytesAndDescribesThem(t *testing.T) {
 		t.Errorf("downloaded %q, uploaded %q", got, body)
 	}
 	signals := h.Signals.Batches()
-	if last := signals[len(signals)-1]; !reflect.DeepEqual(last, []ops.Signal{{Action: ops.SignalProbeUploaded, ID: f.ID}}) {
+	if last := signals[len(signals)-1]; !reflect.DeepEqual(last, []ops.Signal{{Action: ops.SignalProbeUploaded, TaskID: &f.ID}}) {
 		t.Errorf("the upload's signal: %v", last)
 	}
 }

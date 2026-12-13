@@ -21,7 +21,7 @@ func (c *Core) ProbeWrite(ctx context.Context, caller domain.Caller, in domain.P
 			if err := c.ports.Probes.InsertProbe(ctx, p); err != nil {
 				return domain.Probe{}, nil, err
 			}
-			return p, []Signal{{Action: SignalProbeWritten, ID: p.ID}}, nil
+			return p, []Signal{{Action: SignalProbeWritten, TaskID: &p.ID}}, nil
 		},
 	})
 }
