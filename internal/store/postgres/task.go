@@ -64,6 +64,12 @@ func (s *Store) TaskIDByExternalRef(ctx context.Context, ref string) (uuid.UUID,
 	return found(s.q(ctx).TaskIDByExternalRef(ctx, sql.NullString{String: ref, Valid: true}))
 }
 
+// CountTasks counts the tasks not deleted.
+func (s *Store) CountTasks(ctx context.Context) (int, error) {
+	n, err := s.q(ctx).CountTasks(ctx)
+	return int(n), err
+}
+
 func found(id uuid.UUID, err error) (uuid.UUID, error) {
 	if errors.Is(err, sql.ErrNoRows) {
 		return uuid.Nil, ops.ErrNotFound

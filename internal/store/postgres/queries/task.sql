@@ -48,3 +48,6 @@ SELECT id FROM tasks WHERE number = $1;
 
 -- name: TaskIDByExternalRef :one
 SELECT id FROM tasks WHERE external_ref = $1;
+
+-- name: CountTasks :one
+SELECT count(*)::bigint FROM tasks WHERE deleted_at IS NULL;

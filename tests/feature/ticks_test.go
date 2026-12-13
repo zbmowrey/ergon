@@ -60,33 +60,33 @@ func TestTheTicksAreRegisteredWhereTheyRun(t *testing.T) {
 	}
 }
 
-// countingProbes counts the ticks' queries and runs each on the real store.
-type countingProbes struct {
-	ops.ProbeStore
+// countingTasks counts the ticks' queries and runs each on the real store.
+type countingTasks struct {
+	ops.TaskStore
 	counts atomic.Int32
 }
 
-func (c *countingProbes) CountProbes(ctx context.Context) (int, error) {
+func (c *countingTasks) CountTasks(ctx context.Context) (int, error) {
 	c.counts.Add(1)
-	return c.ProbeStore.CountProbes(ctx)
+	return c.TaskStore.CountTasks(ctx)
 }
 
-func countTicks(t *testing.T, s *services.Services) *countingProbes {
+func countTicks(t *testing.T, s *services.Services) *countingTasks {
 	t.Helper()
-	probes := &countingProbes{ProbeStore: s.Ports.Probes}
-	s.Core = rebuild(t, s, func(p *ops.Ports) { p.Probes = probes })
-	return probes
+	tasks := &countingTasks{TaskStore: s.Ports.Tasks}
+	s.Core = rebuild(t, s, func(p *ops.Ports) { p.Tasks = tasks })
+	return tasks
 }
 
 func TestTheLeaseSweepWaitsOutItsGraceThenRunsItsQuery(t *testing.T) {
 	client := tests.New(t)
-	probes := countTicks(t, services.From(client.Context()))
-	writeProbe(t, client)
+	tasks := countTicks(t, services.From(client.Context()))
+	fileTask(t, client)
 
 	if err := client.Tick("lease-sweep"); err != nil {
 		t.Fatal(err)
 	}
-	if n := probes.counts.Load(); n != 0 {
+	if n := tasks.counts.Load(); n != 0 {
 		t.Fatalf("the sweep ran %d queries during its grace after a start; want none", n)
 	}
 
@@ -94,19 +94,19 @@ func TestTheLeaseSweepWaitsOutItsGraceThenRunsItsQuery(t *testing.T) {
 	if err := client.Tick("lease-sweep"); err != nil {
 		t.Fatal(err)
 	}
-	if n := probes.counts.Load(); n != 1 {
+	if n := tasks.counts.Load(); n != 1 {
 		t.Fatalf("after the grace the sweep ran %d queries; want 1", n)
 	}
 }
 
 func TestHousekeepingRunsItsQuery(t *testing.T) {
 	client := tests.New(t)
-	probes := countTicks(t, services.From(client.Context()))
+	tasks := countTicks(t, services.From(client.Context()))
 
 	if err := client.Tick("housekeeping"); err != nil {
 		t.Fatal(err)
 	}
-	if n := probes.counts.Load(); n != 1 {
+	if n := tasks.counts.Load(); n != 1 {
 		t.Fatalf("housekeeping ran %d queries; want 1", n)
 	}
 }

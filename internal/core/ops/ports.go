@@ -83,6 +83,8 @@ type TaskStore interface {
 	// TaskIDByNumber and TaskIDByExternalRef find a task's id, or return ErrNotFound.
 	TaskIDByNumber(ctx context.Context, number int64) (uuid.UUID, error)
 	TaskIDByExternalRef(ctx context.Context, ref string) (uuid.UUID, error)
+	// CountTasks is the number of tasks not deleted.
+	CountTasks(ctx context.Context) (int, error)
 }
 
 // EventStore keeps the audit events (02#12). Nothing changes or removes one (E-3).

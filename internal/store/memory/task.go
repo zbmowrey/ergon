@@ -68,6 +68,19 @@ func (s *Store) Task(_ context.Context, id uuid.UUID) (domain.Task, error) {
 	return cloneTask(t), nil
 }
 
+// CountTasks counts the tasks not deleted.
+func (s *Store) CountTasks(context.Context) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := 0
+	for _, t := range s.rows.tasks {
+		if t.DeletedAt == nil {
+			n++
+		}
+	}
+	return n, nil
+}
+
 // TaskIDByNumber finds a task by its number.
 func (s *Store) TaskIDByNumber(_ context.Context, n int64) (uuid.UUID, error) {
 	return s.findTask(func(t domain.Task) bool { return t.Number == n })

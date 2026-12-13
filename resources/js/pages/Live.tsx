@@ -3,22 +3,23 @@ import { useEffect, useState } from 'react';
 
 import { useLive } from '../lib/live';
 
-interface Probe {
+interface Task {
     id: string;
-    label: string;
+    key: string;
+    title: string;
     created_at: string;
 }
 
 interface Props {
-    probes: number;
-    probe?: Probe | null;
+    tasks: number;
+    task?: Task | null;
 }
 
-export default function Live({ probes, probe }: Props) {
+export default function Live({ tasks, task }: Props) {
     const { status, notLive, reloadLive } = useLive();
     const [updatedAt, setUpdatedAt] = useState(() => new Date());
 
-    useEffect(() => setUpdatedAt(new Date()), [probes, probe?.id]);
+    useEffect(() => setUpdatedAt(new Date()), [tasks, task?.id]);
 
     return (
         <>
@@ -45,16 +46,18 @@ export default function Live({ probes, probe }: Props) {
                 </p>
 
                 <section>
-                    <p className="text-sm text-[#706f6c]">Probes</p>
-                    <p data-testid="probes" className="text-4xl font-semibold">
-                        {probes}
+                    <p className="text-sm text-[#706f6c]">Tasks</p>
+                    <p data-testid="tasks" className="text-4xl font-semibold">
+                        {tasks}
                     </p>
                 </section>
 
-                {probe !== undefined && (
+                {task !== undefined && (
                     <section>
-                        <p className="text-sm text-[#706f6c]">Probe</p>
-                        <p data-testid="probe">{probe ? `${probe.label} (${probe.created_at})` : 'not written yet'}</p>
+                        <p className="text-sm text-[#706f6c]">Task</p>
+                        <p data-testid="task">
+                            {task ? `${task.key} ${task.title} (${task.created_at})` : 'not filed yet'}
+                        </p>
                     </section>
                 )}
 

@@ -26,7 +26,7 @@ func TestAUserLogsInAndSeesTheLivePage(t *testing.T) {
 		AssertRedirect("/live").
 		AssertAuthenticatedAs(&user)
 
-	client.Get("/live").AssertOK().AssertInertia("Live").AssertProp("probes", 0)
+	tasksOn(t, client.Get("/live").AssertOK().AssertInertia("Live").Body)
 }
 
 func TestAWrongPasswordIsRefused(t *testing.T) {
@@ -42,12 +42,13 @@ func TestThePageWorksWithTheSocketOff(t *testing.T) {
 	user := client.Create(factories.User)
 	client = client.ActingAs(&user)
 
-	page := client.Get("/live").AssertOK().AssertInertia("Live").AssertProp("probes", 0)
-	writeProbe(t, client)
-	page.ReloadOnly("probes").AssertOK().AssertProp("probes", 1)
+	page := client.Get("/live").AssertOK().AssertInertia("Live")
+	before := tasksOn(t, page.Body)
+	fileTask(t, client)
+	page.ReloadOnly("tasks").AssertOK().AssertProp("tasks", before+1)
 }
 
-// The live prop's wiring as the client receives it: the probes count listens for the signal
+// The live prop's wiring as the client receives it: the tasks count listens for the signal
 // event on the private instance channel.
 func TestTheLivePropListensOnTheInstanceChannel(t *testing.T) {
 	client := tests.New(t)
@@ -55,32 +56,32 @@ func TestTheLivePropListensOnTheInstanceChannel(t *testing.T) {
 
 	res := client.ActingAs(&user).Get("/live").AssertOK()
 	page := pageObject(t, res.Body)
-	listeners := page.LiveProps["probes"].Listeners
+	listeners := page.LiveProps["tasks"].Listeners
 	if len(listeners) != 1 || listeners[0].Channel.Name != "ergon.instance" || listeners[0].Channel.Type != "private" ||
 		len(listeners[0].Events) != 1 || listeners[0].Events[0] != "signal" {
-		t.Errorf("probes listens on %+v; want the signal event on private ergon.instance", listeners)
+		t.Errorf("tasks listens on %+v; want the signal event on private ergon.instance", listeners)
 	}
-	if _, ok := page.LiveProps["probe"]; ok {
-		t.Error("the probe prop is live with no ?probe= on the page")
+	if _, ok := page.LiveProps["task"]; ok {
+		t.Error("the task prop is live with no ?task= on the page")
 	}
 }
 
-// R2's server half: with ?probe=<id> a second prop listens on that probe's channel only, so a
-// signal for another probe never reaches it.
-func TestAProbePropListensOnItsOwnChannelOnly(t *testing.T) {
+// R2's server half: with ?task=<id> a second prop listens on that task's channel only, so a
+// signal for another task never reaches it.
+func TestATaskPropListensOnItsOwnChannelOnly(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
 	client = client.ActingAs(&user)
-	id := writeProbe(t, client)
+	id := fileTask(t, client)
 
-	res := client.Get("/live?probe="+id).AssertOK().AssertProp("probe.id", id)
-	listeners := pageObject(t, res.Body).LiveProps["probe"].Listeners
+	res := client.Get("/live?task="+id).AssertOK().AssertProp("task.id", id)
+	listeners := pageObject(t, res.Body).LiveProps["task"].Listeners
 	if len(listeners) != 1 || listeners[0].Channel.Name != "ergon.task."+id || listeners[0].Events[0] != "signal" {
-		t.Errorf("probe listens on %+v; want only private ergon.task.%s", listeners, id)
+		t.Errorf("task listens on %+v; want only private ergon.task.%s", listeners, id)
 	}
 
-	client.Get("/live?probe=0193b6c2-7a1e-7c3d-9a51-2f0c8e4d1b77").AssertOK().AssertProp("probe", nil)
-	client.Get("/live?probe=not-a-uuid").AssertNotFound()
+	client.Get("/live?task=0193b6c2-7a1e-7c3d-9a51-2f0c8e4d1b77").AssertOK().AssertProp("task", nil)
+	client.Get("/live?task=ERG-1").AssertNotFound()
 }
 
 func TestUsersLogOut(t *testing.T) {

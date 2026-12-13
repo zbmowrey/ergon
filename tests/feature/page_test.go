@@ -9,7 +9,8 @@ import (
 
 // inertiaPage is the part of an Inertia page object these tests read.
 type inertiaPage struct {
-	Component string `json:"component"`
+	Component string         `json:"component"`
+	Props     map[string]any `json:"props"`
 	LiveProps map[string]struct {
 		Listeners []struct {
 			Channel struct {
@@ -39,4 +40,15 @@ func pageObject(t *testing.T, body string) inertiaPage {
 		t.Fatalf("page object: %v\n%.400s", err, raw)
 	}
 	return p
+}
+
+// tasksOn is the live page's tasks prop on a first visit. Tests that commit outside the test
+// client's transaction (B5) leave tasks behind, so a count is read, not assumed.
+func tasksOn(t *testing.T, body string) int {
+	t.Helper()
+	n, ok := pageObject(t, body).Props["tasks"].(float64)
+	if !ok {
+		t.Fatalf("the page has no tasks prop: %v", pageObject(t, body).Props)
+	}
+	return int(n)
 }

@@ -166,7 +166,7 @@ func authorize(client *laraveltest.Client, channel string) int {
 func TestChannelAuthorisation(t *testing.T) {
 	client := tests.New(t, laraveltest.Env(reverbAt("127.0.0.1", "1")))
 	user := client.Create(factories.User)
-	probe := writeProbe(t, client)
+	task := fileTask(t, client)
 	missing := "0193b6c2-7a1e-7c3d-9a51-2f0c8e4d1b77"
 
 	cases := []struct {
@@ -176,12 +176,12 @@ func TestChannelAuthorisation(t *testing.T) {
 		want    int
 	}{
 		{"signed in, instance", client.ActingAs(&user), "private-ergon.instance", 200},
-		{"signed in, a task that exists", client.ActingAs(&user), "private-ergon.task." + probe, 200},
+		{"signed in, a task that exists", client.ActingAs(&user), "private-ergon.task." + task, 200},
 		{"signed in, an unknown task", client.ActingAs(&user), "private-ergon.task." + missing, 403},
 		{"signed in, a malformed task id", client.ActingAs(&user), "private-ergon.task.not-a-uuid", 403},
 		{"signed in, another channel", client.ActingAs(&user), "private-example-channel", 403},
 		{"no session", client.NewBrowser(), "private-ergon.instance", 403},
-		{"no session, a task", client.NewBrowser(), "private-ergon.task." + probe, 403},
+		{"no session, a task", client.NewBrowser(), "private-ergon.task." + task, 403},
 		{"a bearer token", client.NewBrowser().WithToken("api-token"), "private-ergon.instance", 403},
 	}
 	for _, c := range cases {

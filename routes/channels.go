@@ -22,13 +22,13 @@ func instance(*web.Request, *models.User) (bool, error) {
 	return true, nil
 }
 
-// task admits a signed-in user who may read the task. In phase 1 the probe stands in for it.
+// task admits a signed-in user who may read the task.
 func task(r *web.Request, user *models.User) (bool, error) {
 	id, err := services.ParseID(r.PathValue("task"))
 	if err != nil {
 		return false, nil //nolint:nilerr // an id that does not parse names no task: the channel refuses, it does not fail
 	}
-	_, err = services.From(r).Core.ProbeRead(r, services.UserCaller(user.ID, ""), id)
+	_, err = services.From(r).Core.GetTask(r, services.UserCaller(user.ID, ""), id.String())
 	if _, refused := domain.RefusalOf(err); refused {
 		return false, nil
 	}

@@ -14,6 +14,17 @@ import (
 	"github.com/google/uuid"
 )
 
+const countTasks = `-- name: CountTasks :one
+SELECT count(*)::bigint FROM tasks WHERE deleted_at IS NULL
+`
+
+func (q *Queries) CountTasks(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countTasks)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const getTask = `-- name: GetTask :one
 SELECT
 tasks.id, tasks.number, tasks.title, tasks.description, tasks.type, tasks.external_ref, tasks.created_by, tasks.source_kind, tasks.source_ref, tasks.source_url, tasks.owner_words, tasks.project, tasks.repo, tasks.area, tasks.status, tasks.status_reason, tasks.status_note, tasks.blocked_on, tasks.resume_status, tasks.resolution, tasks.priority, tasks.ordinal, tasks.version, tasks.effort, tasks.impact, tasks.confidence, tasks.risk, tasks.reversible, tasks.expected_minutes, tasks.lane, tasks.reasoning_effort, tasks.agent_kind, tasks.requires_approval, tasks.approved_at, tasks.approved_by, tasks.review_required, tasks.goal, tasks.scope, tasks.allowed_changes, tasks.verification, tasks.prohibited, tasks.data_handling, tasks.known_context, tasks.deliverable, tasks.escalation, tasks.parent_id, tasks.current_attempt_id, tasks.attempt_count, tasks.result_attempt_id, tasks.last_event_seq, tasks.created_at, tasks.updated_at, tasks.last_activity_at, tasks.status_changed_at, tasks.first_ready_at, tasks.ready_at, tasks.first_claimed_at, tasks.first_started_at, tasks.closed_at, tasks.due_at, tasks.not_before, tasks.deleted_at, tasks.custom,

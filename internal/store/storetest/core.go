@@ -26,6 +26,7 @@ var coreCases = []struct { //nolint:gochecknoglobals // a read-only table of the
 }{
 	{"CoreCreateWritesOneEventAndSignalsIt", coreCreate},
 	{"CoreGetFindsATaskByIDOrKey", coreGet},
+	{"CoreCountCountsCommittedTasks", coreCount},
 	{"CoreRefusalWritesNothing", coreRefusal},
 	{"CoreReplayWritesNothing", coreReplay},
 	{"CoreFailedCallLeavesNothing", coreFailure},
@@ -320,3 +321,29 @@ func (r *recorder) batches() [][]ops.Signal {
 type media struct{}
 
 func (media) Detect([]byte) string { return "application/octet-stream" }
+
+func coreCount(t *testing.T, s Subject) {
+	r := newRig(t, s)
+	count := func() int {
+		t.Helper()
+		n, err := r.core.CountTasks(context.Background(), r.caller)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if n := count(); n != 0 {
+		t.Fatalf("an empty store counts %d tasks", n)
+	}
+	for _, title := range []string{"One", "Two"} {
+		if _, err := r.create(t, "", domain.Input{fTitle: title}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := r.create(t, "", domain.Input{}); err == nil {
+		t.Fatal("a task with no title was filed")
+	}
+	if n := count(); n != 2 {
+		t.Errorf("want 2 tasks (a refused one is not counted), got %d", n)
+	}
+}
