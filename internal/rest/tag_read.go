@@ -34,5 +34,5 @@ func (a *api) tagList(w http.ResponseWriter, r *http.Request) {
 	if page.More {
 		next = page.Tags[len(page.Tags)-1].Tag.Name
 	}
-	writeJSON(w, http.StatusOK, map[string]any{itemsKey: items, "next_cursor": next})
+	writeJSON(w, http.StatusOK, map[string]any{itemsKey: items, keyNextCursor: next})
 }

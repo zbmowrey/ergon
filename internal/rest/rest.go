@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"path"
 	"strconv"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
@@ -31,6 +32,7 @@ var routes = []Route{ //nolint:gochecknoglobals // a read-only route and status 
 	{Op: ops.OpTaskCreate, Method: http.MethodPost, Path: "/tasks", Limit: transport.LimitJSON, handle: (*api).taskCreate},
 	{Op: ops.OpTaskUpdate, Method: http.MethodPatch, Path: "/tasks/{task}", Limit: transport.LimitJSON, handle: (*api).taskUpdate},
 	{Op: ops.OpTaskGet, Method: http.MethodGet, Path: "/tasks/{task}", Limit: transport.LimitJSON, handle: (*api).taskGet},
+	{Op: ops.OpTaskList, Method: http.MethodGet, Path: "/tasks", Limit: transport.LimitJSON, handle: (*api).taskList},
 	{Op: ops.OpTaskHistory, Method: http.MethodGet, Path: "/tasks/{task}/history", Limit: transport.LimitJSON, handle: (*api).taskHistory},
 	{Op: ops.OpEventList, Method: http.MethodGet, Path: "/events", Limit: transport.LimitJSON, handle: (*api).eventList},
 	{Op: ops.OpActorSave, Method: http.MethodPut, Path: "/actors/{actor}", Limit: transport.LimitJSON, handle: (*api).actorSave},
@@ -114,6 +116,12 @@ func New(core *ops.Core, cfg transport.Config) http.Handler {
 // of the mux's plain text, and never with a redirect.
 func unmatched(mux *http.ServeMux) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != path.Clean(r.URL.Path) { // the mux would redirect to the clean path
+			transport.WriteProblem(w, r, transport.Problem{
+				Status: http.StatusNotFound, Code: transport.CodeNotFound, Detail: "No route matches " + r.URL.Path + ".",
+			})
+			return
+		}
 		if _, pattern := mux.Handler(r); pattern != "" {
 			mux.ServeHTTP(w, r)
 			return

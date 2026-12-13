@@ -7,8 +7,11 @@ import (
 	"github.com/zbmowrey/ergon/internal/transport"
 )
 
-// itemsKey names the list in a list's answer (04#7).
-const itemsKey = "items"
+// The members of a list's answer (04#7.1).
+const (
+	itemsKey      = "items"
+	keyNextCursor = "next_cursor"
+)
 
 // actorList is GET /actors: every actor, as {items}.
 func (a *api) actorList(w http.ResponseWriter, r *http.Request) {

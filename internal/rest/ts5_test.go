@@ -28,6 +28,7 @@ func TestTS5_EveryRouteAnswersAsTheContractSays(t *testing.T) {
 		{ops.OpTaskCreate, http.MethodPost, "/tasks", `{"title":"TS-5","tags":["ts5"],"reason":"walk"}`},
 		{ops.OpTaskUpdate, http.MethodPatch, "/tasks/{task}", `{"priority":"high","owner_words":"walk","expected_version":1}`},
 		{ops.OpTaskGet, http.MethodGet, "/tasks/{task}", ""},
+		{ops.OpTaskList, http.MethodGet, "/tasks?status_group=backlog&tag=ts5&sort=-created_at&limit=1&view=full", ""},
 		{ops.OpTaskHistory, http.MethodGet, "/tasks/{task}/history?limit=1", ""},
 		{ops.OpEventList, http.MethodGet, "/events?after_seq=0&limit=2", ""},
 		{ops.OpActorSave, http.MethodPut, "/actors/ts5-worker", `{"display_name":"TS-5","kind":"agent","agent_kind":"claude-code","capabilities":["read"]}`},

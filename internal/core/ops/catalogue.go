@@ -58,6 +58,11 @@ var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is
 		Summary: "Read one task by its id or its key",
 	},
 	{
+		// On MCP with the part that adds the tool (W2-23); 05#14 lists the gap until then.
+		Name: OpTaskList, Kind: KindRead, Needs: domain.CapRead, Surfaces: api,
+		Summary: "Read a page of tasks by the filters, open ones unless closed are asked for, in the one order unless another is",
+	},
+	{
 		Name: OpTaskHistory, Kind: KindRead, Needs: domain.CapRead, Surfaces: []domain.Surface{domain.SurfaceAPI, domain.SurfaceMCP},
 		Summary: "Read a page of one task's events in seq order",
 	},
