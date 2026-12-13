@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -118,7 +119,11 @@ func newLeakRun(t *testing.T) *leakRun {
 // setUp makes, through the API, the rows the operations' paths name and the tokens that lack a
 // capability; their text fields carry the words too.
 func (l *leakRun) setUp() {
-	for handle, caps := range map[string][]string{"leak-reader": {"read"}, "leak-producer": {"produce"}} {
+	for _, a := range []struct {
+		handle string
+		caps   []string
+	}{{"leak-reader", []string{"read"}}, {"leak-producer", []string{"produce"}}} { // the producer last: it lacks read
+		handle, caps := a.handle, a.caps
 		l.must(http.MethodPut, "/api/v1/actors/"+handle, map[string]any{
 			"display_name": ownersWords, "kind": "agent", "agent_kind": "test", "capabilities": caps,
 		})
@@ -153,9 +158,7 @@ func (l *leakRun) setUp() {
 // operation calls e on each surface it is offered on and checks it was accepted and refused.
 func (l *leakRun) operation(e ops.Entry) {
 	body := map[string]any{}
-	for k, v := range leakBodies()[e.Name] {
-		body[k] = v
-	}
+	maps.Copy(body, leakBodies()[e.Name])
 	if e.Kind == ops.KindWrite {
 		body["reason"] = ownersWords
 	}
@@ -203,10 +206,7 @@ func (l *leakRun) restCalls(e ops.Entry, rt rest.Route, body map[string]any) {
 
 func (l *leakRun) toolCalls(e ops.Entry, body map[string]any) {
 	name := mcp.ToolName(e.Name)
-	args := map[string]any{}
-	for k, v := range body {
-		args[k] = v
-	}
+	args := maps.Clone(body)
 	for _, p := range l.tools[name] {
 		if v, ok := l.paths[p]; ok {
 			args[p] = v
