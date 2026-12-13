@@ -71,9 +71,13 @@ func (c *Core) createTask(by uuid.UUID) func(context.Context, TaskInput, time.Ti
 	}
 }
 
-// fileable checks what a new task needs besides its own row: its external_ref is free.
+// fileable checks what a new task needs besides its own row: its external_ref is free and its
+// lane takes tasks.
 func (c *Core) fileable(ctx context.Context, t domain.Task, _ time.Time) error {
-	return c.refFree(ctx, t.ExternalRef)
+	if err := c.refFree(ctx, t.ExternalRef); err != nil {
+		return err
+	}
+	return c.routable(ctx, t.Lane)
 }
 
 // refFree refuses an external_ref another task holds (duplicate, naming it).
@@ -92,6 +96,31 @@ func (c *Core) refFree(ctx context.Context, ref *string) error {
 		return nil
 	}
 	return err
+}
+
+// routable refuses a lane that is not there or is archived: an archived lane takes no new tasks
+// (S-32 criterion 2). A task with no lane is filed to none (the ready rule asks for one, 13.2).
+func (c *Core) routable(ctx context.Context, key *string) error {
+	if key == nil {
+		return nil
+	}
+	lanes, err := c.ports.Lanes.Lanes(ctx)
+	if err != nil {
+		return err
+	}
+	problem := "names no lane"
+	for _, l := range lanes {
+		if l.Key == *key {
+			if l.ArchivedAt == nil {
+				return nil
+			}
+			problem = "names an archived lane, which takes no new tasks"
+		}
+	}
+	return &domain.RefusalError{
+		Code: domain.CodeValidationFailed, Detail: "the task is not valid",
+		Fields: []domain.FieldProblem{{Field: "lane", Problem: problem}},
+	}
 }
 
 // GetTask reads one task by its id or its key (OP-2). A deleted task is still returned
