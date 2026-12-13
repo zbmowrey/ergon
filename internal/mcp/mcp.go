@@ -55,6 +55,7 @@ func New(core *ops.Core, cfg transport.Config) http.Handler {
 
 const (
 	extraActor     = "ergon.actor"
+	extraScopes    = "ergon.scopes"
 	extraRequestID = "ergon.request_id"
 )
 
@@ -65,7 +66,7 @@ func callerInfo(_ context.Context, _ string, r *http.Request) (*sdkauth.TokenInf
 	}
 	return &sdkauth.TokenInfo{
 		UserID: c.ActorID.String(),
-		Extra:  map[string]any{extraActor: c.ActorID, extraRequestID: c.RequestID},
+		Extra:  map[string]any{extraActor: c.ActorID, extraScopes: c.Scopes, extraRequestID: c.RequestID},
 	}, nil
 }
 
@@ -115,6 +116,9 @@ func caller(req *sdk.CallToolRequest) domain.Caller {
 	}
 	if actor, ok := req.Extra.TokenInfo.Extra[extraActor].(uuid.UUID); ok {
 		c.ActorID = actor
+	}
+	if scopes, ok := req.Extra.TokenInfo.Extra[extraScopes].([]domain.Capability); ok {
+		c.Scopes = scopes
 	}
 	if id, ok := req.Extra.TokenInfo.Extra[extraRequestID].(string); ok {
 		c.RequestID = id

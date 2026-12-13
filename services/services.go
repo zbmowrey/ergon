@@ -51,7 +51,9 @@ func New(env *config.Env, app *laravel.App) Services {
 	// Until credentials (W2-14), the token speaks as the owner, the one actor that may do
 	// everything the skeleton's smoke and the acceptance suite do (decision W2-13a); W2-14 makes it
 	// the read-only smoke actor (P2-h).
-	cfg := transport.Config{Token: env.String(ProbeTokenEnv, ""), Actor: domain.OwnerActorID(), OnActor: logActor, OnTool: countTool}
+	cfg := transport.Config{
+		Token: env.String(ProbeTokenEnv, ""), Actor: domain.OwnerActorID(), Verify: core.Authenticate, OnActor: logActor, OnTool: countTool,
+	}
 	// The failed counter of each job starts at 0, so the queue-failing alert sees the first
 	// failure as an increase (10#7).
 	metrics.QueueJobs.Add(0, realtime.Publish{}.JobName(), "failed")
