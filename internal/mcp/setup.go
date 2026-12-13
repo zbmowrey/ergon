@@ -11,9 +11,10 @@ import (
 
 // The set-up reads on MCP (05#14): the writes are REST and dashboard only (MCP-16).
 
-// Items is a list tool's result.
+// Items is a list tool's result; NextCursor is set when a later page has more.
 type Items struct {
-	Items []map[string]any `json:"items"`
+	Items      []map[string]any `json:"items"`
+	NextCursor string           `json:"next_cursor,omitempty"`
 }
 
 // NoArgs is the arguments of a tool that takes none.

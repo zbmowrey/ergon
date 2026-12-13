@@ -46,7 +46,7 @@ func modelProperty(tb testing.TB, change ...func(*ops.Ports)) func(*rapid.T) {
 	tb.Helper()
 	return func(rt *rapid.T) {
 		m := &model{
-			h: harness.NewCore(tb, change...), keys: map[keyID]keyed{},
+			h: harness.NewCore(tb, change...), keys: map[keyID]keyed{}, tags: map[string]domain.Tag{},
 			lanes: map[string]domain.Lane{domain.LaneAny: domain.BuiltinLane()},
 		}
 		rt.Repeat(m.actions())
@@ -63,6 +63,7 @@ type model struct {
 	sent   []sent
 	actors map[string]domain.Actor // by handle; see model_actor_read_test.go
 	lanes  map[string]domain.Lane  // by key; see model_lane_test.go
+	tags   map[string]domain.Tag   // by name, once a filed task used it; see model_tag_test.go
 }
 
 // sent is a write call made, which the model may send again: a retry with the same key.
@@ -107,6 +108,7 @@ func (m *model) actions() map[string]func(*rapid.T) {
 		ops.OpLaneSave:           m.laneSave,
 		ops.OpLaneArchive:        m.laneArchive,
 		ops.OpLaneList:           m.laneList,
+		ops.OpTagList:            m.tagList,
 		"clock": func(rt *rapid.T) {
 			m.h.Clock.Advance(rapid.SampledFrom([]time.Duration{time.Hour, 25 * time.Hour, time.Second, 23 * time.Hour}).Draw(rt, "advance"))
 		},
@@ -145,6 +147,9 @@ func taskInput(rt *rapid.T) ops.TaskInput {
 	}
 	if sometimes(rt, 3, "with a lane") {
 		in.Fields["lane"] = rapid.SampledFrom([]string{domain.LaneAny, "opus", "nope"}).Draw(rt, "lane")
+	}
+	if sometimes(rt, 3, "with tags") {
+		in.Fields["tags"] = rapid.SliceOfN(rapid.SampledFrom([]string{"bug", "ci", "Bug"}), 1, 2).Draw(rt, "tags")
 	}
 	if r := rapid.SampledFrom([]string{"", "why", "", "", " "}).Draw(rt, "reason"); r != "" {
 		in.Reason = &r
@@ -274,6 +279,11 @@ func (m *model) filed(rt *rapid.T, before written, t domain.Task) {
 	}
 	m.tasks = append(m.tasks, t)
 	m.events = append(m.events, modelEvent{task: t.ID, action: ops.OpTaskCreate, entity: domain.EntityTask})
+	for _, name := range t.Tags {
+		if _, ok := m.tags[name]; !ok {
+			m.tags[name] = domain.Tag{Name: name}
+		}
+	}
 }
 
 // written is what the store and the signals port hold: a call that writes nothing leaves it.

@@ -71,13 +71,16 @@ func (c *Core) createTask(by uuid.UUID) func(context.Context, TaskInput, time.Ti
 	}
 }
 
-// fileable checks what a new task needs besides its own row: its external_ref is free and its
-// lane takes tasks.
-func (c *Core) fileable(ctx context.Context, t domain.Task, _ time.Time) error {
+// fileable checks and writes what a new task needs besides its own row: its external_ref is
+// free, its lane takes tasks, and its tags exist.
+func (c *Core) fileable(ctx context.Context, t domain.Task, now time.Time) error {
 	if err := c.refFree(ctx, t.ExternalRef); err != nil {
 		return err
 	}
-	return c.routable(ctx, t.Lane)
+	if err := c.routable(ctx, t.Lane); err != nil {
+		return err
+	}
+	return c.addTags(ctx, t.Tags, now)
 }
 
 // refFree refuses an external_ref another task holds (duplicate, naming it).
@@ -121,6 +124,18 @@ func (c *Core) routable(ctx context.Context, key *string) error {
 		Code: domain.CodeValidationFailed, Detail: "the task is not valid",
 		Fields: []domain.FieldProblem{{Field: "lane", Problem: problem}},
 	}
+}
+
+// addTags creates the tags no task has used yet (02#6: a tag is created by its first use).
+func (c *Core) addTags(ctx context.Context, names []string, now time.Time) error {
+	if len(names) == 0 {
+		return nil
+	}
+	tags := make([]domain.Tag, 0, len(names))
+	for _, n := range names {
+		tags = append(tags, domain.Tag{ID: c.ports.IDs.New(), Name: n, CreatedAt: now})
+	}
+	return c.ports.Tags.AddTags(ctx, tags)
 }
 
 // GetTask reads one task by its id or its key (OP-2). A deleted task is still returned
