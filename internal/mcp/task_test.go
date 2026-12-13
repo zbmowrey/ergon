@@ -96,10 +96,14 @@ func TestActorReadsOverMCP(t *testing.T) {
 	if len(items.Items) != 12 || items.Items[0]["handle"] != "agent-0" {
 		t.Fatalf("actor_list: %v", items)
 	}
-	var me map[string]any
-	remarshal(t, call(t, cs, "actor_me", nil).StructuredContent, &me)
-	if me["handle"] != "agent-0" || me["disabled_at"] != nil {
-		t.Fatalf("actor_me: %v", me)
+	var answer struct {
+		Actor      map[string]any `json:"actor"`
+		Credential any            `json:"credential"`
+	}
+	remarshal(t, call(t, cs, "actor_me", nil).StructuredContent, &answer)
+	me := answer.Actor
+	if me["handle"] != "agent-0" || me["disabled_at"] != nil || answer.Credential != nil {
+		t.Fatalf("actor_me: %+v", answer)
 	}
 	if _, ok := me["agent_kind"]; !ok {
 		t.Error("actor_me left out a field that is set")

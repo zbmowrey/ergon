@@ -8,6 +8,7 @@ import "github.com/zbmowrey/ergon/internal/core/domain"
 const (
 	fieldName      = "name"
 	fieldCreatedAt = "created_at"
+	fieldActor     = "actor"
 )
 
 // LaneJSON is l as the fields of 02#6.
@@ -32,11 +33,30 @@ func CredentialJSON(c domain.Credential) map[string]any {
 		scopes = append(scopes, string(s))
 	}
 	return map[string]any{
-		"id": c.ID.String(), "actor": c.Actor.String(), fieldName: c.Name, "scopes": scopes, "prefix": c.Prefix,
+		"id": c.ID.String(), fieldActor: c.Actor.String(), fieldName: c.Name, "scopes": scopes, "prefix": c.Prefix,
 		fieldCreatedAt: wire(c.CreatedAt), "created_by": c.CreatedBy.String(), "expires_at": wire(c.ExpiresAt),
 		"last_used_at": orNil(c.LastUsedAt), "revoked_at": orNil(c.RevokedAt), "revoked_by": orNil(c.RevokedBy),
 		"revoke_reason": orNil(c.RevokeReason),
 	}
+}
+
+// MeJSON is actor.me's answer (04#3.3): the actor, the credential the call came with (null for
+// none) and the effective capabilities.
+func MeJSON(a domain.Actor, cred *domain.Credential, capabilities []domain.Capability) map[string]any {
+	var c any
+	if cred != nil {
+		full := CredentialJSON(*cred)
+		c = map[string]any{"id": full["id"], fieldName: full[fieldName], "scopes": full["scopes"], "expires_at": full["expires_at"]}
+	}
+	return map[string]any{fieldActor: ActorJSON(a), "credential": c, "effective_capabilities": texts(capabilities)}
+}
+
+func texts(caps []domain.Capability) []string {
+	out := make([]string, 0, len(caps))
+	for _, c := range caps {
+		out = append(out, string(c))
+	}
+	return out
 }
 
 // ActorJSON is a as the fields of 02#3; it never carries a credential.

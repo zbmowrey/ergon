@@ -49,7 +49,9 @@ func actorTools(core *ops.Core) map[string]func(*sdk.Server, ops.Entry) {
 					if err != nil {
 						return toolError(ctx, c, err), nil, nil
 					}
-					return nil, transport.Compact(transport.ActorJSON(me)), nil
+					out := transport.Compact(transport.MeJSON(me.Actor, me.Credential, me.Capabilities))
+					out["actor"] = transport.Compact(transport.ActorJSON(me.Actor))
+					return nil, out, nil
 				})
 		},
 	}

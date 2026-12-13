@@ -37,7 +37,8 @@ func TestActorListAndMeOverREST(t *testing.T) {
 		}
 	}
 	me := a.do(http.MethodGet, "/api/v1/actors/me", "", nil)
-	if got := decode(t, me); me.StatusCode != http.StatusOK || got["handle"] != "agent-0" || got["is_owner"] != false {
+	got := decode(t, me)
+	if actor, _ := got["actor"].(map[string]any); me.StatusCode != http.StatusOK || actor["handle"] != "agent-0" || actor["is_owner"] != false || got["credential"] != nil {
 		t.Fatalf("me: %d %v", me.StatusCode, got)
 	}
 }

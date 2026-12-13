@@ -24,12 +24,12 @@ func (a *api) actorList(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{itemsKey: items})
 }
 
-// actorMe is GET /actors/me: the caller's actor (04#3.3).
+// actorMe is GET /actors/me: the caller's actor, credential and effective capabilities (04#3.3).
 func (a *api) actorMe(w http.ResponseWriter, r *http.Request) {
 	me, err := a.core.Me(r.Context(), transport.Caller(r, domain.SurfaceAPI))
 	if err != nil {
 		fail(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, transport.ActorJSON(me))
+	writeJSON(w, http.StatusOK, transport.MeJSON(me.Actor, me.Credential, me.Capabilities))
 }

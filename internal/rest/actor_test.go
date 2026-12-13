@@ -40,7 +40,7 @@ func TestActorWriteRoutes(t *testing.T) {
 			t.Errorf("%d: %s %s: %d %s, want %d", i, c.method, c.path, res.StatusCode, res.Body, c.status)
 		}
 	}
-	got := decode(t, a.do(http.MethodGet, "/api/v1/actors/me", "", nil))
+	got, _ := decode(t, a.do(http.MethodGet, "/api/v1/actors/me", "", nil))["actor"].(map[string]any)
 	items, _ := decode(t, a.do(http.MethodGet, "/api/v1/actors", "", nil))["items"].([]any)
 	if w, _ := items[12].(map[string]any); got["is_owner"] != true || w["handle"] != "worker-1" || fmt.Sprint(w["capabilities"]) != "[read]" || w["disabled_at"] == nil {
 		t.Errorf("me %v; worker-1 %v", got, w)
