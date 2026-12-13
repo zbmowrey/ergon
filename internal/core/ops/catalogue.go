@@ -72,9 +72,10 @@ var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is
 	{Name: OpTagList, Kind: KindRead, Needs: domain.CapRead, Surfaces: apiMCP, Summary: "Read a page of tags by name, each with how many tasks hold it"},
 	// The credential family is on the dashboard's surface until its REST routes land (W2-14e; F-04).
 	{Name: OpCredentialIssue, Kind: KindWrite, Needs: domain.CapAdmin, Surfaces: ui, Summary: "Issue a token for an actor with chosen scopes; its secret is shown once"},
-	// list: admin for every credential, any actor for its own (04#3.1); read is the floor every
-	// actor holds, and the row rule is the operation's (decision W2-14d).
+	// list and revoke: admin for any credential, any actor for its own (04#3.1); read is the floor
+	// every actor holds, and the row rule is the operation's (decision W2-14d).
 	{Name: OpCredentialList, Kind: KindRead, Needs: domain.CapRead, Surfaces: ui, Summary: "Read the credentials, newest first and without secrets: all for an admin, else the caller's own"},
+	{Name: OpCredentialRevoke, Kind: KindWrite, Needs: domain.CapRead, Surfaces: ui, Summary: "Revoke a credential with a reason: the next call with it is refused, and its row stays"},
 }
 
 // Catalogue returns every operation the core offers, in a stable order.

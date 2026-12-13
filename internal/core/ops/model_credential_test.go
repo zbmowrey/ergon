@@ -102,3 +102,42 @@ func (m *model) credentialList(rt *rapid.T) {
 		rt.Fatalf("credential.list answered %v (error %v); want %v", ids, err, want)
 	}
 }
+
+func (m *model) credentialRevoke(rt *rapid.T) {
+	c := tokenCaller(rt)
+	id := uuid.Nil
+	if len(m.creds) > 0 && rapid.IntRange(0, 4).Draw(rt, "a known credential") > 0 {
+		id = m.creds[rapid.IntRange(0, len(m.creds)-1).Draw(rt, "credential")].ID
+	}
+	reason := rapid.SampledFrom([]string{"leaked", "rotated", " "}).Draw(rt, "reason")
+	before := m.written()
+	got, err := m.h.RevokeCredential(context.Background(), c, ops.CredentialRevokeInput{ID: id, Reason: reason})
+	code := m.may(rt, c, domain.CapRead)
+	if code == "" && reason == " " {
+		code = domain.CodeValidationFailed
+	}
+	i := slices.IndexFunc(m.creds, func(x domain.Credential) bool { return x.ID == id })
+	if code == "" && i < 0 {
+		code = domain.CodeNotFound
+	}
+	if code == "" && m.may(rt, c, domain.CapAdmin) != "" && m.creds[i].Actor != c.ActorID {
+		code = domain.CodeForbidden
+	}
+	var want domain.Credential
+	var changed bool
+	if code == "" {
+		want, changed = domain.RevokeCredential(m.creds[i], c.ActorID, reason, m.h.Clock.Now())
+	}
+	switch {
+	case code != "":
+		refusedWith(rt, "credential.revoke", err, code)
+		m.nothingWritten(rt, before, "a refused credential.revoke")
+	case err != nil || !reflect.DeepEqual(got, want):
+		rt.Fatalf("credential.revoke answered %+v (error %v); want %+v", got, err, want)
+	case !changed:
+		m.nothingWritten(rt, before, "revoking a revoked credential")
+	default:
+		m.oneEvent(rt, before, ops.OpCredentialRevoke, domain.EntityCredential)
+		m.creds[i] = want
+	}
+}

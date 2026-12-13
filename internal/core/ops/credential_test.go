@@ -39,6 +39,37 @@ func TestCredentialIssueRefusesWhatTheModelForbids(t *testing.T) {
 	}
 }
 
+func TestCredentialRevokeIsOwnOrAdmin(t *testing.T) {
+	ctx, h := context.Background(), harness.NewCore(t)
+	mine, err := issueFor(ctx, h, harness.Agent(1).Handle, "mine", domain.CapRead)
+	if err != nil {
+		t.Fatal(err)
+	}
+	theirs, err := issueFor(ctx, h, harness.Agent(2).Handle, "theirs", domain.CapRead)
+	if err != nil {
+		t.Fatal(err)
+	}
+	agent := domain.Caller{ActorID: harness.Agent(1).ID, Surface: domain.SurfaceAPI, Scopes: []domain.Capability{domain.CapRead}}
+	_, err = h.RevokeCredential(ctx, agent, ops.CredentialRevokeInput{ID: theirs.Credential.ID, Reason: "not mine"})
+	refused(t, err, domain.CodeForbidden)
+	_, err = h.RevokeCredential(ctx, agent, ops.CredentialRevokeInput{ID: uuid.Nil, Reason: "gone"})
+	refused(t, err, domain.CodeNotFound)
+	_, err = h.RevokeCredential(ctx, agent, ops.CredentialRevokeInput{ID: mine.Credential.ID})
+	refused(t, err, domain.CodeValidationFailed)
+	got, err := h.RevokeCredential(ctx, agent, ops.CredentialRevokeInput{ID: mine.Credential.ID, Reason: "rotated"})
+	if err != nil || got.RevokedBy == nil || *got.RevokedBy != agent.ActorID {
+		t.Fatalf("revoking its own: %+v %v", got, err)
+	}
+	high, _ := h.Store.HighWaterSeq(ctx)
+	if again, aerr := h.RevokeCredential(ctx, ownerOnUI, ops.CredentialRevokeInput{ID: mine.Credential.ID, Reason: "again"}); aerr != nil || *again.RevokeReason != "rotated" {
+		t.Errorf("revoking twice: %+v %v", again, aerr)
+	}
+	list, err := h.ListCredentials(ctx, agent)
+	if after, _ := h.Store.HighWaterSeq(ctx); err != nil || len(list) != 1 || list[0].ID != mine.Credential.ID || after != high {
+		t.Errorf("the agent lists %d credentials (%v), %d events after revoking twice", len(list), err, after-high)
+	}
+}
+
 // failing is the memory store with one credential or actor method failing, the actor read only
 // from its second call on (the first is the pipeline's step 2).
 type failing struct {
@@ -52,6 +83,13 @@ func (f failing) Credentials(ctx context.Context, actor *uuid.UUID) ([]domain.Cr
 		return nil, errBroken
 	}
 	return f.Store.Credentials(ctx, actor)
+}
+
+func (f failing) Credential(ctx context.Context, id uuid.UUID) (domain.Credential, error) {
+	if *f.fail == "Credential" {
+		return domain.Credential{}, errBroken
+	}
+	return f.Store.Credential(ctx, id)
 }
 
 func (f failing) PutCredential(ctx context.Context, c domain.Credential) error {
@@ -72,6 +110,9 @@ func TestACredentialStoreFailureIsAnInternalError(t *testing.T) {
 	for _, c := range []struct{ fail, op string }{
 		{"Credentials", "issue"},
 		{"PutCredential", "issue"},
+		{"Credential", "revoke"},
+		{"PutCredential", "revoke"},
+		{"Actor", "revoke"},
 		{"Actor", "list"},
 	} {
 		ctx := context.Background()
@@ -82,14 +123,16 @@ func TestACredentialStoreFailureIsAnInternalError(t *testing.T) {
 			}
 			p.Credentials, p.Actors = f, f
 		})
-		if _, err := issueFor(ctx, h, harness.Agent(1).Handle, "prior", domain.CapRead); err != nil {
+		prior, err := issueFor(ctx, h, harness.Agent(1).Handle, "prior", domain.CapRead)
+		if err != nil {
 			t.Fatal(err)
 		}
 		*f.fail, *f.actors = c.fail, 0
-		var err error
 		switch c.op {
 		case "issue":
 			_, err = issueFor(ctx, h, harness.Agent(1).Handle, "new", domain.CapRead)
+		case "revoke":
+			_, err = h.RevokeCredential(ctx, ownerOnUI, ops.CredentialRevokeInput{ID: prior.Credential.ID, Reason: "x"})
 		default:
 			_, err = h.ListCredentials(ctx, ownerOnUI)
 		}
