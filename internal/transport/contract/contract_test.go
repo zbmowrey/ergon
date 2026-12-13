@@ -10,9 +10,43 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
+	"github.com/zbmowrey/ergon/internal/core/ops"
 	"github.com/zbmowrey/ergon/internal/transport"
 	"github.com/zbmowrey/ergon/internal/transport/contract"
 )
+
+// TestEveryOperationOnRESTOrMCPHasAContract: the contract and the catalogue name the same
+// operations (PL-6, PL-7), so neither surface can offer an operation the contract does not state.
+func TestEveryOperationOnRESTOrMCPHasAContract(t *testing.T) {
+	t.Parallel()
+	var offered, stated []string
+	for _, e := range ops.Catalogue() {
+		if slices.Contains(e.Surfaces, domain.SurfaceAPI) || slices.Contains(e.Surfaces, domain.SurfaceMCP) {
+			offered = append(offered, e.Name)
+		}
+	}
+	for _, o := range contract.Operations() {
+		stated = append(stated, o.Name)
+	}
+	if !slices.Equal(offered, stated) {
+		t.Fatalf("catalogue offers %v on REST or MCP, the contract states %v", offered, stated)
+	}
+}
+
+// TestEverySchemaResolves: each argument and result schema is valid JSON Schema 2020-12.
+func TestEverySchemaResolves(t *testing.T) {
+	t.Parallel()
+	for _, o := range contract.Operations() {
+		for name, s := range map[string]*contract.Schema{
+			"rest args": o.Args(domain.SurfaceAPI), "mcp args": o.Args(domain.SurfaceMCP),
+			"result": o.Result, "tool result": o.ToolResult(),
+		} {
+			if _, err := s.Resolve(nil); err != nil {
+				t.Errorf("%s %s: %v", o.Name, name, err)
+			}
+		}
+	}
+}
 
 // TestTaskOnTheWireIsValid: a new task, written as REST sends it (nulls) and as MCP sends it
 // (nulls left out), is valid against the task schema; a wrong status is not.
@@ -41,7 +75,6 @@ func TestTaskOnTheWireIsValid(t *testing.T) {
 func TestTaskCreateNeedsOnlyTheTitle(t *testing.T) {
 	t.Parallel()
 	s := contract.TaskCreate()
-	resolved(t, s)
 	if !slices.Equal(s.Required, []string{"title"}) {
 		t.Errorf("required = %v, want [title]", s.Required)
 	}
@@ -52,6 +85,24 @@ func TestTaskCreateNeedsOnlyTheTitle(t *testing.T) {
 	}
 	if _, ok := s.Properties["reason"]; !ok {
 		t.Error("task.create takes no reason")
+	}
+}
+
+// TestWritesTakeTheIdempotencyKeyOnMCPOnly: on REST the key is a header (04#4), on MCP an
+// argument of every write (05#5.3), and never of a read.
+func TestWritesTakeTheIdempotencyKeyOnMCPOnly(t *testing.T) {
+	t.Parallel()
+	for _, o := range contract.Operations() {
+		e, _ := ops.EntryNamed(o.Name)
+		_, onMCP := o.Args(domain.SurfaceMCP).Properties["idempotency_key"]
+		_, onREST := o.Args(domain.SurfaceAPI).Properties["idempotency_key"]
+		if onREST || onMCP != (e.Kind == ops.KindWrite) {
+			t.Errorf("%s (%s): idempotency_key on REST %v, on MCP %v", o.Name, e.Kind, onREST, onMCP)
+		}
+	}
+	meta, _ := contract.OperationNamed(ops.OpMetaDescribe)
+	if _, ok := meta.Args(domain.SurfaceAPI).Properties["part"]; ok {
+		t.Error("part is meta_describe's argument on MCP; GET /meta answers every part")
 	}
 }
 
