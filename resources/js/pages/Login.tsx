@@ -156,6 +156,11 @@ export default function Login() {
                         );
                     }}
                 </Form>
+
+                <p className="text-center text-sm text-muted">
+                    Forgot the password? Set a new one on the server with{' '}
+                    <code className="font-mono text-ink">ergon user:owner-login</code>.
+                </p>
             </main>
         </>
     );

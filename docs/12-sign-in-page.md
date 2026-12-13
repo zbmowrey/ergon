@@ -15,7 +15,8 @@ W2-18c), and the dashboard's own views (`07-dashboard-views.md`).
 - **SI-1 One job.** The page signs the owner in. It carries no navigation, no task data and no
   link a guest could follow (S-04 criterion 1). There is no "remember me" (the session lives on
   the server for its lifetime, W2-18c), no sign-up and no reset by email: v1 has one human (D-10),
-  who sets the password from the server's console.
+  who sets the password from the server's console (`ergon user:owner-login`, W2-18e). A line
+  under the panel says so.
 - **SI-2 The server writes a refusal's words; the page writes its own labels.** The page shows the
   sentence it is given and never builds one from a code, with one exception: when the server
   cannot be reached there is nobody to write it (section 3, state 8).
@@ -47,9 +48,12 @@ screen. A window narrower than the column gets the column at full width; a short
         |  [______________________________]|
         |  [           Sign in            ]|      44px tall, accent
         +----------------------------------+      panel: 1px line, 12px radius, 24px padding
+          Forgot the password? Set a new one        14px, muted, centred
+          on the server with ergon user:owner-login.
 ```
 
-Reading and Tab order: Email, Password, Show, Sign in. "Show" sits on the label's row but comes
+Reading order: the brand, the heading, the message, Email, Password, Show, Sign in, the line
+under the panel. Tab order: Email, Password, Show, Sign in. "Show" sits on the label's row but comes
 after the field in the page's source, so Tab goes from Email straight to Password. The brand is a
 paragraph, not a heading; the page has one heading, "Sign in". The tab's title is "Sign in ·
 Ergon" (the instance's name).
@@ -97,7 +101,7 @@ text and 3 for the edges of controls and for focus marks).
 | `bg` | #f8fafc | #0b1120 | The page; plain notes | |
 | `panel` | #ffffff | #111827 | The panel, the fields | |
 | `ink` | #0f172a | #f1f5f9 | Text | on panel 17.9, 16.2; on bg 17.1, 17.2 |
-| `muted` | #64748b | #94a3b8 | Secondary text (the other pages) | on panel 4.8, 6.9; on bg 4.6, 7.3 |
+| `muted` | #64748b | #94a3b8 | Secondary text: the line under the panel | on panel 4.8, 6.9; on bg 4.6, 7.3 |
 | `line` | #e2e8f0 | #1f2a3d | Panel and note borders; the button while it cannot be pressed | decoration |
 | `edge` | #64748b | #94a3b8 | Field borders | on panel 4.8, 6.9 |
 | `accent` | #4f46e5 | #818cf8 | The button, "Show", the focus ring | on panel 6.3, 6.0; on bg 6.0, 6.3 |
@@ -142,6 +146,7 @@ views and should take this page as its first case.
 | Words | Written by | Sent as |
 |---|---|---|
 | "Sign in", "Email", "Password", "Show", "Hide", "Signing in…", "Wait 42 s", "You can try again now." | the page | |
+| "Forgot the password? Set a new one on the server with `ergon user:owner-login`." | the page | |
 | "Could not reach Ergon. Try again." | the page (SI-2) | |
 | "Wrong email or password." | the server | the error `form` |
 | "Too many tries. Try again in 42 seconds." | the server | the error `form`, and the flash value `wait` (whole seconds, 1 to 60) |
@@ -154,8 +159,6 @@ The page says "sign in" and "sign out", the words of S-04. The addresses stay `/
 
 ## 7. Left for later
 
-- **A line under the panel that says how to set a new password**, once the console command that
-  sets the owner's login exists. Until then the page would be pointing at nothing.
 - **The F7 gate and component tests** (TS-9) for this page, with the phase 5 views. Today the
   server's side of every state is tested (`tests/feature/s04_test.go`) and the count's arithmetic
   has unit tests; the page's own rendering was checked by hand in a browser.
