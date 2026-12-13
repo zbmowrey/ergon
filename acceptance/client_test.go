@@ -83,27 +83,41 @@ func send(bearer, method, path string, body any, key string) (int, map[string]an
 	return resp.StatusCode, out, nil
 }
 
-type bearer struct{}
+type bearer struct{ token string }
 
-func (bearer) RoundTrip(r *http.Request) (*http.Response, error) {
+func (b bearer) RoundTrip(r *http.Request) (*http.Response, error) {
 	r = r.Clone(r.Context())
-	r.Header.Set("Authorization", "Bearer "+token)
+	if b.token != "" {
+		r.Header.Set("Authorization", "Bearer "+b.token)
+	}
 	return http.DefaultTransport.RoundTrip(r)
 }
 
-// mcpSession connects an MCP client to /mcp with the bearer.
+// mcpSession connects an MCP client to /mcp with the suite's token.
 func mcpSession(t *testing.T) *sdk.ClientSession {
+	t.Helper()
+	cs := mcpSessionAs(t, token)
+	if cs == nil {
+		t.Fatal("could not connect to /mcp")
+	}
+	return cs
+}
+
+// mcpSessionAs connects with another bearer ("" sends none); nil when the connection is refused.
+func mcpSessionAs(t *testing.T, secret string) *sdk.ClientSession {
 	t.Helper()
 	client := sdk.NewClient(&sdk.Implementation{Name: "acceptance", Version: "1"}, nil)
 	cs, err := client.Connect(context.Background(), &sdk.StreamableClientTransport{
-		Endpoint: baseURL + "/mcp", HTTPClient: &http.Client{Transport: bearer{}}, DisableStandaloneSSE: true, MaxRetries: -1,
+		Endpoint: baseURL + "/mcp", HTTPClient: &http.Client{Transport: bearer{token: secret}}, DisableStandaloneSSE: true, MaxRetries: -1,
 	}, nil)
 	if err != nil {
-		t.Fatalf("connect to /mcp: %v", err)
+		return nil
 	}
 	t.Cleanup(func() { _ = cs.Close() })
 	return cs
 }
+
+func jsonInto(s string, v any) error { return json.Unmarshal([]byte(s), v) }
 
 // tool calls one tool and returns its structured result, and the tool error's code when it
 // refused ("" when it did not).
@@ -164,6 +178,15 @@ func eventsAfter(t *testing.T, seq int64, limit int) []map[string]any {
 func num(v any) float64 {
 	n, _ := v.(float64)
 	return n
+}
+
+func toJSON(t *testing.T, v any) string {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
 }
 
 func str(v any) string {
