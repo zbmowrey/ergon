@@ -4,6 +4,7 @@ package sessions
 
 import (
 	"errors"
+	"math"
 	"net/http"
 
 	"go.laravel.com/auth"
@@ -18,6 +19,20 @@ import (
 // is refused, the right password too, until the minute has passed (S-04 criterion 2, decision
 // W2-18b). A sign-in that succeeds clears the count.
 const WrongTries = 5
+
+// The sentences the sign-in page shows (docs/12-sign-in-page.md section 6). A refusal is about the
+// whole form, so it is an error on "form", not on a field: the page never says which of the two
+// was wrong.
+const (
+	Wrong     = "Wrong email or password."
+	TooMany   = "Too many tries. Try again in :seconds seconds."
+	SignedOut = "You signed out."
+)
+
+// refusal is a failure of the whole form with the sentence the page shows above the fields.
+func refusal(sentence string) *web.InputError {
+	return &web.InputError{Fields: validation.Errors{{Field: "form", Messages: []string{sentence}}}}
+}
 
 // Login is the sign-in form: an email, lowercased, and a password.
 type Login struct {
@@ -51,27 +66,29 @@ func Store(r *web.Request) *web.Response {
 }
 
 // signIn tries the password unless the limit is reached. Only a wrong password counts toward the
-// limit, and signing in clears the count; once it is reached the form says how long to wait.
+// limit, and signing in clears the count; once it is reached the form says how long to wait, and
+// the page is flashed the same wait in seconds to count down.
 func signIn(r *web.Request, form Login) error {
 	limit := rate.PerMinute(WrongTries)
 	key := "login:" + form.Email + "|" + r.IP()
 	if _, err := rate.Check(r, key, limit); err != nil {
 		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-			err = tooMany.On("email", "Too many tries. Try again in :seconds seconds.")
+			inertia.Flash(r, "wait", max(int(math.Ceil(tooMany.RetryAfter.Seconds())), 1))
+			err = tooMany.On("form", TooMany)
 		}
 		return err
 	}
 	if err := auth.Attempt(r, form.Email, form.Password, false); err != nil {
 		if _, wrong := errors.AsType[*web.InputError](err); wrong {
-			err = errors.Join(err, rate.Hit(r, key, limit))
+			err = errors.Join(refusal(Wrong), rate.Hit(r, key, limit))
 		}
 		return err
 	}
 	return rate.Clear(r, key)
 }
 
-// Destroy signs the user out and returns to the sign-in form. The session's data goes on the
-// server and the session gets a new id (S-04 criterion 4).
+// Destroy signs the user out and returns to the sign-in form, which says so once. The session's
+// data goes on the server and the session gets a new id (S-04 criterion 4).
 func Destroy(r *web.Request) *web.Response {
 	if err := auth.Logout(r); err != nil {
 		return web.Fail(err)
@@ -79,7 +96,7 @@ func Destroy(r *web.Request) *web.Response {
 
 	inertia.ClearHistory(r)
 
-	return web.Redirect("/login")
+	return web.Redirect("/login").With("status", SignedOut)
 }
 
 // Nowhere answers a path that is no page: a guest is sent to sign in (S-04 criterion 1), a

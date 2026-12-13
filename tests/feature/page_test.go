@@ -11,6 +11,7 @@ import (
 type inertiaPage struct {
 	Component string         `json:"component"`
 	Props     map[string]any `json:"props"`
+	Flash     map[string]any `json:"flash"`
 	LiveProps map[string]struct {
 		Listeners []struct {
 			Channel struct {

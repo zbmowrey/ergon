@@ -6,9 +6,22 @@
 
 @source inline("flex items-center justify-between gap-1 rounded-md border border-gray-200 border-gray-300 border-gray-900 bg-gray-900 hover:bg-gray-50 px-3 py-1.5 text-sm text-white text-gray-400 text-gray-700");
 
+/* The palette of docs/wireframes, light and dark by the system's setting (docs/12-sign-in-page.md
+   section 4). A page names a token (bg-panel, text-ink) and never a dark: variant. */
+:root {
+    color-scheme: light dark;
+}
+
 @theme {
-    --font-sans:
-        'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
-    --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
+    --color-bg: light-dark(#f8fafc, #0b1120);
+    --color-panel: light-dark(#fff, #111827);
+    --color-ink: light-dark(#0f172a, #f1f5f9);
+    --color-muted: light-dark(#64748b, #94a3b8);
+    --color-line: light-dark(#e2e8f0, #1f2a3d);
+    --color-edge: light-dark(#64748b, #94a3b8);
+    --color-accent: light-dark(#4f46e5, #818cf8);
+    --color-accent-ink: light-dark(#fff, #0b1120);
+    --color-stuck: light-dark(#b91c1c, #f87171);
+    --color-stuck-bg: light-dark(#fef2f2, #2a1215);
+    --color-stuck-line: light-dark(#fca5a5, #991b1b);
 }
