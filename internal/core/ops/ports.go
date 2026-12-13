@@ -98,6 +98,20 @@ type ActorStore interface {
 	PutActor(ctx context.Context, a domain.Actor) error
 }
 
+// CredentialStore keeps the credentials (04#3.1). A credential is never deleted, and what it was
+// issued with never changes: only the revocation is written again.
+type CredentialStore interface {
+	// Credential and CredentialByHash read one credential, or return ErrNotFound.
+	Credential(ctx context.Context, id uuid.UUID) (domain.Credential, error)
+	CredentialByHash(ctx context.Context, secretHash string) (domain.Credential, error)
+	// Credentials reads the credentials newest first: every one, or the actor's own when actor
+	// is not nil.
+	Credentials(ctx context.Context, actor *uuid.UUID) ([]domain.Credential, error)
+	// PutCredential stores c, as a new credential or in place of the one with its id (only its
+	// last_used_at and revocation change).
+	PutCredential(ctx context.Context, c domain.Credential) error
+}
+
 // LaneStore keeps the lanes (02#6). A lane is never deleted; the built-in lane any is there from
 // the first migration.
 type LaneStore interface {

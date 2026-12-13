@@ -26,6 +26,22 @@ type Actor struct {
 	LastSeenAt   sql.NullTime
 }
 
+type Credential struct {
+	ID           uuid.UUID
+	Actor        uuid.UUID
+	Name         string
+	Scopes       pgarray.Text
+	Prefix       string
+	SecretHash   string
+	CreatedAt    time.Time
+	CreatedBy    uuid.UUID
+	ExpiresAt    time.Time
+	LastUsedAt   sql.NullTime
+	RevokedAt    sql.NullTime
+	RevokedBy    uuid.NullUUID
+	RevokeReason sql.NullString
+}
+
 type Event struct {
 	Seq            int64
 	ID             uuid.UUID
