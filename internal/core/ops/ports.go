@@ -98,6 +98,18 @@ type ActorStore interface {
 	PutActor(ctx context.Context, a domain.Actor) error
 }
 
+// LaneStore keeps the lanes (02#6). A lane is never deleted; the built-in lane any is there from
+// the first migration.
+type LaneStore interface {
+	// Lanes reads every lane, archived ones too, by position and then key.
+	Lanes(ctx context.Context) ([]domain.Lane, error)
+	// PutLane stores l, as a new lane or in place of the one with its id; a key never changes.
+	PutLane(ctx context.Context, l domain.Lane) error
+	// LockLanes holds the lanes for the unit of work of ctx, so a rule over several lanes (LN-3)
+	// is decided on lanes no other unit is changing.
+	LockLanes(ctx context.Context) error
+}
+
 // EventStore keeps the audit events (02#12). Nothing changes or removes one (E-3).
 type EventStore interface {
 	// AppendEvent gives e the next seq, stores it and, for an event about a task, sets the

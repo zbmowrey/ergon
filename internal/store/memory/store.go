@@ -30,6 +30,7 @@ type Store struct {
 type rows struct {
 	tasks    map[uuid.UUID]domain.Task
 	actors   map[uuid.UUID]domain.Actor
+	lanes    map[uuid.UUID]domain.Lane
 	events   []domain.Event // in seq order: events[i].Seq is i+1
 	keys     map[keyOf]ops.IdempotencyRecord
 	settings map[string]json.RawMessage
@@ -43,7 +44,7 @@ type keyOf struct {
 // clone copies the maps and the event list; the values in them are never changed in place.
 func (r rows) clone() rows {
 	return rows{
-		tasks: maps.Clone(r.tasks), actors: maps.Clone(r.actors), events: slices.Clone(r.events), keys: maps.Clone(r.keys),
+		tasks: maps.Clone(r.tasks), actors: maps.Clone(r.actors), lanes: maps.Clone(r.lanes), events: slices.Clone(r.events), keys: maps.Clone(r.keys),
 		settings: maps.Clone(r.settings),
 	}
 }
@@ -52,11 +53,14 @@ func (r rows) clone() rows {
 func New() *Store {
 	s := &Store{rows: rows{
 		tasks: map[uuid.UUID]domain.Task{}, actors: map[uuid.UUID]domain.Actor{},
-		keys: map[keyOf]ops.IdempotencyRecord{}, settings: map[string]json.RawMessage{},
+		lanes: map[uuid.UUID]domain.Lane{},
+		keys:  map[keyOf]ops.IdempotencyRecord{}, settings: map[string]json.RawMessage{},
 	}}
 	for _, a := range domain.BuiltinActors(builtAt) {
 		s.rows.actors[a.ID] = a
 	}
+	anyLane := domain.BuiltinLane()
+	s.rows.lanes[anyLane.ID] = anyLane
 	return s
 }
 
@@ -67,6 +71,7 @@ var (
 	_ ops.UnitOfWork       = (*Store)(nil)
 	_ ops.TaskStore        = (*Store)(nil)
 	_ ops.ActorStore       = (*Store)(nil)
+	_ ops.LaneStore        = (*Store)(nil)
 	_ ops.EventStore       = (*Store)(nil)
 	_ ops.IdempotencyStore = (*Store)(nil)
 	_ ops.SettingStore     = (*Store)(nil)
