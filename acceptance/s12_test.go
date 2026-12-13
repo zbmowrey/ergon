@@ -40,26 +40,31 @@ func writeConcurrently(t *testing.T, n int) [][]float64 {
 
 // readUntil reads event.list from after, page by page, until stop is closed and a last read
 // after it is done, and returns every seq in the order it saw them. Between polls that reach the
-// end it waits pollEvery, so the readers stay well inside the actor's read rate (600 a minute,
-// 04#11), which every other test of the suite shares.
+// end it waits pollEvery, and before stop it reads at most readerBudget pages, so the readers stay
+// well inside the actor's read rate (600 a minute, 04#11), which every other test of the suite
+// shares, however long the writers take.
 func readUntil(t *testing.T, read func(after int64) ([]int64, bool), after int64, stop <-chan struct{}) []int64 {
 	t.Helper()
 	var seen []int64
+	reads := 0
 	for done := false; ; {
+		if reads >= readerBudget {
+			<-stop
+		}
 		select {
 		case <-stop:
 			done = true
 		default:
 		}
-		for {
-			seqs, more := read(after)
-			seen = append(seen, seqs...)
-			if len(seqs) > 0 {
-				after = seqs[len(seqs)-1]
-			}
-			if !more {
-				break
-			}
+		limit := readerBudget - reads
+		if done {
+			limit = -1
+		}
+		seqs, n := readPages(read, after, limit)
+		reads += n
+		seen = append(seen, seqs...)
+		if len(seqs) > 0 {
+			after = seqs[len(seqs)-1]
 		}
 		if done {
 			return seen
@@ -68,8 +73,29 @@ func readUntil(t *testing.T, read func(after int64) ([]int64, bool), after int64
 	}
 }
 
-// pollEvery is how long a reader waits after reaching the end before it reads again.
-const pollEvery = 40 * time.Millisecond
+// readPages reads page after page from after until there is no more or it has read limit pages
+// (no limit when limit < 0), and returns the seqs and how many reads it took.
+func readPages(read func(after int64) ([]int64, bool), after int64, limit int) (seen []int64, reads int) {
+	for limit < 0 || reads < limit {
+		seqs, more := read(after)
+		reads++
+		seen = append(seen, seqs...)
+		if len(seqs) > 0 {
+			after = seqs[len(seqs)-1]
+		}
+		if !more {
+			break
+		}
+	}
+	return seen, reads
+}
+
+// pollEvery is how long a reader waits after reaching the end before it reads again; readerBudget
+// is the most pages one reader reads before the writers finish (then it reads once more to the end).
+const (
+	pollEvery    = 40 * time.Millisecond
+	readerBudget = 60
+)
 
 func restReader(t *testing.T) func(int64) ([]int64, bool) {
 	return func(after int64) ([]int64, bool) {
