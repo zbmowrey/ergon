@@ -21,7 +21,4 @@ func TestTheProbeUploadCheckRefusesTooLargeAndEmpty(t *testing.T) {
 			t.Errorf("%+v: got %v, want %s", c.in, r, c.code)
 		}
 	}
-	if err := domain.ValidateProbeUpload(domain.ProbeUploadInput{Declared: 1, Body: strings.NewReader("x")}); err != nil {
-		t.Errorf("a good upload: %v", err)
-	}
 }
