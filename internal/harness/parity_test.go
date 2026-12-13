@@ -122,12 +122,14 @@ func TestS09_AC2_BothSurfacesMakeTheSameChangeEventAndRefusal(t *testing.T) {
 	}
 }
 
-// step is one call of a row: what it is, the token it is made with and whether it is accepted.
+// step is one call of a row: what it is, the token it is made with, whether it is accepted, and
+// whether it must leave the state as it was (a refusal, or a replay of the accepted call).
 type step struct {
-	what  string
-	token string
-	c     *call
-	want  bool
+	what    string
+	token   string
+	c       *call
+	want    bool
+	nothing bool
 }
 
 // compare runs one row on a fresh pair of cores and compares them after each call.
@@ -142,7 +144,18 @@ func compare(t *testing.T, e ops.Entry, r row) {
 	if tokens[0] != tokens[1] {
 		t.Fatal("TS-6: the two cores issued different tokens; they no longer start equal")
 	}
-	for _, st := range []step{{"accepted", cfg.Token, &r.accepted, true}, {"refused", cfg.Token, r.refused, false}, {"forbidden", tokens[0], &r.accepted, false}} {
+	// A write's accepted call is sent again with its key: both surfaces replay the first answer
+	// and write nothing (IK-4, P-02, W2-25).
+	var replay *call
+	if r.accepted.key != "" {
+		replay = &r.accepted
+	}
+	for _, st := range []step{
+		{"accepted", cfg.Token, &r.accepted, true, false},
+		{"replayed", cfg.Token, replay, true, true},
+		{"refused", cfg.Token, r.refused, false, true},
+		{"forbidden", tokens[0], &r.accepted, false, true},
+	} {
 		if st.c != nil {
 			st.run(t, e.Name, pair)
 		}
@@ -163,8 +176,10 @@ func (st step) run(t *testing.T, op string, pair [2]surface) {
 	if !reflect.DeepEqual(got[0], got[1]) {
 		t.Errorf("%s %s: REST answered %+v, MCP %+v", st.what, op, got[0], got[1])
 	}
-	if !st.want && !reflect.DeepEqual(before[0], after[0]) {
-		t.Errorf("%s %s over REST changed something", st.what, op)
+	for i, s := range pair {
+		if st.nothing && !reflect.DeepEqual(before[i], after[i]) {
+			t.Errorf("%s %s over %s changed something", st.what, op, s.name)
+		}
 	}
 	for i, s := range pair {
 		for _, ev := range after[i].events[len(before[i].events):] {

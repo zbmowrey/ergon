@@ -88,7 +88,23 @@ func Caller(r *http.Request, surface domain.Surface) domain.Caller {
 		IdempotencyKey: r.Header.Get("Idempotency-Key"),
 		SessionRef:     r.Header.Get(SessionRefHeader),
 		WorkerLabel:    r.Header.Get(WorkerLabelHeader),
+		Replayed:       replayNoteFrom(r.Context()),
 	}
+}
+
+// replayNoteKey keys the note WithReplayNote puts in a request's context.
+type replayNoteKey struct{}
+
+// WithReplayNote returns ctx carrying a note that Caller hands the core, which marks it when it
+// answers the call from its idempotency key's record (IK-4), and a function that reads the note.
+func WithReplayNote(ctx context.Context) (context.Context, func() bool) {
+	replayed := new(bool)
+	return context.WithValue(ctx, replayNoteKey{}, replayed), func() bool { return *replayed }
+}
+
+func replayNoteFrom(ctx context.Context) *bool {
+	replayed, _ := ctx.Value(replayNoteKey{}).(*bool)
+	return replayed
 }
 
 // The session context a caller states about itself on any call (04#3.3, rule A-2).
