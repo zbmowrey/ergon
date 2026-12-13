@@ -32,6 +32,12 @@ const (
 	OpTaskCount = "task.count"
 )
 
+// api and apiMCP are the surfaces of an operation on REST only (the set-up writes, MCP-16) and on
+// both (PH-05).
+var (
+	apiMCP = []domain.Surface{domain.SurfaceAPI, domain.SurfaceMCP} //nolint:gochecknoglobals // read-only; Catalogue() hands out copies
+)
+
 var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is a read-only table (docs/05); Catalogue() hands out copies
 	{
 		Name: OpTaskCreate, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: []domain.Surface{domain.SurfaceAPI, domain.SurfaceMCP},
@@ -53,6 +59,8 @@ var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is
 		Name: OpTaskCount, Kind: KindRead, Needs: domain.CapRead, Surfaces: []domain.Surface{domain.SurfaceUI, domain.SurfaceSystem},
 		Summary: "Count the tasks not deleted: the live page's prop and the ticks' query, until flow.summary (phase 5)",
 	},
+	{Name: OpActorList, Kind: KindRead, Needs: domain.CapRead, Surfaces: apiMCP, Summary: "Read every actor, by handle"},
+	{Name: OpActorMe, Kind: KindRead, Needs: domain.CapRead, Surfaces: apiMCP, Summary: "Read the caller's own actor: who it is and what it may do"},
 }
 
 // Catalogue returns every operation the core offers, in a stable order.

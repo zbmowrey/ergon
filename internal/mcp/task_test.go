@@ -8,6 +8,7 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/zbmowrey/ergon/internal/core/ops"
+	"github.com/zbmowrey/ergon/internal/harness"
 	"github.com/zbmowrey/ergon/internal/mcp"
 	"github.com/zbmowrey/ergon/internal/transport"
 )
@@ -72,6 +73,42 @@ func TestTheSessionHeadersReachTheEvent(t *testing.T) {
 	events, err := h.Store.Events(context.Background(), ops.EventQuery{Through: 1, Limit: 1})
 	if err != nil || len(events) != 1 || *events[0].SessionRef != "session-9" || *events[0].WorkerLabel != "gamma" {
 		t.Fatalf("events: %+v %v", events, err)
+	}
+}
+
+// disable turns the test token's agent off, so every tool call after it is refused.
+func disable(t *testing.T, h harness.Core) {
+	t.Helper()
+	gone := harness.Agent(0)
+	gone.DisabledAt = new(harness.Epoch)
+	if err := h.Store.PutActor(context.Background(), gone); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestActorReadsOverMCP(t *testing.T) {
+	cs, h, err := connect(t, "t")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var items mcp.Items
+	remarshal(t, call(t, cs, "actor_list", nil).StructuredContent, &items)
+	if len(items.Items) != 12 || items.Items[0]["handle"] != "agent-0" {
+		t.Fatalf("actor_list: %v", items)
+	}
+	var me map[string]any
+	remarshal(t, call(t, cs, "actor_me", nil).StructuredContent, &me)
+	if me["handle"] != "agent-0" || me["disabled_at"] != nil {
+		t.Fatalf("actor_me: %v", me)
+	}
+	if _, ok := me["agent_kind"]; !ok {
+		t.Error("actor_me left out a field that is set")
+	}
+	disable(t, h)
+	for _, name := range []string{"actor_list", "actor_me"} {
+		if code := toolCode(t, call(t, cs, name, nil)); code != "forbidden" {
+			t.Errorf("%s as a disabled actor: %q", name, code)
+		}
 	}
 }
 

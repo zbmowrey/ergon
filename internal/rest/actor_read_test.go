@@ -1,0 +1,43 @@
+package rest_test
+
+import (
+	"context"
+	"net/http"
+	"testing"
+
+	"github.com/zbmowrey/ergon/internal/harness"
+	"github.com/zbmowrey/ergon/internal/rest"
+)
+
+// asDisabled is the API with the token speaking as a disabled agent: every call is refused.
+func asDisabled(t *testing.T) api {
+	h := harness.NewCore(t)
+	gone := harness.Agent(0)
+	gone.DisabledAt = new(harness.Epoch)
+	if err := h.Store.PutActor(context.Background(), gone); err != nil {
+		t.Fatal(err)
+	}
+	return api{t: t, h: rest.New(h.Core, cfg)}
+}
+
+func TestActorListAndMeOverREST(t *testing.T) {
+	a := newAPI(t)
+	list := a.do(http.MethodGet, "/api/v1/actors", "", nil)
+	items, _ := decode(t, list)["items"].([]any)
+	if list.StatusCode != http.StatusOK || len(items) != 12 {
+		t.Fatalf("list: %d, %d items (owner, system, ten agents)", list.StatusCode, len(items))
+	}
+	first, _ := items[0].(map[string]any)
+	if first["handle"] != "agent-0" || first["last_seen_at"] != nil {
+		t.Errorf("first: %v (nulls are sent, API-01)", first)
+	}
+	for _, path := range []string{"/api/v1/actors", "/api/v1/actors/me"} {
+		if res := asDisabled(t).do(http.MethodGet, path, "", nil); res.StatusCode != http.StatusForbidden {
+			t.Errorf("GET %s as a disabled actor: %d", path, res.StatusCode)
+		}
+	}
+	me := a.do(http.MethodGet, "/api/v1/actors/me", "", nil)
+	if got := decode(t, me); me.StatusCode != http.StatusOK || got["handle"] != "agent-0" || got["is_owner"] != false {
+		t.Fatalf("me: %d %v", me.StatusCode, got)
+	}
+}
