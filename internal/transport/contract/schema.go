@@ -117,7 +117,7 @@ func kindSchema(f domain.Field) *Schema {
 	case domain.KindUUID:
 		return id()
 	case domain.KindRef:
-		if f.Of == "lane" { // a lane is named by its key (02#6)
+		if f.Of == fieldLane { // a lane is named by its key (02#6)
 			return str()
 		}
 		return id()
@@ -166,6 +166,24 @@ func TaskGot() *Schema {
 	s.Properties["attachments"] = described(listOf(Attachment()), "The task's attachments, first 50: only with include=attachments.")
 	s.PropertyOrder = append(s.PropertyOrder, "attachments")
 	return s
+}
+
+// fieldLane is the lane's field and argument.
+const fieldLane = "lane"
+
+// RowFields are task_list's row (05#6 TaskRow) as far as phase 2 holds it; fields adds more.
+func RowFields() []string {
+	return []string{"id", "key", "status", "version", "last_event_seq", "title", "type", "priority", fieldLane, "parent_id", "due_at"}
+}
+
+// TaskListPage is task_list's answer: its rows, next_cursor, and truncated when the page ended early
+// to stay within 32 KB (05#9).
+func TaskListPage() *Schema {
+	row := Task()
+	row.Description = "A task's row: TaskRow, and the fields asked for."
+	row.Required = slices.DeleteFunc(row.Required, func(name string) bool { return !slices.Contains(RowFields(), name) })
+	return object("A page of tasks.", req("items", listOf(row)), opt("next_cursor", str()),
+		opt("truncated", described(boolean(), "The page ended early to stay within 32 KB; next_cursor goes on.")))
 }
 
 // TaskCreate is task.create's arguments: the fields a Producer writes, null clearing one (OP-6),

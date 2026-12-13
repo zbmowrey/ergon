@@ -18,6 +18,7 @@ type Subject struct {
 	Lanes       ops.LaneStore
 	Tags        ops.TagStore
 	Attachments ops.AttachmentStore
+	Links       ops.LinkStore
 	Events      ops.EventStore
 	Idempotency ops.IdempotencyStore
 	Settings    ops.SettingStore
@@ -43,6 +44,7 @@ func Run(t *testing.T, newSubject func(t *testing.T) Subject) {
 	cases = append(cases, laneCases...)
 	cases = append(cases, tagCases...)
 	cases = append(cases, attachmentCases...)
+	cases = append(cases, linkCases...)
 	cases = append(cases, credentialCases...)
 	cases = append(cases, eventCases...)
 	cases = append(cases, coreCases...)

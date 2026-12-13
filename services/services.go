@@ -78,6 +78,7 @@ func Ports() ops.Ports {
 		Lanes:       store,
 		Tags:        store,
 		Attachments: store,
+		Links:       store,
 		Events:      store,
 		Idempotency: store,
 		Settings:    store,

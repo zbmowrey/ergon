@@ -46,7 +46,7 @@ func newRig(t *testing.T, s Subject, change ...func(*ops.Ports)) rig {
 	r := rig{clock: &clock{now: at}, signals: &recorder{}, caller: domain.Caller{ActorID: user, Surface: domain.SurfaceAPI, RequestID: "req"}}
 	ports := ops.Ports{
 		Clock: r.clock, IDs: ids{}, Unit: s.Unit, Signals: r.signals, Tasks: s.Tasks, Actors: s.Actors, Lanes: s.Lanes,
-		Tags: s.Tags, Attachments: s.Attachments, Events: s.Events, Idempotency: s.Idempotency, Settings: s.Settings,
+		Tags: s.Tags, Attachments: s.Attachments, Links: s.Links, Events: s.Events, Idempotency: s.Idempotency, Settings: s.Settings,
 		Credentials: s.Credentials, Secrets: secrets{},
 	}
 	filer := worker("filer")

@@ -103,7 +103,7 @@ func operations() []Operation {
 			{name: "include", only: domain.SurfaceAPI, schema: described(str(), "Lists to add to the task, comma separated: attachments (the first 50).")},
 			{name: "include", only: domain.SurfaceMCP, schema: described(listOf(oneOfWords("attachments")), "Lists to add to the task: attachments (the first 50).")},
 		}, Result: TaskGot(), Status: ok},
-		{Name: ops.OpTaskList, args: taskListMembers(), Result: Items(TaskRow()), Status: ok},
+		{Name: ops.OpTaskList, args: taskListMembers(), Result: Items(TaskRow()), Tool: TaskListPage(), Status: ok},
 		{Name: ops.OpTaskHistory, args: append([]member{taskArg(), afterSeq()}, page()...), Result: EventPage(), Status: ok},
 		{Name: ops.OpEventList, args: append([]member{
 			afterSeq(), opt("task", described(str(), "Only this task's events, by id or key.")),
@@ -169,31 +169,48 @@ func attachmentAddMembers() []member {
 	}
 }
 
-// taskListMembers are task.list's arguments (04#7.2, 7.3); a list's values are "any of", repeated or
-// separated by commas.
+// taskListMembers are task.list's arguments: REST's of 04#7.2 and 7.3, where a list's values are
+// "any of", repeated or separated by commas; MCP's of 05#7, where they are a JSON list.
 func taskListMembers() []member {
 	anyOf := func(s *Schema, about string) *Schema {
 		return described(s, about+" Any of: repeat it or separate values with commas.")
 	}
 	at := func(about string) *Schema { return described(when(), about) }
-	return append([]member{
-		opt("status", anyOf(enumOf("status"), "These statuses.")),
-		opt("status_group", anyOf(oneOfWords("backlog", "queued", "active", "waiting", "closed", "open"), "The statuses of these groups.")),
-		opt("include_closed", described(boolean(), "List closed tasks too; they are left out unless this or status names them.")),
-		opt("type", anyOf(enumOf("task_type"), "These types.")), opt("priority", anyOf(enumOf("priority"), "These priorities.")),
-		opt("lane", anyOf(str(), "In these lanes, by key.")), opt("project", anyOf(str(), "Of these projects.")),
-		opt("repo", anyOf(str(), "Of these repositories.")), opt("area", anyOf(str(), "Of these areas.")),
-		opt("risk", anyOf(enumOf("risk"), "Of these risks.")), opt("resolution", anyOf(enumOf("resolution"), "Closed with these resolutions.")),
-		opt("tag", described(str(), "Holds every tag named: repeat it for more.")), opt("any_tag", anyOf(str(), "Holds at least one of these tags.")),
+	both := func(name string, s *Schema, about string) []member {
+		return []member{
+			{name: name, schema: anyOf(s, about), only: domain.SurfaceAPI},
+			{name: name, schema: described(listOf(s), about+" Any of them."), only: domain.SurfaceMCP},
+		}
+	}
+	rest := func(m member) member { m.only = domain.SurfaceAPI; return m }
+	tool := func(m member) member { m.only = domain.SurfaceMCP; return m }
+	members := both("status", enumOf("status"), "These statuses.")
+	members = append(members,
+		opt("status_group", described(oneOfWords("backlog", "queued", "active", "waiting", "closed", "open"), "The statuses of these groups; open (the default) unless status names closed ones.")),
+		rest(opt("include_closed", described(boolean(), "List closed tasks too; they are left out unless this or status names them."))))
+	members = append(members, both("type", enumOf("task_type"), "These types.")...)
+	members = append(members, both("priority", enumOf("priority"), "These priorities.")...)
+	for _, m := range [][2]string{{fieldLane, "In these lanes, by key."}, {"project", "Of these projects."}, {"repo", "Of these repositories."}, {"area", "Of these areas."}} {
+		members = append(members, both(m[0], str(), m[1])...)
+	}
+	members = append(members,
+		rest(opt("risk", anyOf(enumOf("risk"), "Of these risks."))), rest(opt("resolution", anyOf(enumOf("resolution"), "Closed with these resolutions."))),
+		rest(opt("tag", described(str(), "Holds every tag named: repeat it for more."))), tool(opt("tags", described(listOf(str()), "Holds every one of these tags."))),
+		rest(opt("any_tag", anyOf(str(), "Holds at least one of these tags."))),
 		opt("parent", described(str(), "Children of this task, by id or key; none for tasks with no parent.")),
-		opt("deleted", described(oneOfWords("exclude", "include", "only"), "Soft-deleted tasks: left out (exclude, the default); include and only need admin.")),
-		opt("created_by", described(str(), "Filed by this actor, by handle.")), opt("external_ref", described(str(), "This external reference, exactly.")),
+		rest(opt("deleted", described(oneOfWords("exclude", "include", "only"), "Soft-deleted tasks: left out (exclude, the default); include and only need admin."))),
+		rest(opt("created_by", described(str(), "Filed by this actor, by handle."))), rest(opt("external_ref", described(str(), "This external reference, exactly."))),
 		opt("created_after", at("Created later than this.")), opt("created_before", at("Created earlier than this.")),
-		opt("updated_after", at("Changed later than this.")), opt("closed_after", at("Closed later than this.")),
+		opt("updated_after", at("Changed later than this.")), rest(opt("closed_after", at("Closed later than this."))),
 		opt("due_before", at("Due earlier than this.")),
-		opt("view", described(oneOfWords("summary", "full"), "summary (the default) or full: every field, as task.get.")),
-		opt("sort", described(str(), "order (the default), created_at, updated_at, status_changed_at, due_at or number; - for descending; ties by number.")),
-	}, page()...)
+		rest(opt("view", described(oneOfWords("summary", "full"), "summary (the default) or full: every field, as task.get."))),
+		rest(opt("sort", described(str(), "order (the default), created_at, updated_at, status_changed_at, due_at or number; - for descending; ties by number."))),
+		tool(opt("order", described(oneOfWords("order", "updated_at", "created_at", "age_in_status", "due_at"), "The one order (the default) or a time; ties by number."))),
+		tool(opt("direction", oneOfWords("asc", "desc"))),
+		tool(opt("fields", described(listOf(str()), "More of the task's fields on each row, by name."))),
+		opt("limit", described(integer(), "How many: REST 1 to 200, 50 unless asked; MCP 1 to 100, 20 unless asked.")),
+		opt("cursor", described(str(), "next_cursor of the page before, with the same filters and order.")))
+	return members
 }
 
 func afterSeq() member {
