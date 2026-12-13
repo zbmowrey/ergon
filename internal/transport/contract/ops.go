@@ -36,7 +36,9 @@ func (o Operation) Args(surface domain.Surface) *Schema {
 		members = append(members, opt("idempotency_key", described(&Schema{Type: typeString, MaxLength: new(200)},
 			"A fresh key for each write, reused only to retry it (OP-4).")))
 	}
-	return object("", members...)
+	args := object("", members...)
+	args.AdditionalProperties = &Schema{Not: &Schema{}} // a name not listed is refused (unknown_field)
+	return args
 }
 
 // ToolResult is the operation's result on MCP.

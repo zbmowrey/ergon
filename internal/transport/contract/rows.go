@@ -94,9 +94,12 @@ func metaParts() []member {
 		req("section", str()), req("kind", str()), maybe("of", str()), req("null", str()), req("writers", listOf(str())),
 		maybe("min", integer()), maybe("max", integer()), req("default", anyJSON()))
 	limit := object("A limit.", req("value", integer()), req("unit", str()), req("rule", str()))
+	rule := object("A row of the transition table (02#13.3).",
+		req("id", str()), req("operation", str()), req("from", listOf(enumOf("status"))), req("to", listOf(enumOf("status"))),
+		req("who", listOf(enumOf("capability"))), req("force", boolean()))
 	return []member{
 		req("enums", mapOf(listOf(str()))), req("fields", mapOf(field)), req("limits", mapOf(limit)),
-		req("settings", listOf(Setting())),
+		req("settings", listOf(Setting())), req("rules", listOf(rule)),
 	}
 }
 
@@ -113,6 +116,10 @@ func MetaPart() *Schema {
 	for _, m := range metaParts() {
 		members = append(members, opt(m.name, m.schema))
 	}
+	tool := object("A tool: its operation, whether it reads or writes, and the capability it needs.",
+		req("name", str()), req("operation", str()), req("kind", oneOfWords("read", "write")), req("needs", enumOf("capability")),
+		req("description", str()))
+	members = append(members, opt("tools", listOf(tool)))
 	return object("The index of meta.describe's parts, or the one part asked for.", members...)
 }
 

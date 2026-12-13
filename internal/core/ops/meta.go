@@ -22,6 +22,19 @@ type Meta struct {
 	Fields     map[string]FieldRule `json:"fields"`
 	Limits     map[string]LimitRule `json:"limits"`
 	Settings   []SettingValue       `json:"settings"`
+	Rules      []TransitionRule     `json:"rules"`
+}
+
+// TransitionRule is a row of the transition table (02#13.3): the operation that moves a task
+// from one of From to one of To, the capabilities that may call it, and whether ending someone
+// else's attempt needs force.
+type TransitionRule struct {
+	ID        string   `json:"id"`
+	Operation string   `json:"operation"`
+	From      []string `json:"from"`
+	To        []string `json:"to"`
+	Who       []string `json:"who"`
+	Force     bool     `json:"force"`
 }
 
 // FieldRule is one field of the task's table (P2-j): its section of 02#4, kind, enum or entity,
@@ -77,8 +90,22 @@ func (c *Core) DescribeMeta(ctx context.Context, caller domain.Caller) (Meta, er
 		for _, l := range domain.Limits() {
 			m.Limits[l.Name] = LimitRule{Value: l.Value, Unit: l.Unit, Rule: l.Rule}
 		}
+		for _, t := range domain.Transitions() {
+			m.Rules = append(m.Rules, TransitionRule{
+				ID: t.ID, Operation: t.Op, From: words(t.From), To: words(t.To), Who: words(t.Who), Force: t.Force,
+			})
+		}
 		return m, nil
 	})
+}
+
+// words is a list of an enum's values as text.
+func words[T ~string](vs []T) []string {
+	out := make([]string, 0, len(vs))
+	for _, v := range vs {
+		out = append(out, string(v))
+	}
+	return out
 }
 
 // settingValues is every setting of domain.Settings with its value now.
