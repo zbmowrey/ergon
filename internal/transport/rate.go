@@ -127,6 +127,24 @@ func (d Decision) Limited() Problem {
 	}
 }
 
+// RateLimited counts each call of the actor the guard let through against class, and answers 429
+// rate_limited past it; every counted answer carries the rate headers. No rates is no limit.
+func RateLimited(rates *Rates, class Class, next http.Handler) http.Handler {
+	if rates == nil {
+		return next
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		id, _ := IdentityFrom(r.Context())
+		d := rates.Take(class, id.Actor.String())
+		d.Headers(w.Header())
+		if !d.Allowed {
+			WriteProblem(w, r, d.Limited())
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 // clientAddress is the address a call came from, without its port.
 func clientAddress(r *http.Request) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)

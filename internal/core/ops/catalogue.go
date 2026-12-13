@@ -91,6 +91,13 @@ func Catalogue() []Entry {
 	return out
 }
 
+// EntryNamed returns the catalogue's entry for an operation.
+func EntryNamed(name string) (Entry, bool) {
+	e, ok := entry(name)
+	e.Surfaces = append([]domain.Surface(nil), e.Surfaces...)
+	return e, ok
+}
+
 func entry(name string) (Entry, bool) {
 	for _, e := range catalogue {
 		if e.Name == name {
