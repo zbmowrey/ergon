@@ -81,6 +81,14 @@ type Setting struct {
 	UpdatedAt time.Time
 }
 
+type Tag struct {
+	ID          uuid.UUID
+	Name        string
+	Description sql.NullString
+	Color       sql.NullString
+	CreatedAt   time.Time
+}
+
 type Task struct {
 	ID               uuid.UUID
 	Number           int64

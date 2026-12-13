@@ -16,6 +16,7 @@ type Subject struct {
 	Tasks       ops.TaskStore
 	Actors      ops.ActorStore
 	Lanes       ops.LaneStore
+	Tags        ops.TagStore
 	Events      ops.EventStore
 	Idempotency ops.IdempotencyStore
 	Settings    ops.SettingStore
@@ -37,6 +38,7 @@ func Run(t *testing.T, newSubject func(t *testing.T) Subject) {
 	cases = append(cases, taskCases...)
 	cases = append(cases, actorCases...)
 	cases = append(cases, laneCases...)
+	cases = append(cases, tagCases...)
 	cases = append(cases, eventCases...)
 	cases = append(cases, coreCases...)
 	for _, c := range cases {
