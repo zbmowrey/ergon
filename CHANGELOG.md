@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.6.0](https://github.com/zbmowrey/ergon/compare/v0.5.0...v0.6.0) (2026-12-13)
+
+
+### ⚠ BREAKING CHANGES
+
+* **mcp:** tools take their schemas from the contract (W2-16) ([#174](https://github.com/zbmowrey/ergon/issues/174))
+
+### Features
+
+* **api:** openapi.yaml generated from the contract (W2-16) ([#177](https://github.com/zbmowrey/ergon/issues/177)) ([438e506](https://github.com/zbmowrey/ergon/commit/438e5063baf1e67948c6e2731329fabe7d7dc596))
+* **mcp:** tools take their schemas from the contract (W2-16) ([#174](https://github.com/zbmowrey/ergon/issues/174)) ([43d8663](https://github.com/zbmowrey/ergon/commit/43d86632beb774303f2786cdb4e95d86f47176e9))
+
 ## [0.5.0](https://github.com/zbmowrey/ergon/compare/v0.4.0...v0.5.0) (2026-12-13)
 
 
