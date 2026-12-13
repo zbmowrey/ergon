@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"time"
 
@@ -184,14 +185,27 @@ func (s *Store) Setting(_ context.Context, key string) (json.RawMessage, error) 
 	if !ok {
 		return nil, ops.ErrNotFound
 	}
-	return bytes.Clone(v), nil
+	return bytes.Clone(v.Value), nil
 }
 
-// PutSetting keeps a setting's value.
-func (s *Store) PutSetting(_ context.Context, key string, value json.RawMessage, _ time.Time) error {
+// Settings returns every setting that was set, by key.
+func (s *Store) Settings(_ context.Context) ([]ops.StoredSetting, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.rows.settings[key] = bytes.Clone(value)
+	out := make([]ops.StoredSetting, 0, len(s.rows.settings))
+	for _, key := range slices.Sorted(maps.Keys(s.rows.settings)) {
+		v := s.rows.settings[key]
+		v.Value = bytes.Clone(v.Value)
+		out = append(out, v)
+	}
+	return out, nil
+}
+
+// PutSetting keeps a setting's value as of at.
+func (s *Store) PutSetting(_ context.Context, key string, value json.RawMessage, at time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.rows.settings[key] = ops.StoredSetting{Key: key, Value: bytes.Clone(value), UpdatedAt: domain.StorageTime(at)}
 	return nil
 }
 

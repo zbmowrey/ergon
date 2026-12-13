@@ -200,10 +200,19 @@ type IdempotencyStore interface {
 	PutIdempotencyRecord(ctx context.Context, r IdempotencyRecord) error
 }
 
+// StoredSetting is a setting that was set: its key, its JSON value and when it was set.
+type StoredSetting struct {
+	Key       string
+	Value     json.RawMessage
+	UpdatedAt time.Time
+}
+
 // SettingStore keeps the settings of 02#18 that were set; a setting never set has its default.
 type SettingStore interface {
 	// Setting reads a setting's JSON value, or returns ErrNotFound when it was never set.
 	Setting(ctx context.Context, key string) (json.RawMessage, error)
+	// Settings reads every setting that was set, by key.
+	Settings(ctx context.Context) ([]StoredSetting, error)
 	// PutSetting stores a setting's value as of at.
 	PutSetting(ctx context.Context, key string, value json.RawMessage, at time.Time) error
 }
