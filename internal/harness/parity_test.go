@@ -72,6 +72,20 @@ func rows() map[string]row {
 				args: map[string]any{"task": "ERG-1", "kind": "commit", "repo": "zbmowrey/ergon", "ref": "main"}, key: "parity-6",
 			},
 		},
+		ops.OpLinkAdd: {
+			accepted: call{
+				method: http.MethodPost, path: "/links", body: `{"from":"ERG-1","to":"ERG-2","kind":"supersedes","note":"v2","reason":"TS-6"}`,
+				args: map[string]any{"from": "ERG-1", "to": "ERG-2", "kind": "supersedes", "note": "v2", "reason": "TS-6"}, key: "parity-link-1",
+			},
+			refused: &call{ // ERG-2 depends on ERG-1 (seed): the loop back is a cycle
+				method: http.MethodPost, path: "/links", body: `{"from":"ERG-1","to":"ERG-2","kind":"depends_on"}`,
+				args: map[string]any{"from": "ERG-1", "to": "ERG-2", "kind": "depends_on"}, key: "parity-link-2",
+			},
+		},
+		ops.OpLinkRemove: {
+			accepted: call{method: http.MethodDelete, path: "/links/{link}?reason=TS-6", args: map[string]any{"link": "{link}", "reason": "TS-6"}, key: "parity-link-3"},
+			refused:  &call{method: http.MethodDelete, path: "/links/ERG-1", args: map[string]any{"link": "ERG-1"}, key: "parity-link-4"},
+		},
 		ops.OpTaskGet: {
 			accepted: get("/tasks/ERG-1", map[string]any{"task": "ERG-1"}),
 			refused:  new(get("/tasks/ERG-404", map[string]any{"task": "ERG-404"})),
@@ -151,14 +165,15 @@ type step struct {
 func compare(t *testing.T, e ops.Entry, r row) {
 	t.Helper()
 	pair := [2]surface{restSurface(t), mcpSurface(t)}
-	tokens := [2]string{}
+	tokens, links := [2]string{}, [2]string{}
 	for i, s := range pair {
-		seed(t, s.h)
+		links[i] = seed(t, s.h)
 		tokens[i] = harness.Token(t, s.h, "parity-lacks", domain.AllCapabilities(), harness.Without(e.Needs))
 	}
-	if tokens[0] != tokens[1] {
-		t.Fatal("TS-6: the two cores issued different tokens; they no longer start equal")
+	if tokens[0] != tokens[1] || links[0] != links[1] {
+		t.Fatal("TS-6: the two cores issued different tokens or links; they no longer start equal")
 	}
+	r = r.naming(links[0])
 	// A write's accepted call is sent again with its key: both surfaces replay the first answer
 	// and write nothing (IK-4, P-02, W2-25).
 	var replay *call
@@ -284,13 +299,43 @@ func snap(t *testing.T, h harness.Core) snapshot {
 	return s
 }
 
-// seed files ERG-1 over REST, the same on both cores.
-func seed(t *testing.T, h harness.Core) {
+// seed files ERG-1 and ERG-2 over REST, the same on both cores, and makes ERG-2 depend on ERG-1;
+// it returns that link's id.
+func seed(t *testing.T, h harness.Core) string {
 	t.Helper()
-	res := restDo(t, rest.New(h.Core, cfg), cfg.Token, call{method: http.MethodPost, path: "/tasks", body: `{"title":"Seed"}`, key: "seed-erg-1"})
-	if res.Code != http.StatusCreated {
-		t.Fatalf("seed: %d %s", res.Code, res.Body)
+	api := rest.New(h.Core, cfg)
+	var link struct {
+		ID string `json:"id"`
 	}
+	for _, c := range []call{
+		{method: http.MethodPost, path: "/tasks", body: `{"title":"Seed"}`, key: "seed-erg-1"},
+		{method: http.MethodPost, path: "/tasks", body: `{"title":"Seed two"}`, key: "seed-erg-2"},
+		{method: http.MethodPost, path: "/links", body: `{"from":"ERG-2","to":"ERG-1","kind":"depends_on"}`, key: "seed-link"},
+	} {
+		res := restDo(t, api, cfg.Token, c)
+		if res.Code != http.StatusCreated || json.Unmarshal(res.Body.Bytes(), &link) != nil {
+			t.Fatalf("seed: %d %s", res.Code, res.Body)
+		}
+	}
+	return link.ID
+}
+
+// naming is the row with {link} in its paths and arguments replaced by the seeded link's id.
+func (r row) naming(link string) row {
+	fill := func(c *call) *call {
+		if c == nil {
+			return nil
+		}
+		out := *c
+		out.path, out.args = strings.ReplaceAll(c.path, "{link}", link), maps.Clone(c.args)
+		for k, v := range out.args {
+			if v == "{link}" {
+				out.args[k] = link
+			}
+		}
+		return &out
+	}
+	return row{accepted: *fill(&r.accepted), refused: fill(r.refused)}
 }
 
 // configFor is the surfaces' config over h: the environment token, and tokens h issued.
