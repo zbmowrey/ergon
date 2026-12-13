@@ -18,7 +18,10 @@ type Entry struct {
 	Kind     Kind
 	Surfaces []domain.Surface
 	// Needs is the capability a caller's actor must hold (02#16.2, Who).
-	Needs   domain.Capability
+	Needs domain.Capability
+	// Relay says the operation lists relay (OP-8): a caller with relay may make it on_behalf_of
+	// the owner, and for an operation that needs admin, relay so stands in for it (A-3).
+	Relay   bool
 	Summary string
 }
 

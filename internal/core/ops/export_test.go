@@ -2,6 +2,7 @@ package ops
 
 import (
 	"context"
+	"testing"
 	"time"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
@@ -30,4 +31,30 @@ func Record(ctx context.Context, c *Core, caller domain.Caller, e domain.Event, 
 			return task, []effect{{event: &e, task: task}}, nil
 		},
 	})
+}
+
+// OpRelayTest is a write that lists relay and needs admin, as question.answer will: step 2's relay
+// rules are tested on it before an operation of the catalogue lists relay (decision W2-14f).
+const OpRelayTest = "test.relay"
+
+// WithRelayOp puts OpRelayTest in the catalogue for the test. Not for a parallel test: the
+// catalogue is the package's.
+func WithRelayOp(t *testing.T) {
+	t.Helper()
+	n := len(catalogue)
+	catalogue = append(catalogue[:n:n], Entry{Name: OpRelayTest, Kind: KindWrite, Needs: domain.CapAdmin, Relay: true})
+	t.Cleanup(func() { catalogue = catalogue[:n] })
+}
+
+// Relay runs OpRelayTest: it records one event, about the owner, with the owner's words as its
+// reason.
+func Relay(ctx context.Context, c *Core, caller domain.Caller, words string) error {
+	_, err := write(ctx, c, caller, writeOp[string, string]{
+		op: OpRelayTest, in: words, validate: func(string) error { return nil },
+		body: func(context.Context, string, time.Time) (string, []effect, error) {
+			e := &domain.Event{Action: OpRelayTest, Entity: domain.EntityActor, EntityID: domain.OwnerActorID(), Reason: &words}
+			return words, []effect{{event: e}}, nil
+		},
+	})
+	return err
 }
