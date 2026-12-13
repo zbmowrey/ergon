@@ -18,20 +18,26 @@ const (
 	CodeInvalidParameter     = "invalid_parameter"
 	CodeInternal             = "internal"
 	CodeUnavailable          = "unavailable"
+	// CodeIdempotencyInProgress answers a write whose key a running call holds (IK-5).
+	CodeIdempotencyInProgress = "idempotency_in_progress"
 )
 
 // titles are fixed per code (04#10); detail says what to do next.
 var titles = map[string]string{ //nolint:gochecknoglobals // a read-only table of problem titles (04#10)
-	"validation_failed":      "The input is not valid",
-	"forbidden":              "The caller may not do this",
-	CodeUnauthenticated:      "No valid bearer token",
-	CodeLimitExceeded:        "Over a limit",
-	CodeNotFound:             "Not found",
-	CodeMethodNotAllowed:     "Method not allowed",
-	CodeUnsupportedMediaType: "Unsupported media type",
-	CodeInvalidParameter:     "A parameter is not valid",
-	CodeInternal:             "Internal error",
-	CodeUnavailable:          "Unavailable, try again",
+	"validation_failed":       "The input is not valid",
+	"forbidden":               "The caller may not do this",
+	CodeUnauthenticated:       "No valid bearer token",
+	CodeLimitExceeded:         "Over a limit",
+	CodeNotFound:              "Not found",
+	CodeMethodNotAllowed:      "Method not allowed",
+	CodeUnsupportedMediaType:  "Unsupported media type",
+	CodeInvalidParameter:      "A parameter is not valid",
+	CodeInternal:              "Internal error",
+	CodeUnavailable:           "Unavailable, try again",
+	CodeIdempotencyInProgress: "A call with this idempotency key is still running",
+	"field_not_writable":      "A field may not be written by this caller",
+	"idempotency_conflict":    "The idempotency key was used for another call",
+	"duplicate":               "The row already exists",
 }
 
 // Problem is an RFC 9457 problem document (04#10, API-15).

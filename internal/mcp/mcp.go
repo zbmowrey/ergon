@@ -149,20 +149,27 @@ func refusalToolError(ref *domain.RefusalError) ToolError {
 }
 
 // toolError turns err into a tool result with isError (MCP-09): a refusal with its code, a
-// deadline as unavailable, anything else as internal with only the request id.
+// key still in flight as idempotency_in_progress (IK-5), a deadline as unavailable, anything else as internal with only the request id.
 func toolError(ctx context.Context, c domain.Caller, err error) *sdk.CallToolResult {
 	te := ToolError{
 		Code: "internal", Retryable: true, Message: "Something failed inside Ergon; retry with the same idempotency key.",
 		Details: map[string]any{"request_id": c.RequestID},
 	}
-	if ref, ok := domain.RefusalOf(err); ok {
+	ref, refused := domain.RefusalOf(err)
+	switch {
+	case refused:
 		te = refusalToolError(ref)
-	} else if errors.Is(err, context.DeadlineExceeded) {
+	case errors.Is(err, ops.ErrIdempotencyInFlight):
+		te = ToolError{
+			Code: transport.CodeIdempotencyInProgress, Retryable: true,
+			Message: "A call with this idempotency key is still running; call again with the same key shortly.",
+		}
+	case errors.Is(err, context.DeadlineExceeded):
 		te = ToolError{
 			Code: "unavailable", Retryable: true, Message: "The call ran out of time and was rolled back; retry it with the same idempotency key.",
 			Details: map[string]any{"request_id": c.RequestID},
 		}
-	} else {
+	default:
 		slog.ErrorContext(ctx, "mcp: internal error", "error", err) // request_id comes from the context (W1-16b)
 	}
 	text, merr := json.Marshal(te)

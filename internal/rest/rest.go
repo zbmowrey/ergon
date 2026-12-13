@@ -26,6 +26,7 @@ type Route struct {
 }
 
 var routes = []Route{ //nolint:gochecknoglobals // a read-only route and status table, never written after init
+	{Op: ops.OpTaskCreate, Method: http.MethodPost, Path: "/tasks", Limit: transport.LimitJSON, handle: (*api).taskCreate},
 	{Op: ops.OpTaskGet, Method: http.MethodGet, Path: "/tasks/{task}", Limit: transport.LimitJSON, handle: (*api).taskGet},
 	{Op: ops.OpProbeWrite, Method: http.MethodPost, Path: "/probes", Limit: transport.LimitJSON, handle: (*api).probeWrite},
 	{Op: ops.OpProbeRead, Method: http.MethodGet, Path: "/probes/{probe}", Limit: transport.LimitJSON, handle: (*api).probeRead},
@@ -92,13 +93,19 @@ func (p *probeWriter) WriteHeader(status int)      { p.status = status }
 func (p *probeWriter) Write(b []byte) (int, error) { return len(b), nil }
 
 // fail answers err: a refusal as its problem (PL-5), a body over its limit as 413, a request
-// past its deadline as 503, anything else as 500 with only the request id, logged.
+// past its deadline as 503, a key still in flight as 409 idempotency_in_progress (IK-5), anything else as 500 with only the request id, logged.
 func fail(w http.ResponseWriter, r *http.Request, err error) {
 	if ref, ok := domain.RefusalOf(err); ok {
 		transport.WriteProblem(w, r, refusalProblem(ref))
 		return
 	}
 	switch {
+	case errors.Is(err, ops.ErrIdempotencyInFlight):
+		w.Header().Set("Retry-After", "1")
+		transport.WriteProblem(w, r, transport.Problem{
+			Status: http.StatusConflict, Code: transport.CodeIdempotencyInProgress,
+			Detail: "A call with this idempotency key is still running; send it again with the same key shortly.",
+		})
 	case transport.TooLarge(err):
 		var tooLarge *http.MaxBytesError
 		errors.As(err, &tooLarge)
@@ -130,6 +137,7 @@ var statusOf = map[domain.Code]int{ //nolint:gochecknoglobals // a read-only rou
 	domain.CodeNotFound:         http.StatusNotFound,
 	domain.CodeForbidden:        http.StatusForbidden,
 	domain.CodeLimitExceeded:    http.StatusUnprocessableEntity,
+	domain.CodeDuplicate:        http.StatusConflict,
 }
 
 func refusalProblem(ref *domain.RefusalError) transport.Problem {

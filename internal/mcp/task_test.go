@@ -4,11 +4,12 @@ import (
 	"context"
 	"testing"
 
+	"github.com/google/uuid"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
 	"github.com/zbmowrey/ergon/internal/mcp"
+	"github.com/zbmowrey/ergon/internal/transport"
 )
 
 func call(t *testing.T, cs *sdk.ClientSession, tool string, args map[string]any) *sdk.CallToolResult {
@@ -30,26 +31,71 @@ func toolCode(t *testing.T, res *sdk.CallToolResult) string {
 	return te.Code
 }
 
-func TestTaskGetOverMCP(t *testing.T) {
+func TestTaskCreateAndGetOverMCP(t *testing.T) {
 	cs, h, err := connect(t, "t")
 	if err != nil {
 		t.Fatal(err)
 	}
-	filed, err := h.CreateTask(context.Background(), domain.Caller{ActorID: cfg.Actor, Surface: domain.SurfaceMCP},
-		ops.TaskInput{Fields: domain.Input{"title": "Over MCP", "effort": int64(3)}})
-	if err != nil {
-		t.Fatal(err)
+	res := call(t, cs, "task_create", map[string]any{"title": "Over MCP", "effort": 3, "tags": []string{"x"}, "idempotency_key": "k-1"})
+	var created mcp.TaskCreated
+	remarshal(t, res.StructuredContent, &created)
+	if res.IsError || created.Task.Key != "ERG-1" || created.Task.Status != "inbox" || created.Task.Version != 1 || created.Task.LastEventSeq != 1 {
+		t.Fatalf("task_create: %+v %+v", res, created)
+	}
+	again := call(t, cs, "task_create", map[string]any{"title": "Over MCP", "effort": 3, "tags": []string{"x"}, "idempotency_key": "k-1"})
+	var replayed mcp.TaskCreated
+	remarshal(t, again.StructuredContent, &replayed)
+	if again.IsError || replayed.Task.ID != created.Task.ID || len(h.Signals.Batches()) != 1 {
+		t.Errorf("the key argument did not replay: %+v, %d batches", replayed, len(h.Signals.Batches()))
 	}
 	got := call(t, cs, "task_get", map[string]any{"task": "ERG-1"})
 	var task map[string]any
 	remarshal(t, got.StructuredContent, &task)
-	if got.IsError || task["id"] != filed.ID.String() || task["title"] != "Over MCP" || task["effort"] != float64(3) {
+	if got.IsError || task["id"] != created.Task.ID || task["title"] != "Over MCP" || task["effort"] != float64(3) {
 		t.Errorf("task_get: %v", task)
 	}
 	if _, ok := task["description"]; ok {
 		t.Error("task_get sent a null (MCP-08 leaves nulls out)")
 	}
-	if code := toolCode(t, call(t, cs, "task_get", map[string]any{"task": "ERG-9"})); code != "not_found" {
-		t.Errorf("an unknown key: %q, want not_found", code)
+}
+
+func TestTaskToolsRefuseAsToolErrors(t *testing.T) {
+	cs, _, err := connect(t, "t")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		tool string
+		args map[string]any
+		code string
+	}{
+		{"task_create", map[string]any{}, "validation_failed"},
+		{"task_create", map[string]any{"title": "x", "effort": "high"}, "validation_failed"},
+		{"task_create", map[string]any{"title": "x", "reason": 3}, "validation_failed"},
+		{"task_create", map[string]any{"title": "x", "idempotency_key": 3}, "validation_failed"},
+		{"task_get", map[string]any{"task": "ERG-9"}, "not_found"},
+	} {
+		if got := toolCode(t, call(t, cs, c.tool, c.args)); got != c.code {
+			t.Errorf("%s %v: %q, want %s", c.tool, c.args, got, c.code)
+		}
+	}
+}
+
+type busyKeys struct{ ops.IdempotencyStore }
+
+func (busyKeys) TryLockIdempotencyKey(context.Context, uuid.UUID, string) (bool, error) {
+	return false, nil
+}
+
+func TestAKeyInFlightIsARetryableToolError(t *testing.T) {
+	cs, _, err := connect(t, "t", func(p *ops.Ports) { p.Idempotency = busyKeys{p.Idempotency} })
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := call(t, cs, "task_create", map[string]any{"title": "x", "idempotency_key": "k-1"})
+	var te mcp.ToolError
+	remarshal(t, res.StructuredContent, &te)
+	if !res.IsError || te.Code != transport.CodeIdempotencyInProgress || !te.Retryable {
+		t.Errorf("%+v", te)
 	}
 }
