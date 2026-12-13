@@ -4,6 +4,7 @@ import (
 	"maps"
 	"net/http"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -136,5 +137,75 @@ func TestS05_AC2_AReplayWritesNoEventAndMovesNoVersion(t *testing.T) {
 				t.Errorf("after the replay: %d, version %v, want 1", status, task["version"])
 			}
 		})
+	}
+}
+
+func TestS05_AC3_NoOperationChangesOrDeletesAnEvent(t *testing.T) {
+	s := surfaces(t)[0]
+	before := highWater(t)
+	got := s.file(t, map[string]any{"title": unique("S05 AC3")}, "")
+	events := eventsOf(t, before, got.id)
+	if len(events) != 1 {
+		t.Fatalf("%d events, want 1", len(events))
+	}
+	seq := strconv.FormatInt(int64(num(events[0]["seq"])), 10)
+	for _, method := range []string{http.MethodPut, http.MethodPatch, http.MethodDelete} {
+		for _, path := range []string{"/events", "/events/" + seq} {
+			if status, _ := api(t, method, path, map[string]any{"reason": "x"}, "k-"+method+path); status != http.StatusNotFound && status != http.StatusMethodNotAllowed {
+				t.Errorf("%s %s: %d, want no such route", method, path, status)
+			}
+		}
+	}
+	list, err := mcpSession(t).ListTools(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tl := range list.Tools {
+		if strings.HasPrefix(tl.Name, "event_") && tl.Name != "event_list" {
+			t.Errorf("tool %s acts on events (only redaction may, S-06)", tl.Name)
+		}
+	}
+	if again := eventsOf(t, before, got.id); len(again) != 1 || again[0]["id"] != events[0]["id"] || !sameChanges(again[0], events[0]) {
+		t.Errorf("the event changed: %v, was %v", again, events)
+	}
+}
+
+func sameChanges(a, b map[string]any) bool {
+	ca, _ := a["changes"].([]any)
+	cb, _ := b["changes"].([]any)
+	return len(ca) == len(cb)
+}
+
+func TestS05_AC4_AFailedCallWritesNoEventAndChangesNothing(t *testing.T) {
+	for _, s := range surfaces(t) {
+		t.Run(s.name, func(t *testing.T) { checkARefusalLeavesNoTrace(t, s) })
+	}
+}
+
+func checkARefusalLeavesNoTrace(t *testing.T, s surface) {
+	t.Helper()
+	ref := unique("s05-ac4")
+	kept := s.file(t, map[string]any{"title": unique("S05 AC4 kept"), "external_ref": ref}, "")
+	if kept.code != "" {
+		t.Fatalf("task.create refused: %s", kept.code)
+	}
+	before := highWater(t)
+	refusedTitle := unique("S05 AC4 refused")
+	for _, fields := range []map[string]any{
+		{"title": refusedTitle, "external_ref": ref}, // duplicate: refused inside the unit of work
+		{"title": refusedTitle, "effort": 99},        // invalid: refused before it
+	} {
+		if got := s.file(t, fields, ""); got.code == "" {
+			t.Fatalf("%v was filed, want a refusal", fields)
+		}
+	}
+	for _, e := range eventsAfter(t, before, 200) {
+		if hasChange(e, "title", nil, refusedTitle) || e["task_id"] == kept.id {
+			t.Errorf("a refused call wrote an event: %v", e)
+		}
+	}
+	status, task := api(t, http.MethodGet, "/tasks/"+kept.id, nil, "")
+	if status != http.StatusOK || num(task["version"]) != 1 || task["external_ref"] != ref {
+		t.Errorf("the task the refusal touched changed: %d %v", status, task)
 	}
 }
