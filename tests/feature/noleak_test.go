@@ -51,6 +51,7 @@ func leakBodies() map[string]map[string]any {
 		ops.OpTagUpdate:       {"description": ownersWords},
 		ops.OpCredentialIssue: {"actor": "leak-reader", "name": ownersWords, "scopes": []string{"read"}},
 		ops.OpEventList:       {"after_seq": 0},
+		ops.OpSettingSet:      {"value": 45},
 	}
 }
 
@@ -138,7 +139,7 @@ func (l *leakRun) setUp() {
 	}
 	spare := l.must(http.MethodPost, "/api/v1/credentials", map[string]any{"actor": domain.OwnerHandle, "name": "leak-spare", "scopes": []string{"read"}})
 	task := l.must(http.MethodPost, "/api/v1/tasks", map[string]any{"title": ownersWords, "tags": []string{"leak-tag"}})
-	l.paths = map[string]string{"task": task["key"].(string), "actor": "leak-agent", "lane": "leak-lane", "tag": "leak-tag", "credential": spare["id"].(string)} //nolint:forcetypeassert // as above
+	l.paths = map[string]string{"task": task["key"].(string), "actor": "leak-agent", "lane": "leak-lane", "tag": "leak-tag", "credential": spare["id"].(string), "key": "dashboard.refresh_seconds"} //nolint:forcetypeassert // as above
 	l.tools = map[string][]string{}
 	_, list := l.mcp(l.owner, "tools/list", map[string]any{})
 	for _, tool := range list["result"].(map[string]any)["tools"].([]any) { //nolint:forcetypeassert // as above
@@ -199,7 +200,7 @@ func (l *leakRun) restCalls(e ops.Entry, rt rest.Route, body map[string]any) {
 	for _, b := range refusals {
 		l.count(e.Name, l.send(rt.Method, path, l.owner, b), b)
 	}
-	if missing := l.path(rt.Path, map[string]string{"task": "ERG-99999", "actor": "leak-none", "lane": "leak-none", "tag": "leak-none", "credential": domain.OwnerActorID().String()}); missing != path {
+	if missing := l.path(rt.Path, map[string]string{"task": "ERG-99999", "actor": "leak-none", "lane": "leak-none", "tag": "leak-none", "credential": domain.OwnerActorID().String(), "key": "leak.none"}); missing != path {
 		l.count(e.Name, l.send(rt.Method, missing, l.owner, raw), raw)
 	}
 }

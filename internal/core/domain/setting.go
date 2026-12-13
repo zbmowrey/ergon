@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"slices"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 // SettingKind is the JSON type of a setting's value.
@@ -102,11 +104,13 @@ func CheckSetting(key string, value json.RawMessage) (json.RawMessage, error) {
 		return nil, &RefusalError{Code: CodeNotFound, Entity: EntitySetting, Detail: fmt.Sprintf("no setting %q; meta.describe lists them", key)}
 	}
 	var i issue
-	switch def.Kind {
-	case SettingInteger, SettingNumber:
-		i = def.checkNumber(value)
-	case SettingText:
+	switch {
+	case len(bytes.TrimSpace(value)) == 0:
+		i = bad(FieldRequired, "is required")
+	case def.Kind == SettingText:
 		i = def.checkText(value)
+	default:
+		i = def.checkNumber(value)
 	}
 	if i.text != "" {
 		return nil, &RefusalError{Code: CodeValidationFailed, Detail: "the setting's value is not valid", Fields: []FieldProblem{i.of("value")}}
@@ -148,6 +152,22 @@ func (s SettingDef) checkText(value json.RawMessage) issue {
 		}
 	}
 	return issue{}
+}
+
+// SettingID is the id a setting's events name as their entity_id: a settings row has its key and
+// no id, so the id is the key's name-based UUID (version 5, under the URL namespace, of
+// urn:ergon:setting:<key>), the same on every instance.
+func SettingID(key string) uuid.UUID {
+	return uuid.NewSHA1(uuid.NameSpaceURL, []byte("urn:ergon:setting:"+key))
+}
+
+// SettingChanges is what setting.set's event records: the value before (null when the setting
+// had never been set) and after.
+func SettingChanges(before, after json.RawMessage) []Change {
+	if before == nil {
+		before = json.RawMessage("null")
+	}
+	return []Change{{Field: "value", Before: before, After: after}}
 }
 
 // prefixValid is the key prefix's rule: 1 to 10 capital letters, so a key reads PREFIX-n.
