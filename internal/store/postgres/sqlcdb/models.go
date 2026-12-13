@@ -63,6 +63,18 @@ type IdempotencyKey struct {
 	CreatedAt   time.Time
 }
 
+type Lane struct {
+	ID           uuid.UUID
+	Key          string
+	Name         string
+	Description  sql.NullString
+	AcceptsFrom  pgarray.Text
+	Guarded      bool
+	LeaseSeconds sql.NullInt64
+	Position     int64
+	ArchivedAt   sql.NullTime
+}
+
 type Setting struct {
 	Key       string
 	Value     json.RawMessage

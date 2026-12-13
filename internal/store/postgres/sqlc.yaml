@@ -23,6 +23,10 @@ sql:
             go_type:
               import: github.com/zbmowrey/ergon/internal/store/postgres/pgarray
               type: Text
+          - column: lanes.accepts_from
+            go_type:
+              import: github.com/zbmowrey/ergon/internal/store/postgres/pgarray
+              type: Text
 rules:
   # (SELECT * needs no rule: sqlc writes out the columns before it vets, so the text never shows it.)
   - name: no-ddl-in-queries
