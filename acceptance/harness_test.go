@@ -19,10 +19,12 @@ import (
 
 // baseURL is the Ergon the suite drives: one this package built and started, or the one
 // ERGON_ACCEPTANCE_URL names (an instance already running, as the deploy smoke TS-15 will use).
-var baseURL string
+// token is the bearer the suite sends: a fresh one it hands the Ergon it starts, or
+// ERGON_ACCEPTANCE_TOKEN for a running instance.
+var baseURL, token string
 
 // TestMain builds Ergon from the module root with go build, starts it on a free local port and
-// stops it after the tests. The suite reaches it only over HTTP (and, from W1-08, MCP): it
+// stops it after the tests; it migrates DATABASE_URL's database first. The suite reaches it only over HTTP (and, from W1-08, MCP): it
 // imports nothing from this module (TS-12, D-23). DATABASE_URL is passed through from the
 // environment; lease tests shorten the lease by setting, since a built Ergon has no fake clock.
 func TestMain(m *testing.M) {
@@ -31,7 +33,7 @@ func TestMain(m *testing.M) {
 
 func run(m *testing.M) int {
 	if u := os.Getenv("ERGON_ACCEPTANCE_URL"); u != "" {
-		baseURL = u
+		baseURL, token = u, os.Getenv("ERGON_ACCEPTANCE_TOKEN")
 		return m.Run()
 	}
 	dir, err := os.MkdirTemp("", "ergon-acceptance-")
@@ -59,19 +61,13 @@ func run(m *testing.M) int {
 
 // start builds the binary into dir, runs it and waits until /up answers 200.
 func start(dir string) (stop func() error, logPath string, err error) {
-	bin := filepath.Join(dir, "ergon")
-	build := exec.Command("go", "build", "-o", bin, ".") //nolint:gosec // G204: fixed arguments; bin is a path in this run's own temporary folder
-	build.Dir = ".."
-	if out, buildErr := build.CombinedOutput(); buildErr != nil {
-		return nil, "", fmt.Errorf("go build: %w\n%s", buildErr, out)
-	}
-	port, err := freePort()
+	bin, err := build(dir)
 	if err != nil {
 		return nil, "", err
 	}
-	key := make([]byte, 32)
-	if _, readErr := rand.Read(key); readErr != nil {
-		return nil, "", readErr
+	port, key, err := secrets()
+	if err != nil {
+		return nil, "", err
 	}
 	logPath = filepath.Join(dir, "ergon.log")
 	logFile, err := os.Create(logPath) // #nosec G304 -- a file in this run's own temporary folder
@@ -79,15 +75,23 @@ func start(dir string) (stop func() error, logPath string, err error) {
 		return nil, "", err
 	}
 	baseURL = "http://127.0.0.1:" + strconv.Itoa(port)
-	srv := exec.Command(bin) // #nosec G204 -- the binary this run just built
-	srv.Env = append(os.Environ(),
+	env := append(os.Environ(),
 		"APP_ENV=testing",
 		"APP_KEY=base64:"+base64.StdEncoding.EncodeToString(key),
 		"APP_URL="+baseURL,
 		"SERVER_HOST=127.0.0.1",
 		"SERVER_PORT="+strconv.Itoa(port),
 		"LOG_CHANNEL=stderr",
+		"ERGON_PROBE_TOKEN="+token, // the skeleton's one bearer until real tokens (S-02, W2-14)
 	)
+	// The story tests write tasks, so the database gets the store's schema first, as a deploy
+	// does (migrate --force). The tests read only what they wrote, so a database used before is fine.
+	if err := migrate(bin, env); err != nil {
+		_ = logFile.Close()
+		return nil, logPath, err
+	}
+	srv := exec.Command(bin) // #nosec G204 -- the binary this run just built
+	srv.Env = env
 	srv.Stdout, srv.Stderr = logFile, logFile
 	if err := srv.Start(); err != nil {
 		_ = logFile.Close()
@@ -186,4 +190,41 @@ func get(t *testing.T, path string) (int, string) {
 		t.Fatalf("GET %s: read the body: %v", path, err)
 	}
 	return resp.StatusCode, string(body)
+}
+
+// migrate runs the built binary's migrate --force with env.
+func migrate(bin string, env []string) error {
+	cmd := exec.Command(bin, "migrate", "--force") // #nosec G204 -- the binary this run just built
+	cmd.Env = env
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("migrate --force: %w\n%s", err, out)
+	}
+	return nil
+}
+
+// secrets picks this run's port and makes its APP_KEY and its bearer token (set in token).
+func secrets() (port int, key []byte, err error) {
+	if port, err = freePort(); err != nil {
+		return 0, nil, err
+	}
+	key, raw := make([]byte, 32), make([]byte, 24)
+	if _, err = rand.Read(key); err != nil {
+		return 0, nil, err
+	}
+	if _, err = rand.Read(raw); err != nil {
+		return 0, nil, err
+	}
+	token = base64.RawURLEncoding.EncodeToString(raw)
+	return port, key, nil
+}
+
+// build builds Ergon from the module root into dir and returns the binary's path.
+func build(dir string) (string, error) {
+	bin := filepath.Join(dir, "ergon")
+	cmd := exec.Command("go", "build", "-o", bin, ".") //nolint:gosec // G204: fixed arguments; bin is a path in this run's own temporary folder
+	cmd.Dir = ".."
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return "", fmt.Errorf("go build: %w\n%s", err, out)
+	}
+	return bin, nil
 }
