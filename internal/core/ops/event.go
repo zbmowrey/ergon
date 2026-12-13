@@ -9,8 +9,8 @@ import (
 // Page limits (04#7.1): 50 events unless asked, at most 200 (the dashboard's resync asks for
 // 200, RT-08).
 const (
-	PageDefault = 50
-	PageMax     = 200
+	PageDefault = domain.PageDefault
+	PageMax     = domain.PageMax
 )
 
 // Page asks for the events after a seq: After is the cursor, the last seq the caller has, and
