@@ -87,3 +87,14 @@ func TestDecodeTaskInputNamesEveryValueOfTheWrongType(t *testing.T) {
 		t.Errorf("first problem %+v (sorted by name)", ref.Fields[0])
 	}
 }
+
+func TestTaskURLIsTheDetailPaneUnderAppURL(t *testing.T) {
+	for _, base := range []string{"https://ergon.example", "https://ergon.example/"} {
+		if got := transport.TaskURL(base, "ERG-7"); got != "https://ergon.example/t/ERG-7" {
+			t.Errorf("TaskURL(%q): %q", base, got)
+		}
+	}
+	if got := transport.TaskURL("", "ERG-7"); got != "/t/ERG-7" {
+		t.Errorf("with no APP_URL: %q, want a link relative to the host", got)
+	}
+}

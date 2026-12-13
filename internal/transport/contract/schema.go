@@ -170,6 +170,19 @@ func taskCreateMembers() []member {
 	return append(members, reason())
 }
 
+// TaskCreated is task.create's REST answer: the task and the link to its detail pane (P-01).
+func TaskCreated() *Schema {
+	s := Task().CloneSchemas()
+	s.Description = "The new task: every field of the domain model's section 4 by name, and url."
+	s.Properties["url"] = taskURL().schema
+	s.Required = append(s.Required, "url")
+	return s
+}
+
+func taskURL() member {
+	return req("url", described(str(), "The task's detail pane on the dashboard (APP_URL/t/<key>)."))
+}
+
 // taskUpdateMembers are task.update's arguments: the task, any field the Producer writes (null
 // clears one the field table lets be null, OP-6), the version read (OP-5) and relay (A-3).
 func taskUpdateMembers() []member {

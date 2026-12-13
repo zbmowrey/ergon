@@ -20,9 +20,10 @@ type TaskRef struct {
 	LastEventSeq int64  `json:"last_event_seq"`
 }
 
-// TaskCreated is task_create's result.
+// TaskCreated is task_create's result: the task and the link to its detail pane (P-01).
 type TaskCreated struct {
 	Task TaskRef `json:"task"`
+	URL  string  `json:"url"`
 }
 
 // TaskUpdated is task_update's result (05#7.1).
@@ -48,7 +49,7 @@ const (
 
 var closedWorld = new(bool) //nolint:gochecknoglobals // openWorldHint false on every tool (05#5.7); a pointer the SDK only reads
 
-func taskTools(core *ops.Core) map[string]func(*sdk.Server, ops.Entry) {
+func taskTools(core *ops.Core, appURL string) map[string]func(*sdk.Server, ops.Entry) {
 	return map[string]func(*sdk.Server, ops.Entry){
 		ops.OpTaskCreate: func(s *sdk.Server, e ops.Entry) {
 			addTool(s, e, &sdk.ToolAnnotations{DestructiveHint: new(bool), OpenWorldHint: closedWorld}, func(ctx context.Context, req *sdk.CallToolRequest, args map[string]any) (*sdk.CallToolResult, TaskCreated, error) {
@@ -64,7 +65,7 @@ func taskTools(core *ops.Core) map[string]func(*sdk.Server, ops.Entry) {
 				if err != nil {
 					return toolError(ctx, c, err), TaskCreated{}, nil
 				}
-				return nil, TaskCreated{Task: refOf(t)}, nil
+				return nil, TaskCreated{Task: refOf(t), URL: transport.TaskURL(appURL, t.Key)}, nil
 			})
 		},
 		ops.OpTaskUpdate: func(s *sdk.Server, e ops.Entry) {

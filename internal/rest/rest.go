@@ -80,7 +80,8 @@ func Contract() ([]byte, error) {
 }
 
 type api struct {
-	core *ops.Core
+	core   *ops.Core
+	appURL string
 }
 
 // New returns the REST adapter: an http.Handler with the routes above, each behind its limit,
@@ -91,7 +92,7 @@ func New(core *ops.Core, cfg transport.Config) http.Handler {
 	if err != nil {
 		panic(errors.Join(errors.New("rest: the contract does not build"), err))
 	}
-	a := &api{core: core}
+	a := &api{core: core, appURL: cfg.AppURL}
 	mux := http.NewServeMux()
 	for _, rt := range routes {
 		handle := rt.handle

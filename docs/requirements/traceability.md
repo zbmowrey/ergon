@@ -13,7 +13,7 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 
 | Story | Title | Priority | Size | Docs | Pending owner | Phase (T17) | Status |
 |---|---|---|---|---|---|---|---|
-| P-01 | File a task from the owner's words in one call | must | M | 02#4.2, 02#16.2, 04#6.1, 05#7.1, 08#4.1 |  | 2 |  |
+| P-01 | File a task from the owner's words in one call | must | M | 02#4.2, 02#16.2, 04#6.1, 05#7.1, 08#4.1 |  | 2 | done |
 | P-02 | Retry a filing without creating a duplicate | must | S | 04#4, 05#5.5, 08#11.2 |  | 2 |  |
 | P-03 | Record where a task came from | must | S | 02#3, 02#4.2, 04#3.3 |  | 2 |  |
 | P-04 | Find existing tasks before filing | must | M | 02#16.3, 04#7.6, 05#8 |  | 3 |  |

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -27,6 +28,12 @@ func TaskJSON(t domain.Task) map[string]any {
 		out[f.Name] = wire(f.Get(&t))
 	}
 	return out
+}
+
+// TaskURL is the link to the task's detail pane (07#8: /t/<key> opens the List with it), under
+// the instance's APP_URL.
+func TaskURL(appURL, key string) string {
+	return strings.TrimRight(appURL, "/") + "/t/" + key
 }
 
 // EventJSON is e as the fields of 02#12, nil for null; changes is [] when it lists none.

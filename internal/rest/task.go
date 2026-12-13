@@ -11,7 +11,8 @@ import (
 )
 
 // taskCreate files a task (04#6.1): the body is the task's fields by name, and reason, the
-// event's why (OP-7). It answers 201 with the task, every field sent, nulls too (API-01).
+// event's why (OP-7). It answers 201 with the task, every field sent, nulls too (API-01), and url,
+// the link to its detail pane (P-01 criterion 1).
 func (a *api) taskCreate(w http.ResponseWriter, r *http.Request) {
 	var body map[string]json.RawMessage
 	if !readJSON(w, r, &body) {
@@ -36,7 +37,9 @@ func (a *api) taskCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Location", Prefix+"/tasks/"+t.ID.String())
-	writeJSON(w, http.StatusCreated, transport.TaskJSON(t))
+	created := transport.TaskJSON(t)
+	created["url"] = transport.TaskURL(a.appURL, t.Key)
+	writeJSON(w, http.StatusCreated, created)
 }
 
 // taskUpdate changes the named fields of a task (04#6.1): the body is the fields by name, null to

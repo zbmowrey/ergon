@@ -85,7 +85,7 @@ func taskArg() member { return req("task", described(str(), "The task's id or ke
 func operations() []Operation {
 	ok, created := http.StatusOK, http.StatusCreated
 	return []Operation{
-		{Name: ops.OpTaskCreate, args: taskCreateMembers(), Result: Task(), Tool: object("The new task.", req("task", TaskRef())), Status: created},
+		{Name: ops.OpTaskCreate, args: taskCreateMembers(), Result: TaskCreated(), Tool: object("The new task.", req("task", TaskRef()), taskURL()), Status: created},
 		{Name: ops.OpTaskUpdate, args: taskUpdateMembers(), Result: Task(), Tool: object("The task as changed.",
 			req("task", TaskRef()), req("changed", described(listOf(str()), "The fields that changed, in table order; none when nothing did."))), Status: ok},
 		{Name: ops.OpTaskGet, args: []member{taskArg()}, Result: Task(), Status: ok},
