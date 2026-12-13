@@ -38,6 +38,7 @@
         }
       ],
       "testVendors": [
+        "pgregory.net/rapid",
         "go.uber.org/goleak"
       ]
     },
