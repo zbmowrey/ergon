@@ -5,7 +5,6 @@ import (
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
 )
 
@@ -21,7 +20,7 @@ const (
 func observeTools(on func(tool, outcome string)) sdk.Middleware {
 	known := map[string]bool{}
 	for _, e := range ops.Catalogue() {
-		if offers(e, domain.SurfaceMCP) {
+		if onMCP(e) {
 			known[ToolName(e.Name)] = true
 		}
 	}

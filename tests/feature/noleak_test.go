@@ -146,13 +146,12 @@ func (l *leakRun) setUp() {
 		var def struct {
 			Name   string `json:"name"`
 			Schema struct {
-				Properties map[string]any `json:"properties"`
+				Required []string `json:"required"`
 			} `json:"inputSchema"`
 		}
 		remarshal(l.t, tool, &def)
-		for name := range def.Schema.Properties {
-			l.tools[def.Name] = append(l.tools[def.Name], name)
-		}
+		// The arguments that name a row are required (a task's lane is optional, and is not one).
+		l.tools[def.Name] = def.Schema.Required
 	}
 }
 

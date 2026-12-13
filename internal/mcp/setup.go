@@ -27,7 +27,7 @@ func readOnly() *sdk.ToolAnnotations {
 func actorTools(core *ops.Core) map[string]func(*sdk.Server, ops.Entry) {
 	return map[string]func(*sdk.Server, ops.Entry){
 		ops.OpActorList: func(s *sdk.Server, e ops.Entry) {
-			sdk.AddTool(s, &sdk.Tool{Name: ToolName(e.Name), Description: e.Summary, Annotations: readOnly()},
+			addTool(s, e, readOnly(),
 				func(ctx context.Context, req *sdk.CallToolRequest, _ NoArgs) (*sdk.CallToolResult, Items, error) {
 					c := caller(req)
 					actors, err := core.ListActors(ctx, c)
@@ -42,7 +42,7 @@ func actorTools(core *ops.Core) map[string]func(*sdk.Server, ops.Entry) {
 				})
 		},
 		ops.OpActorMe: func(s *sdk.Server, e ops.Entry) {
-			sdk.AddTool(s, &sdk.Tool{Name: ToolName(e.Name), Description: e.Summary, Annotations: readOnly()},
+			addTool(s, e, readOnly(),
 				func(ctx context.Context, req *sdk.CallToolRequest, _ NoArgs) (*sdk.CallToolResult, map[string]any, error) {
 					c := caller(req)
 					me, err := core.Me(ctx, c)

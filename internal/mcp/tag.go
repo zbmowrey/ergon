@@ -11,17 +11,17 @@ import (
 
 // TagListInput is tag_list's arguments.
 type TagListInput struct {
-	After string `json:"after,omitempty" jsonschema:"the last tag name of the previous page"`
-	Limit int    `json:"limit,omitempty" jsonschema:"how many tags, 50 unless asked, at most 200"`
+	Limit  int    `json:"limit,omitempty"`
+	Cursor string `json:"cursor,omitempty"`
 }
 
 func tagTools(core *ops.Core) map[string]func(*sdk.Server, ops.Entry) {
 	return map[string]func(*sdk.Server, ops.Entry){
 		ops.OpTagList: func(s *sdk.Server, e ops.Entry) {
-			sdk.AddTool(s, &sdk.Tool{Name: ToolName(e.Name), Description: e.Summary, Annotations: readOnly()},
+			addTool(s, e, readOnly(),
 				func(ctx context.Context, req *sdk.CallToolRequest, in TagListInput) (*sdk.CallToolResult, Items, error) {
 					c := caller(req)
-					page, err := core.ListTags(ctx, c, ops.TagPageQuery(in))
+					page, err := core.ListTags(ctx, c, ops.TagPageQuery{After: in.Cursor, Limit: in.Limit})
 					if err != nil {
 						return toolError(ctx, c, err), Items{}, nil
 					}
