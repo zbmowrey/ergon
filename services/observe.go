@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -147,7 +148,7 @@ var metricsOnce sync.Once //nolint:gochecknoglobals // once-only guard for the m
 // matter more than their metrics, and the down alert sees the missing target.
 func startMetrics(env *config.Env, app *laravel.App) {
 	addr := env.String(MetricsAddrEnv, "")
-	if addr == "" {
+	if addr == "" || !servesMetrics(os.Args[1:]) {
 		return
 	}
 	metricsOnce.Do(func() {
@@ -160,6 +161,17 @@ func startMetrics(env *config.Env, app *laravel.App) {
 			slog.ErrorContext(ctx, "metrics listener not started", "addr", addr, "error", err)
 		}
 	})
+}
+
+// metricsCommands are the long-running processes that serve metrics (10#7: web and worker).
+// A console command such as user:owner-login, run with kubectl exec beside the web process,
+// shares its environment and would otherwise try to bind the same address.
+var metricsCommands = map[string]bool{"serve": true, "queue:work": true} //nolint:gochecknoglobals // fixed set
+
+// servesMetrics reports whether the command in args (os.Args without the program) is one of
+// the processes that serve metrics.
+func servesMetrics(args []string) bool {
+	return len(args) > 0 && metricsCommands[args[0]]
 }
 
 func reverbAddr(host, port string) string {

@@ -82,6 +82,8 @@ Postgres (`04-api.md`). The first owner token comes from a one-off command of th
 `ergon user:owner-login <email>`, which reads the password from stdin (a hidden prompt, or the
 first line of a pipe: `kubectl exec -i … -- ergon user:owner-login <email> < file`), never from
 the arguments; run again, it replaces the owner's login and ends its sessions (decision W2-18e).
+The image puts `/app` (the binary's directory) on `PATH`, so `ergon` runs by name in `kubectl exec`.
+Only `serve` and `queue:work` bind `METRICS_ADDR`; a console command run beside them does not.
 
 ## 4. Routing
 
