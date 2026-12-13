@@ -30,7 +30,13 @@ const (
 	OpProbeDownload = "probe.download"
 )
 
+// OpTaskCreate is the task core's first operation (W2-11). It runs in the core and offers no
+// surface yet: W2-12 puts it on REST and MCP, and the parity tests then require a route and a
+// tool.
+const OpTaskCreate = domain.OpTaskCreate
+
 var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is a read-only table (docs/05); Catalogue() hands out copies
+	{Name: OpTaskCreate, Kind: KindWrite, Summary: "File one task (T-01) and return it with its id, key and status"},
 	{
 		Name: OpProbeWrite, Kind: KindWrite,
 		Surfaces: []domain.Surface{domain.SurfaceAPI, domain.SurfaceMCP},
