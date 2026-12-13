@@ -228,6 +228,7 @@ linters:
             - "$gostd"
             - "github.com/google/uuid"
             - "github.com/google/jsonschema-go"
+            - "go.yaml.in/yaml/v3"
             - "github.com/zbmowrey/ergon/internal/transport"
             - "github.com/zbmowrey/ergon/internal/core/domain"
             - "github.com/zbmowrey/ergon/internal/core/ops"
@@ -242,6 +243,7 @@ linters:
             - "$gostd"
             - "github.com/google/uuid"
             - "github.com/google/jsonschema-go"
+            - "go.yaml.in/yaml/v3"
             - "github.com/zbmowrey/ergon/internal/transport"
             - "github.com/zbmowrey/ergon/internal/core/domain"
             - "github.com/zbmowrey/ergon/internal/core/ops"
@@ -493,6 +495,8 @@ linters:
         - module: github.com/google/uuid
         # The JSON Schema types of the API contract (PL-7); the MCP SDK builds on the same module.
         - module: github.com/google/jsonschema-go
+        # Writes the generated openapi.yaml (PL-7).
+        - module: go.yaml.in/yaml/v3
         - module: github.com/jackc/pgx/v5
         - module: github.com/modelcontextprotocol/go-sdk
         - module: go.laravel.com
