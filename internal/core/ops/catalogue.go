@@ -20,14 +20,6 @@ type Entry struct {
 	Summary  string
 }
 
-// The probe's operations (docs/11-roadmap.md section 4.2), deleted by W2-12 a surface at a time
-// (decision W2-12f): no surface offers them; the core's own go next.
-const (
-	OpProbeWrite = "probe.write"
-	OpProbeRead  = "probe.read"
-	OpProbeCount = "probe.count"
-)
-
 // The task core's first operations (W2-11), offered on REST and MCP by W2-12 (the switch).
 const (
 	OpTaskCreate  = domain.OpTaskCreate
@@ -58,19 +50,6 @@ var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is
 	{
 		Name: OpTaskCount, Kind: KindRead, Surfaces: []domain.Surface{domain.SurfaceUI, domain.SurfaceSystem},
 		Summary: "Count the tasks not deleted: the live page's prop and the ticks' query, until flow.summary (phase 5)",
-	},
-	{
-		Name: OpProbeWrite, Kind: KindWrite,
-		Summary: "Store one probe row holding each column type, and signal it (walking skeleton)",
-	},
-	{
-		Name: OpProbeRead, Kind: KindRead,
-		Summary: "Read one probe row (walking skeleton)",
-	},
-	{
-		Name: OpProbeCount, Kind: KindRead,
-		Surfaces: []domain.Surface{domain.SurfaceUI, domain.SurfaceSystem},
-		Summary:  "Count the probe rows: the live page's prop and the ticks' query (walking skeleton)",
 	},
 }
 

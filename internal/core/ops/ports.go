@@ -34,8 +34,7 @@ type UnitOfWork interface {
 
 // Signal tells listeners that something was committed (SP-6): the four fields of rule E-8 and
 // nothing else (RT-03). It is an allow-list, filled from a committed event by SignalOf; a field
-// added here is a change of the envelope (RT-E4). The probe's signals name the probe row as the
-// task and carry no seq (it writes no event; deleted with it, W2-12).
+// added here is a change of the envelope (RT-E4).
 type Signal struct {
 	TaskID      *uuid.UUID
 	Action      string

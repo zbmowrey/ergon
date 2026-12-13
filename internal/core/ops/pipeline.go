@@ -34,18 +34,14 @@ type writeOp[I, O any] struct {
 	in       I
 	validate func(I) error
 	body     func(ctx context.Context, in I, now time.Time) (O, []effect, error)
-	// keyless marks the probe's writes, which keep phase 1's behaviour and remember no key
-	// (deleted with the probe, W2-12).
-	keyless bool
 }
 
 // effect is one thing a body did that the pipeline records after it: an event, which is written
 // last with its seq, about task (the row as it now is, which takes the seq as its
-// last_event_seq); or, for the probe alone, a signal that no event backs.
+// last_event_seq).
 type effect struct {
 	event *domain.Event
 	task  *domain.Task
-	probe *Signal
 }
 
 // write runs one write operation in the pipeline's order (docs/01-architecture.md section 6):
@@ -138,10 +134,6 @@ func runUnit[I, O any](ctx context.Context, c *Core, caller domain.Caller, w wri
 func (c *Core) record(ctx context.Context, caller domain.Caller, effects []effect, now time.Time) ([]Signal, error) {
 	var signals []Signal
 	for _, e := range effects {
-		if e.probe != nil {
-			signals = append(signals, *e.probe)
-			continue
-		}
 		ev := e.event
 		ev.ID, ev.OccurredAt = c.ports.IDs.New(), now
 		ev.Actor, ev.Surface = caller.ActorID, caller.Surface
@@ -176,7 +168,7 @@ type idemKey struct {
 // (decision W2-11b).
 func keyOf[I, O any](caller domain.Caller, w writeOp[I, O]) (*idemKey, error) {
 	k := caller.IdempotencyKey
-	if w.keyless || k == "" {
+	if k == "" {
 		return nil, nil //nolint:nilnil // no key is not an error: the call is simply not remembered
 	}
 	if len(k) > idempotencyKeyMax || strings.ContainsFunc(k, func(r rune) bool { return r < 0x20 || r > 0x7e }) {

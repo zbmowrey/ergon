@@ -91,8 +91,7 @@ func (Adapter) Committed(ctx context.Context, signals []ops.Signal) {
 	}
 }
 
-// EnvelopeOf maps a core signal to the envelope, field by field (RT-E1). The probe's signals
-// name the probe row as the task and carry no seq (W1-09a; the probe goes in W2-12).
+// EnvelopeOf maps a core signal to the envelope, field by field (RT-E1).
 func EnvelopeOf(s ops.Signal) Envelope {
 	e := Envelope{Action: s.Action, Seq: s.Seq, TaskVersion: s.TaskVersion}
 	if s.TaskID != nil {
