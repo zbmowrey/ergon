@@ -1,0 +1,79 @@
+package rest
+
+import (
+	"encoding/json"
+	"net/http"
+
+	"github.com/zbmowrey/ergon/internal/core/domain"
+	"github.com/zbmowrey/ergon/internal/core/ops"
+	"github.com/zbmowrey/ergon/internal/transport"
+)
+
+// actorSave is PUT /actors/{actor} (04#6.1): an upsert keyed by the handle in the path, answering
+// 201 with a new actor and 200 with a changed or unchanged one.
+func (a *api) actorSave(w http.ResponseWriter, r *http.Request) {
+	putRow(w, r, func(in domain.ActorSave, reason *string) (map[string]any, bool, error) {
+		in.Handle = r.PathValue("actor")
+		saved, err := a.core.SaveActor(r.Context(), transport.Caller(r, domain.SurfaceAPI), ops.ActorSaveInput{Actor: in, Reason: reason})
+		return transport.ActorJSON(saved.Actor), saved.Created, err
+	})
+}
+
+// putRow answers a set-up upsert (PUT, 04#6.1): the body is the row's fields and reason; save
+// stores them and says whether the row is new, which is 201, or was there, which is 200.
+func putRow[S any](w http.ResponseWriter, r *http.Request, save func(in S, reason *string) (map[string]any, bool, error)) {
+	var body map[string]json.RawMessage
+	if !readJSON(w, r, &body) {
+		return
+	}
+	var reason *string
+	if err := json.Unmarshal(body["reason"], &reason); body["reason"] != nil && err != nil {
+		badParameter(w, r, "reason must be a string or null.")
+		return
+	}
+	delete(body, "reason")
+	var in S
+	b, err := json.Marshal(body)
+	if err == nil {
+		err = json.Unmarshal(b, &in)
+	}
+	if err != nil {
+		badParameter(w, r, "The body's fields do not have the types the row takes.")
+		return
+	}
+	row, created, err := save(in, reason)
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	status := http.StatusOK
+	if created {
+		status = http.StatusCreated
+	}
+	writeJSON(w, status, row)
+}
+
+// actorDisable is POST /actors/{actor}/disable; the body, if any, carries the reason.
+func (a *api) actorDisable(w http.ResponseWriter, r *http.Request) {
+	reason, ok := optionalReason(w, r)
+	if !ok {
+		return
+	}
+	actor, err := a.core.DisableActor(r.Context(), transport.Caller(r, domain.SurfaceAPI), ops.ActorDisableInput{Handle: r.PathValue("actor"), Reason: reason})
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, transport.ActorJSON(actor))
+}
+
+// optionalReason reads a body that may be empty or {"reason": ...}.
+func optionalReason(w http.ResponseWriter, r *http.Request) (*string, bool) {
+	var body struct {
+		Reason *string `json:"reason"`
+	}
+	if r.ContentLength != 0 && !readJSON(w, r, &body) {
+		return nil, false
+	}
+	return body.Reason, true
+}
