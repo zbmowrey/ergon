@@ -80,10 +80,16 @@ func Options() laravel.Options {
 // criterion 4, decision W2-18c): unset, SESSION_DRIVER means cookie sessions, which live in the
 // browser, so a cookie copied before sign-out would still sign in after it. Ergon keeps them in
 // the database instead; the other drivers keep them on the server already. A process with no
-// database (the image's route listing) has no login user to sign in, and keeps the default.
+// database (the image's route listing) has no login user to sign in, and keeps the default. And
+// no browser may send its own events on a channel (S-14 criterion 3; 06#3): Reverb refuses client
+// events for every application, whatever REVERB_APP_ACCEPT_CLIENT_EVENTS_FROM says (decision
+// W2-18d).
 func configure(cfg *config.Config, _ *config.Env) {
 	if cfg.Session.Driver == "cookie" && cfg.Database.URL != "" {
 		cfg.Session.Driver = "database"
+	}
+	for i := range cfg.Reverb.Apps {
+		cfg.Reverb.Apps[i].ClientEvents = config.ClientEventsFromNone
 	}
 }
 
