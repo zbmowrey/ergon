@@ -58,7 +58,8 @@ func Options() laravel.Options {
 				ErrorPage: "Error",
 			})
 		},
-		Views: resources.Views,
+		Configure: configure,
+		Views:     resources.Views,
 
 		Drivers:    []db.Driver{postgres.Driver},
 		Migrations: allMigrations(),
@@ -72,6 +73,17 @@ func Options() laravel.Options {
 		Ticks:     commands.Ticks,
 
 		Services: laravel.BuildServices(services.New),
+	}
+}
+
+// configure adjusts what the environment cannot say safely. Sessions stay on the server (S-04
+// criterion 4, decision W2-18c): unset, SESSION_DRIVER means cookie sessions, which live in the
+// browser, so a cookie copied before sign-out would still sign in after it. Ergon keeps them in
+// the database instead; the other drivers keep them on the server already. A process with no
+// database (the image's route listing) has no login user to sign in, and keeps the default.
+func configure(cfg *config.Config, _ *config.Env) {
+	if cfg.Session.Driver == "cookie" && cfg.Database.URL != "" {
+		cfg.Session.Driver = "database"
 	}
 }
 
