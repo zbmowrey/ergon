@@ -52,6 +52,19 @@ func (s *Store) Setting(ctx context.Context, key string) (json.RawMessage, error
 	return v, err
 }
 
+// Settings reads every setting that was set, by key.
+func (s *Store) Settings(ctx context.Context) ([]ops.StoredSetting, error) {
+	rows, err := s.q(ctx).ListSettings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ops.StoredSetting, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, ops.StoredSetting{Key: r.Key, Value: r.Value, UpdatedAt: r.UpdatedAt})
+	}
+	return out, nil
+}
+
 // PutSetting stores a setting's value as of at.
 func (s *Store) PutSetting(ctx context.Context, key string, value json.RawMessage, at time.Time) error {
 	return s.q(ctx).PutSetting(ctx, sqlcdb.PutSettingParams{Key: key, Value: value, UpdatedAt: at})

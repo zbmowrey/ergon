@@ -2,7 +2,6 @@ package memory
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"maps"
 	"slices"
@@ -34,7 +33,7 @@ type rows struct {
 	tags     map[string]domain.Tag
 	events   []domain.Event // in seq order: events[i].Seq is i+1
 	keys     map[keyOf]ops.IdempotencyRecord
-	settings map[string]json.RawMessage
+	settings map[string]ops.StoredSetting
 	// credentials are kept by id (04#3.1).
 	credentials map[uuid.UUID]domain.Credential
 }
@@ -57,7 +56,7 @@ func New() *Store {
 	s := &Store{rows: rows{
 		tasks: map[uuid.UUID]domain.Task{}, actors: map[uuid.UUID]domain.Actor{},
 		lanes: map[uuid.UUID]domain.Lane{}, tags: map[string]domain.Tag{},
-		keys: map[keyOf]ops.IdempotencyRecord{}, settings: map[string]json.RawMessage{},
+		keys: map[keyOf]ops.IdempotencyRecord{}, settings: map[string]ops.StoredSetting{},
 		credentials: map[uuid.UUID]domain.Credential{},
 	}}
 	for _, a := range append(domain.BuiltinActors(builtAt), domain.SmokeActor(builtAt)) {
