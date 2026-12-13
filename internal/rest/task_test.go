@@ -89,7 +89,29 @@ func TestAKeyReplaysTheFirstAnswer(t *testing.T) {
 	if n := len(h.Signals.Batches()); n != 1 {
 		t.Errorf("%d signal batches, want 1: a replay writes no event", n)
 	}
-	wantProblem(t, a.create(`{"title":"other"}`, "Idempotency-Key", "k-1"), 422, "idempotency_conflict")
+	if again.Header.Get(rest.IdempotentReplayHeader) != "true" {
+		t.Errorf("the replay has no Idempotent-Replay: true header: %v", again.Header)
+	}
+	conflict := a.create(`{"title":"other"}`, "Idempotency-Key", "k-1")
+	wantProblem(t, conflict, 422, "idempotency_conflict")
+	if conflict.Header.Get(rest.IdempotentReplayHeader) != "" {
+		t.Error("a conflict is not a replay, yet it has the Idempotent-Replay header")
+	}
+}
+
+// TestARefusalIsReplayedForItsKey (IK-6): a domain refusal is final for its key, and its replay
+// says so with the header; the first answer had none.
+func TestARefusalIsReplayedForItsKey(t *testing.T) {
+	a := newAPI(t)
+	a.create(`{"title":"one","external_ref":"gh-7"}`)
+	first := a.create(`{"title":"two","external_ref":"gh-7"}`, "Idempotency-Key", "k-dup")
+	wantProblem(t, first, 409, "duplicate")
+	again := a.create(`{"title":"two","external_ref":"gh-7"}`, "Idempotency-Key", "k-dup")
+	wantProblem(t, again, 409, "duplicate")
+	if first.Header.Get(rest.IdempotentReplayHeader) != "" || again.Header.Get(rest.IdempotentReplayHeader) != "true" {
+		t.Errorf("Idempotent-Replay: first %q, replay %q; want none, then true",
+			first.Header.Get(rest.IdempotentReplayHeader), again.Header.Get(rest.IdempotentReplayHeader))
+	}
 }
 
 // busyKeys holds every key, as a call still running would (IK-5).

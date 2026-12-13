@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"path"
 	"strconv"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
@@ -31,6 +32,7 @@ var routes = []Route{ //nolint:gochecknoglobals // a read-only route and status 
 	{Op: ops.OpTaskCreate, Method: http.MethodPost, Path: "/tasks", Limit: transport.LimitJSON, handle: (*api).taskCreate},
 	{Op: ops.OpTaskUpdate, Method: http.MethodPatch, Path: "/tasks/{task}", Limit: transport.LimitJSON, handle: (*api).taskUpdate},
 	{Op: ops.OpTaskGet, Method: http.MethodGet, Path: "/tasks/{task}", Limit: transport.LimitJSON, handle: (*api).taskGet},
+	{Op: ops.OpTaskList, Method: http.MethodGet, Path: "/tasks", Limit: transport.LimitJSON, handle: (*api).taskList},
 	{Op: ops.OpTaskHistory, Method: http.MethodGet, Path: "/tasks/{task}/history", Limit: transport.LimitJSON, handle: (*api).taskHistory},
 	{Op: ops.OpAttachmentAdd, Method: http.MethodPost, Path: "/tasks/{task}/attachments", Limit: transport.LimitJSON, handle: (*api).attachmentAdd},
 	{Op: ops.OpEventList, Method: http.MethodGet, Path: "/events", Limit: transport.LimitJSON, handle: (*api).eventList},
@@ -97,8 +99,11 @@ func New(core *ops.Core, cfg transport.Config) http.Handler {
 	mux := http.NewServeMux()
 	for _, rt := range routes {
 		handle := rt.handle
-		mux.Handle(rt.Method+" "+Prefix+rt.Path, transport.RateLimited(cfg.Rates, rt.Class(), transport.Limited(rt.Limit,
-			http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { handle(a, w, r) }))))
+		var h http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { handle(a, w, r) })
+		if e, ok := ops.EntryNamed(rt.Op); ok && e.Kind == ops.KindWrite {
+			h = replays(h)
+		}
+		mux.Handle(rt.Method+" "+Prefix+rt.Path, transport.RateLimited(cfg.Rates, rt.Class(), transport.Limited(rt.Limit, h)))
 	}
 	guarded := transport.Guard(cfg)(unmatched(mux))
 	return transport.RequestID(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -111,10 +116,50 @@ func New(core *ops.Core, cfg transport.Config) http.Handler {
 	}))
 }
 
+// replays marks a write's answer that the core gave from the key's record with
+// Idempotent-Replay: true (IK-4); the status and body are those of the first answer.
+func replays(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx, replayed := transport.WithReplayNote(r.Context())
+		next.ServeHTTP(&replayWriter{ResponseWriter: w, replayed: replayed}, r.WithContext(ctx))
+	})
+}
+
+// replayWriter adds the replay header just before the status goes out.
+type replayWriter struct {
+	http.ResponseWriter
+	replayed func() bool
+	wrote    bool
+}
+
+func (w *replayWriter) WriteHeader(status int) {
+	if !w.wrote && w.replayed() {
+		w.Header().Set(IdempotentReplayHeader, "true")
+	}
+	w.wrote = true
+	w.ResponseWriter.WriteHeader(status)
+}
+
+func (w *replayWriter) Write(b []byte) (int, error) {
+	if !w.wrote {
+		w.WriteHeader(http.StatusOK)
+	}
+	return w.ResponseWriter.Write(b)
+}
+
+// IdempotentReplayHeader marks an answer replayed from its idempotency key's record (04#2, IK-4).
+const IdempotentReplayHeader = "Idempotent-Replay"
+
 // unmatched answers a request no route matches with a 404 or 405 problem (with Allow), instead
 // of the mux's plain text, and never with a redirect.
 func unmatched(mux *http.ServeMux) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != path.Clean(r.URL.Path) { // the mux would redirect to the clean path
+			transport.WriteProblem(w, r, transport.Problem{
+				Status: http.StatusNotFound, Code: transport.CodeNotFound, Detail: "No route matches " + r.URL.Path + ".",
+			})
+			return
+		}
 		if _, pattern := mux.Handler(r); pattern != "" {
 			mux.ServeHTTP(w, r)
 			return

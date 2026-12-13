@@ -119,6 +119,16 @@ func (p *listParser) page(a *TaskListArgs, values map[string][]string) {
 	}
 }
 
+// TaskSummaryJSON is t in the summary view: TaskJSON with only domain.SummaryFields.
+func TaskSummaryJSON(t domain.Task) map[string]any {
+	full := TaskJSON(t)
+	out := make(map[string]any, len(domain.SummaryFields()))
+	for _, name := range domain.SummaryFields() {
+		out[name] = full[name]
+	}
+	return out
+}
+
 // queryID is a fingerprint of the arguments that choose and order the tasks, whatever their order.
 func queryID(values map[string][]string) string {
 	h := sha256.New()

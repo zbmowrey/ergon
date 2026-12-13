@@ -231,3 +231,12 @@ func ListTasks(tasks []Task, q TaskQuery, from *Position, limit int) []Task {
 	slices.SortFunc(out, func(a, b Task) int { return q.Sort.Compare(q.Sort.PositionOf(a), q.Sort.PositionOf(b)) })
 	return out[:min(len(out), limit)]
 }
+
+// SummaryFields are a task's fields in task.list's summary view (04#7.3), in table order; the
+// derived values of that view come with the phases that build them.
+func SummaryFields() []string {
+	return []string{
+		"id", "key", "number", "title", "type", "tags", "project", "repo", "status", "status_reason", "priority", "version",
+		"lane", "parent_id", "last_event_seq", "created_at", "status_changed_at", "due_at", "deleted_at",
+	}
+}

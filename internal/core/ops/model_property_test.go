@@ -104,6 +104,7 @@ func (m *model) actions() map[string]func(*rapid.T) {
 		ops.OpAttachmentAdd:      m.attachmentAdd,
 		ops.OpTaskGet:            m.get,
 		ops.OpTaskHistory:        m.history,
+		ops.OpTaskList:           m.taskList,
 		ops.OpEventList:          m.list,
 		ops.OpTaskCount:          m.count,
 		ops.OpActorSave:          m.actorSave,

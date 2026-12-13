@@ -27,6 +27,13 @@ const idempotencyKeyMax = 200
 // Retry-After, and the client sends the same call again.
 var ErrIdempotencyInFlight = errors.New("ops: a call with this idempotency key is still running")
 
+// markReplay notes on the caller that its answer came from the key's record (decision W2-25a).
+func markReplay(caller domain.Caller) {
+	if caller.Replayed != nil {
+		*caller.Replayed = true
+	}
+}
+
 // writeOp names what one write operation does: its catalogue name, its input, the pure
 // validation of that input, and the body that decides and writes inside the unit of work, at
 // the time the run of the unit took from the clock (its events carry the same time).
@@ -79,10 +86,11 @@ func write[I, O any](ctx context.Context, c *Core, caller domain.Caller, w write
 	})
 	switch {
 	case r.refused && key != nil:
-		return keepRefusal[O](ctx, c, *key, err)
+		return keepRefusal[O](ctx, c, caller, *key, err)
 	case err != nil:
 		return zero, err
 	case r.replay != nil:
+		markReplay(caller)
 		return replayed[O](r.replay)
 	}
 	if len(r.signals) > 0 {
@@ -236,7 +244,7 @@ func (c *Core) remember(ctx context.Context, k idemKey, a answer) error {
 // keepRefusal stores a body's refusal as the key's answer, in a unit of its own once the
 // refused unit has rolled back. A call with the same key that committed in between wins: its
 // answer is replayed instead.
-func keepRefusal[O any](ctx context.Context, c *Core, k idemKey, refusal error) (O, error) {
+func keepRefusal[O any](ctx context.Context, c *Core, caller domain.Caller, k idemKey, refusal error) (O, error) {
 	var (
 		zero   O
 		stored []byte
@@ -254,6 +262,7 @@ func keepRefusal[O any](ctx context.Context, c *Core, k idemKey, refusal error) 
 	case err != nil:
 		return zero, err
 	case stored != nil:
+		markReplay(caller)
 		return replayed[O](stored)
 	}
 	return zero, refusal

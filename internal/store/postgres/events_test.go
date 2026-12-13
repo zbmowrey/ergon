@@ -21,16 +21,20 @@ import (
 var actor = domain.OwnerActorID()
 
 // newCore is the core over the store, its own pool and a plain database/sql unit of work: the
-// plain side, no framework (TS-4).
-func newCore(t *testing.T, pool *sql.DB) *ops.Core {
+// plain side, no framework (TS-4). Each change may replace a port.
+func newCore(t *testing.T, pool *sql.DB, change ...func(*ops.Ports)) *ops.Core {
 	t.Helper()
 	unit := postgres.TxUnit{DB: pool}
 	store := postgres.New(unit.Handle)
-	core, err := ops.New(ops.Ports{
+	ports := ops.Ports{
 		Clock: harness.NewClock(harness.Epoch), IDs: &harness.CountingIDs{}, Unit: unit, Signals: &harness.Recorder{},
 		Tasks: store, Actors: store, Lanes: store, Tags: store, Attachments: store, Events: store, Idempotency: store, Settings: store,
 		Credentials: store, Secrets: &harness.CountingSecrets{},
-	})
+	}
+	for _, c := range change {
+		c(&ports)
+	}
+	core, err := ops.New(ports)
 	if err != nil {
 		t.Fatal(err)
 	}

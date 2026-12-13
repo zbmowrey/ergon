@@ -129,7 +129,7 @@ func TestRESTAnswersItsOwnProblemsForUnknownRoutes(t *testing.T) {
 	wantProblem(t, client.GetJSON("/api/v1/"), http.StatusNotFound, "not_found")
 	res := client.DeleteJSON("/api/v1/tasks")
 	wantProblem(t, res, http.StatusMethodNotAllowed, "method_not_allowed")
-	if res.Header.Get("Allow") != "POST" {
+	if res.Header.Get("Allow") != "GET, HEAD, POST" {
 		t.Errorf("Allow: %q", res.Header.Get("Allow"))
 	}
 	wantProblem(t, client.PostBody("/api/v1/tasks", "text/plain", []byte("title")), http.StatusUnsupportedMediaType, "unsupported_media_type")

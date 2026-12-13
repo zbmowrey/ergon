@@ -32,6 +32,9 @@ type Caller struct {
 	IdempotencyKey string
 	SessionRef     string
 	WorkerLabel    string
+	// Replayed, when not nil, is set by the pipeline when it answers the call from its idempotency
+	// key's record instead of running it (IK-4): REST sends Idempotent-Replay from it.
+	Replayed *bool
 }
 
 // SessionMax is the longest session_ref or worker_label an event keeps.
