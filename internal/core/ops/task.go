@@ -203,7 +203,7 @@ func (c *Core) taskIDByKey(ctx context.Context, key string) (uuid.UUID, error) {
 }
 
 func noTask(ref string) error {
-	return &domain.RefusalError{Code: domain.CodeNotFound, Detail: fmt.Sprintf("no task %q", ref)}
+	return &domain.RefusalError{Code: domain.CodeNotFound, Entity: domain.EntityTask, Detail: fmt.Sprintf("no task %q", ref)}
 }
 
 // taskKey is the key of task number n under the prefix setting (02#4.1).

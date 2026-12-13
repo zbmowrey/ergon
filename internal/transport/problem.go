@@ -25,19 +25,36 @@ const (
 // titles are fixed per code (04#10); detail says what to do next.
 var titles = map[string]string{ //nolint:gochecknoglobals // a read-only table of problem titles (04#10)
 	"validation_failed":       "The input is not valid",
-	"forbidden":               "The caller may not do this",
-	CodeUnauthenticated:       "No valid bearer token",
-	CodeLimitExceeded:         "Over a limit",
+	"field_not_writable":      "A field may not be written by this caller",
 	CodeNotFound:              "Not found",
+	"forbidden":               "The caller may not do this",
+	"version_conflict":        "The task changed since the version you sent",
+	"idempotency_conflict":    "The idempotency key was used for another call",
+	"invalid_transition":      "The state machine does not allow this",
+	"not_ready":               "The task is not ready",
+	"not_eligible":            "The task cannot be claimed",
+	"task_held":               "Someone holds the task",
+	"attempt_ended":           "The attempt is over",
+	"actor_held":              "The holder is on hold",
+	"evidence_required":       "Done needs evidence",
+	"open_children":           "The task has open children",
+	"cycle":                   "That would make a loop",
+	"duplicate":               "The row already exists",
+	"question_closed":         "The question is closed",
+	CodeLimitExceeded:         "Over a limit",
+	CodeUnauthenticated:       "No valid bearer token",
 	CodeMethodNotAllowed:      "Method not allowed",
 	CodeUnsupportedMediaType:  "Unsupported media type",
 	CodeInvalidParameter:      "A parameter is not valid",
 	CodeInternal:              "Internal error",
 	CodeUnavailable:           "Unavailable, try again",
 	CodeIdempotencyInProgress: "A call with this idempotency key is still running",
-	"field_not_writable":      "A field may not be written by this caller",
-	"idempotency_conflict":    "The idempotency key was used for another call",
-	"duplicate":               "The row already exists",
+}
+
+// Title is the fixed title of a problem code, and whether the code has one (04#10).
+func Title(code string) (string, bool) {
+	t, ok := titles[code]
+	return t, ok
 }
 
 // Problem is an RFC 9457 problem document (04#10, API-15).

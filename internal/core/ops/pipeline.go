@@ -324,9 +324,9 @@ func (c *Core) authorize(ctx context.Context, caller domain.Caller, op string) e
 	case relaying && e.Needs == domain.CapAdmin:
 		// relay on_behalf_of the owner stands in for admin (A-3, Q-5): the owner decides
 	case !a.Can(e.Needs):
-		return &domain.RefusalError{Code: domain.CodeForbidden, Detail: op + " needs the " + string(e.Needs) + " capability"}
+		return &domain.RefusalError{Code: domain.CodeForbidden, Capability: e.Needs, Detail: op + " needs the " + string(e.Needs) + " capability"}
 	case !may(e.Needs):
-		return &domain.RefusalError{Code: domain.CodeForbidden, Detail: op + " needs the " + string(e.Needs) + " scope, which the token lacks"}
+		return &domain.RefusalError{Code: domain.CodeForbidden, Capability: e.Needs, Detail: op + " needs the " + string(e.Needs) + " scope, which the token lacks"}
 	}
 	return domain.CheckSession(caller)
 }
@@ -350,7 +350,7 @@ func checkRelay(e Entry, caller domain.Caller, may func(domain.Capability) bool)
 	case caller.OnBehalfOf != domain.OwnerHandle:
 		return false, field("must be the owner's handle, " + domain.OwnerHandle + ": nobody speaks for anyone else (A-3)")
 	case !may(domain.CapRelay):
-		return false, &domain.RefusalError{Code: domain.CodeForbidden, Detail: e.Name + " on_behalf_of the owner needs the relay capability"}
+		return false, &domain.RefusalError{Code: domain.CodeForbidden, Capability: domain.CapRelay, Detail: e.Name + " on_behalf_of the owner needs the relay capability"}
 	}
 	return true, nil
 }

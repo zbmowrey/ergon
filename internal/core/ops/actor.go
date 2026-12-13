@@ -93,7 +93,7 @@ func (c *Core) actorByHandle(ctx context.Context, handle string, must bool) (*do
 	a, err := c.ports.Actors.ActorByHandle(ctx, handle)
 	switch {
 	case errors.Is(err, ErrNotFound) && must:
-		return nil, &domain.RefusalError{Code: domain.CodeNotFound, Detail: fmt.Sprintf("no actor %q", handle)}
+		return nil, &domain.RefusalError{Code: domain.CodeNotFound, Entity: domain.EntityActor, Detail: fmt.Sprintf("no actor %q", handle)}
 	case errors.Is(err, ErrNotFound):
 		return nil, nil
 	case err != nil:

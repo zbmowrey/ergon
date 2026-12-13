@@ -75,7 +75,7 @@ func (c *Core) ArchiveLane(ctx context.Context, caller domain.Caller, in LaneArc
 			case err != nil:
 				return domain.Lane{}, nil, err
 			case before == nil:
-				return domain.Lane{}, nil, &domain.RefusalError{Code: domain.CodeNotFound, Detail: fmt.Sprintf("no lane %q", in.Key)}
+				return domain.Lane{}, nil, &domain.RefusalError{Code: domain.CodeNotFound, Entity: domain.EntityLane, Detail: fmt.Sprintf("no lane %q", in.Key)}
 			}
 			after, changed, err := domain.ArchiveLane(*before, now)
 			if err != nil || !changed {
