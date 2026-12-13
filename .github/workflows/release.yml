@@ -1,12 +1,15 @@
 # Releases (docs/09-repo-guard-rails.md sections 2.3 and 9 step 7; docs/10-hosting-and-deploy.md
 # section 6). Two jobs, one per trigger:
 # - push to main: release-please, with the release GitHub App's token, keeps the standing release PR
-#   up to date. Merging that PR creates the vX.Y.Z tag and the GitHub release (only the App may
-#   create v* tags: the release-tags ruleset).
+#   up to date. Merging that PR creates the vX.Y.Z tag and the GitHub release as a draft (only the
+#   App may create v* tags: the release-tags ruleset).
 # - push of a v* tag: GoReleaser builds the binaries, archives, SBOMs and checksums.txt, signs it
 #   with cosign; build provenance is attested and attached; the multi-arch image is built with its
 #   SBOM and provenance, pushed to GHCR, signed and attested by digest, and the digest goes into
-#   the release notes. Running on the tag makes the signing identity
+#   the release notes; then the draft is published. The repository has immutable releases on, so a
+#   published release takes no assets and no note edits: everything lands while it is a draft, and
+#   the pin poller (which sees only published releases) never finds a release without its digest.
+#   Running on the tag makes the signing identity
 #   .github/workflows/release.yml@refs/tags/vX.Y.Z, which 10#6's verify commands check.
 name: release
 
@@ -50,7 +53,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
-      contents: write # upload the release assets and edit the notes
+      contents: write # upload the release assets, edit the notes, publish the draft
       packages: write # push the image to GHCR
       id-token: write # keyless cosign signatures and attestations
       attestations: write # build provenance
@@ -94,6 +97,12 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GORELEASER_CURRENT_TAG: ${{ github.ref_name }}
+      - name: Upload the archives, SBOMs, checksums and signature to the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" \
+            dist/*.tar.gz dist/*.spdx.json dist/checksums.txt dist/checksums.txt.sigstore.json
       - id: attest-archives
         name: Build provenance for the archives
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
@@ -155,3 +164,7 @@ jobs:
             echo "\`$IMAGE@$DIGEST\` (linux/amd64, linux/arm64)"
           } >> notes.md
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file notes.md
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
