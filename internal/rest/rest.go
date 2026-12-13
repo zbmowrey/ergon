@@ -2,10 +2,11 @@ package rest
 
 import (
 	"context"
-	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
+	"strconv"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
@@ -30,10 +31,6 @@ var routes = []Route{ //nolint:gochecknoglobals // a read-only route and status 
 	{Op: ops.OpTaskGet, Method: http.MethodGet, Path: "/tasks/{task}", Limit: transport.LimitJSON, handle: (*api).taskGet},
 	{Op: ops.OpTaskHistory, Method: http.MethodGet, Path: "/tasks/{task}/history", Limit: transport.LimitJSON, handle: (*api).taskHistory},
 	{Op: ops.OpEventList, Method: http.MethodGet, Path: "/events", Limit: transport.LimitJSON, handle: (*api).eventList},
-	{Op: ops.OpProbeWrite, Method: http.MethodPost, Path: "/probes", Limit: transport.LimitJSON, handle: (*api).probeWrite},
-	{Op: ops.OpProbeRead, Method: http.MethodGet, Path: "/probes/{probe}", Limit: transport.LimitJSON, handle: (*api).probeRead},
-	{Op: ops.OpProbeUpload, Method: http.MethodPost, Path: "/probes/{probe}/files/upload", Limit: transport.LimitUpload, handle: (*api).probeUpload},
-	{Op: ops.OpProbeDownload, Method: http.MethodGet, Path: "/probe-files/{file}/content", Limit: transport.LimitJSON, handle: (*api).probeDownload},
 }
 
 // Routes lists the REST routes, for the parity test and the contract file.
@@ -163,4 +160,13 @@ func refusalProblem(ref *domain.RefusalError) transport.Problem {
 	return p
 }
 
-func sha256Hex(sum [32]byte) string { return hex.EncodeToString(sum[:]) }
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	b, err := json.Marshal(v)
+	if err != nil {
+		panic(errors.Join(errors.New("rest: a response did not encode"), err)) // only our own types are encoded
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Length", strconv.Itoa(len(b)+1))
+	w.WriteHeader(status)
+	_, _ = w.Write(append(b, '\n'))
+}
