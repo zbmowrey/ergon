@@ -87,7 +87,7 @@ func taskInput(args map[string]any) (ops.TaskInput, string, error) {
 	for name, v := range args {
 		b, err := json.Marshal(v)
 		if err != nil {
-			return ops.TaskInput{}, "", invalid(name, "is not a JSON value")
+			return ops.TaskInput{}, "", invalid(name, domain.FieldWrongType, "is not a JSON value")
 		}
 		raw[name] = b
 	}
@@ -98,13 +98,13 @@ func taskInput(args map[string]any) (ops.TaskInput, string, error) {
 	if b, ok := raw[argIdempotencyKey]; ok {
 		delete(raw, argIdempotencyKey)
 		if json.Unmarshal(b, &key) != nil {
-			return in, "", invalid(argIdempotencyKey, "must be a string")
+			return in, "", invalid(argIdempotencyKey, domain.FieldWrongType, "must be a string")
 		}
 	}
 	if b, ok := raw[argReason]; ok {
 		delete(raw, argReason)
 		if json.Unmarshal(b, &in.Reason) != nil {
-			return in, "", invalid(argReason, "must be a string")
+			return in, "", invalid(argReason, domain.FieldWrongType, "must be a string")
 		}
 	}
 	fields, err := transport.DecodeTaskInput(raw)

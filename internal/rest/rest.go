@@ -157,9 +157,9 @@ func refusalProblem(ref *domain.RefusalError) transport.Problem {
 		p.Status = http.StatusUnprocessableEntity
 	}
 	if len(ref.Fields) > 0 {
-		errs := make([]map[string]string, 0, len(ref.Fields))
+		errs := make([]map[string]any, 0, len(ref.Fields))
 		for _, f := range ref.Fields {
-			errs = append(errs, map[string]string{"field": f.Field, "code": "invalid", "message": f.Problem})
+			errs = append(errs, fieldError(f))
 		}
 		p.Extra["errors"] = errs
 	}
@@ -170,6 +170,16 @@ func refusalProblem(ref *domain.RefusalError) transport.Problem {
 		}
 	}
 	return p
+}
+
+// fieldError is one entry of a problem's errors: the field, its code and the sentence, and for a
+// field over a size limit the limit (S-07 criterion 2, S-08 criterion 1).
+func fieldError(f domain.FieldProblem) map[string]any {
+	e := map[string]any{"field": f.Field, "code": string(f.Code), "message": f.Problem}
+	if f.Max != 0 {
+		e["max"] = f.Max
+	}
+	return e
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

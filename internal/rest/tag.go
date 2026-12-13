@@ -20,7 +20,7 @@ func (a *api) tagUpdate(w http.ResponseWriter, r *http.Request) {
 	for name, raw := range body {
 		var v *string
 		if err := json.Unmarshal(raw, &v); err != nil {
-			badParameter(w, r, name+" must be a string or null.")
+			badParameter(w, r, name, domain.FieldWrongType, name+" must be a string or null.")
 			return
 		}
 		if name == "reason" {

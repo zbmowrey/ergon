@@ -16,7 +16,7 @@ func (a *api) tagList(w http.ResponseWriter, r *http.Request) {
 	if s := r.URL.Query().Get("limit"); s != "" {
 		n, err := strconv.Atoi(s)
 		if err != nil {
-			badParameter(w, r, "limit must be a number.")
+			badParameter(w, r, "limit", domain.FieldWrongType, "limit must be a number.")
 			return
 		}
 		q.Limit = n

@@ -11,7 +11,7 @@ import (
 func (a *api) laneList(w http.ResponseWriter, r *http.Request) {
 	include := r.URL.Query().Get("include_archived")
 	if include != "" && include != "true" && include != "false" {
-		badParameter(w, r, "include_archived must be true or false.")
+		badParameter(w, r, "include_archived", domain.FieldWrongType, "include_archived must be true or false.")
 		return
 	}
 	lanes, err := a.core.ListLanes(r.Context(), transport.Caller(r, domain.SurfaceAPI), include == "true")
