@@ -140,6 +140,7 @@ linters:
             - "$gostd"
             - "github.com/google/uuid"
             - "github.com/zbmowrey/ergon/internal/core/domain"
+            - "pgregory.net/rapid"
             - "go.uber.org/goleak"
             - "github.com/zbmowrey/ergon/internal/harness"
           deny:
@@ -181,6 +182,7 @@ linters:
             - "github.com/google/uuid"
             - "github.com/zbmowrey/ergon/internal/core/ops"
             - "github.com/zbmowrey/ergon/internal/core/domain"
+            - "pgregory.net/rapid"
             - "go.uber.org/goleak"
             - "github.com/zbmowrey/ergon/internal/harness"
           deny:
