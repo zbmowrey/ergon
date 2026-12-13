@@ -23,10 +23,10 @@ type Page struct {
 func (p Page) check() (int, error) {
 	var problems []domain.FieldProblem
 	if p.After < 0 {
-		problems = append(problems, domain.FieldProblem{Field: "after_seq", Problem: "must be at least 0"})
+		problems = append(problems, domain.FieldProblem{Field: "after_seq", Code: domain.FieldOutOfRange, Problem: "must be at least 0"})
 	}
 	if p.Limit < 0 || p.Limit > PageMax {
-		problems = append(problems, domain.FieldProblem{Field: "limit", Problem: "must be from 1 to 200"})
+		problems = append(problems, domain.FieldProblem{Field: "limit", Code: domain.FieldOutOfRange, Problem: "must be from 1 to 200"})
 	}
 	if len(problems) > 0 {
 		return 0, &domain.RefusalError{Code: domain.CodeValidationFailed, Detail: "the page is not valid", Fields: problems}
@@ -66,7 +66,7 @@ func (c *Core) ListEvents(ctx context.Context, caller domain.Caller, f EventFilt
 		if e, _ := domain.EnumNamed("entity"); f.Entity != nil && !e.Has(string(*f.Entity)) {
 			return EventPage{}, &domain.RefusalError{
 				Code: domain.CodeValidationFailed, Detail: "the filter is not valid",
-				Fields: []domain.FieldProblem{{Field: "entity", Problem: "is not a value of entity"}},
+				Fields: []domain.FieldProblem{{Field: "entity", Code: domain.FieldNotAllowed, Problem: "is not a value of entity"}},
 			}
 		}
 		q := EventQuery{After: f.After, Action: f.Action, Entity: f.Entity}

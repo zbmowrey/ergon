@@ -109,31 +109,31 @@ type ActorSave struct {
 func CheckActorSave(in ActorSave) error {
 	var p problems
 	if !SlugValid(in.Handle) {
-		p.add("handle", "must be lower-case letters, digits and hyphens, starting with a letter or digit, at most 50 characters")
+		p.add("handle", bad(FieldMalformed, slugRule))
 	} else if in.Handle == "me" {
-		p.add("handle", "me is reserved (04#5)")
+		p.add("handle", bad(FieldNotAllowed, "me is reserved (04#5)"))
 	}
 	p.add("display_name", lineProblem(&in.DisplayName, TitleMax))
 	switch in.Kind {
 	case ActorHuman:
 		if in.AgentKind != nil {
-			p.add("agent_kind", "must be null for a human")
+			p.add("agent_kind", bad(FieldNotAllowed, "must be null for a human"))
 		}
 	case ActorAgent:
 		if in.AgentKind == nil || !SlugValid(*in.AgentKind) {
-			p.add("agent_kind", "an agent needs the slug of what runs it, such as claude-code")
+			p.add("agent_kind", bad(FieldRequired, "an agent needs the slug of what runs it, such as claude-code"))
 		}
 	case ActorSystem:
-		p.add("kind", "must be human or agent; the system actor is built in (A-4)")
+		p.add("kind", bad(FieldNotAllowed, "must be human or agent; the system actor is built in (A-4)"))
 	default:
-		p.add("kind", "must be human or agent")
+		p.add("kind", bad(FieldNotAllowed, "must be human or agent"))
 	}
 	if in.Capabilities == nil {
-		p.add("capabilities", "is required; send [] for none")
+		p.add("capabilities", bad(FieldRequired, "is required; send [] for none"))
 	}
 	for _, c := range in.Capabilities {
 		if !slices.Contains(AllCapabilities(), c) {
-			p.add("capabilities", "holds "+string(c)+", which is not a capability")
+			p.add("capabilities", bad(FieldNotAllowed, "holds "+string(c)+", which is not a capability"))
 			break
 		}
 	}

@@ -39,19 +39,16 @@ func CheckReason(reason *string) error {
 	if reason == nil {
 		return nil
 	}
-	problem := ""
+	var i issue
 	switch {
 	case !utf8.ValidString(*reason):
-		problem = notUTF8
+		i = bad(FieldMalformed, notUTF8)
 	case strings.TrimSpace(*reason) == "":
-		problem = "is empty; send null for no reason"
+		i = bad(FieldMalformed, "is empty; send null for no reason")
 	case len(*reason) > MarkdownMax:
-		problem = "is larger than " + strconv.Itoa(MarkdownMax) + " bytes"
+		i = tooLong(MarkdownMax, "is larger than %d bytes")
 	default:
 		return nil
 	}
-	return &RefusalError{
-		Code: CodeValidationFailed, Detail: "the reason is not valid",
-		Fields: []FieldProblem{{Field: "reason", Problem: problem}},
-	}
+	return &RefusalError{Code: CodeValidationFailed, Detail: "the reason is not valid", Fields: []FieldProblem{i.of("reason")}}
 }

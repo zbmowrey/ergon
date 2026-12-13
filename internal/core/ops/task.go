@@ -93,7 +93,7 @@ func (c *Core) refFree(ctx context.Context, ref *string) error {
 	case err == nil:
 		return &domain.RefusalError{
 			Code: domain.CodeDuplicate, Detail: "external_ref is already on task " + other.String(),
-			Fields: []domain.FieldProblem{{Field: "external_ref", Problem: "is already on task " + other.String()}},
+			Fields: []domain.FieldProblem{{Field: "external_ref", Code: domain.FieldTaken, Problem: "is already on task " + other.String()}},
 		}
 	case errors.Is(err, ErrNotFound):
 		return nil
@@ -122,7 +122,7 @@ func (c *Core) routable(ctx context.Context, key *string) error {
 	}
 	return &domain.RefusalError{
 		Code: domain.CodeValidationFailed, Detail: "the task is not valid",
-		Fields: []domain.FieldProblem{{Field: "lane", Problem: problem}},
+		Fields: []domain.FieldProblem{{Field: "lane", Code: domain.FieldNoSuchRow, Problem: problem}},
 	}
 }
 

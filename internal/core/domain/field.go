@@ -118,52 +118,51 @@ func (f Field) store(t *Task, v any) {
 
 // Check validates v against the field's type, null rule, enum and limit, and says what is wrong.
 func (f Field) Check(v any) *FieldProblem {
-	bad := func(format string, a ...any) *FieldProblem {
-		return &FieldProblem{Field: f.Name, Problem: fmt.Sprintf(format, a...)}
+	var i issue
+	switch {
+	case v == nil && f.Null == NullNever:
+		i = bad(FieldRequired, "may not be null")
+	case v == nil:
+	case !f.slot(new(Task)).set(v):
+		i = bad(FieldWrongType, fmt.Sprintf("must be of type %s", f.Kind))
+	default:
+		i = f.checkValue(v)
 	}
-	if v == nil {
-		if f.Null == NullNever {
-			return bad("may not be null")
-		}
+	if i.text == "" {
 		return nil
 	}
-	if !f.slot(new(Task)).set(v) {
-		return bad("must be of type %s", f.Kind)
-	}
-	if problem := f.checkValue(v); problem != "" {
-		return bad("%s", problem)
-	}
-	return nil
+	p := i.of(f.Name)
+	return &p
 }
 
-func (f Field) checkValue(v any) string {
+func (f Field) checkValue(v any) issue {
 	switch x := v.(type) {
 	case string:
 		return f.checkString(x)
 	case int64:
 		if x < f.Min || (f.Max != 0 && x > f.Max) {
-			return f.rangeProblem()
+			return bad(FieldOutOfRange, f.rangeProblem())
 		}
 	case time.Time:
 		if x.IsZero() {
-			return "may not be the zero time"
+			return bad(FieldMalformed, "may not be the zero time")
 		}
 	case uuid.UUID:
 		if x == uuid.Nil {
-			return "may not be the nil id"
+			return bad(FieldMalformed, "may not be the nil id")
 		}
 	case []string:
 		return checkTags(x, f.Max)
 	case json.RawMessage:
 		if len(x) > int(f.Max) {
-			return fmt.Sprintf("is larger than %d bytes", f.Max)
+			return tooLong(f.Max, "is larger than %d bytes")
 		}
 		var object map[string]json.RawMessage
 		if json.Unmarshal(x, &object) != nil || object == nil {
-			return "must be a JSON object"
+			return bad(FieldWrongType, "must be a JSON object")
 		}
 	}
-	return ""
+	return issue{}
 }
 
 func (f Field) rangeProblem() string {
@@ -173,26 +172,26 @@ func (f Field) rangeProblem() string {
 	return fmt.Sprintf("must be from %d to %d", f.Min, f.Max)
 }
 
-func (f Field) checkString(s string) string {
+func (f Field) checkString(s string) issue {
 	switch {
 	case !utf8.ValidString(s):
-		return notUTF8
+		return bad(FieldMalformed, notUTF8)
 	case strings.TrimSpace(s) == "":
-		return "is empty; send null for no value"
+		return bad(FieldMalformed, "is empty; send null for no value")
 	case f.Kind == KindEnum:
 		if e, _ := EnumNamed(f.Of); !e.Has(s) {
-			return "is not a value of " + f.Of
+			return bad(FieldNotAllowed, "is not a value of "+f.Of)
 		}
 	case f.Kind == KindMarkdown:
 		if len(s) > int(f.Max) {
-			return fmt.Sprintf("is larger than %d bytes", f.Max)
+			return tooLong(f.Max, "is larger than %d bytes")
 		}
 	case strings.ContainsAny(s, "\r\n"):
-		return "must be one line"
+		return bad(FieldMalformed, "must be one line")
 	case utf8.RuneCountInString(s) > int(f.Max):
-		return fmt.Sprintf("is longer than %d characters", f.Max)
+		return tooLong(f.Max, "is longer than %d characters")
 	}
-	return ""
+	return issue{}
 }
 
 // TagValid is the tag name rule of 02#6: lower-case letters, digits and "- _ . : /", starting
@@ -210,16 +209,16 @@ func TagValid(name string) bool {
 	return true
 }
 
-func checkTags(tags []string, maxCount int64) string {
+func checkTags(tags []string, maxCount int64) issue {
 	for i, tag := range tags {
 		if !TagValid(tag) {
-			return fmt.Sprintf("tag %d is not a valid tag name", i)
+			return bad(FieldMalformed, fmt.Sprintf("tag %d is not a valid tag name", i))
 		}
 	}
 	if n := len(tagSet(tags)); n > int(maxCount) {
-		return fmt.Sprintf("has %d tags; at most %d are allowed", n, maxCount)
+		return issue{code: FieldTooLong, text: fmt.Sprintf("has %d tags; at most %d are allowed", n, maxCount), max: maxCount}
 	}
-	return ""
+	return issue{}
 }
 
 func tagSet(tags []string) []string {

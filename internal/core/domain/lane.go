@@ -51,26 +51,26 @@ type LaneSave struct {
 func CheckLaneSave(in LaneSave) error {
 	var p problems
 	if !SlugValid(in.Key) {
-		p.add(fieldKey, "must be lower-case letters, digits and hyphens, starting with a letter or digit, at most 50 characters")
+		p.add(fieldKey, bad(FieldMalformed, slugRule))
 	}
 	p.add(fieldName, lineProblem(&in.Name, TitleMax))
 	p.add(fieldDescription, lineProblem(in.Description, LineMax))
 	for _, k := range in.AcceptsFrom {
 		switch {
 		case !SlugValid(k):
-			p.add("accepts_from", "holds "+k+", which is not a lane key")
+			p.add("accepts_from", bad(FieldMalformed, "holds "+k+", which is not a lane key"))
 		case k == in.Key:
-			p.add("accepts_from", "a lane does not accept from itself")
+			p.add("accepts_from", bad(FieldNotAllowed, "a lane does not accept from itself"))
 		default:
 			continue
 		}
 		break
 	}
 	if in.LeaseSeconds != nil && *in.LeaseSeconds < 1 {
-		p.add("lease_seconds", "must be at least 1, or null for the instance setting")
+		p.add("lease_seconds", bad(FieldOutOfRange, "must be at least 1, or null for the instance setting"))
 	}
 	if in.Position != nil && *in.Position < 0 {
-		p.add("position", "must be at least 0")
+		p.add("position", bad(FieldOutOfRange, "must be at least 0"))
 	}
 	return p.refusal("lane")
 }
