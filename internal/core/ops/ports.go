@@ -84,6 +84,12 @@ type TaskStore interface {
 	InsertTask(ctx context.Context, t domain.Task) error
 	// Task reads one task with its tags, or returns ErrNotFound. Key is left empty.
 	Task(ctx context.Context, id uuid.UUID) (domain.Task, error)
+	// TaskForUpdate is Task with the task's row lock, held until the unit ends, so two writes of
+	// one task run one after the other.
+	TaskForUpdate(ctx context.Context, id uuid.UUID) (domain.Task, error)
+	// UpdateTask writes t, its tags included, over the stored task with its id (ErrNotFound when
+	// there is none). The core never changes a task's number, filer or creation time.
+	UpdateTask(ctx context.Context, t domain.Task) error
 	// TaskIDByNumber and TaskIDByExternalRef find a task's id, or return ErrNotFound.
 	TaskIDByNumber(ctx context.Context, number int64) (uuid.UUID, error)
 	TaskIDByExternalRef(ctx context.Context, ref string) (uuid.UUID, error)

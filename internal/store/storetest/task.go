@@ -38,6 +38,9 @@ var taskCases = []struct { //nolint:gochecknoglobals // a read-only table of the
 	{"TaskNumberIsNeverHandedOutTwice", taskNumbers},
 	{"TaskLastOrdinalIsTheGreatestOfTheBandByteByByte", taskLastOrdinal},
 	{"TaskRollsBackWithItsUnit", taskRollsBack},
+	{"TaskUpdateWritesEveryFieldAndReplacesTheTags", taskUpdate},
+	{"TaskUpdateOfAMissingTaskIsNotFound", taskUpdateMissing},
+	{"TaskUpdateRefusesAnotherTasksExternalRef", taskUpdateDuplicate},
 	{"SettingRoundTripsAndIsReplaced", settingRoundTrip},
 	{"SettingsAreListedByKeyWithTheirTime", settingsList},
 	{"IdempotencyRecordRoundTripsAndIsReplaced", idempotencyRoundTrip},
@@ -137,6 +140,67 @@ func sameTask(t *testing.T, got, want domain.Task) {
 			}
 		}
 	}
+}
+
+func updateTask(s Subject, task domain.Task) error {
+	return s.Unit.Do(context.Background(), func(ctx context.Context) error { return s.Tasks.UpdateTask(ctx, task) })
+}
+
+// taskUpdate writes a value in every field over a task with none, then every field back to null.
+func taskUpdate(t *testing.T, s Subject) {
+	parent := newTask(t, 1, domain.Input{})
+	insertTask(t, s, parent)
+	plain := newTask(t, 2, domain.Input{fTags: []string{"old", "z"}})
+	insertTask(t, s, plain)
+	full := fullTask(t, 2, parent.ID)
+	full.ID = plain.ID
+	for _, want := range []domain.Task{full, newTask(t, 2, domain.Input{})} {
+		want.ID = plain.ID
+		if err := updateTask(s, want); err != nil {
+			t.Fatalf("UpdateTask: %v", err)
+		}
+		var got domain.Task
+		err := s.Unit.Do(context.Background(), func(ctx context.Context) (err error) {
+			got, err = s.Tasks.TaskForUpdate(ctx, want.ID)
+			return err
+		})
+		if err != nil {
+			t.Fatalf("TaskForUpdate: %v", err)
+		}
+		sameTask(t, got, want)
+	}
+}
+
+func taskUpdateMissing(t *testing.T, s Subject) {
+	task := newTask(t, 1, domain.Input{})
+	if err := updateTask(s, task); !errors.Is(err, ops.ErrNotFound) {
+		t.Errorf("UpdateTask of a task never inserted: %v, want ops.ErrNotFound", err)
+	}
+	err := s.Unit.Do(context.Background(), func(ctx context.Context) error {
+		_, err := s.Tasks.TaskForUpdate(ctx, task.ID)
+		return err
+	})
+	if !errors.Is(err, ops.ErrNotFound) {
+		t.Errorf("TaskForUpdate of a task never inserted: %v, want ops.ErrNotFound", err)
+	}
+}
+
+func taskUpdateDuplicate(t *testing.T, s Subject) {
+	first := newTask(t, 1, domain.Input{fExternalRef: "ext-taken"})
+	insertTask(t, s, first)
+	second := newTask(t, 2, domain.Input{})
+	insertTask(t, s, second)
+	second.ExternalRef = first.ExternalRef
+	if err := updateTask(s, second); err == nil {
+		t.Fatal("UpdateTask gave a second task the first one's external_ref")
+	}
+	sameTask(t, getTask(t, s, second.ID), newTaskLike(second))
+}
+
+// newTaskLike is task as it was inserted, before the refused change of its external_ref.
+func newTaskLike(task domain.Task) domain.Task {
+	task.ExternalRef = nil
+	return task
 }
 
 func taskRoundTrip(t *testing.T, s Subject) {
