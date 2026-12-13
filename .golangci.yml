@@ -422,6 +422,7 @@ linters:
         tools:
           list-mode: strict
           files:
+            - "**/tools/contractlock/**"
             - "**/tools/privatescan/**"
             - "**/tools/rolemap/**"
             - "**/tools/stories/**"
@@ -429,6 +430,7 @@ linters:
           allow:
             - "$gostd"
             - "go.uber.org/goleak"
+            - "github.com/zbmowrey/ergon/tools/contractlock"
             - "github.com/zbmowrey/ergon/tools/privatescan"
             - "github.com/zbmowrey/ergon/tools/rolemap"
             - "github.com/zbmowrey/ergon/tools/stories"
