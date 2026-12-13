@@ -23,6 +23,9 @@ type Config struct {
 	// returns is the one the request goes on with. The shell uses it to put the actor id on
 	// every log line of the request (S-19 criterion 1), so transport needs no logger.
 	OnActor func(ctx context.Context, actor uuid.UUID) context.Context
+	// Rates, when set, limits each actor's calls and the calls with no valid token (04#11); one
+	// value shared by REST and MCP, so an actor's rate is one whatever the surface.
+	Rates *Rates
 	// OnTool, when set, is told of each MCP tool call: the tool's name (or "unknown" for a
 	// name the server does not offer) and its outcome, ok, refused or error (10#7).
 	OnTool func(tool, outcome string)
