@@ -38,6 +38,7 @@ var routes = []Route{ //nolint:gochecknoglobals // a read-only route and status 
 	{Op: ops.OpLaneSave, Method: http.MethodPut, Path: "/lanes/{lane}", Limit: transport.LimitJSON, handle: (*api).laneSave},
 	{Op: ops.OpLaneArchive, Method: http.MethodPost, Path: "/lanes/{lane}/archive", Limit: transport.LimitJSON, handle: (*api).laneArchive},
 	{Op: ops.OpLaneList, Method: http.MethodGet, Path: "/lanes", Limit: transport.LimitJSON, handle: (*api).laneList},
+	{Op: ops.OpTagUpdate, Method: http.MethodPatch, Path: "/tags/{tag}", Limit: transport.LimitJSON, handle: (*api).tagUpdate},
 	{Op: ops.OpTagList, Method: http.MethodGet, Path: "/tags", Limit: transport.LimitJSON, handle: (*api).tagList},
 }
 
