@@ -22,6 +22,9 @@ const (
 	notUTF8          = "is not valid UTF-8"
 )
 
+// slugRule says SlugValid's rule in a field problem.
+const slugRule = "must be lower-case letters, digits and hyphens, starting with a letter or digit, at most 50 characters"
+
 // SlugValid is the rule for an actor's handle and a lane's key (02#3, 02#6): lower-case letters,
 // digits and hyphens, starting with a letter or a digit, at most 50 characters. Unlike a tag it is
 // not folded: an upper-case letter is refused, since the slug is never changed once saved.
@@ -39,28 +42,48 @@ func SlugValid(s string) bool {
 }
 
 // lineProblem checks a one-line text of at most limit characters; nil is null, which it allows.
-func lineProblem(s *string, limit int) string {
+func lineProblem(s *string, limit int) issue {
 	switch {
 	case s == nil:
-		return ""
+		return issue{}
 	case !utf8.ValidString(*s):
-		return notUTF8
+		return bad(FieldMalformed, notUTF8)
 	case strings.TrimSpace(*s) == "":
-		return "is empty; send null for no value"
+		return bad(FieldMalformed, "is empty; send null for no value")
 	case strings.ContainsAny(*s, "\r\n"):
-		return "must be one line"
+		return bad(FieldMalformed, "must be one line")
 	case utf8.RuneCountInString(*s) > limit:
-		return fmt.Sprintf("is longer than %d characters", limit)
+		return tooLong(int64(limit), "is longer than %d characters")
 	}
-	return ""
+	return issue{}
+}
+
+// issue is what is wrong with one value: its field code, its sentence and, for too_long, the
+// limit. The zero issue is none.
+type issue struct {
+	code FieldCode
+	text string
+	max  int64
+}
+
+func bad(code FieldCode, text string) issue { return issue{code: code, text: text} }
+
+// tooLong is the issue of a value over limit; format says so, with the limit as its one verb.
+func tooLong(limit int64, format string) issue {
+	return issue{code: FieldTooLong, text: fmt.Sprintf(format, limit), max: limit}
+}
+
+// of is the issue as the problem of field.
+func (i issue) of(field string) FieldProblem {
+	return FieldProblem{Field: field, Code: i.code, Problem: i.text, Max: i.max}
 }
 
 // problems collects the field problems of one input, in the order they are found.
 type problems []FieldProblem
 
-func (p *problems) add(field, problem string) {
-	if problem != "" {
-		*p = append(*p, FieldProblem{Field: field, Problem: problem})
+func (p *problems) add(field string, i issue) {
+	if i.text != "" {
+		*p = append(*p, i.of(field))
 	}
 }
 

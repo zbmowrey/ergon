@@ -100,14 +100,14 @@ type CredentialIssue struct {
 func CheckCredentialIssue(in CredentialIssue) error {
 	var p problems
 	if !SlugValid(in.Actor) {
-		p.add("actor", "must be an actor's handle")
+		p.add("actor", bad(FieldMalformed, "must be an actor's handle"))
 	}
 	p.add(fieldName, lineProblem(&in.Name, TitleMax))
 	switch {
 	case len(in.Scopes) == 0:
-		p.add("scopes", "must hold at least one capability")
+		p.add("scopes", bad(FieldRequired, "must hold at least one capability"))
 	case slices.ContainsFunc(in.Scopes, func(c Capability) bool { return !slices.Contains(AllCapabilities(), c) }):
-		p.add("scopes", "holds a value that is not a capability")
+		p.add("scopes", bad(FieldNotAllowed, "holds a value that is not a capability"))
 	}
 	return p.refusal("credential")
 }

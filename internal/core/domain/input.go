@@ -19,7 +19,7 @@ func CheckInput(in Input, w Writer) error {
 	var unknown, locked, invalid []FieldProblem
 	for _, name := range slices.Sorted(maps.Keys(in)) {
 		if _, ok := FieldNamed(name); !ok {
-			unknown = append(unknown, FieldProblem{Field: name, Problem: "is not a field of a task"})
+			unknown = append(unknown, FieldProblem{Field: name, Code: FieldUnknown, Problem: "is not a field of a task"})
 		}
 	}
 	for _, f := range TaskFields() {
@@ -27,7 +27,7 @@ func CheckInput(in Input, w Writer) error {
 		switch {
 		case !given:
 		case !f.WritableBy(w):
-			locked = append(locked, FieldProblem{Field: f.Name, Problem: "may not be written by this caller"})
+			locked = append(locked, FieldProblem{Field: f.Name, Code: FieldNotWritable, Problem: "may not be written by this caller"})
 		default:
 			if p := f.Check(v); p != nil {
 				invalid = append(invalid, *p)

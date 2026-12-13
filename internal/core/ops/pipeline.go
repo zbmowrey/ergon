@@ -180,7 +180,7 @@ func keyOf[I, O any](caller domain.Caller, w writeOp[I, O]) (*idemKey, error) {
 	if len(k) > idempotencyKeyMax || strings.ContainsFunc(k, func(r rune) bool { return r < 0x20 || r > 0x7e }) {
 		return nil, &domain.RefusalError{
 			Code: domain.CodeValidationFailed, Detail: "the idempotency key is not valid",
-			Fields: []domain.FieldProblem{{Field: "idempotency_key", Problem: "must be 1 to 200 printable ASCII characters"}},
+			Fields: []domain.FieldProblem{{Field: "idempotency_key", Code: domain.FieldMalformed, Problem: "must be 1 to 200 printable ASCII characters"}},
 		}
 	}
 	in, err := json.Marshal(w.in)
@@ -341,7 +341,7 @@ func checkRelay(e Entry, caller domain.Caller, may func(domain.Capability) bool)
 	field := func(problem string) error {
 		return &domain.RefusalError{
 			Code: domain.CodeValidationFailed, Detail: "on_behalf_of is not accepted here",
-			Fields: []domain.FieldProblem{{Field: "on_behalf_of", Problem: problem}},
+			Fields: []domain.FieldProblem{{Field: "on_behalf_of", Code: domain.FieldNotAllowed, Problem: problem}},
 		}
 	}
 	switch {

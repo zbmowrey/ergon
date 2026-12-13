@@ -86,7 +86,7 @@ func DecodeTaskInput(raw map[string]json.RawMessage) (domain.Input, error) {
 		}
 		v, err := decodeValue(f, raw[name])
 		if err != nil {
-			problems = append(problems, domain.FieldProblem{Field: name, Problem: "must be of type " + string(f.Kind)})
+			problems = append(problems, domain.FieldProblem{Field: name, Code: domain.FieldWrongType, Problem: "must be of type " + string(f.Kind)})
 			continue
 		}
 		in[name] = v

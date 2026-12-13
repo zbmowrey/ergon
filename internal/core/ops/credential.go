@@ -131,7 +131,7 @@ func (c *Core) RevokeCredential(ctx context.Context, caller domain.Caller, in Cr
 			if strings.TrimSpace(in.Reason) == "" {
 				return &domain.RefusalError{
 					Code: domain.CodeValidationFailed, Detail: "a revocation needs a reason",
-					Fields: []domain.FieldProblem{{Field: "reason", Problem: "is required"}},
+					Fields: []domain.FieldProblem{{Field: "reason", Code: domain.FieldRequired, Problem: "is required"}},
 				}
 			}
 			return domain.CheckReason(&in.Reason)
