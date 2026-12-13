@@ -61,6 +61,10 @@ components:
       - "tools/stories/**"
       - "tools/testframe/**"
 vendors:
+  github-com-google-jsonschema-go:
+    in:
+      - "github.com/google/jsonschema-go"
+      - "github.com/google/jsonschema-go/**"
   github-com-google-uuid:
     in:
       - "github.com/google/uuid"
@@ -103,6 +107,7 @@ deps:
       - core-ops
     canUse:
       - github-com-google-uuid
+      - github-com-google-jsonschema-go
   rest:
     mayDependOn:
       - rest

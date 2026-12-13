@@ -70,7 +70,8 @@
       "role": "transport",
       "std": true,
       "vendors": [
-        "github.com/google/uuid"
+        "github.com/google/uuid",
+        "github.com/google/jsonschema-go"
       ],
       "components": [
         {

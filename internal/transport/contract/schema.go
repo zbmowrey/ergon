@@ -1,0 +1,182 @@
+// Package contract declares the API's contract once (PL-7, AR-15): each catalogue operation's
+// arguments and result as JSON Schema, built from the domain's tables (the task's fields, the
+// enums) and one schema per wire row of transport. The MCP tool schemas and openapi.yaml are both
+// generated from it, and TS-5 holds every answer of both surfaces to it.
+package contract
+
+import (
+	"encoding/json"
+	"strconv"
+
+	"github.com/google/jsonschema-go/jsonschema"
+
+	"github.com/zbmowrey/ergon/internal/core/domain"
+)
+
+// Schema is a JSON Schema (2020-12): the dialect OpenAPI 3.1 and MCP share.
+type Schema = jsonschema.Schema
+
+const (
+	typeString  = "string"
+	typeInteger = "integer"
+	typeObject  = "object"
+	typeArray   = "array"
+	typeNull    = "null"
+)
+
+func str() *Schema     { return &Schema{Type: typeString} }
+func id() *Schema      { return &Schema{Type: typeString, Format: "uuid"} }
+func when() *Schema    { return &Schema{Type: typeString, Format: "date-time"} }
+func integer() *Schema { return &Schema{Type: typeInteger} }
+func boolean() *Schema { return &Schema{Type: "boolean"} }
+
+func listOf(items *Schema) *Schema { return &Schema{Type: typeArray, Items: items} }
+
+func described(s *Schema, doc string) *Schema { s.Description = doc; return s }
+
+// enumOf is a string of one of the domain's enums (02#5), by the enum's name. Unknown names are a
+// programming error: the tables are the domain's.
+func enumOf(name string) *Schema {
+	for _, e := range domain.Enums() {
+		if e.Name == name {
+			s := str()
+			for _, v := range e.Values {
+				s.Enum = append(s.Enum, v)
+			}
+			return s
+		}
+	}
+	panic("contract: no enum named " + name)
+}
+
+// nullable is s that may also be null (an enum lists null among its values, or null would fail it).
+func nullable(s *Schema) *Schema {
+	c := s.CloneSchemas()
+	if c.Type != "" {
+		c.Types, c.Type = []string{c.Type, typeNull}, ""
+	}
+	if c.Enum != nil {
+		c.Enum = append(c.Enum, nil)
+	}
+	return c
+}
+
+// member is one property of an object: its schema and whether it must be present.
+type member struct {
+	name     string
+	schema   *Schema
+	required bool
+}
+
+// opt is a member that may be absent.
+func opt(name string, s *Schema) member { return member{name: name, schema: s} }
+
+// object is an object of the members, in their order.
+func object(doc string, members ...member) *Schema {
+	o := &Schema{Type: typeObject, Description: doc, Properties: map[string]*Schema{}}
+	for _, m := range members {
+		o.Properties[m.name] = m.schema
+		o.PropertyOrder = append(o.PropertyOrder, m.name)
+		if m.required {
+			o.Required = append(o.Required, m.name)
+		}
+	}
+	return o
+}
+
+// fieldSchema is one field of the task's table (P2-j) as JSON Schema: its kind, its enum, its
+// bounds. A size in bytes has no JSON Schema keyword, so it is said in the description.
+func fieldSchema(f domain.Field) *Schema {
+	s := kindSchema(f)
+	switch {
+	case f.Max == 0:
+	case f.Kind == domain.KindInt:
+		s.Maximum = new(float64(f.Max))
+	case f.Kind == domain.KindText:
+		s.MaxLength = new(int(f.Max))
+	case f.Kind == domain.KindTextSet:
+		s.MaxItems = new(int(f.Max))
+	case f.Kind == domain.KindMarkdown, f.Kind == domain.KindJSON:
+		s.Description = "At most " + strconv.FormatInt(f.Max, 10) + " bytes."
+	}
+	if f.Kind == domain.KindInt && f.Min != 0 {
+		s.Minimum = new(float64(f.Min))
+	}
+	if f.Null != domain.NullNever {
+		s = nullable(s)
+	}
+	return s
+}
+
+// kindSchema is the JSON type of a field's kind (02#1).
+func kindSchema(f domain.Field) *Schema {
+	switch f.Kind {
+	case domain.KindUUID:
+		return id()
+	case domain.KindRef:
+		if f.Of == "lane" { // a lane is named by its key (02#6)
+			return str()
+		}
+		return id()
+	case domain.KindInt:
+		return integer()
+	case domain.KindBool:
+		return boolean()
+	case domain.KindTime:
+		return when()
+	case domain.KindEnum:
+		return enumOf(f.Of)
+	case domain.KindTextSet:
+		s := listOf(&Schema{Type: typeString, MaxLength: new(domain.TagMax)})
+		s.UniqueItems = true
+		return s
+	case domain.KindJSON:
+		return &Schema{Type: typeObject}
+	case domain.KindText, domain.KindMarkdown:
+	}
+	return str()
+}
+
+// Task is a task on the wire: every field of the table by name (02#4). A field that may be null
+// is sent as null on REST and left out on MCP.
+func Task() *Schema {
+	members := make([]member, 0, len(domain.TaskFields()))
+	for _, f := range domain.TaskFields() {
+		members = append(members, member{name: f.Name, schema: fieldSchema(f), required: f.Null == domain.NullNever})
+	}
+	return object("A task: every field of the domain model's section 4 by name.", members...)
+}
+
+// TaskCreate is task.create's arguments: the fields a Producer writes, null clearing one (OP-6),
+// and the reason. A field with no default that may not be null must be given (title).
+func TaskCreate() *Schema {
+	return object("The new task's fields by name, and the reason for its event.", taskCreateMembers()...)
+}
+
+func taskCreateMembers() []member {
+	members := make([]member, 0, len(domain.TaskFields())+1)
+	for _, f := range domain.TaskFields() {
+		if !f.WritableBy(domain.WriterProducer) || f.Meta {
+			continue
+		}
+		s := fieldSchema(f)
+		if f.Default != nil {
+			s.Default = mustJSON(f.Default)
+		}
+		members = append(members, member{name: f.Name, schema: s, required: f.Null == domain.NullNever && f.Default == nil})
+	}
+	return append(members, reason())
+}
+
+// reason is the event's why (OP-7), which every write takes.
+func reason() member {
+	return opt("reason", nullable(described(str(), "Why: recorded on the event (OP-7).")))
+}
+
+func mustJSON(v any) json.RawMessage {
+	b, err := json.Marshal(v)
+	if err != nil {
+		panic("contract: a default of the field table has no JSON form") // the table holds strings, lists and objects
+	}
+	return b
+}
