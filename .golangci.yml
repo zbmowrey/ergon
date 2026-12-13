@@ -430,6 +430,7 @@ linters:
           allow:
             - "$gostd"
             - "go.uber.org/goleak"
+            - "go.yaml.in/yaml/v3"
             - "github.com/zbmowrey/ergon/tools/contractlock"
             - "github.com/zbmowrey/ergon/tools/privatescan"
             - "github.com/zbmowrey/ergon/tools/rolemap"

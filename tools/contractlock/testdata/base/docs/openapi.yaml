@@ -1,0 +1,41 @@
+openapi: 3.1.0
+paths:
+  /tasks/{task}:
+    get:
+      operationId: task.get
+      parameters:
+        - {$ref: '#/components/parameters/Task'}
+        - {name: view, in: query, schema: {type: string, enum: [full, summary]}}
+      responses:
+        "200": {$ref: '#/components/responses/Task'}
+        "404": {description: Not found}
+  /tasks:
+    post:
+      operationId: task.create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title: {type: string, maxLength: 200}
+                notes: {type: [string, "null"]}
+      responses:
+        "201": {$ref: '#/components/responses/Task'}
+components:
+  parameters:
+    Task: {name: task, in: path, required: true, schema: {type: string}}
+  responses:
+    Task:
+      description: The task.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [id, kind]
+            properties:
+              id: {type: string}
+              kind: {type: string, enum: [task, epic]}
+              due: {type: [string, "null"]}

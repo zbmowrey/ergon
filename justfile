@@ -17,7 +17,7 @@ bootstrap:
     go tool lefthook install
 
 # Everything CI runs as the check job.
-check: fmt-check vet lint astgrep shell-lint hygiene config-lint spell deadcode sqlc-check sqlc-vet migration-files test coverage isolation stories tidy-check lint-workflows arch frontend test-frontend build-repro deploy-test floor-guard threshold-guard diff-budget links-offline
+check: fmt-check vet lint astgrep shell-lint hygiene config-lint spell deadcode sqlc-check sqlc-vet migration-files test coverage isolation stories contract-lock tidy-check lint-workflows arch frontend test-frontend build-repro deploy-test floor-guard threshold-guard diff-budget links-offline
 
 # Fail when a Go file is not gofumpt- and goimports-formatted (A1, W2-03a): `golangci-lint fmt` with
 # the formatters of .golangci.yml, which only reports (--diff) and never rewrites. `just fmt` fixes.
@@ -83,6 +83,12 @@ isolation:
 # criterion-to-test match (DOD-S-7), over docs/requirements and every test name.
 stories:
     go run ./tools/stories
+
+# D6 (09#4; W2-17): the contract lock. The last release's openapi.yaml and tools/list golden
+# against the tree's; a break needs a breaking-change commit since that release (feat!: or a
+# BREAKING CHANGE: footer). tools/contractlock/lock.sh names the base and each break.
+contract-lock:
+    bash tools/contractlock/lock.sh
 
 # The deploy route's scripts (deploy/README.md; docs/10-hosting-and-deploy.md sections 6 and 9):
 # Python standard library only, run by its unittest suite; verify.sh is parsed by sh -n.

@@ -12,22 +12,50 @@ import (
 // rules look at.
 const base = "testdata/base"
 
-// changed is a tree whose golden is base's with each old string replaced by the new one after it.
+// changed is a tree whose files are base's with each old string replaced by the new one after it.
 func changed(t *testing.T, oldNew ...string) string {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join(base, mcpFile))
-	if err != nil {
-		t.Fatal(err)
-	}
 	root := t.TempDir()
-	p := filepath.Join(root, mcpFile)
-	if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(p, []byte(strings.NewReplacer(oldNew...).Replace(string(b))), 0o600); err != nil { // #nosec G703 -- a temporary tree of the test
-		t.Fatal(err)
+	for _, f := range []string{restFile, mcpFile} {
+		b, err := os.ReadFile(filepath.Join(base, f)) // #nosec G304 -- a file of the test tree
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := filepath.Join(root, f)
+		if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(strings.NewReplacer(oldNew...).Replace(string(b))), 0o600); err != nil { // #nosec G703 -- a temporary tree of the test
+			t.Fatal(err)
+		}
 	}
 	return root
+}
+
+// S-09 criterion 3: a change that breaks the contract without a breaking-change commit fails the
+// check; the same change with one passes (a "!" header or a footer), and so does no break.
+func TestS09_AC3_ABreakWithoutABreakingChangeCommitFails(t *testing.T) {
+	broken := changed(t, "              due: {type: [string, \"null\"]}\n", "")
+	for _, c := range []struct {
+		head, want string
+		msgs       []string
+		code       int
+	}{
+		{base, "no break against the base", []string{"feat(api): a new thing"}, 0},
+		{broken, "D6-breaking: REST GET /tasks/{task} (task.get) 200: the field due is gone", []string{"feat(api): drop due", "fix: other"}, 1},
+		{broken, "no breaking-change commit since the base", nil, 1},
+		{broken, `named by the breaking-change commit "feat(api)!: drop due"`, []string{"fix: other", "feat(api)!: drop due\n\nClients read due no more."}, 0},
+		{broken, "breaking: REST POST /tasks (task.create) 201: the field due is gone", []string{"refactor: due\n\nBREAKING CHANGE: due is gone"}, 0},
+	} {
+		p := filepath.Join(t.TempDir(), "messages")
+		if err := os.WriteFile(p, []byte(strings.Join(c.msgs, "\x00")), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		var out bytes.Buffer
+		if got := run([]string{"check", "-base", base, "-head", c.head, "-messages", p}, &out); got != c.code || !strings.Contains(out.String(), c.want) {
+			t.Errorf("%q: exit %d, want %d; output does not say %q:\n%s", c.msgs, got, c.code, c.want, out.String())
+		}
+	}
 }
 
 // Each rule of 05#16: what breaks.
@@ -44,6 +72,13 @@ func TestTheRulesOfABreak(t *testing.T) {
 		{`,"due":{"type":["string","null"]}`, "", "tool task_get output: the field due is gone"},
 		{`"id":{"type":"string"}`, `"id":{"type":["string","null"]}`, "output.id: may now be [string null], not only [string]"},
 		{`"required":["name"],"properties":{"name":{"type":"string"}}`, `"properties":{"name":{"type":"string"}}`, "output.tags[]: the field name may now be absent"},
+		{"    post:", "    put:", "REST POST /tasks (task.create): the operation is gone"},
+		{"        - {name: view,", "        - {required: true, name: view,", "(task.get): the argument query view is now required"},
+		{"enum: [full, summary]", "enum: [full]", "(task.get).query view: no longer takes summary"},
+		{"                notes: {type: [string, \"null\"]}\n", "", "(task.create).body: the argument notes is gone"},
+		{"required: [title]", "required: [title, notes]", "(task.create).body: the argument notes is now required"},
+		{"\"201\":", "\"202\":", "(task.create): the 201 answer is gone"},
+		{"required: [id, kind]", "required: [id]", "(task.get) 200: the field kind may now be absent"},
 	} {
 		got, err := compare(base, changed(t, c.old, c.new))
 		if err != nil {
@@ -84,6 +119,8 @@ func TestTheCommandNamesEachBreak(t *testing.T) {
 		want string
 		code int
 	}{
+		{[]string{"check", "-base", base, "-messages", "no-such-file"}, "scan failed", 2},
+		{[]string{"check", "-base", base, "-head", changed(t, "openapi: 3.1.0", "openapi: [")}, "scan failed", 2},
 		{[]string{"check", "-base", base, "-head", base}, "contract-lock: no break against the base", 0},
 		{[]string{"check", "-base", base, "-head", broken}, "D6-breaking: MCP tool task_get output: the field due is gone", 1},
 		{nil, "scan failed", 2},
