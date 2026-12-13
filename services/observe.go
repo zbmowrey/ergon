@@ -67,7 +67,7 @@ func record(surface, route string, status int, elapsed time.Duration) {
 	metrics.HTTPDuration.Observe(elapsed.Seconds(), surface)
 }
 
-// restRoute is the REST route pattern a request matches ("POST /api/v1/probes"), or
+// restRoute is the REST route pattern a request matches ("POST /api/v1/tasks"), or
 // "unmatched": never the raw path, which would put ids in a label.
 func restRoute() func(*http.Request) string {
 	mux := http.NewServeMux()

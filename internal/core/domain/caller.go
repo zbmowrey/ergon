@@ -14,8 +14,8 @@ const (
 )
 
 // Caller is the record every operation takes as an explicit argument, never from a global or
-// the context (docs/03-definition-of-done.md section 5.2). Phase 1 carries only what the probe
-// needs; on_behalf_of and the stated session context come with the actors of phase 2.
+// the context (docs/03-definition-of-done.md section 5.2). It carries what the operations so far
+// need; on_behalf_of and the stated session context come with the actors (W2-13, W2-14).
 type Caller struct {
 	ActorID        uuid.UUID
 	Surface        Surface
