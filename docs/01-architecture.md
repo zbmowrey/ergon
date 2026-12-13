@@ -187,7 +187,7 @@ needs `net/http`, so it can live in neither the core nor an adapter.
 | **mcp** | `internal/mcp` | core; transport; the MCP Go SDK | `go.laravel.com/...`, store, rest, shell, cmd |
 | **shell** | `routes`, `handlers`, `realtime`, `commands`, `models`, `database`, `resources`, `events`, `listeners`, `jobs`, `tests` | core; `services` (to reach the core and the two handlers); `go.laravel.com/...`; `tests` also imports `bootstrap`, to build the application under test as `main.go` does | store, transport, rest, mcp |
 | **cmd** | `main.go`, `bootstrap`, `services` | everything | (nothing: it wires the parts) |
-| **tools** | `tools/privatescan`, `tools/rolemap`, `tools/stories`, `tools/testframe` | The standard library only, and goleak in tests | every package of this module |
+| **tools** | `tools/contractlock`, `tools/privatescan`, `tools/rolemap`, `tools/stories`, `tools/testframe` | The standard library only, and goleak in tests | every package of this module |
 | **harness** | `internal/harness`, `acceptance`, test files | `internal/harness`: every plain role. `acceptance`: the standard library and an HTTP and MCP client only (D-23) | `acceptance`: every package of this module |
 
 Rules that go with the map:

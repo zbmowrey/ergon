@@ -243,6 +243,7 @@
         {
           "name": "tools",
           "in": [
+            "tools/contractlock",
             "tools/privatescan",
             "tools/rolemap",
             "tools/stories",
