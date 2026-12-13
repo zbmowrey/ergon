@@ -39,10 +39,10 @@ func TestS19_AC2EachToolCallIsReportedWithItsOutcome(t *testing.T) {
 	t.Cleanup(func() { _ = cs.Close() })
 
 	ctx := context.Background()
-	if _, err := cs.CallTool(ctx, &sdk.CallToolParams{Name: "probe_write", Arguments: map[string]any{"label": "ok"}}); err != nil {
+	if _, err := cs.CallTool(ctx, &sdk.CallToolParams{Name: "task_create", Arguments: map[string]any{"title": "ok"}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := cs.CallTool(ctx, &sdk.CallToolParams{Name: "probe_write", Arguments: map[string]any{"label": ""}}); err != nil {
+	if _, err := cs.CallTool(ctx, &sdk.CallToolParams{Name: "task_create", Arguments: map[string]any{"title": ""}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := cs.CallTool(ctx, &sdk.CallToolParams{Name: "no_such_tool_" + "x", Arguments: map[string]any{}}); err == nil {
@@ -54,7 +54,7 @@ func TestS19_AC2EachToolCallIsReportedWithItsOutcome(t *testing.T) {
 
 	mu.Lock()
 	defer mu.Unlock()
-	want := []string{"probe_write ok", "probe_write refused", "unknown error"}
+	want := []string{"task_create ok", "task_create refused", "unknown error"}
 	if len(seen) != len(want) {
 		t.Fatalf("reported %v, want %v (tools/list is not a tool call)", seen, want)
 	}

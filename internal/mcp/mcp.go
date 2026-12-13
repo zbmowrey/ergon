@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/google/uuid"
 	sdkauth "github.com/modelcontextprotocol/go-sdk/auth"
@@ -77,8 +76,7 @@ func NewServer(core *ops.Core) *sdk.Server {
 	server := sdk.NewServer(&sdk.Implementation{Name: "ergon", Version: "0.0.0"}, &sdk.ServerOptions{
 		SupportedProtocolVersions: Versions,
 	})
-	adders := tools(core)
-	maps.Copy(adders, taskTools(core))
+	adders := taskTools(core)
 	maps.Copy(adders, eventTools(core))
 	for _, e := range ops.Catalogue() {
 		if !offers(e, domain.SurfaceMCP) {
@@ -122,6 +120,14 @@ func caller(req *sdk.CallToolRequest) domain.Caller {
 		c.IdempotencyKey = req.Extra.Header.Get("Idempotency-Key")
 	}
 	return c
+}
+
+// invalid is the validation_failed refusal of one argument the adapter could not read.
+func invalid(field, problem string) error {
+	return &domain.RefusalError{
+		Code: domain.CodeValidationFailed, Detail: "the arguments are not valid",
+		Fields: []domain.FieldProblem{{Field: field, Problem: problem}},
+	}
 }
 
 // ToolError is a refusal or failure as the model sees it (MCP-09).
@@ -179,7 +185,3 @@ func toolError(ctx context.Context, c domain.Caller, err error) *sdk.CallToolRes
 	}
 	return &sdk.CallToolResult{IsError: true, StructuredContent: te, Content: []sdk.Content{&sdk.TextContent{Text: string(text)}}}
 }
-
-const timeFormat = "2006-01-02T15:04:05.000000Z07:00"
-
-func formatTime(t time.Time) string { return t.UTC().Format(timeFormat) }

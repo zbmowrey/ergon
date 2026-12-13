@@ -73,38 +73,6 @@ func TestEveryCatalogueOperationOnMCPHasOneTool(t *testing.T) {
 	}
 }
 
-func TestProbeToolsWriteAndRead(t *testing.T) {
-	cs, h, err := connect(t, "t")
-	if err != nil {
-		t.Fatal(err)
-	}
-	res, err := cs.CallTool(context.Background(), &sdk.CallToolParams{Name: "probe_write", Arguments: map[string]any{
-		"label": "over mcp", "tags": []string{"x"}, "payload": map[string]any{"k": 1}, "bytes": "AAH/", "seen_at": "2026-12-12T01:02:03Z",
-	}})
-	if err != nil || res.IsError {
-		t.Fatalf("probe_write: %v %+v", err, res)
-	}
-	var p mcp.Probe
-	remarshal(t, res.StructuredContent, &p)
-	if p.ID != harness.CountingID(1).String() || p.Label != "over mcp" || p.Bytes != "AAH/" || p.SeenAt == nil || *p.SeenAt != "2026-12-12T01:02:03.000000Z" {
-		t.Errorf("probe_write: %+v", p)
-	}
-	b := h.Signals.Batches()
-	if len(b) != 1 || b[0][0].Action != ops.SignalProbeWritten {
-		t.Errorf("signals %v", b)
-	}
-
-	res, err = cs.CallTool(context.Background(), &sdk.CallToolParams{Name: "probe_read", Arguments: map[string]any{"id": p.ID}})
-	if err != nil || res.IsError {
-		t.Fatalf("probe_read: %v %+v", err, res)
-	}
-	var got mcp.Probe
-	remarshal(t, res.StructuredContent, &got)
-	if got.Label != "over mcp" || got.CreatedAt != p.CreatedAt {
-		t.Errorf("probe_read: %+v", got)
-	}
-}
-
 func TestRefusalsAreToolErrors(t *testing.T) {
 	cs, _, err := connect(t, "t")
 	if err != nil {
@@ -115,11 +83,11 @@ func TestRefusalsAreToolErrors(t *testing.T) {
 		args map[string]any
 		code string
 	}{
-		{"probe_write", map[string]any{"label": ""}, "validation_failed"},
-		{"probe_write", map[string]any{"label": "x", "bytes": "not base64!"}, "validation_failed"},
-		{"probe_write", map[string]any{"label": "x", "seen_at": "yesterday"}, "validation_failed"},
-		{"probe_read", map[string]any{"id": "ERG-1"}, "not_found"},
-		{"probe_read", map[string]any{"id": harness.CountingID(77).String()}, "not_found"},
+		{"task_create", map[string]any{"title": ""}, "validation_failed"},
+		{"task_create", map[string]any{"title": "x", "custom": "not an object"}, "validation_failed"},
+		{"task_create", map[string]any{"title": "x", "due_at": "yesterday"}, "validation_failed"},
+		{"task_get", map[string]any{"task": "ERG-1"}, "not_found"},
+		{"task_get", map[string]any{"task": harness.CountingID(77).String()}, "not_found"},
 	} {
 		res, err := cs.CallTool(context.Background(), &sdk.CallToolParams{Name: c.tool, Arguments: c.args})
 		if err != nil {

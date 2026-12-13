@@ -21,7 +21,7 @@ type Entry struct {
 }
 
 // The probe's operations (docs/11-roadmap.md section 4.2), deleted by W2-12 a surface at a time
-// (decision W2-12f): REST has none left, MCP keeps the write and the read until the next step.
+// (decision W2-12f): no surface offers them; the core's own go next.
 const (
 	OpProbeWrite    = "probe.write"
 	OpProbeRead     = "probe.read"
@@ -63,13 +63,11 @@ var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is
 	},
 	{
 		Name: OpProbeWrite, Kind: KindWrite,
-		Surfaces: []domain.Surface{domain.SurfaceMCP},
-		Summary:  "Store one probe row holding each column type, and signal it (walking skeleton)",
+		Summary: "Store one probe row holding each column type, and signal it (walking skeleton)",
 	},
 	{
 		Name: OpProbeRead, Kind: KindRead,
-		Surfaces: []domain.Surface{domain.SurfaceMCP},
-		Summary:  "Read one probe row (walking skeleton)",
+		Summary: "Read one probe row (walking skeleton)",
 	},
 	{
 		Name: OpProbeCount, Kind: KindRead,
