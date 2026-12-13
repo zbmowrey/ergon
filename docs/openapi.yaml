@@ -588,7 +588,7 @@ paths:
             type: string
             description: The task's id or key, such as ERG-12.
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
             schema: {$ref: '#/components/schemas/TaskUpdate'}
@@ -605,6 +605,7 @@ paths:
         "409": {$ref: '#/components/responses/Conflict'}
         "413": {$ref: '#/components/responses/ContentTooLarge'}
         "415": {$ref: '#/components/responses/UnsupportedMediaType'}
+        "428": {$ref: '#/components/responses/PreconditionRequired'}
         "422": {$ref: '#/components/responses/Unprocessable'}
         "429": {$ref: '#/components/responses/TooManyRequests'}
         "503": {$ref: '#/components/responses/Unavailable'}
@@ -758,6 +759,11 @@ components:
           schema: {$ref: '#/components/schemas/Problem'}
     Unprocessable:
       description: validation_failed, field_not_writable, idempotency_conflict, evidence_required, cycle, limit_exceeded
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    PreconditionRequired:
+      description: 'version_required: send expected_version (04-api.md section 5)'
       content:
         application/problem+json:
           schema: {$ref: '#/components/schemas/Problem'}
@@ -2238,11 +2244,12 @@ components:
           description: At most 16384 bytes.
         expected_version:
           type: integer
-          description: The task's version as read; when it has moved on, nothing is written (OP-5).
+          description: The task's version as read; when it has moved on, nothing is written (OP-5, 04#5).
         on_behalf_of:
           type: [string, "null"]
           description: The owner's handle, to speak for the owner with relay (A-3).
         reason:
           type: [string, "null"]
           description: 'Why: recorded on the event (OP-7).'
+      required: [expected_version]
       additionalProperties: false

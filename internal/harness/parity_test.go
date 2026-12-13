@@ -54,8 +54,8 @@ func rows() map[string]row {
 		},
 		ops.OpTaskUpdate: {
 			accepted: call{
-				method: http.MethodPatch, path: "/tasks/ERG-1", body: `{"title":"Parity","tags":["parity"],"owner_words":"words","reason":"TS-6"}`,
-				args: map[string]any{"task": "ERG-1", "title": "Parity", "tags": []any{"parity"}, "owner_words": "words", "reason": "TS-6"}, key: "parity-3",
+				method: http.MethodPatch, path: "/tasks/ERG-1", body: `{"title":"Parity","tags":["parity"],"owner_words":"words","expected_version":1,"reason":"TS-6"}`,
+				args: map[string]any{"task": "ERG-1", "title": "Parity", "tags": []any{"parity"}, "owner_words": "words", "expected_version": 1, "reason": "TS-6"}, key: "parity-3",
 			},
 			refused: &call{
 				method: http.MethodPatch, path: "/tasks/ERG-1", body: `{"status":"done","title":null}`,

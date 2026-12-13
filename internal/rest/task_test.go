@@ -107,3 +107,21 @@ func TestAKeyInFlightIs409WithRetryAfter(t *testing.T) {
 		t.Errorf("Retry-After %q", res.Header.Get("Retry-After"))
 	}
 }
+
+// TestTaskUpdateNeedsTheVersionAndNamesWhatChanged (04#5): no expected_version is 428
+// version_required; a stale one is 409 version_conflict with current_version and changed_fields.
+func TestTaskUpdateNeedsTheVersionAndNamesWhatChanged(t *testing.T) {
+	a := newAPI(t)
+	a.create(`{"title":"one"}`)
+	patch := func(body string) *reply {
+		return a.do(http.MethodPatch, "/api/v1/tasks/ERG-1", "application/json", strings.NewReader(body))
+	}
+	wantProblem(t, patch(`{"title":"two"}`), http.StatusPreconditionRequired, "version_required")
+	if res := patch(`{"title":"two","expected_version":1}`); res.StatusCode != http.StatusOK {
+		t.Fatalf("update: %d %s", res.StatusCode, res.Body)
+	}
+	p := wantProblem(t, patch(`{"priority":"high","expected_version":1}`), http.StatusConflict, "version_conflict")
+	if changed, _ := p["changed_fields"].([]any); p["current_version"] != float64(2) || len(changed) != 1 || changed[0] != "title" {
+		t.Errorf("conflict members: %v", p)
+	}
+}

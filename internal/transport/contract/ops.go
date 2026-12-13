@@ -23,6 +23,16 @@ type Operation struct {
 	Upsert bool
 }
 
+// versioned says the operation must carry expected_version (04#5): REST answers 428 without it.
+func (o Operation) versioned() bool {
+	for _, m := range o.args {
+		if m.name == domain.FieldExpectedVersion && m.required {
+			return true
+		}
+	}
+	return false
+}
+
 // Args is the operation's arguments on a surface, as one object: on MCP a write adds the
 // idempotency key, which REST takes as a header (05#5.3, 04#4).
 func (o Operation) Args(surface domain.Surface) *Schema {

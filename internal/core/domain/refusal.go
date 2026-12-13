@@ -102,8 +102,10 @@ type RefusalError struct {
 	Allowed []string `json:"allowed,omitempty"`
 	// Missing lists what the ready rule lacks, for not_ready (02#13.2).
 	Missing []string `json:"missing,omitempty"`
-	// Version is the stored version, for version_conflict (OP-5).
-	Version int64 `json:"version,omitempty"`
+	// Version is the stored version, for version_conflict (OP-5), and ChangedFields the task's
+	// fields changed since the version the caller sent, in table order (04#5).
+	Version       int64    `json:"version,omitempty"`
+	ChangedFields []string `json:"changed_fields,omitempty"`
 	// Capability is the one a forbidden call lacks (16.4: "Names it").
 	Capability Capability `json:"capability,omitempty"`
 	// Entity is the kind of row a not_found looked for (04#10).

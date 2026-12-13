@@ -193,7 +193,7 @@ func taskUpdateMembers() []member {
 		}
 	}
 	return append(members,
-		opt("expected_version", described(integer(), "The task's version as read; when it has moved on, nothing is written (OP-5).")),
+		req(domain.FieldExpectedVersion, described(integer(), "The task's version as read; when it has moved on, nothing is written (OP-5, 04#5).")),
 		opt("on_behalf_of", nullable(described(str(), "The owner's handle, to speak for the owner with relay (A-3)."))),
 		reason())
 }

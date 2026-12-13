@@ -197,6 +197,9 @@ func responses(rt Route, o Operation, e ops.Entry, result string) doc {
 	if rt.Method != http.MethodGet {
 		codes = append(codes, "413", "415")
 	}
+	if o.versioned() {
+		codes = append(codes, "428")
+	}
 	codes = append(codes, "422", "429", "503")
 	for _, c := range codes {
 		out = append(out, kv{c, ref(keyAnswers, problemNames()[c])})
@@ -207,7 +210,7 @@ func responses(rt Route, o Operation, e ops.Entry, result string) doc {
 func problemNames() map[string]string {
 	return map[string]string{
 		"400": "BadRequest", "401": "Unauthenticated", "403": "Forbidden", "404": "NotFound", "409": "Conflict",
-		"413": "ContentTooLarge", "415": "UnsupportedMediaType", "422": "Unprocessable", "429": "TooManyRequests",
+		"413": "ContentTooLarge", "415": "UnsupportedMediaType", "422": "Unprocessable", "428": "PreconditionRequired", "429": "TooManyRequests",
 		"503": "Unavailable", "default": "Internal",
 	}
 }
@@ -231,6 +234,7 @@ func components(schemas map[string]*Schema) doc {
 		{"ContentTooLarge", "limit_exceeded for a body or a file", nil},
 		{"UnsupportedMediaType", "unsupported_media_type", nil},
 		{"Unprocessable", "validation_failed, field_not_writable, idempotency_conflict, evidence_required, cycle, limit_exceeded", nil},
+		{"PreconditionRequired", "version_required: send expected_version (04-api.md section 5)", nil},
 		{"TooManyRequests", "rate_limited", retry},
 		{"Unavailable", "unavailable: retry with the same Idempotency-Key", retry},
 		{"Internal", "internal: retry with the same Idempotency-Key, or report the request id", nil},

@@ -20,6 +20,9 @@ const (
 	CodeUnavailable          = "unavailable"
 	// CodeIdempotencyInProgress answers a write whose key a running call holds (IK-5).
 	CodeIdempotencyInProgress = "idempotency_in_progress"
+	// CodeVersionRequired answers a write that must say which version it was based on and did not
+	// (04#5): the core's field problem on expected_version (W2-22a).
+	CodeVersionRequired = "version_required"
 )
 
 // titles are fixed per code (04#10); detail says what to do next.
@@ -49,6 +52,7 @@ var titles = map[string]string{ //nolint:gochecknoglobals // a read-only table o
 	CodeInternal:              "Internal error",
 	CodeUnavailable:           "Unavailable, try again",
 	CodeIdempotencyInProgress: "A call with this idempotency key is still running",
+	CodeVersionRequired:       "Send the version you read as expected_version",
 	CodeRateLimited:           "Too many calls; wait and send it again",
 }
 
