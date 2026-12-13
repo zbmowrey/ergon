@@ -227,6 +227,7 @@ linters:
           allow:
             - "$gostd"
             - "github.com/google/uuid"
+            - "github.com/google/jsonschema-go"
             - "github.com/zbmowrey/ergon/internal/transport"
             - "github.com/zbmowrey/ergon/internal/core/domain"
             - "github.com/zbmowrey/ergon/internal/core/ops"
@@ -240,6 +241,7 @@ linters:
           allow:
             - "$gostd"
             - "github.com/google/uuid"
+            - "github.com/google/jsonschema-go"
             - "github.com/zbmowrey/ergon/internal/transport"
             - "github.com/zbmowrey/ergon/internal/core/domain"
             - "github.com/zbmowrey/ergon/internal/core/ops"
@@ -489,6 +491,8 @@ linters:
     gomodguard_v2:
       allowed:
         - module: github.com/google/uuid
+        # The JSON Schema types of the API contract (PL-7); the MCP SDK builds on the same module.
+        - module: github.com/google/jsonschema-go
         - module: github.com/jackc/pgx/v5
         - module: github.com/modelcontextprotocol/go-sdk
         - module: go.laravel.com
