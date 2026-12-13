@@ -3,17 +3,23 @@ package ops_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"reflect"
+	"strings"
 	"testing"
+
+	"github.com/google/uuid"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
 	"github.com/zbmowrey/ergon/internal/harness"
 )
 
-func create(t *testing.T, h harness.Core, in domain.Input) (domain.Task, error) {
+func create(t *testing.T, h harness.Core, key string, in domain.Input) (domain.Task, error) {
 	t.Helper()
-	return h.CreateTask(context.Background(), filer, ops.TaskInput{Fields: in})
+	c := filer
+	c.IdempotencyKey = key
+	return h.CreateTask(context.Background(), c, ops.TaskInput{Fields: in})
 }
 
 func refused(t *testing.T, err error, code domain.Code) {
@@ -30,7 +36,7 @@ func isRefusal(err error) bool {
 
 func TestCreateTaskAnswersWithKeyVersionAndSeq(t *testing.T) {
 	h := harness.NewCore(t)
-	task, err := create(t, h, domain.Input{"title": "First"})
+	task, err := create(t, h, "", domain.Input{"title": "First"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,11 +44,11 @@ func TestCreateTaskAnswersWithKeyVersionAndSeq(t *testing.T) {
 		task.Status != domain.StatusInbox || task.CreatedBy != filer.ActorID || task.Ordinal != "aV" {
 		t.Errorf("answer: %+v", task)
 	}
-	second, err := create(t, h, domain.Input{"title": "Second"})
+	second, err := create(t, h, "", domain.Input{"title": "Second"})
 	if err != nil || second.Key != "ERG-2" || second.Ordinal <= task.Ordinal {
 		t.Errorf("second task %q ordinal %q after %q, %v", second.Key, second.Ordinal, task.Ordinal, err)
 	}
-	urgent, err := create(t, h, domain.Input{"title": "Urgent", "priority": "urgent"})
+	urgent, err := create(t, h, "", domain.Input{"title": "Urgent", "priority": "urgent"})
 	if err != nil || urgent.Ordinal != "aV" {
 		t.Errorf("the first urgent task starts its own band: %q, %v", urgent.Ordinal, err)
 	}
@@ -89,6 +95,12 @@ func TestCreateTaskRefusesBeforeTheUnitOfWork(t *testing.T) {
 			refused(t, err, c.code)
 		})
 	}
+	for _, key := range []string{strings.Repeat("k", 201), "tab\there", "ünï"} {
+		_, err := create(t, h, key, domain.Input{"title": "x"})
+		if r, ok := domain.RefusalOf(err); !ok || r.Code != domain.CodeValidationFailed || r.Fields[0].Field != "idempotency_key" {
+			t.Errorf("key %q: %v", key, err)
+		}
+	}
 	if n := highWater(t, h); n != 0 {
 		t.Errorf("refused calls wrote %d events", n)
 	}
@@ -100,10 +112,10 @@ func TestCreateTaskRefusesBeforeTheUnitOfWork(t *testing.T) {
 func TestAnExternalRefIsOnOneTask(t *testing.T) {
 	h := harness.NewCore(t)
 	in := domain.Input{"title": "x", "external_ref": "e"}
-	if _, err := create(t, h, in); err != nil {
+	if _, err := create(t, h, "", in); err != nil {
 		t.Fatal(err)
 	}
-	_, err := create(t, h, in)
+	_, err := create(t, h, "", in)
 	refused(t, err, domain.CodeDuplicate)
 	if n := highWater(t, h); n != 1 {
 		t.Errorf("the refused call left %d events", n-1)
@@ -116,14 +128,93 @@ func TestTheKeyPrefixIsASetting(t *testing.T) {
 	if err := h.Store.PutSetting(ctx, domain.SettingKeyPrefix, json.RawMessage(`"OPS"`), harness.Epoch); err != nil {
 		t.Fatal(err)
 	}
-	task, err := create(t, h, domain.Input{"title": "x"})
+	task, err := create(t, h, "", domain.Input{"title": "x"})
 	if err != nil || task.Key != "OPS-1" {
 		t.Fatalf("key %q, %v", task.Key, err)
 	}
 	if err := h.Store.PutSetting(ctx, domain.SettingKeyPrefix, json.RawMessage(`7`), harness.Epoch); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := create(t, h, domain.Input{"title": "y"}); err == nil || isRefusal(err) {
+	if _, err := create(t, h, "", domain.Input{"title": "y"}); err == nil || isRefusal(err) {
 		t.Errorf("a prefix setting that is not a string is an internal error, got %v", err)
 	}
+}
+
+// busyKeys is an idempotency store whose keys another unit always holds.
+type busyKeys struct{ ops.IdempotencyStore }
+
+func (busyKeys) TryLockIdempotencyKey(context.Context, uuid.UUID, string) (bool, error) {
+	return false, nil
+}
+
+func TestAKeyInFlightIsNotRunTwice(t *testing.T) {
+	h := harness.NewCore(t, func(p *ops.Ports) { p.Idempotency = busyKeys{p.Idempotency} })
+	_, err := create(t, h, "k", domain.Input{"title": "x"})
+	if !errors.Is(err, ops.ErrIdempotencyInFlight) {
+		t.Fatalf("want ErrIdempotencyInFlight, got %v", err)
+	}
+	if n := highWater(t, h); n != 0 {
+		t.Errorf("an in-flight duplicate wrote %d events", n)
+	}
+	if _, err := create(t, h, "", domain.Input{"title": "no key"}); err != nil {
+		t.Errorf("a call without a key takes no lock: %v", err)
+	}
+}
+
+func TestARefusalIsKeptOnlyWhenNoAnswerWasStoredMeanwhile(t *testing.T) {
+	h := harness.NewCore(t)
+	ctx := context.Background()
+	in := domain.Input{"title": "x", "external_ref": "e"}
+	if _, err := create(t, h, "", in); err != nil {
+		t.Fatal(err)
+	}
+	_, err := create(t, h, "a", in)
+	refused(t, err, domain.CodeDuplicate)
+	refused, err := h.Store.IdempotencyRecord(ctx, filer.ActorID, "a") // the refusal was kept
+	if err != nil {
+		t.Fatal(err)
+	}
+	winner, err := create(t, h, "w", domain.Input{"title": "winner"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	won, err := h.Store.IdempotencyRecord(ctx, filer.ActorID, "w")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Under key b, a call with this content commits its answer after the refused unit and
+	// before the refusal is stored: that answer is replayed and the refusal is not kept.
+	won.Fingerprint = refused.Fingerprint
+	race := &racingKeys{IdempotencyStore: h.Store, appears: won}
+	h2 := harness.NewCore(t, func(p *ops.Ports) {
+		p.Unit, p.Tasks, p.Events, p.Settings, p.Idempotency = h.Store, h.Store, h.Store, h.Store, race
+	})
+	got, err := create(t, h2, "b", in)
+	if err != nil || got.ID != winner.ID {
+		t.Errorf("want the stored answer replayed, got %v, %v", got.ID, err)
+	}
+	if race.puts != 0 {
+		t.Errorf("the refusal was stored over the answer (%d puts)", race.puts)
+	}
+}
+
+// racingKeys finds no record on the first read of a key, and the record appears on the next.
+type racingKeys struct {
+	ops.IdempotencyStore
+	appears ops.IdempotencyRecord
+	reads   int
+	puts    int
+}
+
+func (r *racingKeys) IdempotencyRecord(context.Context, uuid.UUID, string) (ops.IdempotencyRecord, error) {
+	r.reads++
+	if r.reads == 1 {
+		return ops.IdempotencyRecord{}, ops.ErrNotFound
+	}
+	return r.appears, nil
+}
+
+func (r *racingKeys) PutIdempotencyRecord(ctx context.Context, rec ops.IdempotencyRecord) error {
+	r.puts++
+	return r.IdempotencyStore.PutIdempotencyRecord(ctx, rec)
 }
