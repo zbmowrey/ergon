@@ -26,6 +26,24 @@ type Actor struct {
 	LastSeenAt   sql.NullTime
 }
 
+type Attachment struct {
+	ID             uuid.UUID
+	TaskID         uuid.UUID
+	Kind           string
+	Role           string
+	Title          sql.NullString
+	Description    sql.NullString
+	Url            sql.NullString
+	Repo           sql.NullString
+	Path           sql.NullString
+	Ref            sql.NullString
+	Locator        sql.NullString
+	ExternalSystem sql.NullString
+	ExternalID     sql.NullString
+	AddedBy        uuid.UUID
+	CreatedAt      time.Time
+}
+
 type Credential struct {
 	ID           uuid.UUID
 	Actor        uuid.UUID

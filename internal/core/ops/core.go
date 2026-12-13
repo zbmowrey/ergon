@@ -17,6 +17,7 @@ type Ports struct {
 	Actors      ActorStore
 	Lanes       LaneStore
 	Tags        TagStore
+	Attachments AttachmentStore
 	Events      EventStore
 	Idempotency IdempotencyStore
 	Settings    SettingStore
@@ -35,7 +36,7 @@ func New(p Ports) (*Core, error) {
 	for name, set := range map[string]bool{
 		"Clock": p.Clock != nil, "IDs": p.IDs != nil, "Unit": p.Unit != nil,
 		"Signals": p.Signals != nil, "Tasks": p.Tasks != nil, "Events": p.Events != nil,
-		"Actors": p.Actors != nil, "Lanes": p.Lanes != nil, "Tags": p.Tags != nil,
+		"Actors": p.Actors != nil, "Lanes": p.Lanes != nil, "Tags": p.Tags != nil, "Attachments": p.Attachments != nil,
 		"Idempotency": p.Idempotency != nil, "Settings": p.Settings != nil,
 		"Credentials": p.Credentials != nil, "Secrets": p.Secrets != nil,
 	} {
