@@ -61,11 +61,13 @@ func nullable(s *Schema) *Schema {
 	return c
 }
 
-// member is one property of an object: its schema and whether it must be present.
+// member is one property of an object: its schema, whether it must be present, and the one
+// surface it belongs to when it is not both ("" for both).
 type member struct {
 	name     string
 	schema   *Schema
 	required bool
+	only     domain.Surface
 }
 
 // opt is a member that may be absent.
