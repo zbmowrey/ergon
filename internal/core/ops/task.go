@@ -103,6 +103,12 @@ func (c *Core) TaskHistory(ctx context.Context, caller domain.Caller, ref string
 	})
 }
 
+// CountTasks counts the tasks not deleted: the live page's one live prop (PH-04) and the ticks'
+// working query, until flow.summary (phase 5) and lease.sweep take their places.
+func (c *Core) CountTasks(ctx context.Context, caller domain.Caller) (int, error) {
+	return read(ctx, c, caller, OpTaskCount, c.ports.Tasks.CountTasks)
+}
+
 // task reads the task ref names, with its key.
 func (c *Core) task(ctx context.Context, ref string) (domain.Task, error) {
 	id, err := uuid.Parse(ref)

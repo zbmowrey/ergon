@@ -36,6 +36,8 @@ const (
 	OpTaskGet     = "task.get"
 	OpTaskHistory = "task.history"
 	OpEventList   = "event.list"
+	// OpTaskCount is the live page's prop and the ticks' working query (W2-12; decision W2-12e).
+	OpTaskCount = "task.count"
 )
 
 var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is a read-only table (docs/05); Catalogue() hands out copies
@@ -54,6 +56,10 @@ var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is
 	{
 		Name: OpEventList, Kind: KindRead, Surfaces: []domain.Surface{domain.SurfaceAPI, domain.SurfaceMCP},
 		Summary: "Read the events after a seq, in seq order, with no gaps (S-12)",
+	},
+	{
+		Name: OpTaskCount, Kind: KindRead, Surfaces: []domain.Surface{domain.SurfaceUI, domain.SurfaceSystem},
+		Summary: "Count the tasks not deleted: the live page's prop and the ticks' query, until flow.summary (phase 5)",
 	},
 	{
 		Name: OpProbeWrite, Kind: KindWrite,

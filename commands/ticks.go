@@ -12,7 +12,7 @@ import (
 )
 
 // The two ticks of docs/01-architecture.md section 3 (AR-10, SP-9). In phase 1 there are no
-// leases to sweep and nothing to prune, so each runs probe.count as system: a working query
+// leases to sweep and nothing to prune, so each runs task.count as system: a working query
 // through the core from where the tick will live (W1-09c). Phase 2 swaps in lease.sweep and the
 // pruning.
 const (
@@ -37,20 +37,20 @@ func LeaseSweep(ctx context.Context) error {
 		slog.DebugContext(ctx, "lease-sweep: in the grace after a start")
 		return nil
 	}
-	n, err := s.Core.ProbeCount(ctx, services.SystemCaller("tick:lease-sweep"))
+	n, err := s.Core.CountTasks(ctx, services.SystemCaller("tick:lease-sweep"))
 	if err != nil {
 		return err
 	}
-	slog.DebugContext(ctx, "lease-sweep: ran", "probes", n)
+	slog.DebugContext(ctx, "lease-sweep: ran", "tasks", n)
 	return nil
 }
 
 // Housekeeping prunes idempotency records and refreshes the flow aggregates (01#3).
 func Housekeeping(ctx context.Context) error {
-	n, err := services.From(ctx).Core.ProbeCount(ctx, services.SystemCaller("tick:housekeeping"))
+	n, err := services.From(ctx).Core.CountTasks(ctx, services.SystemCaller("tick:housekeeping"))
 	if err != nil {
 		return err
 	}
-	slog.DebugContext(ctx, "housekeeping: ran", "probes", n)
+	slog.DebugContext(ctx, "housekeeping: ran", "tasks", n)
 	return nil
 }
