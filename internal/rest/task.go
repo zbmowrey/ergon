@@ -1,13 +1,45 @@
 package rest
 
 import (
+	"encoding/json"
+	"mime"
 	"net/http"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
+	"github.com/zbmowrey/ergon/internal/core/ops"
 	"github.com/zbmowrey/ergon/internal/transport"
 )
 
-// taskGet reads one task by its id or its key (OP-2): every field, nulls sent (API-01).
+// taskCreate files a task (04#6.1): the body is the task's fields by name, and reason, the
+// event's why (OP-7). It answers 201 with the task, every field sent, nulls too (API-01).
+func (a *api) taskCreate(w http.ResponseWriter, r *http.Request) {
+	var body map[string]json.RawMessage
+	if !readJSON(w, r, &body) {
+		return
+	}
+	var reason *string
+	if raw, ok := body["reason"]; ok {
+		delete(body, "reason")
+		if err := json.Unmarshal(raw, &reason); err != nil {
+			badParameter(w, r, "reason must be a string or null.")
+			return
+		}
+	}
+	fields, err := transport.DecodeTaskInput(body)
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	t, err := a.core.CreateTask(r.Context(), transport.Caller(r, domain.SurfaceAPI), ops.TaskInput{Fields: fields, Reason: reason})
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	w.Header().Set("Location", Prefix+"/tasks/"+t.ID.String())
+	writeJSON(w, http.StatusCreated, transport.TaskJSON(t))
+}
+
+// taskGet reads one task by its id or its key (OP-2).
 func (a *api) taskGet(w http.ResponseWriter, r *http.Request) {
 	t, err := a.core.GetTask(r.Context(), transport.Caller(r, domain.SurfaceAPI), r.PathValue("task"))
 	if err != nil {
@@ -15,4 +47,28 @@ func (a *api) taskGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, transport.TaskJSON(t))
+}
+
+// readJSON decodes an application/json body into v, or answers 415 or 400 and reports false.
+func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
+	if mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); mt != "application/json" {
+		transport.WriteProblem(w, r, transport.Problem{
+			Status: http.StatusUnsupportedMediaType, Code: transport.CodeUnsupportedMediaType,
+			Detail: "Send the body as application/json.",
+		})
+		return false
+	}
+	if err := json.NewDecoder(r.Body).Decode(v); err != nil {
+		if transport.TooLarge(err) {
+			fail(w, r, err)
+			return false
+		}
+		badParameter(w, r, "The body is not a JSON object: "+err.Error())
+		return false
+	}
+	return true
+}
+
+func badParameter(w http.ResponseWriter, r *http.Request, detail string) {
+	transport.WriteProblem(w, r, transport.Problem{Status: http.StatusBadRequest, Code: transport.CodeInvalidParameter, Detail: detail})
 }

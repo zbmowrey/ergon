@@ -32,9 +32,9 @@ func (b bearer) RoundTrip(r *http.Request) (*http.Response, error) {
 	return http.DefaultTransport.RoundTrip(r)
 }
 
-func connect(t *testing.T, token string) (*sdk.ClientSession, harness.Core, error) {
+func connect(t *testing.T, token string, change ...func(*ops.Ports)) (*sdk.ClientSession, harness.Core, error) {
 	t.Helper()
-	h := harness.NewCore(t)
+	h := harness.NewCore(t, change...)
 	srv := httptest.NewServer(mcp.New(h.Core, cfg))
 	t.Cleanup(srv.Close)
 	client := sdk.NewClient(&sdk.Implementation{Name: "mcp-test", Version: "1"}, nil)

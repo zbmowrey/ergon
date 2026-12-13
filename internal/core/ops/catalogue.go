@@ -40,7 +40,10 @@ const (
 )
 
 var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is a read-only table (docs/05); Catalogue() hands out copies
-	{Name: OpTaskCreate, Kind: KindWrite, Summary: "File one task (T-01) and return it with its id, key and status"},
+	{
+		Name: OpTaskCreate, Kind: KindWrite, Surfaces: []domain.Surface{domain.SurfaceAPI, domain.SurfaceMCP},
+		Summary: "File one task (T-01) and return it with its id, key and status",
+	},
 	{
 		Name: OpTaskGet, Kind: KindRead, Surfaces: []domain.Surface{domain.SurfaceAPI, domain.SurfaceMCP},
 		Summary: "Read one task by its id or its key",
