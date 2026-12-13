@@ -71,7 +71,8 @@
       "std": true,
       "vendors": [
         "github.com/google/uuid",
-        "github.com/google/jsonschema-go"
+        "github.com/google/jsonschema-go",
+        "go.yaml.in/yaml/v3"
       ],
       "components": [
         {

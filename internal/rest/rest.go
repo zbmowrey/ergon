@@ -11,6 +11,7 @@ import (
 	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
 	"github.com/zbmowrey/ergon/internal/transport"
+	"github.com/zbmowrey/ergon/internal/transport/contract"
 )
 
 // Prefix is where the API lives (04#1). The shell mounts the handler for every path under it.
@@ -64,6 +65,19 @@ func Routes() []Route {
 	return append([]Route(nil), routes...)
 }
 
+// ContractPath is where the contract is served, to anyone and with no token (04#6).
+const ContractPath = Prefix + "/openapi.yaml"
+
+// Contract is openapi.yaml: the REST contract generated from the catalogue's contract and this
+// table of routes (04#12, PL-7). The committed docs/openapi.yaml is this, byte for byte (G8).
+func Contract() ([]byte, error) {
+	rs := make([]contract.Route, 0, len(routes))
+	for _, rt := range routes {
+		rs = append(rs, contract.Route{Op: rt.Op, Method: rt.Method, Path: rt.Path})
+	}
+	return contract.OpenAPI(rs)
+}
+
 type api struct {
 	core *ops.Core
 }
@@ -72,6 +86,10 @@ type api struct {
 // all behind transport's request id and bearer guard. A path or method it does not know gets a
 // problem document, never the standard library's text.
 func New(core *ops.Core, cfg transport.Config) http.Handler {
+	spec, err := Contract()
+	if err != nil {
+		panic(errors.Join(errors.New("rest: the contract does not build"), err))
+	}
 	a := &api{core: core}
 	mux := http.NewServeMux()
 	for _, rt := range routes {
@@ -79,7 +97,15 @@ func New(core *ops.Core, cfg transport.Config) http.Handler {
 		mux.Handle(rt.Method+" "+Prefix+rt.Path, transport.RateLimited(cfg.Rates, rt.Class(), transport.Limited(rt.Limit,
 			http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { handle(a, w, r) }))))
 	}
-	return transport.RequestID(transport.Guard(cfg)(unmatched(mux)))
+	guarded := transport.Guard(cfg)(unmatched(mux))
+	return transport.RequestID(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet && r.URL.Path == ContractPath {
+			w.Header().Set("Content-Type", "application/yaml")
+			_, _ = w.Write(spec)
+			return
+		}
+		guarded.ServeHTTP(w, r)
+	}))
 }
 
 // unmatched answers a request no route matches with a 404 or 405 problem (with Allow), instead

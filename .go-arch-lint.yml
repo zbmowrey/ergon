@@ -81,6 +81,10 @@ vendors:
     in:
       - "go.uber.org/goleak"
       - "go.uber.org/goleak/**"
+  go-yaml-in-yaml-v3:
+    in:
+      - "go.yaml.in/yaml/v3"
+      - "go.yaml.in/yaml/v3/**"
 deps:
   core-domain:
     mayDependOn:
@@ -108,6 +112,7 @@ deps:
     canUse:
       - github-com-google-uuid
       - github-com-google-jsonschema-go
+      - go-yaml-in-yaml-v3
   rest:
     mayDependOn:
       - rest
