@@ -150,6 +150,15 @@ func Task() *Schema {
 	return object("A task: every field of the domain model's section 4 by name.", members...)
 }
 
+// Link is a link between two tasks on REST (02#7): both tasks by key and by id.
+func Link() *Schema {
+	return object("A link between two tasks (02#7): from depends on, duplicates, supersedes, follows up or relates to to.",
+		req("id", id()), req("from_task", described(str(), "The from task's key.")), req("to_task", described(str(), "The to task's key.")),
+		req("from_task_id", id()), req("to_task_id", id()), req("kind", enumOf("link_kind")),
+		req("note", described(nullable(str()), "Why the link exists.")), req("created_by", described(id(), "The actor who made it.")),
+		req("created_at", when()))
+}
+
 // TaskRow is a task in a list (04#7.3): the summary view's fields always, every field with view=full.
 func TaskRow() *Schema {
 	row := Task()

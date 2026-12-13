@@ -54,6 +54,7 @@ func leakBodies() map[string]map[string]any {
 		ops.OpCredentialIssue: {"actor": "leak-reader", "name": ownersWords, "scopes": []string{"read"}},
 		ops.OpEventList:       {"after_seq": 0},
 		ops.OpSettingSet:      {"value": 45},
+		ops.OpLinkAdd:         {"from": "{task}", "to": "{other}", "kind": "related_to", "note": ownersWords},
 	}
 }
 
@@ -141,7 +142,8 @@ func (l *leakRun) setUp() {
 	}
 	spare := l.must(http.MethodPost, "/api/v1/credentials", map[string]any{"actor": domain.OwnerHandle, "name": "leak-spare", "scopes": []string{"read"}})
 	task := l.must(http.MethodPost, "/api/v1/tasks", map[string]any{"title": ownersWords, "tags": []string{"leak-tag"}})
-	l.paths = map[string]string{"task": task["key"].(string), "actor": "leak-agent", "lane": "leak-lane", "tag": "leak-tag", "credential": spare["id"].(string), "key": "dashboard.refresh_seconds"} //nolint:forcetypeassert // as above
+	other := l.must(http.MethodPost, "/api/v1/tasks", map[string]any{"title": ownersWords})
+	l.paths = map[string]string{"task": task["key"].(string), "other": other["key"].(string), "actor": "leak-agent", "lane": "leak-lane", "tag": "leak-tag", "credential": spare["id"].(string), "key": "dashboard.refresh_seconds"} //nolint:forcetypeassert // as above
 	l.tools = map[string][]string{}
 	_, list := l.mcp(l.owner, "tools/list", map[string]any{})
 	for _, tool := range list["result"].(map[string]any)["tools"].([]any) { //nolint:forcetypeassert // as above
@@ -161,6 +163,11 @@ func (l *leakRun) setUp() {
 func (l *leakRun) operation(e ops.Entry) {
 	body := map[string]any{}
 	maps.Copy(body, leakBodies()[e.Name])
+	for name, v := range body { // "{task}" names a row setUp made, as a path does
+		if s, ok := v.(string); ok && pathParam.MatchString(s) {
+			body[name] = l.paths[strings.Trim(s, "{}")]
+		}
+	}
 	if e.Kind == ops.KindWrite {
 		body["reason"] = ownersWords
 	}

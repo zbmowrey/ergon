@@ -112,6 +112,11 @@ func operations() []Operation {
 		}, page()...), Result: EventPage(), Status: ok},
 		{Name: ops.OpAttachmentAdd, args: attachmentAddMembers(), Result: Attachment(), Tool: object("The attachment and the task it is on.",
 			req("attachment", Attachment()), req("task", TaskRef())), Status: created},
+		{Name: ops.OpLinkAdd, args: []member{
+			req("from", described(str(), "The task that depends on, duplicates, supersedes, follows up or relates to the other: its id or key.")),
+			req("to", described(str(), "The other task: its id or key.")), req("kind", enumOf("link_kind")),
+			opt("note", described(nullable(str()), "Why the link exists; one line.")), reason(),
+		}, Result: Link(), Status: created},
 		{Name: ops.OpActorSave, args: []member{
 			req("actor", described(str(), "The actor's handle.")), req("display_name", str()), req("kind", enumOf("actor_kind")),
 			opt("agent_kind", nullable(str())), req("capabilities", listOf(enumOf("capability"))), reason(),
