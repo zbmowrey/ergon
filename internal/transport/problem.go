@@ -49,6 +49,7 @@ var titles = map[string]string{ //nolint:gochecknoglobals // a read-only table o
 	CodeInternal:              "Internal error",
 	CodeUnavailable:           "Unavailable, try again",
 	CodeIdempotencyInProgress: "A call with this idempotency key is still running",
+	CodeRateLimited:           "Too many calls; wait and send it again",
 }
 
 // Title is the fixed title of a problem code, and whether the code has one (04#10).
