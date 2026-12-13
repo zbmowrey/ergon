@@ -77,7 +77,7 @@ func pageOf(after int64, cursor string, limit int) (ops.Page, error) {
 	if cursor != "" {
 		n, err := strconv.ParseInt(cursor, 10, 64)
 		if err != nil {
-			return ops.Page{}, invalid("cursor", "is not a cursor this tool gave")
+			return ops.Page{}, invalid("cursor", domain.FieldMalformed, "is not a cursor this tool gave")
 		}
 		after = n
 	}

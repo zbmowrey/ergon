@@ -57,7 +57,7 @@ func (a *api) credentialList(w http.ResponseWriter, r *http.Request) {
 func (a *api) credentialRevoke(w http.ResponseWriter, r *http.Request) {
 	id, err := uuid.Parse(r.PathValue("credential"))
 	if err != nil {
-		badParameter(w, r, "credential must be a credential's id.")
+		badParameter(w, r, "credential", domain.FieldMalformed, "credential must be a credential's id.")
 		return
 	}
 	var body struct {

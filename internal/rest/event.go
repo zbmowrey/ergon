@@ -60,13 +60,13 @@ func pageOf(w http.ResponseWriter, r *http.Request) (ops.Page, bool) {
 	)
 	if after != "" {
 		if page.After, err = strconv.ParseInt(after, 10, 64); err != nil {
-			badParameter(w, r, "after_seq and cursor must be a whole number.")
+			badParameter(w, r, "after_seq", domain.FieldWrongType, "after_seq and cursor must be a whole number.")
 			return page, false
 		}
 	}
 	if limit := q.Get("limit"); limit != "" {
 		if page.Limit, err = strconv.Atoi(limit); err != nil {
-			badParameter(w, r, "limit must be a whole number.")
+			badParameter(w, r, "limit", domain.FieldWrongType, "limit must be a whole number.")
 			return page, false
 		}
 	}
