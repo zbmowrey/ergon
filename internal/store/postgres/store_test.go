@@ -72,9 +72,14 @@ func run(m *testing.M) int {
 }
 
 // scratchSchema creates an empty schema in the scratch database, applies postgres.Schema() to
-// it and returns a pool whose connections use it.
+// it and returns a pool whose connections use it. When ERGON_STORE_TEMPLATE names a database, it
+// returns a pool on a new copy of that database instead: TS-11 (tests/migrations) runs the
+// contract suite so on the last release's database migrated forward (DOD-R-5).
 func scratchSchema(t *testing.T) *sql.DB {
 	t.Helper()
+	if template := os.Getenv("ERGON_STORE_TEMPLATE"); template != "" {
+		return copyOfDatabase(t, template)
+	}
 	ctx := context.Background()
 	schema := "case_" + randomSuffix()
 	admin, err := sql.Open("pgx", scratchDB)
@@ -95,6 +100,31 @@ func scratchSchema(t *testing.T) *sql.DB {
 			t.Fatalf("schema file %s: %v", f.Name, err)
 		}
 	}
+	return pool
+}
+
+// copyOfDatabase makes a database from template, dropped when the test ends, and returns a pool on
+// it.
+func copyOfDatabase(t *testing.T, template string) *sql.DB {
+	t.Helper()
+	ctx := context.Background()
+	base := os.Getenv("DATABASE_URL")
+	admin, err := sql.Open("pgx", withDatabase(base, "postgres"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = admin.Close() })
+	name := "case_" + randomSuffix()
+	//nolint:gosec // G701: the template is a database name TS-11 made; this runs on a scratch server only
+	if _, cerr := admin.ExecContext(ctx, "CREATE DATABASE "+name+" TEMPLATE "+template); cerr != nil {
+		t.Fatalf("copy database %s: %v", template, cerr)
+	}
+	t.Cleanup(func() { _, _ = admin.ExecContext(ctx, "DROP DATABASE "+name+" WITH (FORCE)") })
+	pool, err := sql.Open("pgx", withDatabase(base, name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = pool.Close() })
 	return pool
 }
 

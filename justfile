@@ -54,9 +54,19 @@ vet:
 # The shell's tests need PostgreSQL (DATABASE_URL; the user must be able to create databases).
 # T1 (03#6): race detector, shuffled order, a timeout per package. One coverage profile across
 # packages (-coverpkg), so a package tested from another counts; `just coverage` reads it.
-# The acceptance suite (TS-12) builds Ergon and drives it over HTTP from here too.
+# The acceptance suite (TS-12) builds Ergon and drives it over HTTP from here too, and TS-11
+# (tests/migrations) builds the last release from its tree, unpacked into a temporary folder
+# outside the repository (W2-07c), unless ERGON_LAST_RELEASE_DIR names one.
 test:
-    @mkdir -p .tools
+    #!/usr/bin/env bash
+    set -euo pipefail
+    mkdir -p .tools
+    if [ -z "${ERGON_LAST_RELEASE_DIR:-}" ]; then
+      release="$(mktemp -d)"
+      trap 'rm -rf "$release"' EXIT
+      ERGON_LAST_RELEASE_DIR="$(bash tools/migrations/last-release.sh --tree "$release/tree")"
+    fi
+    export ERGON_LAST_RELEASE_DIR
     go test -race -shuffle=on -timeout=5m -coverpkg=./... -coverprofile=.tools/coverage.out ./...
 
 # T2 (03#6): every package at or above its floor and the change's lines at or above the diff

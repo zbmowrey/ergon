@@ -3,18 +3,23 @@
 # makes sure its commit is here, fetching that one tag alone when it is missing (CI checks out two
 # commits and no tags). ERGON_LAST_RELEASE names the tag instead.
 #
-#   last-release.sh [root]          prints the tag
-#   last-release.sh --tree [root]   prints a directory holding the tag's tree, unpacked once into
-#                                   <root>/.tools/last-release/<tag>
+#   last-release.sh [root]              prints the tag
+#   last-release.sh --tree DIR [root]   unpacks the tag's tree into DIR (made if missing) and prints
+#                                       DIR. Keep DIR outside the repository: go-arch-lint reads
+#                                       every Go file under it, .tools/ included
 #
 # Exit 0: printed. 2: no release found or fetched ("scan failed", never clean).
 # Written for bash 3.2 (macOS) too.
 set -uo pipefail
 
-tree=0
+tree=""
 if [ "${1:-}" = --tree ]; then
-  tree=1
-  shift
+  tree="${2:-}"
+  [ -n "$tree" ] || {
+    echo "last-release: --tree needs a directory" >&2
+    exit 2
+  }
+  shift 2
 fi
 root="${1:-.}"
 cd "$root" || {
@@ -40,18 +45,12 @@ if ! git rev-parse --verify --quiet "refs/tags/$tag^{commit}" >/dev/null; then
     exit 2
   }
 fi
-if [ "$tree" = 0 ]; then
+if [ -z "$tree" ]; then
   echo "$tag"
   exit 0
 fi
-dir="$PWD/.tools/last-release/$tag"
-if [ ! -f "$dir/go.mod" ]; then
-  rm -rf "$dir" "$dir.part"
-  mkdir -p "$dir.part"
-  if ! git archive "$tag" | tar -x -C "$dir.part" || ! mv "$dir.part" "$dir"; then
-    rm -rf "$dir.part"
-    echo "last-release: scan failed (could not unpack $tag)" >&2
-    exit 2
-  fi
+if ! mkdir -p "$tree" || ! git archive "$tag" | tar -x -C "$tree"; then
+  echo "last-release: scan failed (could not unpack $tag into $tree)" >&2
+  exit 2
 fi
-echo "$dir"
+echo "$tree"
