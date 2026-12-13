@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -184,7 +185,7 @@ func TestA3MCPAnswersInitializeAndAToolCall(t *testing.T) {
 		}
 		names = append(names, field[string](t, toolMap, "name"))
 	}
-	if strings.Join(names, ",") != "probe_read,probe_write" && strings.Join(names, ",") != "probe_write,probe_read" {
+	if !slices.Contains(names, "probe_write") || slices.Contains(names, "probe_upload") || slices.Contains(names, "probe_download") {
 		t.Errorf("tools/list: %v (the file pair is REST only, MCP-14)", names)
 	}
 

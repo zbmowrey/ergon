@@ -1,0 +1,138 @@
+package transport
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"maps"
+	"slices"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/zbmowrey/ergon/internal/core/domain"
+)
+
+// The wire forms REST and MCP share (04#2, 05#6): a task is its fields of 02#4 by name, an event
+// the fields of 02#12, an id its string and a time RFC 3339 in UTC with microseconds. REST sends
+// nulls (API-01); MCP leaves them out (MCP-08) through Compact.
+
+// TimeFormat is every time on the wire (04#2).
+const TimeFormat = "2006-01-02T15:04:05.000000Z07:00"
+
+// TaskJSON is t as every field of the task's table by name, nil for null.
+func TaskJSON(t domain.Task) map[string]any {
+	out := make(map[string]any, len(domain.TaskFields()))
+	for _, f := range domain.TaskFields() {
+		out[f.Name] = wire(f.Get(&t))
+	}
+	return out
+}
+
+// EventJSON is e as the fields of 02#12, nil for null; changes is [] when it lists none.
+func EventJSON(e domain.Event) map[string]any {
+	changes := e.Changes
+	if changes == nil {
+		changes = []domain.Change{}
+	}
+	return map[string]any{
+		"seq": e.Seq, "id": e.ID.String(), "occurred_at": wire(e.OccurredAt), "actor": e.Actor.String(),
+		"on_behalf_of": orNil(e.OnBehalfOf), "session_ref": orNil(e.SessionRef), "worker_label": orNil(e.WorkerLabel),
+		"surface": string(e.Surface), "action": e.Action, "entity": string(e.Entity), "entity_id": e.EntityID.String(),
+		"task_id": orNil(e.TaskID), "attempt_id": orNil(e.AttemptID), "changes": changes, "reason": orNil(e.Reason),
+		"from_status": orNil(e.FromStatus), "to_status": orNil(e.ToStatus), "task_version": orNil(e.TaskVersion),
+		"request_id": orNil(e.RequestID), "idempotency_key": orNil(e.IdempotencyKey),
+	}
+}
+
+// Compact is m without its null members (MCP-08). An empty list stays: none is not unknown.
+func Compact(m map[string]any) map[string]any {
+	out := maps.Clone(m)
+	maps.DeleteFunc(out, func(_ string, v any) bool { return v == nil })
+	return out
+}
+
+// wire is a value a field's Get returns in its JSON form.
+func wire(v any) any {
+	switch x := v.(type) {
+	case time.Time:
+		return x.UTC().Format(TimeFormat)
+	case uuid.UUID:
+		return x.String()
+	case domain.Status:
+		return string(x)
+	}
+	return v
+}
+
+func orNil[T any](p *T) any {
+	if p == nil {
+		return nil
+	}
+	return wire(*p)
+}
+
+// DecodeTaskInput reads a task's fields from JSON by name into the Go types of the field table:
+// null clears a field (OP-6); a value of the wrong JSON type is named in one validation_failed.
+// A name that is not a field is passed on, so the core's check names it (CheckInput).
+func DecodeTaskInput(raw map[string]json.RawMessage) (domain.Input, error) {
+	in := domain.Input{}
+	var problems []domain.FieldProblem
+	for _, name := range slices.Sorted(maps.Keys(raw)) {
+		f, ok := domain.FieldNamed(name)
+		if !ok {
+			in[name] = nil
+			continue
+		}
+		v, err := decodeValue(f, raw[name])
+		if err != nil {
+			problems = append(problems, domain.FieldProblem{Field: name, Problem: "must be of type " + string(f.Kind)})
+			continue
+		}
+		in[name] = v
+	}
+	if len(problems) > 0 {
+		return nil, &domain.RefusalError{Code: domain.CodeValidationFailed, Detail: "the task input is not valid", Fields: problems}
+	}
+	return in, nil
+}
+
+var errNotJSONObject = errors.New("transport: not a JSON object")
+
+func decodeValue(f domain.Field, raw json.RawMessage) (any, error) {
+	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+		return nil, nil //nolint:nilnil // null is a value here: it clears the field (OP-6)
+	}
+	switch {
+	case f.Kind == domain.KindInt:
+		return decodeAs[int64](raw)
+	case f.Kind == domain.KindBool:
+		return decodeAs[bool](raw)
+	case f.Kind == domain.KindTextSet:
+		return decodeAs[[]string](raw)
+	case f.Kind == domain.KindTime:
+		s, err := decodeAs[string](raw)
+		if err != nil {
+			return nil, err
+		}
+		return time.Parse(time.RFC3339Nano, s)
+	case f.Kind == domain.KindUUID, f.Kind == domain.KindRef && f.Of != "lane":
+		s, err := decodeAs[string](raw)
+		if err != nil {
+			return nil, err
+		}
+		return uuid.Parse(s)
+	case f.Kind == domain.KindJSON:
+		if t := bytes.TrimSpace(raw); len(t) == 0 || t[0] != '{' {
+			return nil, errNotJSONObject
+		}
+		return json.RawMessage(bytes.Clone(raw)), nil
+	}
+	return decodeAs[string](raw)
+}
+
+func decodeAs[T any](raw json.RawMessage) (T, error) {
+	var v T
+	err := json.Unmarshal(raw, &v)
+	return v, err
+}
