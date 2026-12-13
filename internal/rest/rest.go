@@ -40,6 +40,7 @@ var routes = []Route{ //nolint:gochecknoglobals // a read-only route and status 
 	{Op: ops.OpLaneList, Method: http.MethodGet, Path: "/lanes", Limit: transport.LimitJSON, handle: (*api).laneList},
 	{Op: ops.OpTagUpdate, Method: http.MethodPatch, Path: "/tags/{tag}", Limit: transport.LimitJSON, handle: (*api).tagUpdate},
 	{Op: ops.OpTagList, Method: http.MethodGet, Path: "/tags", Limit: transport.LimitJSON, handle: (*api).tagList},
+	{Op: ops.OpMetaDescribe, Method: http.MethodGet, Path: "/meta", Limit: transport.LimitJSON, handle: (*api).metaDescribe},
 	{Op: ops.OpCredentialIssue, Method: http.MethodPost, Path: "/credentials", Limit: transport.LimitJSON, handle: (*api).credentialIssue},
 	{Op: ops.OpCredentialList, Method: http.MethodGet, Path: "/credentials", Limit: transport.LimitJSON, handle: (*api).credentialList},
 	{Op: ops.OpCredentialRevoke, Method: http.MethodPost, Path: "/credentials/{credential}/revoke", Limit: transport.LimitJSON, handle: (*api).credentialRevoke},
