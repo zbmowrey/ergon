@@ -8,7 +8,7 @@
 # what 0.6.0 and 0.6.1 serve, byte for byte (W2-17a). The messages are main's commits since the
 # release and, on a pull request, its title (the squash commit's header); in a full clone, the
 # commits since the release up to HEAD. A shallow checkout (CI) fetches main's history back to the
-# release first. Exit 0: no break, or each named by a breaking-change commit. 1: a break and no
+# release first (50 commits at a time). Exit 0: no break, or each named by a breaking-change commit. 1: a break and no
 # such commit. 2: the lock could not run ("scan failed", never clean).
 set -uo pipefail
 
@@ -23,17 +23,19 @@ fail() {
 tag="$(bash tools/migrations/last-release.sh .)" || fail "no last release"
 end=HEAD
 if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
-  # Back to the release, then one more, so the release's commit joins the history.
-  for deepen in --shallow-exclude="refs/tags/$tag" --deepen=1; do
-    git fetch --quiet --no-tags "$deepen" origin "+refs/heads/main:refs/remotes/origin/main" ||
-      fail "could not fetch main's history since $tag"
+  # Deepen until the release is in main's history (--shallow-exclude does not deepen a tip that
+  # is here already, such as the merge commit's first parent).
+  end=refs/remotes/origin/main
+  git fetch --quiet --no-tags origin "+refs/heads/main:$end" || fail "could not fetch main"
+  for _ in 1 2 3 4 5 6 7 8; do
+    git merge-base --is-ancestor "$tag" "$end" 2>/dev/null && break
+    git fetch --quiet --no-tags --deepen=50 origin "+refs/heads/main:$end" || fail "could not fetch main's history since $tag"
   done
-  end=origin/main
 fi
 title=""
 if [ "${GITHUB_EVENT_NAME:-}" = pull_request ] && [ -n "${GITHUB_EVENT_PATH:-}" ]; then
   title="$(jq -r '.pull_request.title // empty' "$GITHUB_EVENT_PATH")" || fail "the event file is not JSON"
-  end=origin/main
+  end=refs/remotes/origin/main
 fi
 git merge-base --is-ancestor "$tag" "$end" 2>/dev/null || fail "$tag is not in the history of $end here"
 base="$tag"
