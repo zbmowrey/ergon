@@ -50,8 +50,9 @@ func (d doc) MarshalJSON() ([]byte, error) {
 // resultNames names each operation's REST answer among the components; operations that answer
 // the same row share its name.
 func resultNames() map[string]string {
+	const task = "Task"
 	return map[string]string{
-		ops.OpTaskCreate: "Task", ops.OpTaskGet: "Task", ops.OpTaskHistory: "EventPage", ops.OpEventList: "EventPage",
+		ops.OpTaskCreate: task, ops.OpTaskUpdate: task, ops.OpTaskGet: task, ops.OpTaskHistory: "EventPage", ops.OpEventList: "EventPage",
 		ops.OpActorSave: "Actor", ops.OpActorDisable: "Actor", ops.OpActorList: "ActorList", ops.OpActorMe: "ActorMe",
 		ops.OpLaneSave: "Lane", ops.OpLaneArchive: "Lane", ops.OpLaneList: "LaneList", ops.OpTagUpdate: "Tag",
 		ops.OpTagList: "TagPage", ops.OpSettingSet: "Setting", ops.OpMetaDescribe: "Meta",
