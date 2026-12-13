@@ -182,6 +182,25 @@ type TagUse struct {
 	Uses int
 }
 
+// LinkStore keeps the links between tasks (02#7).
+type LinkStore interface {
+	// InsertLink stores a new link.
+	InsertLink(ctx context.Context, l domain.Link) error
+	// Link reads one link by its id, or returns ErrNotFound.
+	Link(ctx context.Context, id uuid.UUID) (domain.Link, error)
+	// FindLink reads the link of kind from one task to another, or returns ErrNotFound.
+	FindLink(ctx context.Context, from, to uuid.UUID, kind string) (domain.Link, error)
+	// DeleteLink removes a link (LK-4).
+	DeleteLink(ctx context.Context, id uuid.UUID) error
+	// TaskLinks reads a task's links from either end, oldest first.
+	TaskLinks(ctx context.Context, task uuid.UUID) ([]domain.Link, error)
+	// DependsOn reads the depends_on links out of one task.
+	DependsOn(ctx context.Context, task uuid.UUID) ([]domain.Link, error)
+	// LockGraph takes the instance's graph lock until the unit of work ends (01#7.3), so two
+	// graph edits cannot each pass the cycle check and together close a loop (I-13).
+	LockGraph(ctx context.Context) error
+}
+
 // EventStore keeps the audit events (02#12). Nothing changes or removes one (E-3).
 type EventStore interface {
 	// AppendEvent gives e the next seq, stores it and, for an event about a task, sets the
