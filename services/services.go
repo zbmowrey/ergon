@@ -51,7 +51,7 @@ func New(env *config.Env, app *laravel.App) Services {
 	// credentials (P2-h); every other bearer is a credential, checked by the core.
 	cfg := transport.Config{
 		Token: env.String(ProbeTokenEnv, ""), Actor: domain.SmokeActorID(), Verify: core.Authenticate, OnActor: logActor, OnTool: countTool,
-		Rates: transport.NewRates(time.Now, nil),
+		Rates: transport.NewRates(time.Now, nil), AppURL: env.String("APP_URL", ""),
 	}
 	// The failed counter of each job starts at 0, so the queue-failing alert sees the first
 	// failure as an increase (10#7).

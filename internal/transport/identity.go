@@ -29,6 +29,9 @@ type Config struct {
 	// OnTool, when set, is told of each MCP tool call: the tool's name (or "unknown" for a
 	// name the server does not offer) and its outcome, ok, refused or error (10#7).
 	OnTool func(tool, outcome string)
+	// AppURL is the instance's one https name (APP_URL, 01#10): links to the dashboard are built
+	// from it (P-01, P-20). Empty gives links relative to the host the caller reached.
+	AppURL string
 }
 
 type (

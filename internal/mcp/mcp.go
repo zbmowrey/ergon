@@ -35,7 +35,7 @@ var Versions = []string{"2026-07-28", "2025-11-25"} //nolint:gochecknoglobals //
 // route and the bearer guard stand in its place (05#3), and A3 is run through the proxy in
 // W1-17.
 func New(core *ops.Core, cfg transport.Config) http.Handler {
-	server := NewServer(core)
+	server := NewServer(core, cfg.AppURL)
 	server.AddReceivingMiddleware(listTools(core))
 	if cfg.Rates != nil {
 		server.AddReceivingMiddleware(rateTools(cfg.Rates))
@@ -78,11 +78,11 @@ func callerInfo(_ context.Context, _ string, r *http.Request) (*sdkauth.TokenInf
 // NewServer builds the MCP server with one tool per catalogue operation that offers the mcp
 // surface (PL-6, MCP-04). A catalogue operation with no tool, or a tool with no operation, is
 // a startup panic, so parity cannot drift past the first test.
-func NewServer(core *ops.Core) *sdk.Server {
+func NewServer(core *ops.Core, appURL string) *sdk.Server {
 	server := sdk.NewServer(&sdk.Implementation{Name: "ergon", Version: "0.0.0"}, &sdk.ServerOptions{
 		SupportedProtocolVersions: Versions,
 	})
-	adders := taskTools(core)
+	adders := taskTools(core, appURL)
 	maps.Copy(adders, eventTools(core))
 	maps.Copy(adders, actorTools(core))
 	maps.Copy(adders, laneTools(core))
