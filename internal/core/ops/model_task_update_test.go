@@ -52,10 +52,14 @@ func (m *model) updateInput(rt *rapid.T) (ops.TaskUpdate, int) {
 	if sometimes(rt, 6, "clearing owner_words") {
 		in.Fields["owner_words"] = nil
 	}
-	if i >= 0 && sometimes(rt, 3, "with the version") {
-		v := m.tasks[i].Version - rapid.Int64Range(0, 1).Draw(rt, "versions behind")
-		in.ExpectedVersion = &v
+	if sometimes(rt, 8, "without the version") {
+		return in, i
 	}
+	v := int64(1)
+	if i >= 0 {
+		v = m.tasks[i].Version - rapid.Int64Range(0, 1).Draw(rt, "versions behind")
+	}
+	in.ExpectedVersion = &v
 	return in, i
 }
 
@@ -65,6 +69,9 @@ func (m *model) expectUpdate(c domain.Caller, in ops.TaskUpdate, i int) domain.C
 		return domain.CodeForbidden
 	}
 	if r, ok := domain.RefusalOf(domain.CheckInput(in.Fields, domain.WriterProducer)); ok {
+		return r.Code
+	}
+	if r, ok := domain.RefusalOf(domain.RequireVersion(in.ExpectedVersion)); ok {
 		return r.Code
 	}
 	if i < 0 {

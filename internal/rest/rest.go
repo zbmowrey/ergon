@@ -223,6 +223,9 @@ func refusalProblem(ref *domain.RefusalError) transport.Problem {
 	if !ok {
 		return internalProblem
 	}
+	if domain.IsVersionRequired(ref) {
+		return transport.Problem{Status: http.StatusPreconditionRequired, Code: transport.CodeVersionRequired, Detail: ref.Detail}
+	}
 	p := transport.Problem{Status: status, Code: string(ref.Code), Detail: ref.Detail, Extra: map[string]any{}}
 	refusalMembers(ref, p.Extra)
 	if len(ref.Fields) > 0 {
@@ -246,7 +249,7 @@ func refusalMembers(ref *domain.RefusalError, m map[string]any) {
 	case domain.CodeNotFound:
 		m["entity"] = orNull(string(ref.Entity))
 	case domain.CodeVersionConflict:
-		m["current_version"], m["changed_fields"] = ref.Version, []string{}
+		m["current_version"], m["changed_fields"] = ref.Version, append([]string{}, ref.ChangedFields...)
 	case domain.CodeInvalidTransition:
 		m["status"], m["allowed_operations"] = string(ref.Status), append([]string{}, ref.Allowed...)
 	case domain.CodeNotReady:

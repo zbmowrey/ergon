@@ -80,6 +80,29 @@ func NextVersion(before, after *Task) int64 {
 	return before.Version + 1
 }
 
+// FieldExpectedVersion names the version a write was based on (OP-5).
+const FieldExpectedVersion = "expected_version"
+
+// RequireVersion is 04#5 for the writes that must say which version they were based on: a call
+// without it is refused before anything is read, a field problem REST answers as 428
+// version_required (W2-22a).
+func RequireVersion(expected *int64) error {
+	if expected != nil {
+		return nil
+	}
+	return &RefusalError{
+		Code: CodeValidationFailed, Detail: "send the version you read as expected_version",
+		Fields: []FieldProblem{{Field: FieldExpectedVersion, Code: FieldRequired, Problem: "is required: the task's version as read"}},
+	}
+}
+
+// IsVersionRequired says whether err is RequireVersion's refusal and nothing else.
+func IsVersionRequired(err error) bool {
+	r, ok := RefusalOf(err)
+	return ok && r.Code == CodeValidationFailed && len(r.Fields) == 1 &&
+		r.Fields[0].Field == FieldExpectedVersion && r.Fields[0].Code == FieldRequired
+}
+
 // CheckVersion is rule OP-5: when the caller sent an expected version and the stored one
 // differs, nothing is written. The refusal carries the stored version; the fields changed since
 // are read from the history by the core.

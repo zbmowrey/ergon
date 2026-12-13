@@ -46,7 +46,7 @@ const (
 func leakBodies() map[string]map[string]any {
 	return map[string]map[string]any{
 		ops.OpTaskCreate:      {"title": ownersWords, "description": ownersWords, "tags": []string{"leak-tag"}},
-		ops.OpTaskUpdate:      {"description": ownersWords, "owner_words": ownersWords},
+		ops.OpTaskUpdate:      {"description": ownersWords, "owner_words": ownersWords, "expected_version": 1},
 		ops.OpActorSave:       {"display_name": ownersWords, "kind": "agent", "agent_kind": "test", "capabilities": []string{"read"}},
 		ops.OpLaneSave:        {"name": ownersWords, "description": ownersWords},
 		ops.OpTagUpdate:       {"description": ownersWords},
@@ -214,6 +214,9 @@ func (l *leakRun) toolCalls(e ops.Entry, body map[string]any) {
 		}
 	}
 	call := func(a any) map[string]any { return map[string]any{"name": name, "arguments": a} }
+	if _, ok := args["expected_version"]; ok { // REST's accepted call moved the version on
+		args["expected_version"] = l.must(http.MethodGet, l.path("/tasks/{task}", l.paths), nil)["version"]
+	}
 	accepted, msg := l.mcp(l.owner, "tools/call", call(args))
 	if res, _ := msg["result"].(map[string]any); res == nil || res["isError"] == true {
 		l.t.Errorf("%s: refused with %.300s", name, accepted.Body)

@@ -60,16 +60,16 @@ func TestP01_AC3_AgentsCannotChangeTheOwnersWordsTheOwnerCan(t *testing.T) {
 	if status != http.StatusCreated {
 		t.Fatalf("task.create as the agent: %d %v", status, filed)
 	}
-	status, problem := apiAs(t, secret, http.MethodPatch, "/tasks/"+id, map[string]any{"owner_words": "an agent's rewording"})
+	status, problem := apiAs(t, secret, http.MethodPatch, "/tasks/"+id, map[string]any{"owner_words": "an agent's rewording", "expected_version": 1})
 	if errs, _ := problem["errors"].([]any); status != http.StatusUnprocessableEntity || problem["code"] != "field_not_writable" ||
 		len(errs) != 1 || !strings.Contains(toJSON(t, errs[0]), `"field":"owner_words"`) || !strings.Contains(str(problem["detail"]), "write-once for agents") {
 		t.Errorf("REST, an agent changing the owner's words: %d %v", status, problem)
 	}
-	if out, code := tool(t, mcpSessionAs(t, secret), "task_update", map[string]any{"task": id, "owner_words": nil}); code != "field_not_writable" {
+	if out, code := tool(t, mcpSessionAs(t, secret), "task_update", map[string]any{"task": id, "owner_words": nil, "expected_version": 1}); code != "field_not_writable" {
 		t.Errorf("MCP, an agent clearing the owner's words: %s %v", code, out)
 	}
 	before := highWater(t)
-	if status, body := api(t, http.MethodPatch, "/tasks/"+id, map[string]any{"owner_words": "the owner's own words"}, ""); status != http.StatusOK {
+	if status, body := api(t, http.MethodPatch, "/tasks/"+id, map[string]any{"owner_words": "the owner's own words", "expected_version": 1}, ""); status != http.StatusOK {
 		t.Fatalf("the owner changing the words: %d %v", status, body)
 	}
 	events := eventsOf(t, before, id)

@@ -5,11 +5,13 @@ import (
 	"errors"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/zbmowrey/ergon/internal/core/domain"
 )
 
 // TaskUpdate is what task.update takes: the task by id or key, the fields to change by name (nil
-// clears one, OP-6), the version the caller read (OP-5, checked when sent) and the event's reason.
+// clears one, OP-6), the version the caller read (OP-5, required by 04#5) and the event's reason.
 type TaskUpdate struct {
 	Task            string       `json:"task"`
 	Fields          domain.Input `json:"fields"`
@@ -41,6 +43,9 @@ func checkTaskUpdate(in TaskUpdate) error {
 	if err := domain.CheckInput(in.Fields, domain.WriterProducer); err != nil {
 		return err
 	}
+	if err := domain.RequireVersion(in.ExpectedVersion); err != nil {
+		return err
+	}
 	return domain.CheckReason(in.Reason)
 }
 
@@ -52,7 +57,7 @@ func (c *Core) updateTask(caller domain.Caller) func(context.Context, TaskUpdate
 			return nil, nil, err
 		}
 		if err = domain.CheckVersion(before.Version, in.ExpectedVersion); err != nil {
-			return nil, nil, err
+			return nil, nil, c.conflict(ctx, before.ID, *in.ExpectedVersion, err)
 		}
 		if err = domain.CheckOwnerWords(&before, in.Fields, caller.ActorID == domain.OwnerActorID() || caller.OnBehalfOf != ""); err != nil {
 			return nil, nil, err
@@ -75,6 +80,56 @@ func (c *Core) updateTask(caller domain.Caller) func(context.Context, TaskUpdate
 		}
 		out := &TaskUpdated{Task: t, Changed: changed}
 		return out, []effect{{event: e, task: &out.Task}}, nil
+	}
+}
+
+// conflict adds to OP-5's refusal the task's fields changed since the version the caller sent
+// (04#5's changed_fields), in table order.
+func (c *Core) conflict(ctx context.Context, task uuid.UUID, since int64, refusal error) error {
+	changed, err := c.changedSince(ctx, task, since)
+	if err != nil {
+		return err
+	}
+	r, _ := domain.RefusalOf(refusal)
+	r.ChangedFields = []string{}
+	for _, f := range domain.TaskFields() {
+		if changed[f.Name] {
+			r.ChangedFields = append(r.ChangedFields, f.Name)
+		}
+	}
+	return r
+}
+
+// changedSince reads the task's own events and names the fields changed above version since.
+func (c *Core) changedSince(ctx context.Context, task uuid.UUID, since int64) (map[string]bool, error) {
+	through, err := c.ports.Events.HighWaterSeq(ctx)
+	if err != nil {
+		return nil, err
+	}
+	changed := map[string]bool{}
+	entity := domain.EntityTask
+	q := EventQuery{Through: through, TaskID: &task, Entity: &entity, Limit: PageMax}
+	for {
+		events, err := c.ports.Events.Events(ctx, q)
+		if err != nil {
+			return nil, err
+		}
+		for _, e := range events {
+			markChanged(changed, e, since)
+		}
+		if len(events) < q.Limit {
+			return changed, nil
+		}
+		q.After = events[len(events)-1].Seq
+	}
+}
+
+func markChanged(changed map[string]bool, e domain.Event, since int64) {
+	if e.TaskVersion == nil || *e.TaskVersion <= since {
+		return
+	}
+	for _, ch := range e.Changes {
+		changed[ch.Field] = true
 	}
 }
 
