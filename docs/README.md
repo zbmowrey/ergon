@@ -17,6 +17,7 @@ Decisions and their reasons are in [decisions.md](decisions.md).
 | [09-repo-guard-rails.md](09-repo-guard-rails.md) | The repository's gates and open-source standards |
 | [10-hosting-and-deploy.md](10-hosting-and-deploy.md) | Hosting and deploying Ergon |
 | [11-roadmap.md](11-roadmap.md) | The build phases |
+| [12-sign-in-page.md](12-sign-in-page.md) | The sign-in page: layout, states, words, colours |
 | [requirements/](requirements/traceability.md) | Producer, Consumer, Observer and system requirements, with traceability |
 
 Some docs refer to planning files and a deployment record that were kept outside this repository
