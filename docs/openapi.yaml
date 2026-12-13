@@ -888,7 +888,7 @@ paths:
           required: false
           schema:
             type: string
-            description: 'Lists to add to the task, comma separated: attachments (the first 50).'
+            description: 'Lists to add to the task, comma separated: attachments, links (the first 50 of each).'
       responses:
         "200":
           description: Success
@@ -2860,6 +2860,42 @@ components:
             description: An attachment (domain model section 9); never its storage key.
             required: [id, task_id, kind, role, added_by, created_at]
           description: 'The task''s attachments, first 50: only with include=attachments.'
+        links:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              from_task:
+                type: string
+                description: The from task's key.
+              to_task:
+                type: string
+                description: The to task's key.
+              from_task_id:
+                type: string
+                format: uuid
+              to_task_id:
+                type: string
+                format: uuid
+              kind:
+                type: string
+                enum: [depends_on, duplicate_of, supersedes, follow_up_of, related_to]
+              note:
+                type: [string, "null"]
+                description: Why the link exists.
+              created_by:
+                type: string
+                description: The actor who made it.
+                format: uuid
+              created_at:
+                type: string
+                format: date-time
+            description: 'A link between two tasks (02#7): from depends on, duplicates, supersedes, follows up or relates to to.'
+            required: [id, from_task, to_task, from_task_id, to_task_id, kind, note, created_by, created_at]
+          description: 'The task''s links from either end, first 50: only with include=links.'
       description: 'A task: every field of the domain model''s section 4 by name, and the lists asked for with include.'
       required:
         - id

@@ -147,32 +147,59 @@ func (c *Core) GetTask(ctx context.Context, caller domain.Caller, ref string) (d
 	})
 }
 
-// IncludeAttachments is the list of a task's attachments, asked for with task.get's include
-// (04#7.4); IncludeMax caps each included list (04#7.4: the rest is for the list route).
+// The lists task.get's include adds (04#7.4) that exist so far; IncludeMax caps each (04#7.4: the
+// rest is for the list route).
 const (
 	IncludeAttachments = "attachments"
+	IncludeLinks       = "links"
 	IncludeMax         = 50
 )
 
 // TaskWith is task.get's answer: the task and, for each list asked for, its first IncludeMax rows
-// (nil for a list not asked for).
+// (nil for a list not asked for). Links are the task's from either end, each with both its tasks.
 type TaskWith struct {
 	Task        domain.Task
 	Attachments []domain.Attachment
+	Links       []LinkAnswer
 }
 
-// GetTaskWith is GetTask with the lists named in include (04#7.4); only attachments exist so far.
+// GetTaskWith is GetTask with the lists named in include (04#7.4).
 func (c *Core) GetTaskWith(ctx context.Context, caller domain.Caller, ref string, include []string) (TaskWith, error) {
 	return read(ctx, c, caller, OpTaskGet, func(ctx context.Context) (TaskWith, error) {
 		t, err := c.task(ctx, ref)
 		out := TaskWith{Task: t}
-		if err != nil || !slices.Contains(include, IncludeAttachments) {
-			return out, err
+		if err == nil && slices.Contains(include, IncludeAttachments) {
+			all, aerr := c.ports.Attachments.TaskAttachments(ctx, t.ID)
+			out.Attachments, err = all[:min(len(all), IncludeMax)], aerr
 		}
-		all, err := c.ports.Attachments.TaskAttachments(ctx, t.ID)
-		out.Attachments = all[:min(len(all), IncludeMax)]
+		if err == nil && slices.Contains(include, IncludeLinks) {
+			out.Links, err = c.taskLinks(ctx, t)
+		}
 		return out, err
 	})
+}
+
+// taskLinks reads a task's first IncludeMax links from either end, each with its other task.
+func (c *Core) taskLinks(ctx context.Context, t domain.Task) ([]LinkAnswer, error) {
+	all, err := c.ports.Links.TaskLinks(ctx, t.ID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]LinkAnswer, 0, min(len(all), IncludeMax))
+	for _, l := range all[:min(len(all), IncludeMax)] {
+		inverse := l.To == t.ID // seen from the to end: the other task is the from one (02#7)
+		otherID := map[bool]uuid.UUID{false: l.To, true: l.From}[inverse]
+		other, err := c.task(ctx, otherID.String())
+		if err != nil {
+			return nil, err
+		}
+		a := LinkAnswer{Link: l, From: t, To: other}
+		if inverse {
+			a.From, a.To = other, t
+		}
+		out = append(out, a)
+	}
+	return out, nil
 }
 
 // TaskHistory reads a page of one task's events in seq order: those after page.After.

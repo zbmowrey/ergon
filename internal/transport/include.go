@@ -10,7 +10,7 @@ import (
 // Includable are the lists task.get can add (04#7.4); built are the ones whose rows exist so far.
 var (
 	includable = []string{"comments", "attachments", "links", "attempts", "questions", "children"} //nolint:gochecknoglobals // a read-only list of names
-	built      = []string{ops.IncludeAttachments}                                                  //nolint:gochecknoglobals // a read-only list of names
+	built      = []string{ops.IncludeAttachments, ops.IncludeLinks}                                //nolint:gochecknoglobals // a read-only list of names
 )
 
 // ParseInclude reads task.get's include: names, or on REST one value of names with commas. It
@@ -45,6 +45,13 @@ func TaskWithJSON(got ops.TaskWith) map[string]any {
 			list = append(list, AttachmentJSON(a))
 		}
 		out[ops.IncludeAttachments] = list
+	}
+	if got.Links != nil {
+		list := make([]map[string]any, 0, len(got.Links))
+		for _, l := range got.Links {
+			list = append(list, LinkJSON(l.Link, l.From, l.To))
+		}
+		out[ops.IncludeLinks] = list
 	}
 	return out
 }

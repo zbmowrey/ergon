@@ -26,6 +26,12 @@ func TestLinkRoutes(t *testing.T) {
 	if res := post(`{"from":"` + to + `","to":"` + from + `","kind":"depends_on"}`); res.StatusCode != http.StatusUnprocessableEntity || !strings.Contains(string(res.Body), `"cycle"`) {
 		t.Errorf("the loop back: %d %s", res.StatusCode, res.Body)
 	}
+	for _, key := range []string{from, to} { // both ends list it (P-14 criterion 1)
+		res := a.do(http.MethodGet, "/api/v1/tasks/"+key+"?include=links", "", nil)
+		if links, _ := decode(t, res)["links"].([]any); res.StatusCode != http.StatusOK || len(links) != 1 {
+			t.Errorf("%s include=links: %d %s", key, res.StatusCode, res.Body)
+		}
+	}
 	path := "/api/v1/links/" + fmt.Sprint(got["id"])
 	if res := a.do(http.MethodDelete, path+"?why=x", "", nil); res.StatusCode != http.StatusBadRequest {
 		t.Errorf("an unknown query parameter: %d", res.StatusCode)

@@ -98,3 +98,21 @@ func TestRemovingALinkKeepsItInTheHistory(t *testing.T) {
 		t.Errorf("the removal's event: %+v", e)
 	}
 }
+
+// P-14 criterion 1 in the core: task.get's include=links shows the link on both tasks, each with
+// both ends, so the to task reads it as the inverse.
+func TestALinkIsIncludedOnBothTasks(t *testing.T) {
+	h := harness.NewCore(t)
+	ctx := context.Background()
+	agent := domain.Caller{ActorID: harness.Agent(0).ID}
+	k := file(t, h, agent, 2)
+	if _, err := link(h, agent, k[0], k[1], domain.LinkDependsOn); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range k {
+		got, err := h.GetTaskWith(ctx, agent, key, []string{ops.IncludeLinks})
+		if err != nil || len(got.Links) != 1 || got.Links[0].From.Key != k[0] || got.Links[0].To.Key != k[1] {
+			t.Errorf("%s: %+v %v", key, got.Links, err)
+		}
+	}
+}
