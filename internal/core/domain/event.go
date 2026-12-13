@@ -48,7 +48,7 @@ type Change struct {
 func TaskChanges(before, after *Task) []Change {
 	var out []Change
 	for _, f := range TaskFields() {
-		if f.Meta || f.Name == "key" {
+		if f.Meta || f.Name == fieldKey {
 			continue
 		}
 		var was any

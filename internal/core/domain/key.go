@@ -42,7 +42,7 @@ func CheckReason(reason *string) error {
 	problem := ""
 	switch {
 	case !utf8.ValidString(*reason):
-		problem = "is not valid UTF-8"
+		problem = notUTF8
 	case strings.TrimSpace(*reason) == "":
 		problem = "is empty; send null for no reason"
 	case len(*reason) > MarkdownMax:
