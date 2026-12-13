@@ -58,3 +58,8 @@ func Relay(ctx context.Context, c *Core, caller domain.Caller, words string) err
 	})
 	return err
 }
+
+// Authorize is step 2 of the pipeline for op, as every operation runs it.
+func Authorize(ctx context.Context, c *Core, caller domain.Caller, op string) error {
+	return c.authorize(ctx, caller, op)
+}
