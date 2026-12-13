@@ -13,7 +13,7 @@ const goldenPath = "testdata/tools_list.golden.jsonl"
 
 // TestToolsListIsTheGolden: the tools/list answer equals the golden file, so a change to a tool's
 // name, schema, annotations or description shows in review (05#16). The file is written only by
-// hand (`just golden`, which sets ERGON_WRITE_GOLDEN), never in CI (T5).
+// hand (`just contract`, which sets ERGON_WRITE_GOLDEN), never in CI (T5).
 func TestToolsListIsTheGolden(t *testing.T) {
 	got := toolsList(t)
 	if os.Getenv("ERGON_WRITE_GOLDEN") == "1" {
@@ -26,7 +26,7 @@ func TestToolsListIsTheGolden(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(got, want) {
-		t.Errorf("tools/list differs from %s: run just golden and review the diff", goldenPath)
+		t.Errorf("tools/list differs from %s: run just contract and review the diff", goldenPath)
 	}
 }
 

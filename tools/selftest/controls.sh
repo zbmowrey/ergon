@@ -337,5 +337,10 @@ expect D19-private-noreply-name bad 1 '/identity:1: private string' -- psjust sc
 # shellcheck disable=SC1091 # migrations.sh is a script of its own; shell-lint checks it there
 . "$here/tools/selftest/migrations.sh"
 
+# The generated contract (W2-16: G8, D6).
+# shellcheck source=tools/selftest/contract.sh
+# shellcheck disable=SC1091 # contract.sh is a script of its own; shell-lint checks it there
+. "$here/tools/selftest/contract.sh"
+
 if [ "$fail" -eq 0 ]; then echo "gates-selftest-controls: every canary behaved"; else echo "gates-selftest-controls: a gate did not behave as its canary says"; fi
 exit $fail

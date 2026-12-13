@@ -1,0 +1,1834 @@
+# Generated from Ergon's catalogue by internal/transport/contract (PL-7). Do not edit: run just contract.
+openapi: 3.1.0
+info:
+  title: Ergon REST API
+  version: v1
+  description: Generated from the catalogue (PL-7). A client must ignore answer fields it does not know (API-17).
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: /api/v1
+security:
+  - bearer: []
+paths:
+  /actors:
+    get:
+      operationId: actor.list
+      summary: Read every actor, by handle
+      tags: [actor]
+      x-ergon-capability: [read]
+      parameters:
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ActorList'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
+  /actors/me:
+    get:
+      operationId: actor.me
+      summary: 'Read the caller''s own actor: who it is and what it may do'
+      tags: [actor]
+      x-ergon-capability: [read]
+      parameters:
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ActorMe'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
+  /actors/{actor}:
+    put:
+      operationId: actor.save
+      summary: Create an actor by its handle, or change its name, kind of agent and capabilities
+      tags: [actor]
+      x-ergon-capability: [admin]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+        - name: actor
+          in: path
+          required: true
+          schema:
+            type: string
+            description: The actor's handle.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ActorSave'}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Actor'}
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Actor'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "404": {$ref: '#/components/responses/NotFound'}
+        "409": {$ref: '#/components/responses/Conflict'}
+        "413": {$ref: '#/components/responses/ContentTooLarge'}
+        "415": {$ref: '#/components/responses/UnsupportedMediaType'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
+  /actors/{actor}/disable:
+    post:
+      operationId: actor.disable
+      summary: 'Disable an actor: it can no longer call Ergon, and its history stays'
+      tags: [actor]
+      x-ergon-capability: [admin]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+        - name: actor
+          in: path
+          required: true
+          schema:
+            type: string
+            description: The actor's handle.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ActorDisable'}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Actor'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "404": {$ref: '#/components/responses/NotFound'}
+        "409": {$ref: '#/components/responses/Conflict'}
+        "413": {$ref: '#/components/responses/ContentTooLarge'}
+        "415": {$ref: '#/components/responses/UnsupportedMediaType'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
+  /credentials:
+    post:
+      operationId: credential.issue
+      summary: Issue a token for an actor with chosen scopes; its secret is shown once
+      tags: [credential]
+      x-ergon-capability: [admin]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CredentialIssue'}
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Credential'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "409": {$ref: '#/components/responses/Conflict'}
+        "413": {$ref: '#/components/responses/ContentTooLarge'}
+        "415": {$ref: '#/components/responses/UnsupportedMediaType'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
+    get:
+      operationId: credential.list
+      summary: 'Read the credentials, newest first and without secrets: all for an admin, else the caller''s own'
+      tags: [credential]
+      x-ergon-capability: [read]
+      parameters:
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CredentialList'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
+  /credentials/{credential}/revoke:
+    post:
+      operationId: credential.revoke
+      summary: 'Revoke a credential with a reason: the next call with it is refused, and its row stays'
+      tags: [credential]
+      x-ergon-capability: [read]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+        - name: credential
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CredentialRevoke'}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Credential'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "404": {$ref: '#/components/responses/NotFound'}
+        "409": {$ref: '#/components/responses/Conflict'}
+        "413": {$ref: '#/components/responses/ContentTooLarge'}
+        "415": {$ref: '#/components/responses/UnsupportedMediaType'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
+  /events:
+    get:
+      operationId: event.list
+      summary: Read the events after a seq, in seq order, with no gaps (S-12)
+      tags: [event]
+      x-ergon-capability: [read]
+      parameters:
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+        - name: after_seq
+          in: query
+          required: false
+          schema:
+            type: integer
+            description: Return the events after this seq.
+        - name: task
+          in: query
+          required: false
+          schema:
+            type: string
+            description: Only this task's events, by id or key.
+        - name: action
+          in: query
+          required: false
+          schema:
+            type: string
+            description: Only events of this operation, such as task.create.
+        - name: entity
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [task, comment, attachment, link, attempt, question, actor, lane, tag, setting, view, credential]
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            description: How many, 1 to 200; 50 unless asked.
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            description: next_cursor of the page before.
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EventPage'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
+  /lanes:
+    get:
+      operationId: lane.list
+      summary: Read the lanes by position, archived ones when asked
+      tags: [lane]
+      x-ergon-capability: [read]
+      parameters:
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+        - name: include_archived
+          in: query
+          required: false
+          schema:
+            type: boolean
+            description: List archived lanes too.
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LaneList'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
+  /lanes/{lane}:
+    put:
+      operationId: lane.save
+      summary: Create a lane by its key, or change it; a guarded lane is never accepted from (LN-3)
+      tags: [lane]
+      x-ergon-capability: [admin]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+        - name: lane
+          in: path
+          required: true
+          schema:
+            type: string
+            description: The lane's key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LaneSave'}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Lane'}
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Lane'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "404": {$ref: '#/components/responses/NotFound'}
+        "409": {$ref: '#/components/responses/Conflict'}
+        "413": {$ref: '#/components/responses/ContentTooLarge'}
+        "415": {$ref: '#/components/responses/UnsupportedMediaType'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
+  /lanes/{lane}/archive:
+    post:
+      operationId: lane.archive
+      summary: 'Archive a lane: it takes no new task, and its tasks stay readable'
+      tags: [lane]
+      x-ergon-capability: [admin]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+        - name: lane
+          in: path
+          required: true
+          schema:
+            type: string
+            description: The lane's key.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LaneArchive'}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Lane'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "404": {$ref: '#/components/responses/NotFound'}
+        "409": {$ref: '#/components/responses/Conflict'}
+        "413": {$ref: '#/components/responses/ContentTooLarge'}
+        "415": {$ref: '#/components/responses/UnsupportedMediaType'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
+  /meta:
+    get:
+      operationId: meta.describe
+      summary: 'Read what is valid: the enums, the task''s fields with their rules, every limit and every setting with its value'
+      tags: [meta]
+      x-ergon-capability: [read]
+      parameters:
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Meta'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
+  /openapi.yaml:
+    get:
+      operationId: contract.get
+      summary: This document. No token needed
+      tags: [contract]
+      x-ergon-not-an-operation: true
+      security: []
+      responses:
+        "200":
+          description: OpenAPI 3.1 YAML
+          content:
+            application/yaml:
+              schema:
+                type: string
+  /settings/{key}:
+    put:
+      operationId: setting.set
+      summary: Give a setting a new value of its kind and within its rule; meta.describe lists them
+      tags: [setting]
+      x-ergon-capability: [admin]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+        - name: key
+          in: path
+          required: true
+          schema:
+            type: string
+            description: The setting's key, as meta.describe lists it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SettingSet'}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Setting'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "404": {$ref: '#/components/responses/NotFound'}
+        "409": {$ref: '#/components/responses/Conflict'}
+        "413": {$ref: '#/components/responses/ContentTooLarge'}
+        "415": {$ref: '#/components/responses/UnsupportedMediaType'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
+  /tags:
+    get:
+      operationId: tag.list
+      summary: Read a page of tags by name, each with how many tasks hold it
+      tags: [tag]
+      x-ergon-capability: [read]
+      parameters:
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            description: How many, 1 to 200; 50 unless asked.
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            description: next_cursor of the page before.
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TagPage'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
+  /tags/{tag}:
+    patch:
+      operationId: tag.update
+      summary: Set a used tag's description and color
+      tags: [tag]
+      x-ergon-capability: [produce]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+        - name: tag
+          in: path
+          required: true
+          schema:
+            type: string
+            description: The tag's name.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TagUpdate'}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Tag'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "404": {$ref: '#/components/responses/NotFound'}
+        "409": {$ref: '#/components/responses/Conflict'}
+        "413": {$ref: '#/components/responses/ContentTooLarge'}
+        "415": {$ref: '#/components/responses/UnsupportedMediaType'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
+  /tasks:
+    post:
+      operationId: task.create
+      summary: File one task (T-01) and return it with its id, key and status
+      tags: [task]
+      x-ergon-capability: [produce]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TaskCreate'}
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Task'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "409": {$ref: '#/components/responses/Conflict'}
+        "413": {$ref: '#/components/responses/ContentTooLarge'}
+        "415": {$ref: '#/components/responses/UnsupportedMediaType'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
+  /tasks/{task}:
+    get:
+      operationId: task.get
+      summary: Read one task by its id or its key
+      tags: [task]
+      x-ergon-capability: [read]
+      parameters:
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+        - name: task
+          in: path
+          required: true
+          schema:
+            type: string
+            description: The task's id or key, such as ERG-12.
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Task'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "404": {$ref: '#/components/responses/NotFound'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
+  /tasks/{task}/history:
+    get:
+      operationId: task.history
+      summary: Read a page of one task's events in seq order
+      tags: [task]
+      x-ergon-capability: [read]
+      parameters:
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+        - name: task
+          in: path
+          required: true
+          schema:
+            type: string
+            description: The task's id or key, such as ERG-12.
+        - name: after_seq
+          in: query
+          required: false
+          schema:
+            type: integer
+            description: Return the events after this seq.
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            description: How many, 1 to 200; 50 unless asked.
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            description: next_cursor of the page before.
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EventPage'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "404": {$ref: '#/components/responses/NotFound'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      description: An Ergon token (04-api.md section 3); its scopes are capabilities, and x-ergon-capability names what each operation needs.
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 200
+      description: A fresh key for each write, reused only to retry it (04-api.md section 4).
+    SessionRef:
+      name: Ergon-Session-Ref
+      in: header
+      required: false
+      schema:
+        type: string
+        maxLength: 200
+      description: The caller's session, recorded on every event (C-16).
+    WorkerLabel:
+      name: Ergon-Worker-Label
+      in: header
+      required: false
+      schema:
+        type: string
+        maxLength: 200
+      description: The worker's label, recorded on every event (C-16).
+  responses:
+    BadRequest:
+      description: invalid_parameter
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Unauthenticated:
+      description: unauthenticated
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+      headers:
+        WWW-Authenticate:
+          schema:
+            type: string
+    Forbidden:
+      description: forbidden (names the capability)
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotFound:
+      description: not_found
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Conflict:
+      description: the conflicts of 04-api.md section 10, such as version_conflict and idempotency_in_progress
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    ContentTooLarge:
+      description: limit_exceeded for a body or a file
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    UnsupportedMediaType:
+      description: unsupported_media_type
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Unprocessable:
+      description: validation_failed, field_not_writable, idempotency_conflict, evidence_required, cycle, limit_exceeded
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    TooManyRequests:
+      description: rate_limited
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+    Unavailable:
+      description: 'unavailable: retry with the same Idempotency-Key'
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+    Internal:
+      description: 'internal: retry with the same Idempotency-Key, or report the request id'
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+  schemas:
+    Actor:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        handle:
+          type: string
+        display_name:
+          type: string
+        kind:
+          type: string
+          enum: [human, agent, system]
+        agent_kind:
+          type: [string, "null"]
+        capabilities:
+          type: array
+          items:
+            type: string
+            enum: [read, produce, consume, dispatch, relay, admin]
+        is_owner:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        disabled_at:
+          type: [string, "null"]
+          format: date-time
+        last_seen_at:
+          type: [string, "null"]
+          format: date-time
+      description: An actor (domain model section 3).
+      required: [id, handle, display_name, kind, capabilities, is_owner, created_at]
+    ActorDisable:
+      type: object
+      properties:
+        reason:
+          type: [string, "null"]
+          description: 'Why: recorded on the event (OP-7).'
+      additionalProperties: false
+    ActorList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              handle:
+                type: string
+              display_name:
+                type: string
+              kind:
+                type: string
+                enum: [human, agent, system]
+              agent_kind:
+                type: [string, "null"]
+              capabilities:
+                type: array
+                items:
+                  type: string
+                  enum: [read, produce, consume, dispatch, relay, admin]
+              is_owner:
+                type: boolean
+              created_at:
+                type: string
+                format: date-time
+              disabled_at:
+                type: [string, "null"]
+                format: date-time
+              last_seen_at:
+                type: [string, "null"]
+                format: date-time
+            description: An actor (domain model section 3).
+            required: [id, handle, display_name, kind, capabilities, is_owner, created_at]
+        next_cursor:
+          type: [string, "null"]
+      description: A list or a page of it.
+      required: [items]
+    ActorMe:
+      type: object
+      properties:
+        actor:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            handle:
+              type: string
+            display_name:
+              type: string
+            kind:
+              type: string
+              enum: [human, agent, system]
+            agent_kind:
+              type: [string, "null"]
+            capabilities:
+              type: array
+              items:
+                type: string
+                enum: [read, produce, consume, dispatch, relay, admin]
+            is_owner:
+              type: boolean
+            created_at:
+              type: string
+              format: date-time
+            disabled_at:
+              type: [string, "null"]
+              format: date-time
+            last_seen_at:
+              type: [string, "null"]
+              format: date-time
+          description: An actor (domain model section 3).
+          required: [id, handle, display_name, kind, capabilities, is_owner, created_at]
+        credential:
+          type: [object, "null"]
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+            scopes:
+              type: array
+              items:
+                type: string
+                enum: [read, produce, consume, dispatch, relay, admin]
+            expires_at:
+              type: string
+              format: date-time
+          description: The credential of this call.
+          required: [id, name, scopes, expires_at]
+        effective_capabilities:
+          type: array
+          items:
+            type: string
+            enum: [read, produce, consume, dispatch, relay, admin]
+      description: Who the caller is and what it may do.
+      required: [actor, effective_capabilities]
+    ActorSave:
+      type: object
+      properties:
+        display_name:
+          type: string
+        kind:
+          type: string
+          enum: [human, agent, system]
+        agent_kind:
+          type: [string, "null"]
+        capabilities:
+          type: array
+          items:
+            type: string
+            enum: [read, produce, consume, dispatch, relay, admin]
+        reason:
+          type: [string, "null"]
+          description: 'Why: recorded on the event (OP-7).'
+      required: [display_name, kind, capabilities]
+      additionalProperties: false
+    Credential:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        actor:
+          type: string
+          format: uuid
+        name:
+          type: string
+        scopes:
+          type: array
+          items:
+            type: string
+            enum: [read, produce, consume, dispatch, relay, admin]
+        prefix:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        created_by:
+          type: string
+          format: uuid
+        expires_at:
+          type: string
+          format: date-time
+        last_used_at:
+          type: [string, "null"]
+          format: date-time
+        revoked_at:
+          type: [string, "null"]
+          format: date-time
+        revoked_by:
+          type: [string, "null"]
+          format: uuid
+        revoke_reason:
+          type: [string, "null"]
+        secret:
+          type: string
+          description: 'The token itself: only in credential.issue''s answer, once.'
+      description: A credential (04-api.md section 3.1); never its hash.
+      required: [id, actor, name, scopes, prefix, created_at, created_by, expires_at]
+    CredentialIssue:
+      type: object
+      properties:
+        actor:
+          type: string
+          description: The handle of the actor the token speaks for.
+        name:
+          type: string
+        scopes:
+          type: array
+          items:
+            type: string
+            enum: [read, produce, consume, dispatch, relay, admin]
+        expires_at:
+          type: [string, "null"]
+          format: date-time
+        reason:
+          type: [string, "null"]
+          description: 'Why: recorded on the event (OP-7).'
+      required: [actor, name, scopes]
+      additionalProperties: false
+    CredentialList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              actor:
+                type: string
+                format: uuid
+              name:
+                type: string
+              scopes:
+                type: array
+                items:
+                  type: string
+                  enum: [read, produce, consume, dispatch, relay, admin]
+              prefix:
+                type: string
+              created_at:
+                type: string
+                format: date-time
+              created_by:
+                type: string
+                format: uuid
+              expires_at:
+                type: string
+                format: date-time
+              last_used_at:
+                type: [string, "null"]
+                format: date-time
+              revoked_at:
+                type: [string, "null"]
+                format: date-time
+              revoked_by:
+                type: [string, "null"]
+                format: uuid
+              revoke_reason:
+                type: [string, "null"]
+              secret:
+                type: string
+                description: 'The token itself: only in credential.issue''s answer, once.'
+            description: A credential (04-api.md section 3.1); never its hash.
+            required: [id, actor, name, scopes, prefix, created_at, created_by, expires_at]
+        next_cursor:
+          type: [string, "null"]
+      description: A list or a page of it.
+      required: [items]
+    CredentialRevoke:
+      type: object
+      properties:
+        reason:
+          type: [string, "null"]
+          description: 'Why: recorded on the event (OP-7).'
+      additionalProperties: false
+    EventPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              seq:
+                type: integer
+              id:
+                type: string
+                format: uuid
+              occurred_at:
+                type: string
+                format: date-time
+              actor:
+                type: string
+                format: uuid
+              on_behalf_of:
+                type: [string, "null"]
+                format: uuid
+              session_ref:
+                type: [string, "null"]
+              worker_label:
+                type: [string, "null"]
+              surface:
+                type: string
+                enum: [api, mcp, ui, system]
+              action:
+                type: string
+              entity:
+                type: string
+                enum: [task, comment, attachment, link, attempt, question, actor, lane, tag, setting, view, credential]
+              entity_id:
+                type: string
+                format: uuid
+              task_id:
+                type: [string, "null"]
+                format: uuid
+              attempt_id:
+                type: [string, "null"]
+                format: uuid
+              changes:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    field:
+                      type: string
+                    before: true
+                    after: true
+                  description: One field's change.
+                  required: [field, before, after]
+              reason:
+                type: [string, "null"]
+              from_status:
+                type: [string, "null"]
+                enum: [inbox, ready, claimed, in_progress, needs_owner, blocked, in_review, done, dropped, null]
+              to_status:
+                type: [string, "null"]
+                enum: [inbox, ready, claimed, in_progress, needs_owner, blocked, in_review, done, dropped, null]
+              task_version:
+                type: [integer, "null"]
+              request_id:
+                type: [string, "null"]
+              idempotency_key:
+                type: [string, "null"]
+            description: An audit event (domain model section 12).
+            required: [seq, id, occurred_at, actor, surface, action, entity, entity_id, changes]
+        next_cursor:
+          type: [string, "null"]
+        high_water_seq:
+          type: integer
+          description: The last seq committed; on event.list.
+      description: A list or a page of it.
+      required: [items]
+    Lane:
+      type: object
+      properties:
+        key:
+          type: string
+        name:
+          type: string
+        description:
+          type: [string, "null"]
+        accepts_from:
+          type: array
+          items:
+            type: string
+        guarded:
+          type: boolean
+        lease_seconds:
+          type: [integer, "null"]
+        position:
+          type: integer
+        archived_at:
+          type: [string, "null"]
+          format: date-time
+      description: A lane (domain model section 6).
+      required: [key, name, accepts_from, guarded, position]
+    LaneArchive:
+      type: object
+      properties:
+        reason:
+          type: [string, "null"]
+          description: 'Why: recorded on the event (OP-7).'
+      additionalProperties: false
+    LaneList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              key:
+                type: string
+              name:
+                type: string
+              description:
+                type: [string, "null"]
+              accepts_from:
+                type: array
+                items:
+                  type: string
+              guarded:
+                type: boolean
+              lease_seconds:
+                type: [integer, "null"]
+              position:
+                type: integer
+              archived_at:
+                type: [string, "null"]
+                format: date-time
+            description: A lane (domain model section 6).
+            required: [key, name, accepts_from, guarded, position]
+        next_cursor:
+          type: [string, "null"]
+      description: A list or a page of it.
+      required: [items]
+    LaneSave:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: [string, "null"]
+        accepts_from:
+          type: array
+          items:
+            type: string
+        guarded:
+          type: boolean
+        lease_seconds:
+          type: [integer, "null"]
+        position:
+          type: [integer, "null"]
+        reason:
+          type: [string, "null"]
+          description: 'Why: recorded on the event (OP-7).'
+      required: [name]
+      additionalProperties: false
+    Meta:
+      type: object
+      properties:
+        api_version:
+          type: string
+        enums:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+        fields:
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              section:
+                type: string
+              kind:
+                type: string
+              of:
+                type: [string, "null"]
+              "null":
+                type: string
+              writers:
+                type: array
+                items:
+                  type: string
+              min:
+                type: [integer, "null"]
+              max:
+                type: [integer, "null"]
+              default: true
+            description: A field of the task and its rules.
+            required: [section, kind, "null", writers, default]
+        limits:
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              value:
+                type: integer
+              unit:
+                type: string
+              rule:
+                type: string
+            description: A limit.
+            required: [value, unit, rule]
+        settings:
+          type: array
+          items:
+            type: object
+            properties:
+              key:
+                type: string
+              kind:
+                type: string
+              value: true
+              default: true
+              min:
+                type: number
+              values:
+                type: array
+                items:
+                  type: string
+              doc:
+                type: string
+              updated_at:
+                type: [string, "null"]
+                format: date-time
+            description: A setting and its value.
+            required: [key, kind, value, default, min, values, doc]
+        rules:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              operation:
+                type: string
+              from:
+                type: array
+                items:
+                  type: string
+                  enum: [inbox, ready, claimed, in_progress, needs_owner, blocked, in_review, done, dropped]
+              to:
+                type: array
+                items:
+                  type: string
+                  enum: [inbox, ready, claimed, in_progress, needs_owner, blocked, in_review, done, dropped]
+              who:
+                type: array
+                items:
+                  type: string
+                  enum: [read, produce, consume, dispatch, relay, admin]
+              force:
+                type: boolean
+            description: A row of the transition table (02#13.3).
+            required: [id, operation, from, to, who, force]
+      description: 'What is valid: the enums, the task''s fields with their rules, every limit and every setting.'
+      required: [api_version, enums, fields, limits, settings, rules]
+    Problem:
+      type: object
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+        request_id:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              code:
+                type: string
+              message:
+                type: string
+              max:
+                type: integer
+            description: A field that failed, with its code.
+            required: [field, code, message]
+        capability:
+          type: [string, "null"]
+          enum: [read, produce, consume, dispatch, relay, admin, null]
+        entity:
+          type: [string, "null"]
+          enum:
+            - task
+            - comment
+            - attachment
+            - link
+            - attempt
+            - question
+            - actor
+            - lane
+            - tag
+            - setting
+            - view
+            - credential
+            - null
+        current_version:
+          type: integer
+        changed_fields:
+          type: array
+          items:
+            type: string
+        allowed_operations:
+          type: array
+          items:
+            type: string
+        missing:
+          type: array
+          items:
+            type: string
+        limit:
+          type: string
+        max:
+          type: integer
+        retry_after_seconds:
+          type: integer
+      description: An RFC 9457 problem document (04-api.md section 10), with the members its code carries.
+      required: [type, title, status, code, request_id]
+    Setting:
+      type: object
+      properties:
+        key:
+          type: string
+        kind:
+          type: string
+        value: true
+        default: true
+        min:
+          type: number
+        values:
+          type: array
+          items:
+            type: string
+        doc:
+          type: string
+        updated_at:
+          type: [string, "null"]
+          format: date-time
+      description: A setting and its value.
+      required: [key, kind, value, default, min, values, doc]
+    SettingSet:
+      type: object
+      properties:
+        value:
+          description: A value of the setting's kind and within its rule.
+        reason:
+          type: [string, "null"]
+          description: 'Why: recorded on the event (OP-7).'
+      required: [value]
+      additionalProperties: false
+    Tag:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: [string, "null"]
+        color:
+          type: [string, "null"]
+        created_at:
+          type: string
+          format: date-time
+        uses:
+          type: integer
+          description: How many tasks hold the tag; on reads.
+      description: A tag (domain model section 6).
+      required: [name, created_at]
+    TagPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              description:
+                type: [string, "null"]
+              color:
+                type: [string, "null"]
+              created_at:
+                type: string
+                format: date-time
+              uses:
+                type: integer
+                description: How many tasks hold the tag; on reads.
+            description: A tag (domain model section 6).
+            required: [name, created_at]
+        next_cursor:
+          type: [string, "null"]
+      description: A list or a page of it.
+      required: [items]
+    TagUpdate:
+      type: object
+      properties:
+        description:
+          type: [string, "null"]
+        color:
+          type: [string, "null"]
+        reason:
+          type: [string, "null"]
+          description: 'Why: recorded on the event (OP-7).'
+      additionalProperties: false
+    Task:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          minimum: 1
+        key:
+          type: string
+          maxLength: 500
+        title:
+          type: string
+          maxLength: 200
+        description:
+          type: [string, "null"]
+          description: At most 65536 bytes.
+        type:
+          type: string
+          enum: [task, bug, research, chore, decision, group]
+        external_ref:
+          type: [string, "null"]
+          maxLength: 500
+        created_by:
+          type: string
+          format: uuid
+        source_kind:
+          type: [string, "null"]
+          enum: [conversation, agent_session, schedule, dashboard, import, api, null]
+        source_ref:
+          type: [string, "null"]
+          maxLength: 500
+        source_url:
+          type: [string, "null"]
+          maxLength: 500
+        owner_words:
+          type: [string, "null"]
+          description: At most 65536 bytes.
+        tags:
+          type: array
+          items:
+            type: string
+            maxLength: 50
+          maxItems: 30
+          uniqueItems: true
+        project:
+          type: [string, "null"]
+          maxLength: 500
+        repo:
+          type: [string, "null"]
+          maxLength: 500
+        area:
+          type: [string, "null"]
+          maxLength: 500
+        status:
+          type: string
+          enum: [inbox, ready, claimed, in_progress, needs_owner, blocked, in_review, done, dropped]
+        status_reason:
+          type: [string, "null"]
+          enum:
+            - unreadied
+            - approval_declined
+            - reopened
+            - released
+            - lease_expired
+            - changes_requested
+            - unblocked
+            - answered
+            - approved
+            - revived
+            - question
+            - approval
+            - manual
+            - no_response
+            - attempt_blocked
+            - attempt_partial
+            - attempt_failed
+            - attempts_exhausted
+            - null
+        status_note:
+          type: [string, "null"]
+          maxLength: 500
+        blocked_on:
+          type: [string, "null"]
+          maxLength: 500
+        resume_status:
+          type: [string, "null"]
+          enum: [inbox, ready, claimed, in_progress, needs_owner, blocked, in_review, done, dropped, null]
+        resolution:
+          type: [string, "null"]
+          enum: [completed, wont_do, duplicate, superseded, obsolete, null]
+        priority:
+          type: string
+          enum: [urgent, high, normal, low]
+        ordinal:
+          type: string
+          maxLength: 500
+        version:
+          type: integer
+          minimum: 1
+        effort:
+          type: [integer, "null"]
+          minimum: 1
+          maximum: 5
+        impact:
+          type: [integer, "null"]
+          minimum: 1
+          maximum: 5
+        confidence:
+          type: [integer, "null"]
+          minimum: 1
+          maximum: 5
+        risk:
+          type: [string, "null"]
+          enum: [low, medium, high, null]
+        reversible:
+          type: [boolean, "null"]
+        expected_minutes:
+          type: [integer, "null"]
+          minimum: 1
+        lane:
+          type: [string, "null"]
+        reasoning_effort:
+          type: [string, "null"]
+          enum: [low, medium, high, xhigh, max, null]
+        agent_kind:
+          type: [string, "null"]
+          maxLength: 500
+        requires_approval:
+          type: boolean
+        approved_at:
+          type: [string, "null"]
+          format: date-time
+        approved_by:
+          type: [string, "null"]
+          format: uuid
+        review_required:
+          type: boolean
+        goal:
+          type: [string, "null"]
+          description: At most 65536 bytes.
+        scope:
+          type: [string, "null"]
+          description: At most 65536 bytes.
+        allowed_changes:
+          type: [string, "null"]
+          description: At most 65536 bytes.
+        verification:
+          type: [string, "null"]
+          description: At most 65536 bytes.
+        prohibited:
+          type: [string, "null"]
+          description: At most 65536 bytes.
+        data_handling:
+          type: [string, "null"]
+          description: At most 65536 bytes.
+        known_context:
+          type: [string, "null"]
+          description: At most 65536 bytes.
+        deliverable:
+          type: [string, "null"]
+          description: At most 65536 bytes.
+        escalation:
+          type: [string, "null"]
+          description: At most 65536 bytes.
+        parent_id:
+          type: [string, "null"]
+          format: uuid
+        current_attempt_id:
+          type: [string, "null"]
+          format: uuid
+        attempt_count:
+          type: integer
+        result_attempt_id:
+          type: [string, "null"]
+          format: uuid
+        last_event_seq:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        last_activity_at:
+          type: string
+          format: date-time
+        status_changed_at:
+          type: string
+          format: date-time
+        first_ready_at:
+          type: [string, "null"]
+          format: date-time
+        ready_at:
+          type: [string, "null"]
+          format: date-time
+        first_claimed_at:
+          type: [string, "null"]
+          format: date-time
+        first_started_at:
+          type: [string, "null"]
+          format: date-time
+        closed_at:
+          type: [string, "null"]
+          format: date-time
+        due_at:
+          type: [string, "null"]
+          format: date-time
+        not_before:
+          type: [string, "null"]
+          format: date-time
+        deleted_at:
+          type: [string, "null"]
+          format: date-time
+        custom:
+          type: object
+          description: At most 16384 bytes.
+      description: 'A task: every field of the domain model''s section 4 by name.'
+      required:
+        - id
+        - number
+        - key
+        - title
+        - type
+        - created_by
+        - tags
+        - status
+        - priority
+        - ordinal
+        - version
+        - requires_approval
+        - review_required
+        - attempt_count
+        - last_event_seq
+        - created_at
+        - updated_at
+        - last_activity_at
+        - status_changed_at
+        - custom
+    TaskCreate:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 200
+        description:
+          type: [string, "null"]
+          description: At most 65536 bytes.
+        type:
+          type: string
+          default: task
+          enum: [task, bug, research, chore, decision, group]
+        external_ref:
+          type: [string, "null"]
+          maxLength: 500
+        source_kind:
+          type: [string, "null"]
+          enum: [conversation, agent_session, schedule, dashboard, import, api, null]
+        source_ref:
+          type: [string, "null"]
+          maxLength: 500
+        source_url:
+          type: [string, "null"]
+          maxLength: 500
+        owner_words:
+          type: [string, "null"]
+          description: At most 65536 bytes.
+        tags:
+          type: array
+          items:
+            type: string
+            maxLength: 50
+          default: []
+          maxItems: 30
+          uniqueItems: true
+        project:
+          type: [string, "null"]
+          maxLength: 500
+        repo:
+          type: [string, "null"]
+          maxLength: 500
+        area:
+          type: [string, "null"]
+          maxLength: 500
+        status_note:
+          type: [string, "null"]
+          maxLength: 500
+        blocked_on:
+          type: [string, "null"]
+          maxLength: 500
+        priority:
+          type: string
+          default: normal
+          enum: [urgent, high, normal, low]
+        effort:
+          type: [integer, "null"]
+          minimum: 1
+          maximum: 5
+        impact:
+          type: [integer, "null"]
+          minimum: 1
+          maximum: 5
+        confidence:
+          type: [integer, "null"]
+          minimum: 1
+          maximum: 5
+        risk:
+          type: [string, "null"]
+          enum: [low, medium, high, null]
+        reversible:
+          type: [boolean, "null"]
+        expected_minutes:
+          type: [integer, "null"]
+          minimum: 1
+        lane:
+          type: [string, "null"]
+        reasoning_effort:
+          type: [string, "null"]
+          enum: [low, medium, high, xhigh, max, null]
+        agent_kind:
+          type: [string, "null"]
+          maxLength: 500
+        requires_approval:
+          type: boolean
+          default: false
+        review_required:
+          type: boolean
+          default: false
+        goal:
+          type: [string, "null"]
+          description: At most 65536 bytes.
+        scope:
+          type: [string, "null"]
+          description: At most 65536 bytes.
+        allowed_changes:
+          type: [string, "null"]
+          description: At most 65536 bytes.
+        verification:
+          type: [string, "null"]
+          description: At most 65536 bytes.
+        prohibited:
+          type: [string, "null"]
+          description: At most 65536 bytes.
+        data_handling:
+          type: [string, "null"]
+          description: At most 65536 bytes.
+        known_context:
+          type: [string, "null"]
+          description: At most 65536 bytes.
+        deliverable:
+          type: [string, "null"]
+          description: At most 65536 bytes.
+        escalation:
+          type: [string, "null"]
+          description: At most 65536 bytes.
+        parent_id:
+          type: [string, "null"]
+          format: uuid
+        due_at:
+          type: [string, "null"]
+          format: date-time
+        not_before:
+          type: [string, "null"]
+          format: date-time
+        custom:
+          type: object
+          description: At most 16384 bytes.
+          default: {}
+        reason:
+          type: [string, "null"]
+          description: 'Why: recorded on the event (OP-7).'
+      required: [title]
+      additionalProperties: false

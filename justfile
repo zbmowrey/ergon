@@ -319,7 +319,8 @@ pytools:
 
 # A3 (09#4): yamllint (.yamllint.yaml) over every tracked YAML file; the workflows and
 # dependabot.yml against the schemas check-jsonschema vendors (never fetched live); every tracked
-# JSON file parses; rumdl (.rumdl.toml) over the Markdown; Redocly (redocly.yaml) over docs/openapi.yaml. gomoddirectives runs in `just lint`.
+# JSON file parses; rumdl (.rumdl.toml) over the Markdown; Redocly (redocly.yaml) over docs/openapi.yaml (generated) and
+# docs/openapi-draft.yaml (04's draft, P2-i). gomoddirectives runs in `just lint`.
 config-lint: pytools
     #!/usr/bin/env bash
     set -uo pipefail
@@ -332,7 +333,7 @@ config-lint: pytools
     while IFS= read -r f; do jq empty "$f" || { echo "A3: $f is not valid JSON"; fail=1; }; done < <(git ls-files '*.json')
     md=(); while IFS= read -r f; do md+=("$f"); done < <(git ls-files '*.md')
     "$b/rumdl" check --no-cache "${md[@]}" || { echo "A3: rumdl findings"; fail=1; }
-    pnpm exec redocly lint --config redocly.yaml docs/openapi.yaml || { echo "A3: redocly findings"; fail=1; }
+    pnpm exec redocly lint --config redocly.yaml docs/openapi.yaml docs/openapi-draft.yaml || { echo "A3: redocly findings"; fail=1; }
     exit $fail
 
 # A4 (09#4): typos over code and docs (_typos.toml).
@@ -800,9 +801,10 @@ floor-guard:
 threshold-guard:
     bash tools/thresholdguard/thresholdguard.sh
 
-# Write the golden files from the code (T5): the MCP tools/list answer (05#16). CI never writes
-# them; their tests fail on any difference, so review the diff this leaves.
-golden:
+# Write the contract from the catalogue (PL-7, G8, T5): docs/openapi.yaml and the MCP tools/list
+# golden (05#16). CI never writes them; their tests fail on any difference, so review the diff.
+contract:
+    ERGON_WRITE_CONTRACT=1 go test ./internal/rest -run TestTheContractFileIsGenerated -count=1
     ERGON_WRITE_GOLDEN=1 go test ./internal/mcp -run TestToolsListIsTheGolden -count=1
 
 # G5 (decision W2-04a): the change is at most 400 changed lines against ERGON_DIFF_BASE (CI: HEAD^1),
