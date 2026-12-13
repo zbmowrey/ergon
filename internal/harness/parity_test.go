@@ -76,6 +76,11 @@ func rows() map[string]row {
 			accepted: get("/tasks/ERG-1", map[string]any{"task": "ERG-1"}),
 			refused:  new(get("/tasks/ERG-404", map[string]any{"task": "ERG-404"})),
 		},
+		ops.OpTaskList: {
+			accepted: get("/tasks?status_group=backlog&tag=parity&sort=-created_at&limit=5",
+				map[string]any{"status_group": "backlog", "tags": []any{"parity"}, "order": "created_at", "direction": "desc", "limit": 5}),
+			refused: new(get("/tasks?limit=-1", map[string]any{"limit": -1})),
+		},
 		ops.OpTaskHistory: {
 			accepted: get("/tasks/ERG-1/history?limit=1", map[string]any{"task": "ERG-1", "limit": 1}),
 			refused:  new(get("/tasks/ERG-404/history", map[string]any{"task": "ERG-404"})),
