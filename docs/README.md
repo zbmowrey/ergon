@@ -9,7 +9,7 @@ Decisions and their reasons are in [decisions.md](decisions.md).
 | [01-architecture.md](01-architecture.md), [adr/ADR-001-stack.md](adr/ADR-001-stack.md) | Architecture and the stack decision |
 | [02-domain-model.md](02-domain-model.md) | Tasks, attempts, events, statuses and the glossary |
 | [03-definition-of-done.md](03-definition-of-done.md) | What "done" means for a story, a phase and a release |
-| [04-api.md](04-api.md), [openapi.yaml](openapi.yaml) | The REST API |
+| [04-api.md](04-api.md), [openapi.yaml](openapi.yaml) | The REST API; `openapi.yaml` is generated from the catalogue (PL-7), and [openapi-draft.yaml](openapi-draft.yaml) is 04's draft, the target for operations not yet shipped (P2-i) |
 | [05-mcp.md](05-mcp.md) | The MCP server |
 | [06-realtime.md](06-realtime.md) | Live updates on the dashboard |
 | [07-dashboard-views.md](07-dashboard-views.md), [wireframes/](wireframes/index.html) | The dashboard's views |

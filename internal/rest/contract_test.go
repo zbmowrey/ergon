@@ -4,12 +4,39 @@ import (
 	"bytes"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"testing"
 
 	"github.com/zbmowrey/ergon/internal/harness"
 	"github.com/zbmowrey/ergon/internal/rest"
 	"github.com/zbmowrey/ergon/internal/transport/contract"
 )
+
+// contractFile is the committed REST contract (04#12).
+const contractFile = "../../docs/openapi.yaml"
+
+// TestTheContractFileIsGenerated is G8's regenerate-and-diff: docs/openapi.yaml is what the
+// catalogue generates, byte for byte, so a hand edit or a change to an operation without the file
+// fails. Only `just contract` writes it (ERGON_WRITE_CONTRACT), never CI.
+func TestTheContractFileIsGenerated(t *testing.T) {
+	t.Parallel()
+	got, err := rest.Contract()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if os.Getenv("ERGON_WRITE_CONTRACT") == "1" {
+		if werr := os.WriteFile(contractFile, got, 0o600); werr != nil {
+			t.Fatal(werr)
+		}
+	}
+	want, err := os.ReadFile(contractFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, want) {
+		t.Errorf("docs/openapi.yaml is not what the catalogue generates: run just contract, and do not edit the file by hand")
+	}
+}
 
 // TestTheContractNamesEveryRoute: the generated document has one operation per route, its
 // operationId the catalogue's name (04#6), beside the contract's own route.
