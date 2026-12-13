@@ -48,6 +48,25 @@ const (
 	ownerID      = "00000000-0000-4000-8000-000000000002"
 )
 
+// The smoke actor (P2-h): the skeleton's environment token speaks as it, reading only, for the one
+// release that has credentials beside that token; W2-20 removes both. A migration writes it, and
+// the memory store starts with it.
+const (
+	SmokeHandle = "smoke"
+	smokeID     = "00000000-0000-4000-8000-000000000003"
+)
+
+// SmokeActorID is the smoke actor's id.
+func SmokeActorID() uuid.UUID { return uuid.MustParse(smokeID) }
+
+// SmokeActor is the smoke actor as of at: an agent that only reads.
+func SmokeActor(at time.Time) Actor {
+	return Actor{
+		ID: SmokeActorID(), Handle: SmokeHandle, DisplayName: "Deploy smoke", Kind: ActorAgent, AgentKind: new("ergon-smoke"),
+		Capabilities: []Capability{CapRead}, CreatedAt: at,
+	}
+}
+
 // SystemActorID is the system actor's id.
 func SystemActorID() uuid.UUID { return uuid.MustParse(systemID) }
 

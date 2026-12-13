@@ -60,7 +60,7 @@ func New() *Store {
 		keys: map[keyOf]ops.IdempotencyRecord{}, settings: map[string]json.RawMessage{},
 		credentials: map[uuid.UUID]domain.Credential{},
 	}}
-	for _, a := range domain.BuiltinActors(builtAt) {
+	for _, a := range append(domain.BuiltinActors(builtAt), domain.SmokeActor(builtAt)) {
 		s.rows.actors[a.ID] = a
 	}
 	anyLane := domain.BuiltinLane()

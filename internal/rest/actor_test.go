@@ -42,7 +42,7 @@ func TestActorWriteRoutes(t *testing.T) {
 	}
 	got, _ := decode(t, a.do(http.MethodGet, "/api/v1/actors/me", "", nil))["actor"].(map[string]any)
 	items, _ := decode(t, a.do(http.MethodGet, "/api/v1/actors", "", nil))["items"].([]any)
-	if w, _ := items[12].(map[string]any); got["is_owner"] != true || w["handle"] != "worker-1" || fmt.Sprint(w["capabilities"]) != "[read]" || w["disabled_at"] == nil {
+	if w, _ := items[13].(map[string]any); got["is_owner"] != true || w["handle"] != "worker-1" || fmt.Sprint(w["capabilities"]) != "[read]" || w["disabled_at"] == nil {
 		t.Errorf("me %v; worker-1 %v", got, w)
 	}
 	// S-32 criterion 5 on this layer: an agent without admin changes nothing.

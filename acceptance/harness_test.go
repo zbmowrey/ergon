@@ -13,15 +13,17 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
 
 // baseURL is the Ergon the suite drives: one this package built and started, or the one
 // ERGON_ACCEPTANCE_URL names (an instance already running, as the deploy smoke TS-15 will use).
-// token is the bearer the suite sends: a fresh one it hands the Ergon it starts, or
-// ERGON_ACCEPTANCE_TOKEN for a running instance.
-var baseURL, token string
+// token is the bearer the suite sends: the owner's token, which the bootstrap command prints for
+// the Ergon the suite starts, or ERGON_ACCEPTANCE_TOKEN for a running instance. envToken is the
+// environment's token the suite hands its Ergon, which speaks as the read-only smoke actor (P2-h).
+var baseURL, token, envToken string
 
 // TestMain builds Ergon from the module root with go build, starts it on a free local port and
 // stops it after the tests; it migrates DATABASE_URL's database first. The suite reaches it only over HTTP (and, from W1-08, MCP): it
@@ -49,6 +51,12 @@ func run(m *testing.M) int {
 		return 1
 	}
 	code := m.Run()
+	// The owner's token goes with the run, so the next run's bootstrap finds the owner holding none
+	// (decision W2-14e) on a database used before.
+	if err := revokeToken(); err != nil {
+		fmt.Fprintln(os.Stderr, "acceptance: could not revoke the run's owner token:", err)
+		code = 1
+	}
 	if err := stop(); err != nil {
 		fmt.Fprintln(os.Stderr, "acceptance: Ergon did not stop cleanly:", err)
 		code = 1
@@ -82,11 +90,9 @@ func start(dir string) (stop func() error, logPath string, err error) {
 		"SERVER_HOST=127.0.0.1",
 		"SERVER_PORT="+strconv.Itoa(port),
 		"LOG_CHANNEL=stderr",
-		"ERGON_PROBE_TOKEN="+token, // the skeleton's one bearer until real tokens (S-02, W2-14)
+		"ERGON_PROBE_TOKEN="+envToken, // the skeleton's bearer, the smoke actor's for one release (P2-h)
 	)
-	// The story tests write tasks, so the database gets the store's schema first, as a deploy
-	// does (migrate --force). The tests read only what they wrote, so a database used before is fine.
-	if err := migrate(bin, env); err != nil {
+	if err = prepare(bin, env); err != nil {
 		_ = logFile.Close()
 		return nil, logPath, err
 	}
@@ -202,7 +208,50 @@ func migrate(bin string, env []string) error {
 	return nil
 }
 
-// secrets picks this run's port and makes its APP_KEY and its bearer token (set in token).
+// prepare readies the database as a deploy does, and takes the owner's token. The story tests
+// write tasks, so the database gets the store's schema first (migrate --force); they read only
+// what they wrote, so a database used before is fine.
+func prepare(bin string, env []string) error {
+	if err := migrate(bin, env); err != nil {
+		return err
+	}
+	var err error
+	token, err = ownerToken(bin, env)
+	return err
+}
+
+// ownerToken runs the built binary's bootstrap command (S-02 criterion 4) and returns the token it
+// prints on stdout.
+func ownerToken(bin string, env []string) (string, error) {
+	cmd := exec.Command(bin, "credential:owner-token") // #nosec G204 -- the binary this run just built
+	cmd.Env = env
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		return "", fmt.Errorf("credential:owner-token: %w\n%s", err, stderr.String())
+	}
+	return strings.TrimSpace(string(out)), nil
+}
+
+// revokeToken revokes the credential token speaks with, when the suite started Ergon itself.
+func revokeToken() error {
+	if os.Getenv("ERGON_ACCEPTANCE_URL") != "" || token == "" {
+		return nil
+	}
+	status, me := call(http.MethodGet, "/actors/me", nil)
+	cred, _ := me["credential"].(map[string]any)
+	id, _ := cred["id"].(string)
+	if status != http.StatusOK || id == "" {
+		return fmt.Errorf("actor.me: %d %v", status, me)
+	}
+	if status, body := call(http.MethodPost, "/credentials/"+id+"/revoke", map[string]any{"reason": "the acceptance run ended"}); status != http.StatusOK {
+		return fmt.Errorf("credential.revoke: %d %v", status, body)
+	}
+	return nil
+}
+
+// secrets picks this run's port and makes its APP_KEY and the environment's token (envToken).
 func secrets() (port int, key []byte, err error) {
 	if port, err = freePort(); err != nil {
 		return 0, nil, err
@@ -214,7 +263,7 @@ func secrets() (port int, key []byte, err error) {
 	if _, err = rand.Read(raw); err != nil {
 		return 0, nil, err
 	}
-	token = base64.RawURLEncoding.EncodeToString(raw)
+	envToken = base64.RawURLEncoding.EncodeToString(raw)
 	return port, key, nil
 }
 

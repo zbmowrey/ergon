@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"go.laravel.com/db"
@@ -30,8 +31,19 @@ func field[T any](t *testing.T, m map[string]any, key string) T {
 	return v
 }
 
+// ownerTokens holds the owner's token of each test application, made once by the bootstrap
+// command: the environment's token only reads now (P2-h).
+var ownerTokens sync.Map
+
+// authed is client with the owner's token.
 func authed(client *laraveltest.Client) *laraveltest.Client {
-	return client.WithHeader("Authorization", "Bearer "+probeToken)
+	token, ok := ownerTokens.Load(client)
+	if !ok {
+		token = strings.TrimSpace(client.Command("credential:owner-token").AssertSuccessful().Stdout)
+		ownerTokens.Store(client, token)
+	}
+	secret, _ := token.(string)
+	return client.WithHeader("Authorization", "Bearer "+secret)
 }
 
 func decode(t *testing.T, res *webtest.Response) map[string]any {
@@ -95,10 +107,20 @@ func TestTheBearerCheckGuardsBothMounts(t *testing.T) {
 	}
 }
 
-// With no token configured, every request is refused, the right one included.
+// With no environment token configured, that value is refused like any unknown token.
 func TestNoConfiguredTokenRefusesEveryRequest(t *testing.T) {
-	client := tests.New(t)
-	wantProblem(t, authed(client).PostJSON("/api/v1/tasks", map[string]any{"title": "x"}), http.StatusUnauthorized, "unauthenticated")
+	client := tests.New(t).WithHeader("Authorization", "Bearer "+probeToken)
+	wantProblem(t, client.PostJSON("/api/v1/tasks", map[string]any{"title": "x"}), http.StatusUnauthorized, "unauthenticated")
+}
+
+// P2-h: the environment's token speaks as the smoke actor, which reads and never writes.
+func TestTheEnvironmentTokenOnlyReads(t *testing.T) {
+	client := surfaces(t).WithHeader("Authorization", "Bearer "+probeToken)
+	me := decode(t, client.GetJSON("/api/v1/actors/me").AssertOK())
+	if actor, _ := me["actor"].(map[string]any); actor["handle"] != "smoke" {
+		t.Errorf("the environment's token speaks as %v", me["actor"])
+	}
+	wantProblem(t, client.PostJSON("/api/v1/tasks", map[string]any{"title": "x"}), http.StatusForbidden, "forbidden")
 }
 
 func TestRESTAnswersItsOwnProblemsForUnknownRoutes(t *testing.T) {

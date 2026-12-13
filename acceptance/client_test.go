@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"strconv"
@@ -20,11 +21,38 @@ import (
 // and returns the status and the decoded JSON body.
 func api(t *testing.T, method, path string, body any, key string) (int, map[string]any) {
 	t.Helper()
+	status, out, err := send(token, method, path, body, key)
+	if err != nil {
+		t.Fatalf("%s %s: %v", method, path, err)
+	}
+	return status, out
+}
+
+// apiAs is api with another bearer ("" sends none) and no idempotency key.
+func apiAs(t *testing.T, bearer, method, path string, body any) (int, map[string]any) {
+	t.Helper()
+	status, out, err := send(bearer, method, path, body, "")
+	if err != nil {
+		t.Fatalf("%s %s: %v", method, path, err)
+	}
+	return status, out
+}
+
+// call is a REST request with the suite's token, outside a test.
+func call(method, path string, body any) (int, map[string]any) {
+	status, out, err := send(token, method, path, body, "")
+	if err != nil {
+		return 0, map[string]any{"error": err.Error()}
+	}
+	return status, out
+}
+
+func send(bearer, method, path string, body any, key string) (int, map[string]any, error) {
 	var r io.Reader
 	if body != nil {
 		b, err := json.Marshal(body)
 		if err != nil {
-			t.Fatal(err)
+			return 0, nil, err
 		}
 		r = bytes.NewReader(b)
 	}
@@ -32,9 +60,11 @@ func api(t *testing.T, method, path string, body any, key string) (int, map[stri
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, method, baseURL+"/api/v1"+path, r)
 	if err != nil {
-		t.Fatal(err)
+		return 0, nil, err
 	}
-	req.Header.Set("Authorization", "Bearer "+token)
+	if bearer != "" {
+		req.Header.Set("Authorization", "Bearer "+bearer)
+	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -43,14 +73,14 @@ func api(t *testing.T, method, path string, body any, key string) (int, map[stri
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		t.Fatalf("%s %s: %v", method, path, err)
+		return 0, nil, err
 	}
 	defer func() { _ = resp.Body.Close() }()
 	var out map[string]any
 	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil && err != io.EOF {
-		t.Fatalf("%s %s: %d, the body is not JSON: %v", method, path, resp.StatusCode, err)
+		return resp.StatusCode, nil, fmt.Errorf("%d, the body is not JSON: %w", resp.StatusCode, err)
 	}
-	return resp.StatusCode, out
+	return resp.StatusCode, out, nil
 }
 
 type bearer struct{}

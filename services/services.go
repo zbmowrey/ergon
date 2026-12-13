@@ -23,9 +23,8 @@ import (
 )
 
 // ProbeTokenEnv names the environment variable that holds phase 1's one bearer value
-// (docs/11-roadmap.md section 4.2). Unset or empty refuses every REST and MCP request. Real
-// tokens are S-02 (W2-14); this one lives on for one release as a read-only smoke actor and W2-20
-// deletes it (P2-h).
+// (docs/11-roadmap.md section 4.2). Beside credentials (S-02) it lives on for one release as the
+// read-only smoke actor, and W2-20 deletes it (P2-h). Unset or empty accepts no such token.
 const ProbeTokenEnv = "ERGON_PROBE_TOKEN" //nolint:gosec // G101: this is the name of an environment variable, not a credential
 
 // Services is the composition root's result (01#2): the core, built once, the ports it was
@@ -48,11 +47,10 @@ func New(env *config.Env, app *laravel.App) Services {
 	if err != nil {
 		panic(err) // every port is set above; a missing one is a wiring bug
 	}
-	// Until credentials (W2-14), the token speaks as the owner, the one actor that may do
-	// everything the skeleton's smoke and the acceptance suite do (decision W2-13a); W2-14 makes it
-	// the read-only smoke actor (P2-h).
+	// The environment's token speaks as the read-only smoke actor for one release beside
+	// credentials (P2-h); every other bearer is a credential, checked by the core.
 	cfg := transport.Config{
-		Token: env.String(ProbeTokenEnv, ""), Actor: domain.OwnerActorID(), Verify: core.Authenticate, OnActor: logActor, OnTool: countTool,
+		Token: env.String(ProbeTokenEnv, ""), Actor: domain.SmokeActorID(), Verify: core.Authenticate, OnActor: logActor, OnTool: countTool,
 	}
 	// The failed counter of each job starts at 0, so the queue-failing alert sees the first
 	// failure as an increase (10#7).

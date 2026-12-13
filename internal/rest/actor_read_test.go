@@ -24,8 +24,8 @@ func TestActorListAndMeOverREST(t *testing.T) {
 	a := newAPI(t)
 	list := a.do(http.MethodGet, "/api/v1/actors", "", nil)
 	items, _ := decode(t, list)["items"].([]any)
-	if list.StatusCode != http.StatusOK || len(items) != 12 {
-		t.Fatalf("list: %d, %d items (owner, system, ten agents)", list.StatusCode, len(items))
+	if list.StatusCode != http.StatusOK || len(items) != 13 {
+		t.Fatalf("list: %d, %d items (owner, smoke, system, ten agents)", list.StatusCode, len(items))
 	}
 	first, _ := items[0].(map[string]any)
 	if first["handle"] != "agent-0" || first["last_seen_at"] != nil {
