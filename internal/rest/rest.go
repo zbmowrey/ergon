@@ -45,6 +45,18 @@ var routes = []Route{ //nolint:gochecknoglobals // a read-only route and status 
 	{Op: ops.OpCredentialRevoke, Method: http.MethodPost, Path: "/credentials/{credential}/revoke", Limit: transport.LimitJSON, handle: (*api).credentialRevoke},
 }
 
+// Class is the rate a call of the route counts against (04#11): an upload's, else its
+// operation's kind.
+func (rt Route) Class() transport.Class {
+	if rt.Limit == transport.LimitUpload {
+		return transport.ClassUpload
+	}
+	if e, ok := ops.EntryNamed(rt.Op); ok && e.Kind == ops.KindRead {
+		return transport.ClassRead
+	}
+	return transport.ClassWrite
+}
+
 // Routes lists the REST routes, for the parity test and the contract file.
 func Routes() []Route {
 	return append([]Route(nil), routes...)
@@ -62,9 +74,8 @@ func New(core *ops.Core, cfg transport.Config) http.Handler {
 	mux := http.NewServeMux()
 	for _, rt := range routes {
 		handle := rt.handle
-		mux.Handle(rt.Method+" "+Prefix+rt.Path, transport.Limited(rt.Limit, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			handle(a, w, r)
-		})))
+		mux.Handle(rt.Method+" "+Prefix+rt.Path, transport.RateLimited(cfg.Rates, rt.Class(), transport.Limited(rt.Limit,
+			http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { handle(a, w, r) }))))
 	}
 	return transport.RequestID(transport.Guard(cfg)(unmatched(mux)))
 }
