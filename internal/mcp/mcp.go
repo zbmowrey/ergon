@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -77,6 +78,7 @@ func NewServer(core *ops.Core) *sdk.Server {
 		SupportedProtocolVersions: Versions,
 	})
 	adders := tools(core)
+	maps.Copy(adders, taskTools(core))
 	for _, e := range ops.Catalogue() {
 		if !offers(e, domain.SurfaceMCP) {
 			continue
