@@ -80,6 +80,68 @@ func (c *Core) createTask(by uuid.UUID) func(context.Context, TaskInput, time.Ti
 	}
 }
 
+// GetTask reads one task by its id or its key (OP-2). A deleted task is still returned
+// (DL-2). Derived values and the lists on request come with the tasks that build them.
+func (c *Core) GetTask(ctx context.Context, caller domain.Caller, ref string) (domain.Task, error) {
+	return read(ctx, c, caller, OpTaskGet, func(ctx context.Context) (domain.Task, error) {
+		return c.task(ctx, ref)
+	})
+}
+
+// TaskHistory reads a page of one task's events in seq order: those after page.After.
+func (c *Core) TaskHistory(ctx context.Context, caller domain.Caller, ref string, page Page) (EventPage, error) {
+	return read(ctx, c, caller, OpTaskHistory, func(ctx context.Context) (EventPage, error) {
+		limit, err := page.check()
+		if err != nil {
+			return EventPage{}, err
+		}
+		t, err := c.task(ctx, ref)
+		if err != nil {
+			return EventPage{}, err
+		}
+		return c.events(ctx, EventQuery{After: page.After, TaskID: &t.ID}, limit)
+	})
+}
+
+// task reads the task ref names, with its key.
+func (c *Core) task(ctx context.Context, ref string) (domain.Task, error) {
+	id, err := uuid.Parse(ref)
+	if err != nil {
+		if id, err = c.taskIDByKey(ctx, ref); err != nil {
+			return domain.Task{}, err
+		}
+	}
+	t, err := c.ports.Tasks.Task(ctx, id)
+	if errors.Is(err, ErrNotFound) {
+		return domain.Task{}, noTask(ref)
+	}
+	if err != nil {
+		return domain.Task{}, err
+	}
+	t.Key, err = c.taskKey(ctx, t.Number)
+	return t, err
+}
+
+func (c *Core) taskIDByKey(ctx context.Context, key string) (uuid.UUID, error) {
+	prefix, err := c.keyPrefix(ctx)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	n, ok := domain.TaskNumberOf(prefix, key)
+	if !ok {
+		return uuid.Nil, noTask(key)
+	}
+	id, err := c.ports.Tasks.TaskIDByNumber(ctx, n)
+	if errors.Is(err, ErrNotFound) {
+		return uuid.Nil, noTask(key)
+	}
+	return id, err
+}
+
+func noTask(ref string) error {
+	return &domain.RefusalError{Code: domain.CodeNotFound, Detail: fmt.Sprintf("no task %q", ref)}
+}
+
 // taskKey is the key of task number n under the prefix setting (02#4.1).
 func (c *Core) taskKey(ctx context.Context, n int64) (string, error) {
 	prefix, err := c.keyPrefix(ctx)
