@@ -77,7 +77,7 @@ var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is
 		Summary: "Count the tasks not deleted: the live page's prop and the ticks' query, until flow.summary (phase 5)",
 	},
 	{
-		Name: OpAttachmentAdd, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: api,
+		Name: OpAttachmentAdd, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP,
 		Summary: "Point a task at something outside Ergon: a web address, a path, a commit, a pull request or a knowledge-base id; nothing is fetched",
 	},
 	{Name: OpActorSave, Kind: KindWrite, Needs: domain.CapAdmin, Surfaces: api, Summary: "Create an actor by its handle, or change its name, kind of agent and capabilities"},

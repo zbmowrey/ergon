@@ -106,7 +106,8 @@ func operations() []Operation {
 			opt("action", described(str(), "Only events of this operation, such as task.create.")),
 			opt("entity", enumOf("entity")),
 		}, page()...), Result: EventPage(), Status: ok},
-		{Name: ops.OpAttachmentAdd, args: attachmentAddMembers(), Result: Attachment(), Status: created},
+		{Name: ops.OpAttachmentAdd, args: attachmentAddMembers(), Result: Attachment(), Tool: object("The attachment and the task it is on.",
+			req("attachment", Attachment()), req("task", TaskRef())), Status: created},
 		{Name: ops.OpActorSave, args: []member{
 			req("actor", described(str(), "The actor's handle.")), req("display_name", str()), req("kind", enumOf("actor_kind")),
 			opt("agent_kind", nullable(str())), req("capabilities", listOf(enumOf("capability"))), reason(),
