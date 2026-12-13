@@ -170,6 +170,21 @@ func taskCreateMembers() []member {
 	return append(members, reason())
 }
 
+// taskUpdateMembers are task.update's arguments: the task, any field the Producer writes (null
+// clears one the field table lets be null, OP-6), the version read (OP-5) and relay (A-3).
+func taskUpdateMembers() []member {
+	members := []member{req("task", described(str(), "The task's id or key, such as ERG-12."))}
+	for _, f := range domain.TaskFields() {
+		if f.WritableBy(domain.WriterProducer) && !f.Meta {
+			members = append(members, opt(f.Name, fieldSchema(f)))
+		}
+	}
+	return append(members,
+		opt("expected_version", described(integer(), "The task's version as read; when it has moved on, nothing is written (OP-5).")),
+		opt("on_behalf_of", nullable(described(str(), "The owner's handle, to speak for the owner with relay (A-3)."))),
+		reason())
+}
+
 // reason is the event's why (OP-7), which every write takes.
 func reason() member {
 	return opt("reason", nullable(described(str(), "Why: recorded on the event (OP-7).")))

@@ -572,6 +572,43 @@ paths:
         "503": {$ref: '#/components/responses/Unavailable'}
         default: {$ref: '#/components/responses/Internal'}
   /tasks/{task}:
+    patch:
+      operationId: task.update
+      summary: Change the named fields of a task, null to clear; once set, owner_words changes only for the owner
+      tags: [task]
+      x-ergon-capability: [produce]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+        - name: task
+          in: path
+          required: true
+          schema:
+            type: string
+            description: The task's id or key, such as ERG-12.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TaskUpdate'}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Task'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "404": {$ref: '#/components/responses/NotFound'}
+        "409": {$ref: '#/components/responses/Conflict'}
+        "413": {$ref: '#/components/responses/ContentTooLarge'}
+        "415": {$ref: '#/components/responses/UnsupportedMediaType'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
     get:
       operationId: task.get
       summary: Read one task by its id or its key
@@ -1831,4 +1868,137 @@ components:
           type: [string, "null"]
           description: 'Why: recorded on the event (OP-7).'
       required: [title]
+      additionalProperties: false
+    TaskUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 200
+        description:
+          type: [string, "null"]
+          description: At most 65536 bytes.
+        type:
+          type: string
+          enum: [task, bug, research, chore, decision, group]
+        external_ref:
+          type: [string, "null"]
+          maxLength: 500
+        source_kind:
+          type: [string, "null"]
+          enum: [conversation, agent_session, schedule, dashboard, import, api, null]
+        source_ref:
+          type: [string, "null"]
+          maxLength: 500
+        source_url:
+          type: [string, "null"]
+          maxLength: 500
+        owner_words:
+          type: [string, "null"]
+          description: At most 65536 bytes.
+        tags:
+          type: array
+          items:
+            type: string
+            maxLength: 50
+          maxItems: 30
+          uniqueItems: true
+        project:
+          type: [string, "null"]
+          maxLength: 500
+        repo:
+          type: [string, "null"]
+          maxLength: 500
+        area:
+          type: [string, "null"]
+          maxLength: 500
+        status_note:
+          type: [string, "null"]
+          maxLength: 500
+        blocked_on:
+          type: [string, "null"]
+          maxLength: 500
+        priority:
+          type: string
+          enum: [urgent, high, normal, low]
+        effort:
+          type: [integer, "null"]
+          minimum: 1
+          maximum: 5
+        impact:
+          type: [integer, "null"]
+          minimum: 1
+          maximum: 5
+        confidence:
+          type: [integer, "null"]
+          minimum: 1
+          maximum: 5
+        risk:
+          type: [string, "null"]
+          enum: [low, medium, high, null]
+        reversible:
+          type: [boolean, "null"]
+        expected_minutes:
+          type: [integer, "null"]
+          minimum: 1
+        lane:
+          type: [string, "null"]
+        reasoning_effort:
+          type: [string, "null"]
+          enum: [low, medium, high, xhigh, max, null]
+        agent_kind:
+          type: [string, "null"]
+          maxLength: 500
+        requires_approval:
+          type: boolean
+        review_required:
+          type: boolean
+        goal:
+          type: [string, "null"]
+          description: At most 65536 bytes.
+        scope:
+          type: [string, "null"]
+          description: At most 65536 bytes.
+        allowed_changes:
+          type: [string, "null"]
+          description: At most 65536 bytes.
+        verification:
+          type: [string, "null"]
+          description: At most 65536 bytes.
+        prohibited:
+          type: [string, "null"]
+          description: At most 65536 bytes.
+        data_handling:
+          type: [string, "null"]
+          description: At most 65536 bytes.
+        known_context:
+          type: [string, "null"]
+          description: At most 65536 bytes.
+        deliverable:
+          type: [string, "null"]
+          description: At most 65536 bytes.
+        escalation:
+          type: [string, "null"]
+          description: At most 65536 bytes.
+        parent_id:
+          type: [string, "null"]
+          format: uuid
+        due_at:
+          type: [string, "null"]
+          format: date-time
+        not_before:
+          type: [string, "null"]
+          format: date-time
+        custom:
+          type: object
+          description: At most 16384 bytes.
+        expected_version:
+          type: integer
+          description: The task's version as read; when it has moved on, nothing is written (OP-5).
+        on_behalf_of:
+          type: [string, "null"]
+          description: The owner's handle, to speak for the owner with relay (A-3).
+        reason:
+          type: [string, "null"]
+          description: 'Why: recorded on the event (OP-7).'
       additionalProperties: false

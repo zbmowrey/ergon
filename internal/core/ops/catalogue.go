@@ -28,6 +28,7 @@ type Entry struct {
 // The task core's first operations (W2-11), offered on REST and MCP by W2-12 (the switch).
 const (
 	OpTaskCreate  = domain.OpTaskCreate
+	OpTaskUpdate  = "task.update"
 	OpTaskGet     = "task.get"
 	OpTaskHistory = "task.history"
 	OpEventList   = "event.list"
@@ -47,6 +48,10 @@ var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is
 	{
 		Name: OpTaskCreate, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: []domain.Surface{domain.SurfaceAPI, domain.SurfaceMCP},
 		Summary: "File one task (T-01) and return it with its id, key and status",
+	},
+	{
+		Name: OpTaskUpdate, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: api, Relay: true,
+		Summary: "Change the named fields of a task, null to clear; once set, owner_words changes only for the owner",
 	},
 	{
 		Name: OpTaskGet, Kind: KindRead, Needs: domain.CapRead, Surfaces: []domain.Surface{domain.SurfaceAPI, domain.SurfaceMCP},
