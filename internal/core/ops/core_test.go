@@ -13,7 +13,7 @@ import (
 
 // TS-1 of the core's frame: its ports, its catalogue, and the pipeline under a retried unit.
 
-var owner = domain.Caller{ActorID: harness.CountingID(1000), Surface: domain.SurfaceAPI, RequestID: "req-1"}
+var owner = domain.Caller{ActorID: domain.OwnerActorID(), Surface: domain.SurfaceAPI, RequestID: "req-1"}
 
 func TestNewNamesEveryMissingPort(t *testing.T) {
 	_, err := ops.New(ops.Ports{})

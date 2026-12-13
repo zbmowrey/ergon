@@ -116,8 +116,9 @@ func caller(req *sdk.CallToolRequest) domain.Caller {
 	if id, ok := req.Extra.TokenInfo.Extra[extraRequestID].(string); ok {
 		c.RequestID = id
 	}
-	if req.Extra.Header != nil {
-		c.IdempotencyKey = req.Extra.Header.Get("Idempotency-Key")
+	if h := req.Extra.Header; h != nil {
+		c.IdempotencyKey = h.Get("Idempotency-Key")
+		c.SessionRef, c.WorkerLabel = h.Get(transport.SessionRefHeader), h.Get(transport.WorkerLabelHeader)
 	}
 	return c
 }

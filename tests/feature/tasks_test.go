@@ -14,7 +14,7 @@ import (
 func fileTask(t *testing.T, client *laraveltest.Client) string {
 	t.Helper()
 	s := services.From(client.Context())
-	task, err := s.Core.CreateTask(client.Context(), caller(s), ops.TaskInput{Fields: domain.Input{"title": "a task"}})
+	task, err := s.Core.CreateTask(client.Context(), ownerCaller, ops.TaskInput{Fields: domain.Input{"title": "a task"}})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}

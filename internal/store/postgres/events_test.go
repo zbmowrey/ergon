@@ -18,7 +18,7 @@ import (
 	"github.com/zbmowrey/ergon/internal/store/postgres"
 )
 
-var actor = uuid.MustParse("00000000-0000-7000-8000-0000000000bb")
+var actor = domain.OwnerActorID()
 
 // newCore is the core over the store, its own pool and a plain database/sql unit of work: the
 // plain side, no framework (TS-4).
@@ -28,7 +28,7 @@ func newCore(t *testing.T, pool *sql.DB) *ops.Core {
 	store := postgres.New(unit.Handle)
 	core, err := ops.New(ops.Ports{
 		Clock: harness.NewClock(harness.Epoch), IDs: &harness.CountingIDs{}, Unit: unit, Signals: &harness.Recorder{},
-		Tasks: store, Events: store, Idempotency: store, Settings: store,
+		Tasks: store, Actors: store, Lanes: store, Tags: store, Events: store, Idempotency: store, Settings: store,
 	})
 	if err != nil {
 		t.Fatal(err)

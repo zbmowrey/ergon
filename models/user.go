@@ -2,11 +2,8 @@
 package models
 
 import (
-	"context"
 	"strconv"
 	"time"
-
-	"go.laravel.com/auth"
 )
 
 // User is a person who signs in to the dashboard.
@@ -38,9 +35,4 @@ func (u User) AuthRememberToken() string {
 	}
 
 	return *u.RememberToken
-}
-
-// CurrentUser is the signed-in user of the request context, or nil.
-func CurrentUser(ctx context.Context) *User {
-	return auth.User[User](ctx)
 }

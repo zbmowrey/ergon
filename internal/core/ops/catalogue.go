@@ -17,7 +17,9 @@ type Entry struct {
 	Name     string
 	Kind     Kind
 	Surfaces []domain.Surface
-	Summary  string
+	// Needs is the capability a caller's actor must hold (02#16.2, Who).
+	Needs   domain.Capability
+	Summary string
 }
 
 // The task core's first operations (W2-11), offered on REST and MCP by W2-12 (the switch).
@@ -32,23 +34,23 @@ const (
 
 var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is a read-only table (docs/05); Catalogue() hands out copies
 	{
-		Name: OpTaskCreate, Kind: KindWrite, Surfaces: []domain.Surface{domain.SurfaceAPI, domain.SurfaceMCP},
+		Name: OpTaskCreate, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: []domain.Surface{domain.SurfaceAPI, domain.SurfaceMCP},
 		Summary: "File one task (T-01) and return it with its id, key and status",
 	},
 	{
-		Name: OpTaskGet, Kind: KindRead, Surfaces: []domain.Surface{domain.SurfaceAPI, domain.SurfaceMCP},
+		Name: OpTaskGet, Kind: KindRead, Needs: domain.CapRead, Surfaces: []domain.Surface{domain.SurfaceAPI, domain.SurfaceMCP},
 		Summary: "Read one task by its id or its key",
 	},
 	{
-		Name: OpTaskHistory, Kind: KindRead, Surfaces: []domain.Surface{domain.SurfaceAPI, domain.SurfaceMCP},
+		Name: OpTaskHistory, Kind: KindRead, Needs: domain.CapRead, Surfaces: []domain.Surface{domain.SurfaceAPI, domain.SurfaceMCP},
 		Summary: "Read a page of one task's events in seq order",
 	},
 	{
-		Name: OpEventList, Kind: KindRead, Surfaces: []domain.Surface{domain.SurfaceAPI, domain.SurfaceMCP},
+		Name: OpEventList, Kind: KindRead, Needs: domain.CapRead, Surfaces: []domain.Surface{domain.SurfaceAPI, domain.SurfaceMCP},
 		Summary: "Read the events after a seq, in seq order, with no gaps (S-12)",
 	},
 	{
-		Name: OpTaskCount, Kind: KindRead, Surfaces: []domain.Surface{domain.SurfaceUI, domain.SurfaceSystem},
+		Name: OpTaskCount, Kind: KindRead, Needs: domain.CapRead, Surfaces: []domain.Surface{domain.SurfaceUI, domain.SurfaceSystem},
 		Summary: "Count the tasks not deleted: the live page's prop and the ticks' query, until flow.summary (phase 5)",
 	},
 }

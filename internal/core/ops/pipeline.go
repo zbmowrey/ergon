@@ -61,7 +61,7 @@ type effect struct {
 // PL-3); only the run that committed decides the answer and the signals.
 func write[I, O any](ctx context.Context, c *Core, caller domain.Caller, w writeOp[I, O]) (O, error) {
 	var zero O
-	if err := c.authorize(caller, w.op); err != nil {
+	if err := c.authorize(ctx, caller, w.op); err != nil {
 		return zero, err
 	}
 	if err := w.validate(w.in); err != nil {
@@ -138,6 +138,7 @@ func (c *Core) record(ctx context.Context, caller domain.Caller, effects []effec
 		ev.ID, ev.OccurredAt = c.ports.IDs.New(), now
 		ev.Actor, ev.Surface = caller.ActorID, caller.Surface
 		ev.RequestID, ev.IdempotencyKey = text(caller.RequestID), text(caller.IdempotencyKey)
+		ev.SessionRef, ev.WorkerLabel = text(caller.SessionRef), text(caller.WorkerLabel)
 		if e.task != nil {
 			id, version := e.task.ID, e.task.Version
 			ev.TaskID, ev.TaskVersion = &id, &version
@@ -282,20 +283,33 @@ func text(s string) *string {
 // event above it; decision W2-11e).
 func read[O any](ctx context.Context, c *Core, caller domain.Caller, op string, fn func(ctx context.Context) (O, error)) (O, error) {
 	var zero O
-	if err := c.authorize(caller, op); err != nil {
+	if err := c.authorize(ctx, caller, op); err != nil {
 		return zero, err
 	}
 	return fn(ctx)
 }
 
-// authorize is step 2. Until actors and capabilities (S-02, W2-13 and W2-14), a caller with no
-// actor is refused and any other caller may run any operation of the catalogue.
-func (c *Core) authorize(caller domain.Caller, op string) error {
-	if _, ok := entry(op); !ok {
+// authorize is step 2 (02#3): the caller's actor must exist, not be disabled, and hold the
+// capability the catalogue entry needs; the refusal names it. Its session context must fit the
+// events. Token scopes narrow this with credentials (S-02, W2-14).
+func (c *Core) authorize(ctx context.Context, caller domain.Caller, op string) error {
+	e, ok := entry(op)
+	if !ok {
 		return fmt.Errorf("ops: operation %q is not in the catalogue", op)
 	}
 	if caller.ActorID == uuid.Nil {
 		return &domain.RefusalError{Code: domain.CodeForbidden, Detail: op + " needs a known actor"}
 	}
-	return nil
+	a, err := c.ports.Actors.Actor(ctx, caller.ActorID)
+	switch {
+	case errors.Is(err, ErrNotFound):
+		return &domain.RefusalError{Code: domain.CodeForbidden, Detail: op + " needs a known actor"}
+	case err != nil:
+		return err
+	case a.DisabledAt != nil:
+		return &domain.RefusalError{Code: domain.CodeForbidden, Detail: "actor " + a.Handle + " is disabled"}
+	case !a.Can(e.Needs):
+		return &domain.RefusalError{Code: domain.CodeForbidden, Detail: op + " needs the " + string(e.Needs) + " capability"}
+	}
+	return domain.CheckSession(caller)
 }

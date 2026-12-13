@@ -3,34 +3,22 @@
 package services
 
 import (
-	"strconv"
-
 	"github.com/google/uuid"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
 )
 
-// The callers the shell hands the core in phase 1, before the actors table (S-02) and the
-// login-to-actor mapping (SP-10). Actor ids are name-based UUIDs, so each is stable (W1-09d).
+// The callers the shell hands the core for its own surfaces: the dashboard and the ticks.
 
-var actorSpace = uuid.MustParse("6f1c7f0e-2d0b-5c43-9a55-6b0d8b7e5a21") //nolint:gochecknoglobals // a constant-like namespace UUID derived once; it cannot be a const
-
-// UserCaller is a signed-in dashboard user's caller.
-func UserCaller(userID int64, requestID string) domain.Caller {
-	return domain.Caller{
-		ActorID:   uuid.NewSHA1(actorSpace, []byte("user:"+strconv.FormatInt(userID, 10))),
-		Surface:   domain.SurfaceUI,
-		RequestID: requestID,
-	}
+// UserCaller is a signed-in dashboard user's caller. v1 has one human, the owner (A-5, D-10), so
+// the session's login user is the owner actor (SP-10; decision W2-13a).
+func UserCaller(requestID string) domain.Caller {
+	return domain.Caller{ActorID: domain.OwnerActorID(), Surface: domain.SurfaceUI, RequestID: requestID}
 }
 
-// SystemCaller is the caller of the ticks.
+// SystemCaller is the caller of the ticks: the system actor (A-4).
 func SystemCaller(requestID string) domain.Caller {
-	return domain.Caller{
-		ActorID:   uuid.NewSHA1(actorSpace, []byte("system")),
-		Surface:   domain.SurfaceSystem,
-		RequestID: requestID,
-	}
+	return domain.Caller{ActorID: domain.SystemActorID(), Surface: domain.SurfaceSystem, RequestID: requestID}
 }
 
 // ParseID reads an id from a route or channel parameter, so the shell need not import uuid.

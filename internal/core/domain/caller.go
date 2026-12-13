@@ -14,11 +14,29 @@ const (
 )
 
 // Caller is the record every operation takes as an explicit argument, never from a global or
-// the context (docs/03-definition-of-done.md section 5.2). It carries what the operations so far
-// need; on_behalf_of and the stated session context come with the actors (W2-13, W2-14).
+// the context (docs/03-definition-of-done.md section 5.2). SessionRef and WorkerLabel are the
+// session context the caller states about itself (A-2): recorded on its events as stated, never
+// used to decide whether a call is allowed. on_behalf_of comes with relay (W2-14).
 type Caller struct {
 	ActorID        uuid.UUID
 	Surface        Surface
 	RequestID      string
 	IdempotencyKey string
+	SessionRef     string
+	WorkerLabel    string
+}
+
+// SessionMax is the longest session_ref or worker_label an event keeps.
+const SessionMax = 200
+
+// CheckSession refuses a session context the events cannot keep: more than 200 characters, or
+// not one line of UTF-8.
+func CheckSession(c Caller) error {
+	var p problems
+	for _, f := range []struct{ name, value string }{{"session_ref", c.SessionRef}, {"worker_label", c.WorkerLabel}} {
+		if f.value != "" {
+			p.add(f.name, lineProblem(&f.value, SessionMax))
+		}
+	}
+	return p.refusal("session context")
 }

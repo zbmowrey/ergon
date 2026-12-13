@@ -48,7 +48,7 @@ func TestARefusedWriteQueuesNothing(t *testing.T) {
 	queued := queuetest.New(client)
 
 	s := services.From(client.Context())
-	_, err := s.Core.CreateTask(client.Context(), caller(s), ops.TaskInput{Fields: domain.Input{}})
+	_, err := s.Core.CreateTask(client.Context(), ownerCaller, ops.TaskInput{Fields: domain.Input{}})
 	if err == nil {
 		t.Fatal("a task with no title was filed")
 	}
