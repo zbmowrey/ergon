@@ -111,9 +111,11 @@ setup · 16 versioning and the contract lock · 17 tests and observability · 18
   capability its operation names in section 16.2 or 16.3; the token's scopes narrow the actor's
   capabilities (the mapping is `04-api.md`'s). A call to a tool the caller may not use is refused
   with `forbidden` (section 13), even if the client skipped `tools/list`.
-- **MCP-05 Tools filtered by capability.** `getServer(r)` returns a server built for the caller's
-  set of capabilities (one cached server per distinct set; at most 2^6 sets). Its `tools/list`
-  holds only the tools that set can call. A worker token with `read` and `consume` sees 35 tools
+- **MCP-05 Tools filtered by capability.** `tools/list` holds only the tools the caller's
+  capabilities allow: its actor's, narrowed by its token's scopes, as `actor.me` reports them.
+  As built (MCP-05a): one server holds every tool, and a middleware filters the `tools/list`
+  answer by `ops.Entry.Allows` and marks it `cacheScope: private`; so a tool left out of the
+  list still answers `forbidden` when called, never "unknown tool". A worker token with `read` and `consume` sees 35 tools
   instead of 57, about 40% less to carry (section 9.1). Rules that depend on the
   row (the comment's author, the attempt's actors) are checked at call time, so a tool can be
   listed and still refuse.
