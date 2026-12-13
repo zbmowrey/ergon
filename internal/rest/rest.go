@@ -302,6 +302,10 @@ func refusalMembers(ref *domain.RefusalError, m map[string]any) {
 		m["missing"] = append([]string{}, ref.Missing...)
 	case domain.CodeLimitExceeded:
 		m["limit"], m["max"] = ref.Limit, ref.Max
+	case domain.CodeCycle:
+		m["cycle"] = append([]string{}, ref.Cycle...)
+	case domain.CodeDuplicate:
+		m["existing"] = orNull(ref.Existing)
 	}
 }
 
