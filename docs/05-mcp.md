@@ -562,7 +562,7 @@ rules, `expected_version` and `force`, the bundle's cut order, and every error c
 | `task.drop` | `task_drop` | write | yes |  |
 | `task.reopen` | `task_reopen` | write | yes |  |
 | `link.add` | none | write | yes | Until W2-33's tools land (task 20261213-132): REST only |
-| `link.remove` | `link_remove` | write | yes |  |
+| `link.remove` | none | write | yes | Until W2-33's tools land (task 20261213-132): REST only |
 | `comment.add` | `comment_add` | write | yes |  |
 | `comment.edit` | `comment_edit` | write | yes |  |
 | `attachment.add` | `attachment_add` | write | yes |  |

@@ -11,7 +11,7 @@ import (
 	"github.com/zbmowrey/ergon/internal/core/ops"
 )
 
-// The model's link.add (TS-2, W2-33): refusals as expectLink says; an accepted call touches its from task.
+// The model's link.add and link.remove (TS-2, W2-33): refusals as expected; an accepted call touches its from task.
 
 var linkKinds = []string{"depends_on", "depends_on", "duplicate_of", "supersedes", "follow_up_of", "related_to", "blocks"}
 
@@ -37,7 +37,7 @@ func (m *model) linkAdd(rt *rapid.T) {
 	if err != nil || got.Link.Kind != in.Link.Kind || got.Link.CreatedBy != c.ActorID {
 		rt.Fatalf("link.add of %+v answered %+v (error %v)", in.Link, got.Link, err)
 	}
-	m.linked(rt, before, got)
+	m.linked(rt, before, got, ops.OpLinkAdd)
 	m.links = append(m.links, got.Link)
 }
 
@@ -66,10 +66,35 @@ func (m *model) expectLink(rt *rapid.T, c domain.Caller, in domain.LinkInput) do
 	return ""
 }
 
-// linked holds an accepted link.add to one event about the link, its from task touched and at
+func (m *model) linkRemove(rt *rapid.T) {
+	c := caller(rt)
+	ref := uuid.NewString()
+	i := -1
+	if len(m.links) > 0 && !sometimes(rt, 6, "an unknown link") {
+		i = rapid.IntRange(0, len(m.links)-1).Draw(rt, "link")
+		ref = m.links[i].ID.String()
+	}
+	code := m.admits(rt, c, domain.CapProduce)
+	if code == "" && i < 0 {
+		code = domain.CodeNotFound
+	}
+	before := m.written()
+	got, err := m.h.RemoveLink(context.Background(), c, ops.LinkRemove{Link: ref})
+	if code != "" {
+		refusedWith(rt, "link.remove", err, code)
+		m.nothingWritten(rt, before, "a refused link.remove")
+		return
+	}
+	if err != nil || got.Link != m.links[i] {
+		rt.Fatalf("link.remove of %+v answered %+v (error %v)", m.links[i], got.Link, err)
+	}
+	m.linked(rt, before, got, ops.OpLinkRemove)
+	m.links = slices.Delete(m.links, i, i+1)
+}
+
+// linked holds an accepted link call to one event about the link, its from task touched and at
 // the same version, and the model takes the task as answered.
-func (m *model) linked(rt *rapid.T, before written, got ops.LinkAnswer) {
-	action := ops.OpLinkAdd
+func (m *model) linked(rt *rapid.T, before written, got ops.LinkAnswer, action string) {
 	after := m.written()
 	if after.events != before.events+1 || after.signals != before.signals+1 || after.tasks != before.tasks {
 		rt.Fatalf("%s wrote %d events and %d signals; want one of each", action, after.events-before.events, after.signals-before.signals)

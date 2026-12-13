@@ -117,6 +117,7 @@ func operations() []Operation {
 			req("to", described(str(), "The other task: its id or key.")), req("kind", enumOf("link_kind")),
 			opt("note", described(nullable(str()), "Why the link exists; one line.")), reason(),
 		}, Result: Link(), Status: created},
+		{Name: ops.OpLinkRemove, args: []member{req("link", described(id(), "The link's id.")), reason()}, Result: Link(), Status: ok},
 		{Name: ops.OpActorSave, args: []member{
 			req("actor", described(str(), "The actor's handle.")), req("display_name", str()), req("kind", enumOf("actor_kind")),
 			opt("agent_kind", nullable(str())), req("capabilities", listOf(enumOf("capability"))), reason(),
