@@ -2,7 +2,8 @@
 # shellcheck disable=SC2154,SC2034 # sourced by controls.sh: t, here and fail are its variables
 # Canaries for the generated contract of W2-16 (09#4 G8, D6; T5): in a copy of the tree, a hand
 # edit of docs/openapi.yaml fails its regenerate-and-diff test by name (G8-contract), and so does
-# a hand edit of the MCP tools/list golden (D6-mcp-golden); the tree itself passes both.
+# a hand edit of the MCP tools/list golden (D6-mcp-golden); the tree itself passes both. And for
+# TS-6 (W2-17): an operation added to REST alone is refused by the list of gaps (PAR-rest-only).
 g8="$t/g8"
 mkdir -p "$g8"
 g8ref="$(git stash create)"
@@ -23,3 +24,8 @@ g8mcp='^TestToolsListIsTheGolden$'
 g8plant internal/mcp/testdata/tools_list.golden.jsonl 's/"Read every actor, by handle"/"Read every actor"/'
 expect D6-mcp-golden bad 1 'tools/list differs from testdata/tools_list.golden.jsonl' -- in_dir "$g8" go test -count=1 -run "$g8mcp" ./internal/mcp
 expect D6-mcp-golden good 0 '' -- go test -count=1 -run "$g8mcp" ./internal/mcp
+par='^TestTS6_TheGapsAre05s$'
+g8plant internal/core/ops/catalogue.go 's|^var catalogue = \[\]Entry{|&{Name: "task.pin", Kind: KindWrite, Needs: domain.CapProduce, Surfaces: api, Summary: "Pin a task"},|'
+expect PAR-rest-only bad 1 'task.pin is on REST and not MCP, and 05#14 lists no gap' -- in_dir "$g8" go test -count=1 -run "$par" ./internal/harness
+mv "$g8/internal/core/ops/catalogue.go.bak" "$g8/internal/core/ops/catalogue.go"
+expect PAR good 0 '' -- go test -count=1 -run "$par" ./internal/harness
