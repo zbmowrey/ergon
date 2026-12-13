@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.5.0](https://github.com/zbmowrey/ergon/compare/v0.4.0...v0.5.0) (2026-12-13)
+
+
+### Features
+
+* **api:** a contract entry for every operation (W2-16) ([#172](https://github.com/zbmowrey/ergon/issues/172)) ([133deae](https://github.com/zbmowrey/ergon/commit/133deae938c792f3b0dead290af5a57cc06cf7ec))
+* **api:** contract package with the task's schema (W2-16) ([#169](https://github.com/zbmowrey/ergon/issues/169)) ([392ee63](https://github.com/zbmowrey/ergon/commit/392ee630454787df6cb4e236ed0cb6dbe09b5661))
+* **api:** meta.describe on REST and MCP (W2-15) ([#162](https://github.com/zbmowrey/ergon/issues/162)) ([182734b](https://github.com/zbmowrey/ergon/commit/182734bf3f4eaf74ea4f8328f4368b870c672542))
+* **api:** rates per actor and per address in transport (W2-15) ([#154](https://github.com/zbmowrey/ergon/issues/154)) ([a3cbc06](https://github.com/zbmowrey/ergon/commit/a3cbc06fb327a71a1ca5f41bd92dc6a68c2d2a8e))
+* **api:** routes and tools count the actor's rate (W2-15) ([#158](https://github.com/zbmowrey/ergon/issues/158)) ([db28fad](https://github.com/zbmowrey/ergon/commit/db28fad3bc8d90b3b9e3dd55c0c9a4e31cf2b1e1))
+* **api:** setting.set on REST (W2-15) ([#164](https://github.com/zbmowrey/ergon/issues/164)) ([045b104](https://github.com/zbmowrey/ergon/commit/045b104acebe9bdcf360d1d9dd87c6b47ab35e8d))
+* **core:** the limits and settings as data (W2-15) ([#160](https://github.com/zbmowrey/ergon/issues/160)) ([235ff9a](https://github.com/zbmowrey/ergon/commit/235ff9ad5debb2e387d4936cdaf82222160d755d))
+* **realtime:** channels open to the owner's session only (W2-18) ([#156](https://github.com/zbmowrey/ergon/issues/156)) ([2b0e64a](https://github.com/zbmowrey/ergon/commit/2b0e64a38b7ece698f80eb7c1727bbb1062f0c7d))
+* **store:** list the settings that were set (W2-15) ([#161](https://github.com/zbmowrey/ergon/issues/161)) ([d248c29](https://github.com/zbmowrey/ergon/commit/d248c295640860d2851640b73b1b250cf273f96c))
+* **ui:** no cross-site posts; sign-out ends the session (W2-18) ([#155](https://github.com/zbmowrey/ergon/issues/155)) ([a8dbb51](https://github.com/zbmowrey/ergon/commit/a8dbb51609681de3e765dce85e7b9672c25e2a3b))
+* **ui:** the sign-in page as designed in docs/12 ([#168](https://github.com/zbmowrey/ergon/issues/168)) ([34afd39](https://github.com/zbmowrey/ergon/commit/34afd39c183470817d370a7347fe75493f1391f8))
+* **web:** user:owner-login sets the owner's sign-in (W2-18e) ([#165](https://github.com/zbmowrey/ergon/issues/165)) ([ece80cc](https://github.com/zbmowrey/ergon/commit/ece80cc9f17ff9ec018defa6eb2930dba953383c))
+
 ## [0.4.0](https://github.com/zbmowrey/ergon/compare/v0.3.2...v0.4.0) (2026-12-13)
 
 
