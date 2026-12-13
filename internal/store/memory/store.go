@@ -35,6 +35,8 @@ type rows struct {
 	events   []domain.Event // in seq order: events[i].Seq is i+1
 	keys     map[keyOf]ops.IdempotencyRecord
 	settings map[string]json.RawMessage
+	// credentials are kept by id (04#3.1).
+	credentials map[uuid.UUID]domain.Credential
 }
 
 type keyOf struct {
@@ -46,7 +48,7 @@ type keyOf struct {
 func (r rows) clone() rows {
 	return rows{
 		tasks: maps.Clone(r.tasks), actors: maps.Clone(r.actors), lanes: maps.Clone(r.lanes), tags: maps.Clone(r.tags), events: slices.Clone(r.events), keys: maps.Clone(r.keys),
-		settings: maps.Clone(r.settings),
+		settings: maps.Clone(r.settings), credentials: maps.Clone(r.credentials),
 	}
 }
 
@@ -56,6 +58,7 @@ func New() *Store {
 		tasks: map[uuid.UUID]domain.Task{}, actors: map[uuid.UUID]domain.Actor{},
 		lanes: map[uuid.UUID]domain.Lane{}, tags: map[string]domain.Tag{},
 		keys: map[keyOf]ops.IdempotencyRecord{}, settings: map[string]json.RawMessage{},
+		credentials: map[uuid.UUID]domain.Credential{},
 	}}
 	for _, a := range domain.BuiltinActors(builtAt) {
 		s.rows.actors[a.ID] = a
@@ -77,6 +80,7 @@ var (
 	_ ops.EventStore       = (*Store)(nil)
 	_ ops.IdempotencyStore = (*Store)(nil)
 	_ ops.SettingStore     = (*Store)(nil)
+	_ ops.CredentialStore  = (*Store)(nil)
 )
 
 type unitKey struct{}
