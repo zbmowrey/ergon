@@ -17,6 +17,7 @@ const SignalProbeWritten = "probe.written"
 func (c *Core) ProbeWrite(ctx context.Context, caller domain.Caller, in domain.ProbeInput) (domain.Probe, error) {
 	return write(ctx, c, caller, writeOp[domain.ProbeInput, domain.Probe]{
 		op: OpProbeWrite, in: in, validate: domain.ValidateProbe,
+		keyless: true,
 		body: func(ctx context.Context, in domain.ProbeInput, now time.Time) (domain.Probe, []effect, error) {
 			p := domain.NewProbe(c.ports.IDs.New(), now, in)
 			if err := c.ports.Probes.InsertProbe(ctx, p); err != nil {
