@@ -36,7 +36,7 @@ func TestPropertyModelCatchesPlantedBreaks(t *testing.T) {
 			"a replayed task.create|want refusal idempotency_conflict", // an event, another answer, or no conflict
 		},
 		"an event for a refused call": {
-			func(p *ops.Ports) { p.Unit = leaky{p.Unit, p.Events} }, "a refused task.create wrote 1 events",
+			func(p *ops.Ports) { p.Unit = leaky{p.Unit, p.Events} }, "a refused [a-z.]+ wrote 1 events",
 		},
 	}
 	for name, c := range cases {

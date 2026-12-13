@@ -98,6 +98,8 @@ func (m *model) actions() map[string]func(*rapid.T) {
 		ops.OpTaskHistory:        m.history,
 		ops.OpEventList:          m.list,
 		ops.OpTaskCount:          m.count,
+		ops.OpActorSave:          m.actorSave,
+		ops.OpActorDisable:       m.actorDisable,
 		ops.OpActorList:          m.actorReads,
 		ops.OpActorMe:            m.actorReads,
 		"clock": func(rt *rapid.T) {
