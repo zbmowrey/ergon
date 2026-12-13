@@ -42,10 +42,49 @@ func Codes() []Code {
 	}
 }
 
-// FieldProblem names one field of an input and what is wrong with it.
+// FieldCode says which rule one field breaks (S-07 criterion 2): the code of an entry of REST's
+// errors and of MCP's fields, so a client can act on it without reading the sentence.
+type FieldCode string
+
+// The field codes, the same on every surface.
+const (
+	// FieldRequired: a value is needed and none was given, or null was sent where none is allowed.
+	FieldRequired FieldCode = "required"
+	// FieldWrongType: the JSON type is not the field's.
+	FieldWrongType FieldCode = "wrong_type"
+	// FieldTooLong: over a size limit, in characters, bytes or members; Max names the limit.
+	FieldTooLong FieldCode = "too_long"
+	// FieldOutOfRange: a number outside its range.
+	FieldOutOfRange FieldCode = "out_of_range"
+	// FieldNotAllowed: a value outside the field's enum or the values allowed here.
+	FieldNotAllowed FieldCode = "not_allowed"
+	// FieldMalformed: a text that breaks its form: empty, not one line, not UTF-8, not a slug.
+	FieldMalformed FieldCode = "malformed"
+	// FieldUnknown: no such field in this input.
+	FieldUnknown FieldCode = "unknown_field"
+	// FieldNotWritable: the field is set by Ergon, or not by this caller (OP-6).
+	FieldNotWritable FieldCode = "not_writable"
+	// FieldNoSuchRow: the value names a row that is not there or cannot be used.
+	FieldNoSuchRow FieldCode = "no_such_row"
+	// FieldTaken: the value is already another row's.
+	FieldTaken FieldCode = "taken"
+)
+
+// FieldCodes returns every field code.
+func FieldCodes() []FieldCode {
+	return []FieldCode{
+		FieldRequired, FieldWrongType, FieldTooLong, FieldOutOfRange, FieldNotAllowed, FieldMalformed,
+		FieldUnknown, FieldNotWritable, FieldNoSuchRow, FieldTaken,
+	}
+}
+
+// FieldProblem names one field of an input, the rule it breaks and what is wrong with it.
 type FieldProblem struct {
-	Field   string `json:"field"`
-	Problem string `json:"problem"`
+	Field   string    `json:"field"`
+	Code    FieldCode `json:"code"`
+	Problem string    `json:"problem"`
+	// Max is the limit a too_long field is over (S-08 criterion 1).
+	Max int64 `json:"max,omitempty"`
 }
 
 // RefusalError is an operation's answer when it will not do what was asked (rule PL-5). It is a

@@ -32,15 +32,15 @@ func CheckTagPatch(in TagPatch) error {
 			p.add(name, lineProblem(v, LineMax))
 		case fieldColor:
 			if v != nil && !colorValid(*v) {
-				p.add(name, "must be a colour as #rrggbb")
+				p.add(name, bad(FieldMalformed, "must be a colour as #rrggbb"))
 			}
 		case fieldName, "created_at":
 			return &RefusalError{
 				Code: CodeFieldNotWritable, Detail: name + " is not writable",
-				Fields: []FieldProblem{{Field: name, Problem: "is not writable"}},
+				Fields: []FieldProblem{{Field: name, Code: FieldNotWritable, Problem: "is not writable"}},
 			}
 		default:
-			p.add(name, "is not a field of a tag")
+			p.add(name, bad(FieldUnknown, "is not a field of a tag"))
 		}
 	}
 	return p.refusal("tag")

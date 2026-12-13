@@ -16,7 +16,7 @@ func CheckNewTask(in Input, w Writer) error {
 	var missing []FieldProblem
 	for _, f := range TaskFields() {
 		if _, given := in[f.Name]; !given && f.Null == NullNever && f.Default == nil && f.WritableBy(w) {
-			missing = append(missing, FieldProblem{Field: f.Name, Problem: "is required"})
+			missing = append(missing, FieldProblem{Field: f.Name, Code: FieldRequired, Problem: "is required"})
 		}
 	}
 	if len(missing) > 0 {

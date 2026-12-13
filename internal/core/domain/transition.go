@@ -152,7 +152,7 @@ func decide(t *Task, m Move) (Step, error) {
 		return Step{Transition: "T-21", To: resume(t, m.Facts, false), Reason: new(ReasonUnblocked)}, nil
 	case OpTaskDrop:
 		if !slices.Contains(dropResolutions(), m.Resolution) {
-			return Step{}, invalidField("resolution", "must be wont_do, duplicate, superseded or obsolete")
+			return Step{}, invalidField("resolution", FieldNotAllowed, "must be wont_do, duplicate, superseded or obsolete")
 		}
 		return closing("T-22", StatusDropped, m.Resolution, m.Note)
 	case OpTaskClose:
@@ -184,14 +184,14 @@ func reopen(t *Task, m Move) Step {
 
 func block(t *Task, m Move) (Step, error) {
 	if m.Note == nil {
-		return Step{}, invalidField("reason", "is required")
+		return Step{}, invalidField("reason", FieldRequired, "is required")
 	}
 	code := m.Code
 	if code == "" {
 		code = ReasonManual
 	}
 	if code != ReasonManual && code != ReasonNoResponse {
-		return Step{}, invalidField("reason_code", "must be manual or no_response")
+		return Step{}, invalidField("reason_code", FieldNotAllowed, "must be manual or no_response")
 	}
 	back := StatusReady
 	if t.Status == StatusInbox {
@@ -202,7 +202,7 @@ func block(t *Task, m Move) (Step, error) {
 
 func closing(id string, to Status, r Resolution, note *string) (Step, error) {
 	if note == nil {
-		return Step{}, invalidField("reason", "is required")
+		return Step{}, invalidField("reason", FieldRequired, "is required")
 	}
 	return Step{Transition: id, To: to, Resolution: &r}, nil
 }
@@ -272,10 +272,10 @@ func invalidTransition(s Status) error {
 	}
 }
 
-func invalidField(name, problem string) error {
+func invalidField(name string, code FieldCode, problem string) error {
 	return &RefusalError{
 		Code: CodeValidationFailed, Detail: "the move is not valid",
-		Fields: []FieldProblem{{Field: name, Problem: problem}},
+		Fields: []FieldProblem{{Field: name, Code: code, Problem: problem}},
 	}
 }
 
