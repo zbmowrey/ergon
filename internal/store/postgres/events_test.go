@@ -28,7 +28,7 @@ func newCore(t *testing.T, pool *sql.DB) *ops.Core {
 	store := postgres.New(unit.Handle)
 	core, err := ops.New(ops.Ports{
 		Clock: harness.NewClock(harness.Epoch), IDs: &harness.CountingIDs{}, Unit: unit, Signals: &harness.Recorder{},
-		Tasks: store, Actors: store, Lanes: store, Tags: store, Events: store, Idempotency: store, Settings: store,
+		Tasks: store, Actors: store, Lanes: store, Tags: store, Attachments: store, Events: store, Idempotency: store, Settings: store,
 		Credentials: store, Secrets: &harness.CountingSecrets{},
 	})
 	if err != nil {

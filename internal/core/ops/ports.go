@@ -161,6 +161,15 @@ type TagStore interface {
 	AddTags(ctx context.Context, tags []domain.Tag) error
 }
 
+// AttachmentStore keeps the attachments (02#9). Phase 2 stores the references; files and removal
+// come with their operations.
+type AttachmentStore interface {
+	// InsertAttachment stores a new attachment.
+	InsertAttachment(ctx context.Context, a domain.Attachment) error
+	// TaskAttachments reads one task's attachments, oldest first.
+	TaskAttachments(ctx context.Context, task uuid.UUID) ([]domain.Attachment, error)
+}
+
 // TagQuery selects a page of tags by name.
 type TagQuery struct {
 	After string
