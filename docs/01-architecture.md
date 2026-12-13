@@ -628,7 +628,7 @@ built-in settings", `deployment`, `logging`, `session`; Reverb names from ADR se
 | `SERVER_HOST`, `SERVER_PORT` | the web listener | no | The default listens on the loopback only |
 | `SERVER_SHUTDOWN_TIMEOUT` | a little under the platform's kill delay | no | Default 20 seconds |
 | `DATABASE_URL` | one role, no superuser | yes | |
-| `SESSION_DRIVER` | `database` | no | Unset means cookie sessions; the database keeps them revocable and in the one backup |
+| `SESSION_DRIVER` | `database` | no | The database keeps sessions revocable and in the one backup. Unset or `cookie` (the framework's default) is read as `database`: sessions are never kept in the browser (W2-18c) |
 | `CACHE_STORE` | `database` | no | Unset means memory; the worker's restart signal goes through the cache and must be shared (ADR section 7) |
 | `QUEUE_CONNECTION` | `database` | no | The default once a database is set; stated so that it cannot change silently |
 | `BROADCAST_CONNECTION` | `reverb` | no | Any other value refuses every private subscription |

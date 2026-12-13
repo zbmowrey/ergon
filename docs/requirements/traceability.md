@@ -80,7 +80,7 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | S-29 | The core stays free of the framework | must | S | 01#5.3, 09#3 |  | 1 | done |
 | S-02 | Issue, rotate and revoke tokens | must | M | 04#3.1, 05#4 |  | 2 | done |
 | S-03 | Refuse every call without the identity and capability it needs | must | M | 02#3, 04#3.2, 05#4 |  | 2 | done |
-| S-04 | The owner signs in to the dashboard | must | S | 04#3.4, 01#10 |  | 2 |  |
+| S-04 | The owner signs in to the dashboard | must | S | 04#3.4, 01#10 |  | 2 | done |
 | S-05 | Every change is one audited event | must | M | 02#12, 01#7.4 |  | 2 | done |
 | S-06 | Redact private content stored by mistake | should | S | 02#12, 10#8 |  | 3 |  |
 | S-07 | One error format with stable codes | must | S | 04#10, 05#13, 02#16.4 |  | 2 |  |
@@ -91,7 +91,7 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | S-28 | A forced stop reaches the holder within one heartbeat interval | must | S | 02#14, 08#10 |  | 4 |  |
 | S-12 | Read the events after a sequence number, with no gaps | must | S | 04#7.5, 01#7.4, 06#6.3 |  | 2 | done |
 | S-13 | Realtime signals carry no content | must | S | 06#4 |  | 4 (from 2) |  |
-| S-14 | Only the owner's session may listen | must | S | 06#5 |  | 2 |  |
+| S-14 | Only the owner's session may listen | must | S | 06#5 |  | 2 | done |
 | S-15 | Catch up after a gap or a reconnect | must | S | 06#6.3 |  | 5 |  |
 | S-16 | Every page works with the socket off | must | S | 06#6.5, 06#8, 03#2 |  | 5 (from 1) |  |
 | S-17 | Clock-driven markers refresh with no event | should | S | 06#6.4, 07#6 |  | 6 |  |
