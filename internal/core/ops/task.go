@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
@@ -28,6 +29,7 @@ func (c *Core) CreateTask(ctx context.Context, caller domain.Caller, in TaskInpu
 	if err != nil {
 		return domain.Task{}, err
 	}
+	slog.InfoContext(ctx, "task filed", "task_id", t.ID.String(), "title", fmt.Sprint(in.Fields["title"])) // CANARY W2-43: prints the owner's words
 	return *t, nil
 }
 
