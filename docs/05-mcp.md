@@ -520,8 +520,9 @@ failures the same way (`mcp/server.go`).
 | `idempotency_in_progress` | yes, same key, shortly | the key (API-08) |
 | `internal` | yes, same key | the request id only (API code) |
 | `unavailable` | yes, same key | the request id; the database is down or the deadline passed (API code) |
+| `rate_limited` | yes, after `retry_after_seconds` | the rate (`limit`, `max`) and `retry_after_seconds` (API code; decision W2-15c) |
 
-The last four are the API's own codes, used unchanged so a client sees one vocabulary.
+The last five are the API's own codes, used unchanged so a client sees one vocabulary.
 
 Protocol faults are JSON-RPC errors, as the SDK produces them: an unknown tool or prompt, a
 malformed request, an unsupported protocol version, a header that does not match the body
