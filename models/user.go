@@ -14,8 +14,10 @@ type User struct {
 	EmailVerifiedAt *time.Time `json:"email_verified_at"`
 	Password        string     `json:"-"`
 	RememberToken   *string    `json:"-"`
-	CreatedAt       time.Time  `json:"created_at"`
-	UpdatedAt       time.Time  `json:"updated_at"`
+	// ActorID is the actor the user signs in as (SP-10): the owner, unless set (decision W2-18a).
+	ActorID   string    `json:"-" db:",default"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // AuthIdentifier is the user's id as the session stores it.
