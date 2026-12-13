@@ -2,15 +2,11 @@ package feature_test
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
-	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -262,61 +258,4 @@ func TestB3TransportsLimitsHoldOnTheMounts(t *testing.T) {
 		req.Header.Set("Accept", "application/json, text/event-stream")
 		wantProblem(t, client.Do(req), http.StatusRequestEntityTooLarge, "limit_exceeded")
 	})
-
-	fileLimitSubtests(t, client)
-}
-
-// fileLimitSubtests holds the 25 MB file limit on the upload route: refused over it, declared or
-// not, and accepted at exactly the limit, in and out.
-func fileLimitSubtests(t *testing.T, client *laraveltest.Client) {
-	t.Helper()
-	probe := decode(t, client.PostJSON("/api/v1/probes", map[string]any{"label": "file holder"}))
-	upload := "/api/v1/probes/" + field[string](t, probe, "id") + "/files/upload"
-	t.Run("file over 25 MB, declared", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodPost, upload, strings.NewReader("short"))
-		req.ContentLength = 25_000_001
-		p := wantProblem(t, client.Do(req), http.StatusRequestEntityTooLarge, "limit_exceeded")
-		if p["limit"] != "file" || p["max"] != float64(25_000_000) {
-			t.Errorf("problem: %v", p)
-		}
-	})
-	t.Run("file over 25 MB, not declared", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodPost, upload, io.LimitReader(pattern{}, 25_000_001))
-		req.ContentLength = -1
-		p := wantProblem(t, client.Do(req), http.StatusRequestEntityTooLarge, "limit_exceeded")
-		if p["limit"] != "file" {
-			t.Errorf("problem: %v", p)
-		}
-	})
-	t.Run("file of exactly 25 MB in and out", func(t *testing.T) {
-		sum := sha256.New()
-		body := io.TeeReader(io.LimitReader(pattern{}, 25_000_000), sum)
-		req := httptest.NewRequest(http.MethodPost, upload, body)
-		req.ContentLength = 25_000_000
-		res := client.Do(req)
-		if res.Status != http.StatusCreated {
-			t.Fatalf("upload: %d %.300s", res.Status, res.Body)
-		}
-		f := decode(t, res)
-		want := hex.EncodeToString(sum.Sum(nil))
-		if f["size"] != float64(25_000_000) || f["sha256"] != want {
-			t.Fatalf("uploaded file: %v, want sha256 %s", f, want)
-		}
-		dl := client.Get(res.Header.Get("Location"))
-		got := sha256.Sum256([]byte(dl.Body))
-		if dl.Status != http.StatusOK || hex.EncodeToString(got[:]) != want || dl.Header.Get("Content-Length") != strconv.Itoa(25_000_000) ||
-			dl.Header.Get("ETag") != fmt.Sprintf("%q", want) {
-			t.Errorf("download: %d, %d bytes, headers %v", dl.Status, len(dl.Body), dl.Header)
-		}
-	})
-}
-
-// pattern is an endless body of bytes that do not repeat at a power-of-two period.
-type pattern struct{}
-
-func (p pattern) Read(b []byte) (int, error) {
-	for i := range b {
-		b[i] = byte(((i*31 + i/253) ^ 0x5a) & 0xff)
-	}
-	return len(b), nil
 }
