@@ -159,6 +159,15 @@ func Link() *Schema {
 		req("created_at", when()))
 }
 
+// LinkTool is a link on MCP (05#6): its id, kind, both tasks by key, title and status, and the note.
+func LinkTool() *Schema {
+	end := func(about string) *Schema {
+		return described(object("", req("key", str()), req("title", str()), req("status", enumOf("status"))), about)
+	}
+	return object("A link between two tasks (02#7).", req("id", id()), req("kind", enumOf("link_kind")),
+		req("from", end("The from task.")), req("to", end("The to task.")), opt("note", described(str(), "Why the link exists.")))
+}
+
 // TaskRow is a task in a list (04#7.3): the summary view's fields always, every field with view=full.
 func TaskRow() *Schema {
 	row := Task()

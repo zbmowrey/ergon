@@ -116,8 +116,11 @@ func operations() []Operation {
 			req("from", described(str(), "The task that depends on, duplicates, supersedes, follows up or relates to the other: its id or key.")),
 			req("to", described(str(), "The other task: its id or key.")), req("kind", enumOf("link_kind")),
 			opt("note", described(nullable(str()), "Why the link exists; one line.")), reason(),
-		}, Result: Link(), Status: created},
-		{Name: ops.OpLinkRemove, args: []member{req("link", described(id(), "The link's id.")), reason()}, Result: Link(), Status: ok},
+		}, Result: Link(), Tool: object("The link and the from task.", req("link", LinkTool()), req("task", TaskRef())), Status: created},
+		{
+			Name: ops.OpLinkRemove, args: []member{req("link", described(id(), "The link's id.")), reason()}, Result: Link(),
+			Tool: object("The from task.", req("task", TaskRef())), Status: ok,
+		},
 		{Name: ops.OpActorSave, args: []member{
 			req("actor", described(str(), "The actor's handle.")), req("display_name", str()), req("kind", enumOf("actor_kind")),
 			opt("agent_kind", nullable(str())), req("capabilities", listOf(enumOf("capability"))), reason(),

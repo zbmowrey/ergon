@@ -54,8 +54,14 @@ func leakBodies() map[string]map[string]any {
 		ops.OpCredentialIssue: {"actor": "leak-reader", "name": ownersWords, "scopes": []string{"read"}},
 		ops.OpEventList:       {"after_seq": 0},
 		ops.OpSettingSet:      {"value": 45},
-		ops.OpLinkAdd:         {"from": "{task}", "to": "{other}", "kind": "related_to", "note": ownersWords},
+		ops.OpLinkAdd:         {"from": "{task}", "to": "{other}", "kind": "follow_up_of", "note": ownersWords},
 	}
+}
+
+// leakToolArgs are tool arguments, by the l.paths row they name, where REST's accepted call used up
+// the row the body names: the link REST added, or removed.
+func leakToolArgs() map[string]map[string]string {
+	return map[string]map[string]string{ops.OpLinkAdd: {"to": "task", "from": "other"}, ops.OpLinkRemove: {"link": "link2"}}
 }
 
 // leakUICalls call an operation offered on neither REST nor MCP the way the dashboard does. It
@@ -144,7 +150,8 @@ func (l *leakRun) setUp() {
 	task := l.must(http.MethodPost, "/api/v1/tasks", map[string]any{"title": ownersWords, "tags": []string{"leak-tag"}})
 	other := l.must(http.MethodPost, "/api/v1/tasks", map[string]any{"title": ownersWords})
 	link := l.must(http.MethodPost, "/api/v1/links", map[string]any{"from": task["key"], "to": other["key"], "kind": "depends_on", "note": ownersWords})
-	l.paths = map[string]string{"task": task["key"].(string), "other": other["key"].(string), "link": link["id"].(string), "actor": "leak-agent", "lane": "leak-lane", "tag": "leak-tag", "credential": spare["id"].(string), "key": "dashboard.refresh_seconds"} //nolint:forcetypeassert // as above
+	link2 := l.must(http.MethodPost, "/api/v1/links", map[string]any{"from": task["key"], "to": other["key"], "kind": "supersedes"})
+	l.paths = map[string]string{"task": task["key"].(string), "other": other["key"].(string), "link": link["id"].(string), "link2": link2["id"].(string), "actor": "leak-agent", "lane": "leak-lane", "tag": "leak-tag", "credential": spare["id"].(string), "key": "dashboard.refresh_seconds"} //nolint:forcetypeassert // as above
 	l.tools = map[string][]string{}
 	_, list := l.mcp(l.owner, "tools/list", map[string]any{})
 	for _, tool := range list["result"].(map[string]any)["tools"].([]any) { //nolint:forcetypeassert // as above
@@ -221,6 +228,9 @@ func (l *leakRun) toolCalls(e ops.Entry, body map[string]any) {
 		if v, ok := l.paths[p]; ok {
 			args[p] = v
 		}
+	}
+	for p, v := range leakToolArgs()[e.Name] { // where REST's accepted call used the row up
+		args[p] = l.paths[v]
 	}
 	call := func(a map[string]any) map[string]any {
 		if e.Kind == ops.KindWrite { // a fresh key for each new write (IK-1)

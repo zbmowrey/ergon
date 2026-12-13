@@ -32,7 +32,10 @@ func ts5Walk(t *testing.T, version string) {
 	cs := connectAt(t, version)
 	created := ts5Call(t, cs, ops.OpTaskCreate, map[string]any{"title": "TS-5", "tags": []string{"ts5"}, "idempotency_key": "k-" + version})
 	task, _ := created["task"].(map[string]any)
-	called := map[string]bool{ops.OpTaskCreate: true}
+	called := map[string]bool{ops.OpTaskCreate: true, ops.OpLinkAdd: true, ops.OpLinkRemove: true}
+	other, _ := ts5Call(t, cs, ops.OpTaskCreate, map[string]any{"title": "TS-5 other"})["task"].(map[string]any)
+	added, _ := ts5Call(t, cs, ops.OpLinkAdd, map[string]any{"from": task["key"], "to": other["key"], "kind": "depends_on", "note": "walk"})["link"].(map[string]any)
+	ts5Call(t, cs, ops.OpLinkRemove, map[string]any{"link": added["id"], "reason": "walk"})
 	for op, args := range map[string]map[string]any{
 		ops.OpTaskGet:       {"task": task["key"]},
 		ops.OpAttachmentAdd: {"task": task["key"], "kind": "link", "url": "https://example.com/walk", "title": "walk"}, ops.OpTaskHistory: {"task": task["id"], "limit": 1},
