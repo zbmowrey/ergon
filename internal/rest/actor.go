@@ -28,7 +28,7 @@ func putRow[S any](w http.ResponseWriter, r *http.Request, save func(in S, reaso
 	}
 	var reason *string
 	if err := json.Unmarshal(body["reason"], &reason); body["reason"] != nil && err != nil {
-		badParameter(w, r, "reason must be a string or null.")
+		badParameter(w, r, "reason", domain.FieldWrongType, "reason must be a string or null.")
 		return
 	}
 	delete(body, "reason")
@@ -38,7 +38,7 @@ func putRow[S any](w http.ResponseWriter, r *http.Request, save func(in S, reaso
 		err = json.Unmarshal(b, &in)
 	}
 	if err != nil {
-		badParameter(w, r, "The body's fields do not have the types the row takes.")
+		badParameter(w, r, "", domain.FieldWrongType, "The body's fields do not have the types the row takes.")
 		return
 	}
 	row, created, err := save(in, reason)

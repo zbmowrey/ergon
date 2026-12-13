@@ -21,7 +21,7 @@ func (a *api) taskCreate(w http.ResponseWriter, r *http.Request) {
 	if raw, ok := body["reason"]; ok {
 		delete(body, "reason")
 		if err := json.Unmarshal(raw, &reason); err != nil {
-			badParameter(w, r, "reason must be a string or null.")
+			badParameter(w, r, "reason", domain.FieldWrongType, "reason must be a string or null.")
 			return
 		}
 	}
@@ -63,12 +63,18 @@ func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 			fail(w, r, err)
 			return false
 		}
-		badParameter(w, r, "The body is not a JSON object: "+err.Error())
+		badParameter(w, r, "", domain.FieldWrongType, "The body is not a JSON object: "+err.Error())
 		return false
 	}
 	return true
 }
 
-func badParameter(w http.ResponseWriter, r *http.Request, detail string) {
-	transport.WriteProblem(w, r, transport.Problem{Status: http.StatusBadRequest, Code: transport.CodeInvalidParameter, Detail: detail})
+// badParameter is the 400 invalid_parameter of a parameter or body member the route cannot read,
+// named in errors with its code like a field of validation_failed (04#10); field "" is the whole
+// body (an empty JSON Pointer).
+func badParameter(w http.ResponseWriter, r *http.Request, field string, code domain.FieldCode, detail string) {
+	transport.WriteProblem(w, r, transport.Problem{
+		Status: http.StatusBadRequest, Code: transport.CodeInvalidParameter, Detail: detail,
+		Extra: map[string]any{"errors": []map[string]string{{"field": field, "code": string(code), "message": detail}}},
+	})
 }

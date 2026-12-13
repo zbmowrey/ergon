@@ -135,10 +135,10 @@ func caller(req *sdk.CallToolRequest) domain.Caller {
 }
 
 // invalid is the validation_failed refusal of one argument the adapter could not read.
-func invalid(field, problem string) error {
+func invalid(field string, code domain.FieldCode, problem string) error {
 	return &domain.RefusalError{
 		Code: domain.CodeValidationFailed, Detail: "the arguments are not valid",
-		Fields: []domain.FieldProblem{{Field: field, Problem: problem}},
+		Fields: []domain.FieldProblem{{Field: field, Code: code, Problem: problem}},
 	}
 }
 
@@ -155,9 +155,13 @@ type ToolError struct {
 func refusalToolError(ref *domain.RefusalError) ToolError {
 	te := ToolError{Code: string(ref.Code), Message: ref.Detail}
 	if len(ref.Fields) > 0 {
-		fields := make([]map[string]string, 0, len(ref.Fields))
+		fields := make([]map[string]any, 0, len(ref.Fields))
 		for _, f := range ref.Fields {
-			fields = append(fields, map[string]string{"field": f.Field, "problem": f.Problem})
+			field := map[string]any{"field": f.Field, "code": string(f.Code), "problem": f.Problem}
+			if f.Max != 0 {
+				field["max"] = f.Max
+			}
+			fields = append(fields, field)
 		}
 		te.Details = map[string]any{"fields": fields}
 	}
