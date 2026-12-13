@@ -95,6 +95,17 @@ type TaskStore interface {
 	TaskIDByExternalRef(ctx context.Context, ref string) (uuid.UUID, error)
 	// CountTasks is the number of tasks not deleted.
 	CountTasks(ctx context.Context) (int, error)
+	// ListTasks reads at most q.Limit tasks that q.Query matches, in its order, after q.After when
+	// it is set, each with its tags; the key is left empty. The PostgreSQL store reads the page in
+	// one statement, whatever its size (04#7, 01#7.5).
+	ListTasks(ctx context.Context, q TaskListQuery) ([]domain.Task, error)
+}
+
+// TaskListQuery selects a page of tasks: domain.ListTasks is its rule.
+type TaskListQuery struct {
+	Query domain.TaskQuery
+	After *domain.Position
+	Limit int
 }
 
 // ActorStore keeps the actors (02#3). An actor is never deleted: events point at it. The built-in

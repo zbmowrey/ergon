@@ -37,6 +37,7 @@ func Run(t *testing.T, newSubject func(t *testing.T) Subject) {
 		{"UnitReadsItsOwnWrites", unitReadsOwnWrites},
 	}
 	cases = append(cases, taskCases...)
+	cases = append(cases, taskListCases...)
 	cases = append(cases, actorCases...)
 	cases = append(cases, laneCases...)
 	cases = append(cases, tagCases...)
