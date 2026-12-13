@@ -34,6 +34,8 @@ const (
 	OpEventList   = "event.list"
 	// OpTaskCount is the live page's prop and the ticks' working query (W2-12; decision W2-12e).
 	OpTaskCount = "task.count"
+	// OpAttachmentAdd points a task at something outside Ergon (P-12).
+	OpAttachmentAdd = "attachment.add"
 )
 
 // api and apiMCP are the surfaces of an operation on REST only (the set-up writes, MCP-16) and on
@@ -73,6 +75,10 @@ var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is
 	{
 		Name: OpTaskCount, Kind: KindRead, Needs: domain.CapRead, Surfaces: []domain.Surface{domain.SurfaceUI, domain.SurfaceSystem},
 		Summary: "Count the tasks not deleted: the live page's prop and the ticks' query, until flow.summary (phase 5)",
+	},
+	{
+		Name: OpAttachmentAdd, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: api,
+		Summary: "Point a task at something outside Ergon: a web address, a path, a commit, a pull request or a knowledge-base id; nothing is fetched",
 	},
 	{Name: OpActorSave, Kind: KindWrite, Needs: domain.CapAdmin, Surfaces: api, Summary: "Create an actor by its handle, or change its name, kind of agent and capabilities"},
 	{Name: OpActorDisable, Kind: KindWrite, Needs: domain.CapAdmin, Surfaces: api, Summary: "Disable an actor: it can no longer call Ergon, and its history stays"},

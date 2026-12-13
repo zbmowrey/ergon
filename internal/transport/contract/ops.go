@@ -106,6 +106,7 @@ func operations() []Operation {
 			opt("action", described(str(), "Only events of this operation, such as task.create.")),
 			opt("entity", enumOf("entity")),
 		}, page()...), Result: EventPage(), Status: ok},
+		{Name: ops.OpAttachmentAdd, args: attachmentAddMembers(), Result: Attachment(), Status: created},
 		{Name: ops.OpActorSave, args: []member{
 			req("actor", described(str(), "The actor's handle.")), req("display_name", str()), req("kind", enumOf("actor_kind")),
 			opt("agent_kind", nullable(str())), req("capabilities", listOf(enumOf("capability"))), reason(),
@@ -139,6 +140,27 @@ func operations() []Operation {
 		}, Result: Credential(), Status: created},
 		{Name: ops.OpCredentialList, Result: Items(Credential()), Status: ok},
 		{Name: ops.OpCredentialRevoke, args: []member{req("credential", id()), reason()}, Result: Credential(), Status: ok},
+	}
+}
+
+// attachmentAddMembers are attachment.add's arguments: the kind, the fields a kind needs and the
+// optional ones (02#9). A form that does not fit its kind is refused with the form it expects.
+func attachmentAddMembers() []member {
+	line := func(doc string) *Schema { return nullable(described(str(), doc)) }
+	return []member{
+		taskArg(),
+		req("kind", described(oneOfWords("link", "path", "commit", "pull_request", "knowledge"), "What it points at; a file goes to attachment.upload.")),
+		opt("role", enumOf("attachment_role")),
+		opt("title", line("A label for the reference.")),
+		opt("description", line("Why it is attached and what to look at.")),
+		opt("url", line("A web address with a scheme and a host: required for a link, or for a pull request with no repo and number.")),
+		opt("repo", line("Required for a commit; for a pull request with no url.")),
+		opt("path", line("Required for a path: a path inside repo, or on the machine where the work runs.")),
+		opt("ref", line("Required for a commit: its hash, 7 to 64 hexadecimal digits; else a branch or tag.")),
+		opt("locator", line("A place inside the target: a line range, a heading, a page.")),
+		opt("external_system", line("Required for knowledge: the name of the knowledge base or tracker.")),
+		opt("external_id", line("Required for knowledge, and for a pull request with no url (its number).")),
+		reason(),
 	}
 }
 

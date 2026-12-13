@@ -55,7 +55,7 @@ func resultNames() map[string]string {
 		ops.OpTaskCreate: "TaskCreated", ops.OpTaskUpdate: task, ops.OpTaskGet: task, ops.OpTaskList: "TaskPage", ops.OpTaskHistory: "EventPage", ops.OpEventList: "EventPage",
 		ops.OpActorSave: "Actor", ops.OpActorDisable: "Actor", ops.OpActorList: "ActorList", ops.OpActorMe: "ActorMe",
 		ops.OpLaneSave: "Lane", ops.OpLaneArchive: "Lane", ops.OpLaneList: "LaneList", ops.OpTagUpdate: "Tag",
-		ops.OpTagList: "TagPage", ops.OpSettingSet: "Setting", ops.OpMetaDescribe: "Meta",
+		ops.OpAttachmentAdd: "Attachment", ops.OpTagList: "TagPage", ops.OpSettingSet: "Setting", ops.OpMetaDescribe: "Meta",
 		ops.OpCredentialIssue: "Credential", ops.OpCredentialList: "CredentialList", ops.OpCredentialRevoke: "Credential",
 	}
 }

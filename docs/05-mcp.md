@@ -565,7 +565,7 @@ rules, `expected_version` and `force`, the bundle's cut order, and every error c
 | `link.remove` | `link_remove` | write | yes |  |
 | `comment.add` | `comment_add` | write | yes |  |
 | `comment.edit` | `comment_edit` | write | yes |  |
-| `attachment.add` | `attachment_add` | write | yes |  |
+| `attachment.add` | none (W2-32 part 3) | write | yes | REST first; the tool follows in the next part (decision W2-32e) |
 | `attachment.upload` | `attachment_upload` | write | yes | MCP: 256 KB text or 1 MB bytes; REST: 25 MB (MCP-14) |
 | `attachment.update` | `attachment_update` | write | yes |  |
 | `attachment.remove` | `attachment_remove` | write | yes |  |

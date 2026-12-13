@@ -49,6 +49,7 @@ func leakBodies() map[string]map[string]any {
 		ops.OpTaskUpdate:      {"description": ownersWords, "owner_words": ownersWords, "expected_version": 1},
 		ops.OpActorSave:       {"display_name": ownersWords, "kind": "agent", "agent_kind": "test", "capabilities": []string{"read"}},
 		ops.OpLaneSave:        {"name": ownersWords, "description": ownersWords},
+		ops.OpAttachmentAdd:   {"kind": "link", "url": "https://example.com/leak", "title": ownersWords, "description": ownersWords},
 		ops.OpTagUpdate:       {"description": ownersWords},
 		ops.OpCredentialIssue: {"actor": "leak-reader", "name": ownersWords, "scopes": []string{"read"}},
 		ops.OpEventList:       {"after_seq": 0},

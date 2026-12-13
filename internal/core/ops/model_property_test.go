@@ -101,6 +101,7 @@ func (m *model) actions() map[string]func(*rapid.T) {
 		ops.OpTaskCreate:         m.create,
 		ops.OpTaskUpdate:         m.update,
 		"task.create sent again": m.resend,
+		ops.OpAttachmentAdd:      m.attachmentAdd,
 		ops.OpTaskGet:            m.get,
 		ops.OpTaskHistory:        m.history,
 		ops.OpTaskList:           m.taskList,
@@ -397,7 +398,11 @@ func checkEvent(e domain.Event, seq int64, versions map[uuid.UUID]int64) string 
 		}
 	}
 	if e.TaskID != nil {
-		if e.TaskVersion == nil || *e.TaskVersion != versions[*e.TaskID]+1 {
+		next := versions[*e.TaskID] + 1
+		if e.Entity != domain.EntityTask { // a row on the task: its version stays (CM-4, 04#5)
+			next = versions[*e.TaskID]
+		}
+		if e.TaskVersion == nil || *e.TaskVersion != next {
 			return fmt.Sprintf("carries version %v after version %d: one event per change", e.TaskVersion, versions[*e.TaskID])
 		}
 		versions[*e.TaskID] = *e.TaskVersion
