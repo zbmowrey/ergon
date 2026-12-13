@@ -117,6 +117,7 @@ func (m *model) actions() map[string]func(*rapid.T) {
 		ops.OpCredentialList:     m.credentialList,
 		ops.OpCredentialRevoke:   m.credentialRevoke,
 		ops.OpMetaDescribe:       m.metaDescribe,
+		ops.OpSettingSet:         m.settingSet,
 		"clock": func(rt *rapid.T) {
 			m.h.Clock.Advance(rapid.SampledFrom([]time.Duration{time.Hour, 25 * time.Hour, time.Second, 23 * time.Hour}).Draw(rt, "advance"))
 		},
