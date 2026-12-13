@@ -14,6 +14,7 @@ import (
 type Subject struct {
 	Unit        ops.UnitOfWork
 	Tasks       ops.TaskStore
+	Actors      ops.ActorStore
 	Events      ops.EventStore
 	Idempotency ops.IdempotencyStore
 	Settings    ops.SettingStore
@@ -33,6 +34,7 @@ func Run(t *testing.T, newSubject func(t *testing.T) Subject) {
 		{"UnitReadsItsOwnWrites", unitReadsOwnWrites},
 	}
 	cases = append(cases, taskCases...)
+	cases = append(cases, actorCases...)
 	cases = append(cases, eventCases...)
 	cases = append(cases, coreCases...)
 	for _, c := range cases {

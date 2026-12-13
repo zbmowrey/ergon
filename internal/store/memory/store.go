@@ -7,6 +7,7 @@ import (
 	"maps"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -28,6 +29,7 @@ type Store struct {
 // rows is everything a unit of work may roll back.
 type rows struct {
 	tasks    map[uuid.UUID]domain.Task
+	actors   map[uuid.UUID]domain.Actor
 	events   []domain.Event // in seq order: events[i].Seq is i+1
 	keys     map[keyOf]ops.IdempotencyRecord
 	settings map[string]json.RawMessage
@@ -41,22 +43,30 @@ type keyOf struct {
 // clone copies the maps and the event list; the values in them are never changed in place.
 func (r rows) clone() rows {
 	return rows{
-		tasks: maps.Clone(r.tasks), events: slices.Clone(r.events), keys: maps.Clone(r.keys),
+		tasks: maps.Clone(r.tasks), actors: maps.Clone(r.actors), events: slices.Clone(r.events), keys: maps.Clone(r.keys),
 		settings: maps.Clone(r.settings),
 	}
 }
 
-// New returns an empty store.
+// New returns a store with no rows but the built-in ones the first migrations write.
 func New() *Store {
-	return &Store{rows: rows{
-		tasks: map[uuid.UUID]domain.Task{},
-		keys:  map[keyOf]ops.IdempotencyRecord{}, settings: map[string]json.RawMessage{},
+	s := &Store{rows: rows{
+		tasks: map[uuid.UUID]domain.Task{}, actors: map[uuid.UUID]domain.Actor{},
+		keys: map[keyOf]ops.IdempotencyRecord{}, settings: map[string]json.RawMessage{},
 	}}
+	for _, a := range domain.BuiltinActors(builtAt) {
+		s.rows.actors[a.ID] = a
+	}
+	return s
 }
+
+// builtAt is when a memory store's built-in rows were written: a fixed time, as a test wants.
+var builtAt = time.Date(2026, 12, 13, 0, 0, 0, 0, time.UTC) //nolint:gochecknoglobals // a fixed time; time.Time cannot be a const
 
 var (
 	_ ops.UnitOfWork       = (*Store)(nil)
 	_ ops.TaskStore        = (*Store)(nil)
+	_ ops.ActorStore       = (*Store)(nil)
 	_ ops.EventStore       = (*Store)(nil)
 	_ ops.IdempotencyStore = (*Store)(nil)
 	_ ops.SettingStore     = (*Store)(nil)
