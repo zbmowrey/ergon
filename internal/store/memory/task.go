@@ -105,6 +105,17 @@ func (s *Store) CountTasks(context.Context) (int, error) {
 	return n, nil
 }
 
+// ListTasks runs the domain's rule over copies of the tasks (domain.ListTasks).
+func (s *Store) ListTasks(_ context.Context, q ops.TaskListQuery) ([]domain.Task, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	tasks := make([]domain.Task, 0, len(s.rows.tasks))
+	for _, t := range s.rows.tasks {
+		tasks = append(tasks, cloneTask(t))
+	}
+	return domain.ListTasks(tasks, q.Query, q.After, q.Limit), nil
+}
+
 // TaskIDByNumber finds a task by its number.
 func (s *Store) TaskIDByNumber(_ context.Context, n int64) (uuid.UUID, error) {
 	return s.findTask(func(t domain.Task) bool { return t.Number == n })
