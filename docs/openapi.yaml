@@ -638,6 +638,44 @@ paths:
         "429": {$ref: '#/components/responses/TooManyRequests'}
         "503": {$ref: '#/components/responses/Unavailable'}
         default: {$ref: '#/components/responses/Internal'}
+  /tasks/{task}/attachments:
+    post:
+      operationId: attachment.add
+      summary: 'Point a task at something outside Ergon: a web address, a path, a commit, a pull request or a knowledge-base id; nothing is fetched'
+      tags: [attachment]
+      x-ergon-capability: [produce]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+        - name: task
+          in: path
+          required: true
+          schema:
+            type: string
+            description: The task's id or key, such as ERG-12.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AttachmentAdd'}
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Attachment'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "404": {$ref: '#/components/responses/NotFound'}
+        "409": {$ref: '#/components/responses/Conflict'}
+        "413": {$ref: '#/components/responses/ContentTooLarge'}
+        "415": {$ref: '#/components/responses/UnsupportedMediaType'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
   /tasks/{task}/history:
     get:
       operationId: task.history
@@ -953,6 +991,109 @@ components:
           type: [string, "null"]
           description: 'Why: recorded on the event (OP-7).'
       required: [display_name, kind, capabilities]
+      additionalProperties: false
+    Attachment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        task_id:
+          type: string
+          format: uuid
+        comment_id:
+          type: [string, "null"]
+          format: uuid
+        attempt_id:
+          type: [string, "null"]
+          format: uuid
+        kind:
+          type: string
+          enum: [file, link, path, commit, pull_request, knowledge]
+        role:
+          type: string
+          enum: [context, evidence, other]
+        title:
+          type: [string, "null"]
+        description:
+          type: [string, "null"]
+        url:
+          type: [string, "null"]
+        repo:
+          type: [string, "null"]
+        path:
+          type: [string, "null"]
+        ref:
+          type: [string, "null"]
+        locator:
+          type: [string, "null"]
+        external_system:
+          type: [string, "null"]
+        external_id:
+          type: [string, "null"]
+        file_name:
+          type: [string, "null"]
+        media_type:
+          type: [string, "null"]
+        size_bytes:
+          type: [integer, "null"]
+        sha256:
+          type: [string, "null"]
+        added_by:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        removed_at:
+          type: [string, "null"]
+          format: date-time
+        removed_by:
+          type: [string, "null"]
+          format: uuid
+      description: An attachment (domain model section 9); never its storage key.
+      required: [id, task_id, kind, role, added_by, created_at]
+    AttachmentAdd:
+      type: object
+      properties:
+        kind:
+          type: string
+          description: What it points at; a file goes to attachment.upload.
+          enum: [link, path, commit, pull_request, knowledge]
+        role:
+          type: string
+          enum: [context, evidence, other]
+        title:
+          type: [string, "null"]
+          description: A label for the reference.
+        description:
+          type: [string, "null"]
+          description: Why it is attached and what to look at.
+        url:
+          type: [string, "null"]
+          description: 'A web address with a scheme and a host: required for a link, or for a pull request with no repo and number.'
+        repo:
+          type: [string, "null"]
+          description: Required for a commit; for a pull request with no url.
+        path:
+          type: [string, "null"]
+          description: 'Required for a path: a path inside repo, or on the machine where the work runs.'
+        ref:
+          type: [string, "null"]
+          description: 'Required for a commit: its hash, 7 to 64 hexadecimal digits; else a branch or tag.'
+        locator:
+          type: [string, "null"]
+          description: 'A place inside the target: a line range, a heading, a page.'
+        external_system:
+          type: [string, "null"]
+          description: 'Required for knowledge: the name of the knowledge base or tracker.'
+        external_id:
+          type: [string, "null"]
+          description: Required for knowledge, and for a pull request with no url (its number).
+        reason:
+          type: [string, "null"]
+          description: 'Why: recorded on the event (OP-7).'
+      required: [kind]
       additionalProperties: false
     Credential:
       type: object

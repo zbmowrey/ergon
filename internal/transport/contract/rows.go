@@ -56,6 +56,18 @@ func Lane() *Schema {
 		req("guarded", boolean()), maybe("lease_seconds", integer()), req("position", integer()), maybe("archived_at", when()))
 }
 
+// Attachment is an attachment (02#9) without its storage key. The members of a file, a comment, an
+// attempt and a removal are null until their operations exist.
+func Attachment() *Schema {
+	return object("An attachment (domain model section 9); never its storage key.",
+		req("id", id()), req("task_id", id()), maybe("comment_id", id()), maybe("attempt_id", id()),
+		req("kind", enumOf("attachment_kind")), req("role", enumOf("attachment_role")), maybe("title", str()),
+		maybe("description", str()), maybe("url", str()), maybe("repo", str()), maybe("path", str()), maybe("ref", str()),
+		maybe("locator", str()), maybe("external_system", str()), maybe("external_id", str()), maybe("file_name", str()),
+		maybe("media_type", str()), maybe("size_bytes", integer()), maybe("sha256", str()), req("added_by", id()),
+		req("created_at", when()), maybe("removed_at", when()), maybe("removed_by", id()))
+}
+
 // Tag is a tag (02#6); a read adds uses, how many tasks hold it.
 func Tag() *Schema {
 	return object("A tag (domain model section 6).",

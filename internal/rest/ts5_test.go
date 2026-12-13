@@ -27,6 +27,7 @@ func TestTS5_EveryRouteAnswersAsTheContractSays(t *testing.T) {
 	for _, s := range []ts5Step{
 		{ops.OpTaskCreate, http.MethodPost, "/tasks", `{"title":"TS-5","tags":["ts5"],"reason":"walk"}`},
 		{ops.OpTaskUpdate, http.MethodPatch, "/tasks/{task}", `{"priority":"high","owner_words":"walk","expected_version":1}`},
+		{ops.OpAttachmentAdd, http.MethodPost, "/tasks/{task}/attachments", `{"kind":"commit","repo":"zbmowrey/ergon","ref":"0123abc","title":"walk"}`},
 		{ops.OpTaskGet, http.MethodGet, "/tasks/{task}", ""},
 		{ops.OpTaskHistory, http.MethodGet, "/tasks/{task}/history?limit=1", ""},
 		{ops.OpEventList, http.MethodGet, "/events?after_seq=0&limit=2", ""},
