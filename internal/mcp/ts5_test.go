@@ -1,0 +1,109 @@
+package mcp_test
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"testing"
+
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/zbmowrey/ergon/internal/core/domain"
+	"github.com/zbmowrey/ergon/internal/core/ops"
+	"github.com/zbmowrey/ergon/internal/harness"
+	"github.com/zbmowrey/ergon/internal/mcp"
+	"github.com/zbmowrey/ergon/internal/transport/contract"
+)
+
+// TS-5 (05#17): each tool, called over HTTP with the SDK's client at both protocol versions,
+// returns output valid against its outputSchema and naming nothing it lacks; a refusal is a
+// ToolError.
+func TestTS5_EveryToolAnswersAsItsSchemaSays(t *testing.T) {
+	for _, version := range mcp.Versions {
+		t.Run(version, func(t *testing.T) { ts5Walk(t, version) })
+	}
+}
+
+// ts5Walk calls every tool once at one protocol version, and one refusal.
+func ts5Walk(t *testing.T, version string) {
+	t.Helper()
+	cs := connectAt(t, version)
+	created := ts5Call(t, cs, ops.OpTaskCreate, map[string]any{"title": "TS-5", "tags": []string{"ts5"}, "idempotency_key": "k-" + version})
+	task, _ := created["task"].(map[string]any)
+	called := map[string]bool{ops.OpTaskCreate: true}
+	for op, args := range map[string]map[string]any{
+		ops.OpTaskGet: {"task": task["key"]}, ops.OpTaskHistory: {"task": task["id"], "limit": 1},
+		ops.OpEventList: {"after_seq": 0, "limit": 2}, ops.OpActorList: {}, ops.OpActorMe: {},
+		ops.OpLaneList: {"include_archived": true}, ops.OpTagList: {"limit": 1}, ops.OpMetaDescribe: {},
+	} {
+		ts5Call(t, cs, op, args)
+		called[op] = true
+	}
+	for _, part := range []string{"enums", "fields", "limits", "settings", "rules", "tools"} {
+		ts5Call(t, cs, ops.OpMetaDescribe, map[string]any{"part": part})
+	}
+	for _, e := range ops.Catalogue() {
+		if _, ok := contract.OperationNamed(e.Name); ok && !called[e.Name] && mcpOffers(e) {
+			t.Errorf("TS-5 does not call %s", mcp.ToolName(e.Name))
+		}
+	}
+	res := call(t, cs, "task_get", map[string]any{"task": "ERG-404"})
+	if !res.IsError {
+		t.Fatal("task_get of no task is not an error")
+	}
+	holdToolTo(t, "a refusal", contract.ToolError(), res.StructuredContent)
+}
+
+// ts5Call calls an operation's tool and holds its result to the tool's output schema.
+func ts5Call(t *testing.T, cs *sdk.ClientSession, op string, args map[string]any) map[string]any {
+	t.Helper()
+	res := call(t, cs, mcp.ToolName(op), args)
+	if res.IsError {
+		t.Fatalf("%s %v: a tool error: %+v", op, args, res.StructuredContent)
+	}
+	o, _ := contract.OperationNamed(op)
+	return holdToolTo(t, op, o.ToolResult(), res.StructuredContent)
+}
+
+func holdToolTo(t *testing.T, what string, s *contract.Schema, content any) map[string]any {
+	t.Helper()
+	b, err := json.Marshal(content)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]any
+	if uerr := json.Unmarshal(b, &doc); uerr != nil {
+		t.Fatalf("%s: structured content is not an object: %v", what, uerr)
+	}
+	rs, err := s.Resolve(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := rs.Validate(doc); err != nil {
+		t.Errorf("%s: %v", what, err)
+	}
+	if extra := contract.Undeclared(s, doc); len(extra) > 0 {
+		t.Errorf("%s: members the schema does not name: %v", what, extra)
+	}
+	return doc
+}
+
+func mcpOffers(e ops.Entry) bool { return slices.Contains(e.Surfaces, domain.SurfaceMCP) }
+
+// connectAt is a client session at one protocol version.
+func connectAt(t *testing.T, version string) *sdk.ClientSession {
+	t.Helper()
+	srv := httptest.NewServer(mcp.New(harness.NewCore(t).Core, cfg))
+	t.Cleanup(srv.Close)
+	client := sdk.NewClient(&sdk.Implementation{Name: "ts5", Version: "1"}, nil)
+	cs, err := client.Connect(context.Background(), &sdk.StreamableClientTransport{
+		Endpoint: srv.URL, HTTPClient: &http.Client{Transport: bearer{token: "t"}}, DisableStandaloneSSE: true, MaxRetries: -1,
+	}, &sdk.ClientSessionOptions{ProtocolVersion: version})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = cs.Close() })
+	return cs
+}

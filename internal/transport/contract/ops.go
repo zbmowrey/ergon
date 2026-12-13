@@ -87,7 +87,7 @@ func operations() []Operation {
 	return []Operation{
 		{Name: ops.OpTaskCreate, args: taskCreateMembers(), Result: Task(), Tool: object("The new task.", req("task", TaskRef())), Status: created},
 		{Name: ops.OpTaskGet, args: []member{taskArg()}, Result: Task(), Status: ok},
-		{Name: ops.OpTaskHistory, args: append([]member{taskArg(), afterSeq()}, page()...), Result: Items(Event()), Status: ok},
+		{Name: ops.OpTaskHistory, args: append([]member{taskArg(), afterSeq()}, page()...), Result: EventPage(), Status: ok},
 		{Name: ops.OpEventList, args: append([]member{
 			afterSeq(), opt("task", described(str(), "Only this task's events, by id or key.")),
 			opt("action", described(str(), "Only events of this operation, such as task.create.")),

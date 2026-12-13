@@ -99,11 +99,14 @@ func (c *Core) DescribeMeta(ctx context.Context, caller domain.Caller) (Meta, er
 	})
 }
 
-// words is a list of an enum's values as text.
+// words is a list of an enum's values as text; the empty status of a task not yet filed (T-01's
+// from) is left out.
 func words[T ~string](vs []T) []string {
 	out := make([]string, 0, len(vs))
 	for _, v := range vs {
-		out = append(out, string(v))
+		if v != "" {
+			out = append(out, string(v))
+		}
 	}
 	return out
 }
