@@ -1,5 +1,60 @@
 # Changelog
 
+## [0.4.0](https://github.com/zbmowrey/ergon/compare/v0.3.2...v0.4.0) (2026-12-13)
+
+
+### Features
+
+* **api:** actor.me names the token and what it may do (W2-14) ([#142](https://github.com/zbmowrey/ergon/issues/142)) ([f6a8972](https://github.com/zbmowrey/ergon/commit/f6a8972c41d03b36f8bc030ff488c5b7e9e4a7ce))
+* **api:** every refusal code mapped on REST and MCP (W2-15) ([#153](https://github.com/zbmowrey/ergon/issues/153)) ([0605549](https://github.com/zbmowrey/ergon/commit/06055491c74fa32a2c6e72fcb2c5e19c8bbce95c))
+* **api:** field codes in problems and tool errors (W2-15) ([#150](https://github.com/zbmowrey/ergon/issues/150)) ([206681d](https://github.com/zbmowrey/ergon/commit/206681dd54f1bdfe0f6a9832cd4bf011a550aa99))
+* **api:** file a task over REST and MCP (task.create) ([#102](https://github.com/zbmowrey/ergon/issues/102)) ([fc67ae9](https://github.com/zbmowrey/ergon/commit/fc67ae9a5e79bae550d1fc6ae2a4761fa87562d4))
+* **api:** issue, list and revoke credentials over REST (W2-14) ([#141](https://github.com/zbmowrey/ergon/issues/141)) ([227500d](https://github.com/zbmowrey/ergon/commit/227500dd66241feb74d24c902c595ed449331cab))
+* **api:** owner token bootstrap; env token reads only (W2-14) ([#143](https://github.com/zbmowrey/ergon/issues/143)) ([5c2fbae](https://github.com/zbmowrey/ergon/commit/5c2fbae5a305d865dc9f33ec7c5797c6c014feb9))
+* **api:** read a task over REST and MCP (task.get) ([#100](https://github.com/zbmowrey/ergon/issues/100)) ([c0bd84c](https://github.com/zbmowrey/ergon/commit/c0bd84cb9eb6bf5756ddb4c5670cefd20286086f))
+* **api:** read events and a task's history over REST and MCP ([#103](https://github.com/zbmowrey/ergon/issues/103)) ([e219293](https://github.com/zbmowrey/ergon/commit/e219293c1543a8f32f9f8e8bd2c1eaacfba04743))
+* **api:** S-02 and S-03 done, tested black-box (W2-14) ([#146](https://github.com/zbmowrey/ergon/issues/146)) ([8f00211](https://github.com/zbmowrey/ergon/commit/8f002115839e4cb42db3a1d19976770f2f00af78))
+* **api:** the guard turns a credential into the caller (W2-14) ([#140](https://github.com/zbmowrey/ergon/issues/140)) ([6bb16cf](https://github.com/zbmowrey/ergon/commit/6bb16cffc04db1a010c95ba873a5ef1577dcc15b))
+* **core:** a code for each failing field (W2-15) ([#148](https://github.com/zbmowrey/ergon/issues/148)) ([f2a3f49](https://github.com/zbmowrey/ergon/commit/f2a3f49cde3442619171d0722820374bfff16306))
+* **core:** add actors and their capabilities ([#121](https://github.com/zbmowrey/ergon/issues/121)) ([988f348](https://github.com/zbmowrey/ergon/commit/988f3484291ee3d869bb3ac7d5be04d211085ef9))
+* **core:** add credentials with a hashed secret, pure (W2-14) ([#134](https://github.com/zbmowrey/ergon/issues/134)) ([dd6dad3](https://github.com/zbmowrey/ergon/commit/dd6dad311ea3a03fa163946be45d08d5336d7c79))
+* **core:** add lanes and rule LN-3 ([#122](https://github.com/zbmowrey/ergon/issues/122)) ([3295d3e](https://github.com/zbmowrey/ergon/commit/3295d3e30bf74e126af97ea8d50910a8b254aad4))
+* **core:** add tags and the set-up rows' shared rules ([#117](https://github.com/zbmowrey/ergon/issues/117)) ([56af080](https://github.com/zbmowrey/ergon/commit/56af080f15bea17bb3060505e017be5b4cc2954c))
+* **core:** add task.get, task.history and event.list ([#97](https://github.com/zbmowrey/ergon/issues/97)) ([93fce95](https://github.com/zbmowrey/ergon/commit/93fce95397918326de816504c6bf755aad91d908))
+* **core:** add the enums and refusal codes of the domain model ([#74](https://github.com/zbmowrey/ergon/issues/74)) ([f119061](https://github.com/zbmowrey/ergon/commit/f119061acb37c772477f54b9bae6a7546e887e26))
+* **core:** add the event, key, ordinal and new task to the domain ([#83](https://github.com/zbmowrey/ergon/issues/83)) ([fa6b196](https://github.com/zbmowrey/ergon/commit/fa6b1960bada10c22aff34d05b4a8cb122e95b80))
+* **core:** add the task and its field table ([#75](https://github.com/zbmowrey/ergon/issues/75)) ([790bf7d](https://github.com/zbmowrey/ergon/commit/790bf7d5dde2cb1f73512d2b40b06b146f724e77))
+* **core:** add the transition table of the state machine ([#77](https://github.com/zbmowrey/ergon/issues/77)) ([3711f3d](https://github.com/zbmowrey/ergon/commit/3711f3dad08529e6455af68465b9f36086f38656))
+* **core:** check task input and add the version and ready rules ([#76](https://github.com/zbmowrey/ergon/issues/76)) ([c97134b](https://github.com/zbmowrey/ergon/commit/c97134b3f06cd40f9b8c00b1339acc091fe1c51c))
+* **core:** check the caller's actor and capability ([#126](https://github.com/zbmowrey/ergon/issues/126)) ([c178970](https://github.com/zbmowrey/ergon/commit/c1789701c589170104fb2f3bdb9a325e0e6de52c))
+* **core:** describe tags with tag.update on REST ([#132](https://github.com/zbmowrey/ergon/issues/132)) ([a74beaa](https://github.com/zbmowrey/ergon/commit/a74beaad93d6b9503bb13803f4f486fa1553f05c))
+* **core:** file a task with task.create ([#94](https://github.com/zbmowrey/ergon/issues/94)) ([c98ba60](https://github.com/zbmowrey/ergon/commit/c98ba601d10eefb4105ccbff78188a19d53edfdf))
+* **core:** issue and list credentials; scopes narrow (W2-14) ([#136](https://github.com/zbmowrey/ergon/issues/136)) ([f10d672](https://github.com/zbmowrey/ergon/commit/f10d6721843712c85c9f3bd4d690617ca0e3cb60))
+* **core:** list lanes, and file tasks only into open lanes ([#129](https://github.com/zbmowrey/ergon/issues/129)) ([6c7c240](https://github.com/zbmowrey/ergon/commit/6c7c2406b74f794a2cdfceae3b82c8022d797b96))
+* **core:** make tags on first use, and list them ([#131](https://github.com/zbmowrey/ergon/issues/131)) ([0261844](https://github.com/zbmowrey/ergon/commit/02618441401d7d7c6b31e0ebbb9cb9b6d16f7b93))
+* **core:** make the signal the allow-list of rule E-8 ([#92](https://github.com/zbmowrey/ergon/issues/92)) ([0e43379](https://github.com/zbmowrey/ergon/commit/0e4337962d229a63335f5dc33245e1e5f2ef3b85))
+* **core:** read the actors: actor.list and actor.me ([#127](https://github.com/zbmowrey/ergon/issues/127)) ([162cebb](https://github.com/zbmowrey/ergon/commit/162cebb189a26710b434c2ee5e928d8a70109224))
+* **core:** relay on_behalf_of the owner (W2-14) ([#144](https://github.com/zbmowrey/ergon/issues/144)) ([2ed6bef](https://github.com/zbmowrey/ergon/commit/2ed6befe57b7575398649f9d4d90d2ce1347c71c))
+* **core:** remember each keyed write's answer and replay it ([#96](https://github.com/zbmowrey/ergon/issues/96)) ([b38206d](https://github.com/zbmowrey/ergon/commit/b38206da3ccea6d021398b98e593a0b4c2a36a90))
+* **core:** revoke a credential, its own or as admin (W2-14) ([#138](https://github.com/zbmowrey/ergon/issues/138)) ([4df17d0](https://github.com/zbmowrey/ergon/commit/4df17d0fa4e834c9a22a8e3a70febbf72bc85736))
+* **core:** save and archive lanes on REST, held to LN-3 ([#130](https://github.com/zbmowrey/ergon/issues/130)) ([a148b25](https://github.com/zbmowrey/ergon/commit/a148b253b0d83a349ac38aa351329b3f83b5fa89))
+* **core:** save and disable actors on REST ([#128](https://github.com/zbmowrey/ergon/issues/128)) ([22154ce](https://github.com/zbmowrey/ergon/commit/22154cecad47e8f9d1a602fe4f007660423dffac))
+* **core:** turn a bearer secret into its identity (W2-14) ([#139](https://github.com/zbmowrey/ergon/issues/139)) ([ab991ae](https://github.com/zbmowrey/ergon/commit/ab991aef778005a7945bee245581a8016ed3f9fe))
+* **core:** write events last and signal them after the commit ([#93](https://github.com/zbmowrey/ergon/issues/93)) ([54066cd](https://github.com/zbmowrey/ergon/commit/54066cd8e418c0ddac3b87e9226ea4b1907b1463))
+* **store:** add tasks, events, idempotency and settings tables ([#84](https://github.com/zbmowrey/ergon/issues/84)) ([50ae761](https://github.com/zbmowrey/ergon/commit/50ae7616649deef6ef06fc6be72373e89c6e02a8))
+* **store:** keep actors, with the built-in system and owner ([#123](https://github.com/zbmowrey/ergon/issues/123)) ([9e18f58](https://github.com/zbmowrey/ergon/commit/9e18f58411b28ac1deda010888d3115b5f82be22))
+* **store:** keep credentials by the hash of their secret (W2-14) ([#135](https://github.com/zbmowrey/ergon/issues/135)) ([d34400c](https://github.com/zbmowrey/ergon/commit/d34400c29186041afd4d0ebf2479ca922a011c87))
+* **store:** keep lanes, with the built-in lane any ([#124](https://github.com/zbmowrey/ergon/issues/124)) ([7e1022f](https://github.com/zbmowrey/ergon/commit/7e1022fd1baa269b2d9b96f30e5693bbd20c8e45))
+* **store:** keep tags, made the first time a task uses one ([#125](https://github.com/zbmowrey/ergon/issues/125)) ([2fd9446](https://github.com/zbmowrey/ergon/commit/2fd94465a8fc9b83e6c44d7cdf7c43073149520e))
+* **ui:** only sign-in for guests; wrong passwords slowed (W2-18) ([#152](https://github.com/zbmowrey/ergon/issues/152)) ([d2ba82b](https://github.com/zbmowrey/ergon/commit/d2ba82b2a4b51565a1debce615fbdd2eea1fd5b7))
+* **ui:** the login user speaks as its actor (W2-18) ([#149](https://github.com/zbmowrey/ergon/issues/149)) ([db3c187](https://github.com/zbmowrey/ergon/commit/db3c18746891f34fc28803fd8fd7fa3734a0ec1a))
+* **web:** count tasks on the live page and in the ticks ([#106](https://github.com/zbmowrey/ergon/issues/106)) ([a730843](https://github.com/zbmowrey/ergon/commit/a7308432eb8e4921b31a8fc062408ee97f4f1e5e))
+
+
+### Bug Fixes
+
+* **ci:** let typos skip commit hashes in the changelog ([#101](https://github.com/zbmowrey/ergon/issues/101)) ([d9db7f4](https://github.com/zbmowrey/ergon/commit/d9db7f46d326cdd6d66149e0373b107a25277492))
+
 ## [0.3.2](https://github.com/zbmowrey/ergon/compare/v0.3.1...v0.3.2) (2026-12-12)
 
 
