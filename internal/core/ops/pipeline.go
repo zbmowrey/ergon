@@ -140,6 +140,10 @@ func (c *Core) record(ctx context.Context, caller domain.Caller, effects []effec
 		ev.Actor, ev.Surface = caller.ActorID, caller.Surface
 		ev.RequestID, ev.IdempotencyKey = text(caller.RequestID), text(caller.IdempotencyKey)
 		ev.SessionRef, ev.WorkerLabel = text(caller.SessionRef), text(caller.WorkerLabel)
+		if caller.OnBehalfOf != "" { // checked in step 2: the owner (A-3)
+			owner := domain.OwnerActorID()
+			ev.OnBehalfOf = &owner
+		}
 		if e.task != nil {
 			id, version := e.task.ID, e.task.Version
 			ev.TaskID, ev.TaskVersion = &id, &version
@@ -309,10 +313,44 @@ func (c *Core) authorize(ctx context.Context, caller domain.Caller, op string) e
 		return err
 	case a.DisabledAt != nil:
 		return &domain.RefusalError{Code: domain.CodeForbidden, Detail: "actor " + a.Handle + " is disabled"}
+	}
+	may := func(c domain.Capability) bool {
+		return a.Can(c) && (caller.Scopes == nil || slices.Contains(caller.Scopes, c))
+	}
+	relaying, err := checkRelay(e, caller, may)
+	switch {
+	case err != nil:
+		return err
+	case relaying && e.Needs == domain.CapAdmin:
+		// relay on_behalf_of the owner stands in for admin (A-3, Q-5): the owner decides
 	case !a.Can(e.Needs):
 		return &domain.RefusalError{Code: domain.CodeForbidden, Detail: op + " needs the " + string(e.Needs) + " capability"}
-	case caller.Scopes != nil && !slices.Contains(caller.Scopes, e.Needs):
+	case !may(e.Needs):
 		return &domain.RefusalError{Code: domain.CodeForbidden, Detail: op + " needs the " + string(e.Needs) + " scope, which the token lacks"}
 	}
 	return domain.CheckSession(caller)
+}
+
+// checkRelay is rule A-3 and OP-8 for a call on_behalf_of someone: only to an operation that lists
+// relay, only for the owner, and only by a caller that may use relay. It reports whether the call
+// relays.
+func checkRelay(e Entry, caller domain.Caller, may func(domain.Capability) bool) (bool, error) {
+	if caller.OnBehalfOf == "" {
+		return false, nil
+	}
+	field := func(problem string) error {
+		return &domain.RefusalError{
+			Code: domain.CodeValidationFailed, Detail: "on_behalf_of is not accepted here",
+			Fields: []domain.FieldProblem{{Field: "on_behalf_of", Problem: problem}},
+		}
+	}
+	switch {
+	case !e.Relay:
+		return false, field(e.Name + " does not take on_behalf_of (OP-8)")
+	case caller.OnBehalfOf != domain.OwnerHandle:
+		return false, field("must be the owner's handle, " + domain.OwnerHandle + ": nobody speaks for anyone else (A-3)")
+	case !may(domain.CapRelay):
+		return false, &domain.RefusalError{Code: domain.CodeForbidden, Detail: e.Name + " on_behalf_of the owner needs the relay capability"}
+	}
+	return true, nil
 }

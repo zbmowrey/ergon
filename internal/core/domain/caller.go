@@ -23,7 +23,10 @@ type Caller struct {
 	// dashboard's session, the ticks), which the actor's capabilities alone decide (04#3.2).
 	Scopes []Capability
 	// Credential is the credential the call came with; uuid.Nil for none.
-	Credential     uuid.UUID
+	Credential uuid.UUID
+	// OnBehalfOf is the handle the caller speaks for (rule A-3): "" for itself, or the owner's,
+	// which needs relay and an operation that lists relay (OP-8).
+	OnBehalfOf     string
 	Surface        Surface
 	RequestID      string
 	IdempotencyKey string
