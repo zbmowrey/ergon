@@ -5,6 +5,8 @@
     "initial-version": "0.1.0",
     "include-component-in-tag": false,
     "pull-request-title-pattern": "chore(release): release${component} ${version}",
+    "draft": true,
+    "force-tag-creation": true,
     "packages": {
         ".": {
             "package-name": "ergon",

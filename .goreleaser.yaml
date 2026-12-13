@@ -43,5 +43,7 @@ changelog:
   # release-please writes CHANGELOG.md and the release notes.
   disable: true
 release:
-  # release-please has already created the release; keep its notes and add the assets.
-  mode: keep-existing
+  # release-please has already created the release as a draft (immutable releases: a published
+  # release takes no new assets or notes). GoReleaser only builds into dist/; release.yml uploads
+  # the assets to the draft and publishes it once the image digest is in the notes.
+  disable: true
