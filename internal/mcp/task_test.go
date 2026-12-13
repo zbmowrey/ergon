@@ -112,6 +112,22 @@ func TestActorReadsOverMCP(t *testing.T) {
 	}
 }
 
+func TestLaneListOverMCP(t *testing.T) {
+	cs, h, err := connect(t, "t")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var lanes mcp.Items
+	remarshal(t, call(t, cs, "lane_list", map[string]any{"include_archived": true}).StructuredContent, &lanes)
+	if len(lanes.Items) != 1 || lanes.Items[0]["key"] != "any" {
+		t.Fatalf("lane_list: %v", lanes)
+	}
+	disable(t, h)
+	if code := toolCode(t, call(t, cs, "lane_list", nil)); code != "forbidden" {
+		t.Errorf("lane_list as a disabled actor: %q", code)
+	}
+}
+
 func TestTaskToolsRefuseAsToolErrors(t *testing.T) {
 	cs, _, err := connect(t, "t")
 	if err != nil {

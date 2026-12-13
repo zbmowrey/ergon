@@ -35,6 +35,7 @@ var routes = []Route{ //nolint:gochecknoglobals // a read-only route and status 
 	{Op: ops.OpActorDisable, Method: http.MethodPost, Path: "/actors/{actor}/disable", Limit: transport.LimitJSON, handle: (*api).actorDisable},
 	{Op: ops.OpActorList, Method: http.MethodGet, Path: "/actors", Limit: transport.LimitJSON, handle: (*api).actorList},
 	{Op: ops.OpActorMe, Method: http.MethodGet, Path: "/actors/me", Limit: transport.LimitJSON, handle: (*api).actorMe},
+	{Op: ops.OpLaneList, Method: http.MethodGet, Path: "/lanes", Limit: transport.LimitJSON, handle: (*api).laneList},
 }
 
 // Routes lists the REST routes, for the parity test and the contract file.

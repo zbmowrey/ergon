@@ -47,6 +47,7 @@ func modelProperty(tb testing.TB, change ...func(*ops.Ports)) func(*rapid.T) {
 	return func(rt *rapid.T) {
 		m := &model{
 			h: harness.NewCore(tb, change...), keys: map[keyID]keyed{},
+			lanes: map[string]domain.Lane{domain.LaneAny: domain.BuiltinLane()},
 		}
 		rt.Repeat(m.actions())
 	}
@@ -61,6 +62,7 @@ type model struct {
 	keys   map[keyID]keyed
 	sent   []sent
 	actors map[string]domain.Actor // by handle; see model_actor_read_test.go
+	lanes  map[string]domain.Lane  // by key; see model_lane_test.go
 }
 
 // sent is a write call made, which the model may send again: a retry with the same key.
@@ -102,6 +104,7 @@ func (m *model) actions() map[string]func(*rapid.T) {
 		ops.OpActorDisable:       m.actorDisable,
 		ops.OpActorList:          m.actorReads,
 		ops.OpActorMe:            m.actorReads,
+		ops.OpLaneList:           m.laneList,
 		"clock": func(rt *rapid.T) {
 			m.h.Clock.Advance(rapid.SampledFrom([]time.Duration{time.Hour, 25 * time.Hour, time.Second, 23 * time.Hour}).Draw(rt, "advance"))
 		},
@@ -137,6 +140,9 @@ func taskInput(rt *rapid.T) ops.TaskInput {
 		if sometimes(rt, f.oneIn, "with "+f.name) {
 			in.Fields[f.name] = rapid.SampledFrom(strings.Fields(f.values)).Draw(rt, f.name)
 		}
+	}
+	if sometimes(rt, 3, "with a lane") {
+		in.Fields["lane"] = rapid.SampledFrom([]string{domain.LaneAny, "opus", "nope"}).Draw(rt, "lane")
 	}
 	if r := rapid.SampledFrom([]string{"", "why", "", "", " "}).Draw(rt, "reason"); r != "" {
 		in.Reason = &r
@@ -225,6 +231,11 @@ func (m *model) expectCreate(c domain.Caller, in ops.TaskInput) (outcome, error)
 	ref, _ := in.Fields["external_ref"].(string)
 	if ref != "" && slices.ContainsFunc(m.tasks, func(t domain.Task) bool { return t.ExternalRef != nil && *t.ExternalRef == ref }) {
 		return outcome{code: domain.CodeDuplicate, keep: k != "", call: call}, nil
+	}
+	if lane, ok := in.Fields["lane"].(string); ok {
+		if l, known := m.lanes[lane]; !known || l.ArchivedAt != nil {
+			return outcome{code: domain.CodeValidationFailed, keep: k != "", call: call}, nil
+		}
 	}
 	return outcome{keep: k != "", call: call}, nil
 }
