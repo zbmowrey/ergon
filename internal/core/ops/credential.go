@@ -69,8 +69,8 @@ func (c *Core) IssueCredential(ctx context.Context, caller domain.Caller, in Cre
 
 // IssueOwnerToken is the bootstrap of 04#3.1: the owner's first token, with every scope. It is
 // refused while the owner holds a live credential, so it never mints a second one (decision
-// W2-14e); every other token is issued with credential.issue. A race of two runs ends at the
-// live-name rule: both use one name.
+// W2-14e); every other token is issued with credential.issue. Its name carries the time, so an
+// expired one, which keeps its name until revoked, does not block the next (W2-14b).
 func (c *Core) IssueOwnerToken(ctx context.Context, caller domain.Caller) (CredentialIssued, error) {
 	owner := domain.OwnerActorID()
 	held, err := c.ports.Credentials.Credentials(ctx, &owner)
@@ -83,18 +83,19 @@ func (c *Core) IssueOwnerToken(ctx context.Context, caller domain.Caller) (Crede
 		}
 	}
 	return c.IssueCredential(ctx, caller, CredentialIssueInput{Credential: domain.CredentialIssue{
-		Actor: domain.OwnerHandle, Name: "owner bootstrap", Scopes: domain.AllCapabilities(),
+		Actor: domain.OwnerHandle, Name: "owner bootstrap " + c.now().Format(time.DateTime), Scopes: domain.AllCapabilities(),
 	}})
 }
 
-// liveNameFree refuses a second live credential with one name of one actor (decision W2-14b).
+// liveNameFree refuses a second credential with one name of one actor among those not revoked,
+// expired ones included, as the database's index does (decision W2-14b).
 func (c *Core) liveNameFree(ctx context.Context, cred domain.Credential) error {
 	held, err := c.ports.Credentials.Credentials(ctx, &cred.Actor)
 	if err != nil {
 		return err
 	}
 	if slices.ContainsFunc(held, func(h domain.Credential) bool { return h.RevokedAt == nil && h.Name == cred.Name }) {
-		return &domain.RefusalError{Code: domain.CodeDuplicate, Detail: "the actor holds a live credential named " + cred.Name}
+		return &domain.RefusalError{Code: domain.CodeDuplicate, Detail: "the actor holds a credential named " + cred.Name + " that is not revoked"}
 	}
 	return nil
 }

@@ -54,6 +54,7 @@ go build -o ergon .
 export DATABASE_URL=postgres://postgres@127.0.0.1/ergon APP_URL=http://localhost:8000
 export APP_KEY="$(./ergon key:generate --show)"
 ./ergon migrate --force
+./ergon credential:owner-token   # prints the owner's first API token, once
 ./ergon serve
 ```
 
@@ -78,7 +79,8 @@ curl -X POST https://ergon.example.com/api/v1/queue/claim \
 These two are the contract. So far each surface files and reads tasks and their events
 (`task.create`, `task.get`, `task.history`, `event.list`) and reads the instance's set-up
 (`actor.list`, `actor.me`, `lane.list`, `tag.list`); the owner changes the set-up on REST
-(`actor.save`, `actor.disable`, `lane.save`, `lane.archive`, `tag.update`). Each call
+(`actor.save`, `actor.disable`, `lane.save`, `lane.archive`, `tag.update`) and issues, lists and
+revokes the tokens agents call with (`credential.issue`, `credential.list`, `credential.revoke`). Each call
 may state its session in the `Ergon-Session-Ref` and `Ergon-Worker-Label` headers. The queue
 and the rest of the tasks' operations arrive during phase 2 ([the roadmap](docs/11-roadmap.md)).
 

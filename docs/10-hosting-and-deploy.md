@@ -75,8 +75,10 @@ the path, and client events `none`: the socket carries only subscriptions and pi
 client events: `06-realtime.md` section 3, D-04). The settings are `REVERB_APP_PING_INTERVAL=30` and `REVERB_APP_ACCEPT_CLIENT_EVENTS_FROM=none`, set on the reverb container (W1-14d) and running on the reference cluster.
 
 Agent and owner tokens are not configuration: they are issued through Ergon and stored hashed in
-Postgres (`04-api.md`). The first owner token comes from a one-off command of the binary
-(not built in phase 1, whose one bearer is `ERGON_PROBE_TOKEN`, W1-08h; it is built with the real tokens, story S-02, in phase 2).
+Postgres (`04-api.md`). The first owner token comes from a one-off command of the binary,
+`ergon credential:owner-token`, which prints it once (decision W2-14e). Phase 1's one bearer,
+`ERGON_PROBE_TOKEN` (W1-08h), is accepted for one more release as the read-only `smoke` actor
+(P2-h) and W2-20 removes it.
 
 ## 4. Routing
 

@@ -78,8 +78,8 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | S-21 | Nothing private in the public repo | must | S | 03#2, 09#4, 10#3 |  | 1 | done |
 | S-24 | The repo refuses bad commits and keeps history linear | must | M | 09#2, 09#5, 09#9 | answered 2026-12-11 | 1 | done |
 | S-29 | The core stays free of the framework | must | S | 01#5.3, 09#3 |  | 1 | done |
-| S-02 | Issue, rotate and revoke tokens | must | M | 04#3.1, 05#4 |  | 2 |  |
-| S-03 | Refuse every call without the identity and capability it needs | must | M | 02#3, 04#3.2, 05#4 |  | 2 |  |
+| S-02 | Issue, rotate and revoke tokens | must | M | 04#3.1, 05#4 |  | 2 | done |
+| S-03 | Refuse every call without the identity and capability it needs | must | M | 02#3, 04#3.2, 05#4 |  | 2 | done |
 | S-04 | The owner signs in to the dashboard | must | S | 04#3.4, 01#10 |  | 2 |  |
 | S-05 | Every change is one audited event | must | M | 02#12, 01#7.4 |  | 2 | done |
 | S-06 | Redact private content stored by mistake | should | S | 02#12, 10#8 |  | 3 |  |

@@ -25,6 +25,12 @@ import (
 // environment's token the suite hands its Ergon, which speaks as the read-only smoke actor (P2-h).
 var baseURL, token, envToken string
 
+// bin is the binary the suite built, "" when it drives a running instance; runEnv its environment.
+var (
+	bin    string
+	runEnv []string
+)
+
 // TestMain builds Ergon from the module root with go build, starts it on a free local port and
 // stops it after the tests; it migrates DATABASE_URL's database first. The suite reaches it only over HTTP (and, from W1-08, MCP): it
 // imports nothing from this module (TS-12, D-23). DATABASE_URL is passed through from the
@@ -69,8 +75,7 @@ func run(m *testing.M) int {
 
 // start builds the binary into dir, runs it and waits until /up answers 200.
 func start(dir string) (stop func() error, logPath string, err error) {
-	bin, err := build(dir)
-	if err != nil {
+	if bin, err = build(dir); err != nil {
 		return nil, "", err
 	}
 	port, key, err := secrets()
@@ -92,6 +97,7 @@ func start(dir string) (stop func() error, logPath string, err error) {
 		"LOG_CHANNEL=stderr",
 		"ERGON_PROBE_TOKEN="+envToken, // the skeleton's bearer, the smoke actor's for one release (P2-h)
 	)
+	runEnv = env
 	if err = prepare(bin, env); err != nil {
 		_ = logFile.Close()
 		return nil, logPath, err
@@ -269,11 +275,11 @@ func secrets() (port int, key []byte, err error) {
 
 // build builds Ergon from the module root into dir and returns the binary's path.
 func build(dir string) (string, error) {
-	bin := filepath.Join(dir, "ergon")
-	cmd := exec.Command("go", "build", "-o", bin, ".") //nolint:gosec // G204: fixed arguments; bin is a path in this run's own temporary folder
+	out := filepath.Join(dir, "ergon")
+	cmd := exec.Command("go", "build", "-o", out, ".") //nolint:gosec // G204: fixed arguments; out is a path in this run's own temporary folder
 	cmd.Dir = ".."
-	if out, err := cmd.CombinedOutput(); err != nil {
-		return "", fmt.Errorf("go build: %w\n%s", err, out)
+	if msg, err := cmd.CombinedOutput(); err != nil {
+		return "", fmt.Errorf("go build: %w\n%s", err, msg)
 	}
-	return bin, nil
+	return out, nil
 }
