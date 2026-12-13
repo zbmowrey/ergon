@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -38,6 +39,7 @@ var taskCases = []struct { //nolint:gochecknoglobals // a read-only table of the
 	{"TaskLastOrdinalIsTheGreatestOfTheBandByteByByte", taskLastOrdinal},
 	{"TaskRollsBackWithItsUnit", taskRollsBack},
 	{"SettingRoundTripsAndIsReplaced", settingRoundTrip},
+	{"SettingsAreListedByKeyWithTheirTime", settingsList},
 	{"IdempotencyRecordRoundTripsAndIsReplaced", idempotencyRoundTrip},
 }
 
@@ -286,6 +288,53 @@ func settingRoundTrip(t *testing.T, s Subject) {
 			t.Errorf("Setting = %s, %v; want %s", got, err, v)
 		}
 	}
+}
+
+// settingsList reads back every setting that was set, by key, with its time.
+func settingsList(t *testing.T, s Subject) {
+	ctx := context.Background()
+	before, err := s.Settings.Settings(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = s.Unit.Do(ctx, func(ctx context.Context) error {
+		if putErr := s.Settings.PutSetting(ctx, "test.list.b", json.RawMessage("2"), at); putErr != nil {
+			return putErr
+		}
+		return s.Settings.PutSetting(ctx, "test.list.a", json.RawMessage(`"x"`), at.Add(time.Second))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	all, err := s.Settings.Settings(ctx)
+	if err != nil || len(all) != len(before)+2 {
+		t.Fatalf("Settings = %d rows, %v; want %d", len(all), err, len(before)+2)
+	}
+	want := []ops.StoredSetting{
+		{Key: "test.list.a", Value: json.RawMessage(`"x"`), UpdatedAt: at.Add(time.Second)},
+		{Key: "test.list.b", Value: json.RawMessage("2"), UpdatedAt: at},
+	}
+	got := listedByKey(t, all, "test.list.")
+	for i := range want {
+		if len(got) != len(want) || got[i].Key != want[i].Key || string(got[i].Value) != string(want[i].Value) || !got[i].UpdatedAt.Equal(want[i].UpdatedAt) {
+			t.Fatalf("Settings: %+v; want %+v", got, want)
+		}
+	}
+}
+
+// listedByKey fails when all is not in key order, and returns its rows whose key has prefix.
+func listedByKey(t *testing.T, all []ops.StoredSetting, prefix string) []ops.StoredSetting {
+	t.Helper()
+	var out []ops.StoredSetting
+	for i, r := range all {
+		if i > 0 && all[i-1].Key >= r.Key {
+			t.Errorf("not by key: %s before %s", all[i-1].Key, r.Key)
+		}
+		if strings.HasPrefix(r.Key, prefix) {
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 func idempotencyRoundTrip(t *testing.T, s Subject) {

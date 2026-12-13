@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"sync"
 	"time"
+
+	"github.com/zbmowrey/ergon/internal/core/domain"
 )
 
 // Class is what a call counts against: reads, writes or uploads of one actor, or the calls with
@@ -30,7 +32,10 @@ const RateWindow = time.Minute
 // DefaultRates are 04#11's rates (provisional): calls a minute per actor for reads, writes and
 // uploads, and per client address for calls with no valid token.
 func DefaultRates() map[Class]int {
-	return map[Class]int{ClassRead: 600, ClassWrite: 300, ClassUpload: 30, ClassUnauthenticated: 60}
+	return map[Class]int{
+		ClassRead: domain.RateReads, ClassWrite: domain.RateWrites, ClassUpload: domain.RateUploads,
+		ClassUnauthenticated: domain.RateUnauthenticated,
+	}
 }
 
 // Rates counts calls per class and per caller in fixed windows of a minute. A caller is an actor
