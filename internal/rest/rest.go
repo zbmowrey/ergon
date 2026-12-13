@@ -135,27 +135,55 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 	default:
 		// The log handler adds request_id from the context (W1-16b), so it is not repeated here.
 		slog.ErrorContext(r.Context(), "rest: internal error", "method", r.Method, "path", r.URL.Path, "error", err)
-		transport.WriteProblem(w, r, transport.Problem{
-			Status: http.StatusInternalServerError, Code: transport.CodeInternal,
-			Detail: "Something failed inside Ergon; retry with the same idempotency key, or report the request id.",
-		})
+		transport.WriteProblem(w, r, internalProblem)
 	}
 }
 
-// statusOf maps the refusal codes of 02#16.4 to their HTTP status (04#10).
+// internalProblem is the answer to anything that is not a refusal: the code and the request id,
+// never the error itself (PL-5, S-07 criterion 3).
+var internalProblem = transport.Problem{ //nolint:gochecknoglobals // a read-only answer
+	Status: http.StatusInternalServerError, Code: transport.CodeInternal,
+	Detail: "Something failed inside Ergon; retry with the same idempotency key, or report the request id.",
+}
+
+// statusOf maps the refusal codes of 02#16.4 to their HTTP status (04#10); a test walks every
+// code the core can return and finds it here.
 var statusOf = map[domain.Code]int{ //nolint:gochecknoglobals // a read-only route and status table, never written after init
-	domain.CodeValidationFailed: http.StatusUnprocessableEntity,
-	domain.CodeNotFound:         http.StatusNotFound,
-	domain.CodeForbidden:        http.StatusForbidden,
-	domain.CodeLimitExceeded:    http.StatusUnprocessableEntity,
-	domain.CodeDuplicate:        http.StatusConflict,
+	domain.CodeValidationFailed:    http.StatusUnprocessableEntity,
+	domain.CodeFieldNotWritable:    http.StatusUnprocessableEntity,
+	domain.CodeNotFound:            http.StatusNotFound,
+	domain.CodeForbidden:           http.StatusForbidden,
+	domain.CodeVersionConflict:     http.StatusConflict,
+	domain.CodeIdempotencyConflict: http.StatusUnprocessableEntity,
+	domain.CodeInvalidTransition:   http.StatusConflict,
+	domain.CodeNotReady:            http.StatusConflict,
+	domain.CodeNotEligible:         http.StatusConflict,
+	domain.CodeTaskHeld:            http.StatusConflict,
+	domain.CodeAttemptEnded:        http.StatusConflict,
+	domain.CodeActorHeld:           http.StatusConflict,
+	domain.CodeEvidenceRequired:    http.StatusUnprocessableEntity,
+	domain.CodeOpenChildren:        http.StatusConflict,
+	domain.CodeCycle:               http.StatusUnprocessableEntity,
+	domain.CodeDuplicate:           http.StatusConflict,
+	domain.CodeQuestionClosed:      http.StatusConflict,
+	domain.CodeLimitExceeded:       http.StatusUnprocessableEntity,
 }
 
+// StatusOf is the HTTP status of a refusal code, and whether the code is mapped.
+func StatusOf(code domain.Code) (int, bool) {
+	s, ok := statusOf[code]
+	return s, ok
+}
+
+// refusalProblem is a refusal as its problem document, with the members its code carries (04#10).
+// A code without a status is not answered as a guess: it is an internal error.
 func refusalProblem(ref *domain.RefusalError) transport.Problem {
-	p := transport.Problem{Status: statusOf[ref.Code], Code: string(ref.Code), Detail: ref.Detail, Extra: map[string]any{}}
-	if p.Status == 0 {
-		p.Status = http.StatusUnprocessableEntity
+	status, ok := statusOf[ref.Code]
+	if !ok {
+		return internalProblem
 	}
+	p := transport.Problem{Status: status, Code: string(ref.Code), Detail: ref.Detail, Extra: map[string]any{}}
+	refusalMembers(ref, p.Extra)
 	if len(ref.Fields) > 0 {
 		errs := make([]map[string]any, 0, len(ref.Fields))
 		for _, f := range ref.Fields {
@@ -163,13 +191,35 @@ func refusalProblem(ref *domain.RefusalError) transport.Problem {
 		}
 		p.Extra["errors"] = errs
 	}
-	if ref.Code == domain.CodeLimitExceeded {
-		p.Extra["limit"], p.Extra["max"] = ref.Limit, ref.Max
-		if ref.Limit == domain.LimitFile || ref.Limit == "body" {
-			p.Status = http.StatusRequestEntityTooLarge // 04#10: 413 for a body or a file
-		}
+	if ref.Code == domain.CodeLimitExceeded && (ref.Limit == domain.LimitFile || ref.Limit == "body") {
+		p.Status = http.StatusRequestEntityTooLarge // 04#10: 413 for a body or a file
 	}
 	return p
+}
+
+// refusalMembers adds the members of 04#10's table that the refusal carries.
+func refusalMembers(ref *domain.RefusalError, m map[string]any) {
+	switch ref.Code { //nolint:exhaustive // the other codes carry no member the core fills yet
+	case domain.CodeForbidden:
+		m["capability"] = orNull(string(ref.Capability))
+	case domain.CodeNotFound:
+		m["entity"] = orNull(string(ref.Entity))
+	case domain.CodeVersionConflict:
+		m["current_version"], m["changed_fields"] = ref.Version, []string{}
+	case domain.CodeInvalidTransition:
+		m["status"], m["allowed_operations"] = string(ref.Status), append([]string{}, ref.Allowed...)
+	case domain.CodeNotReady:
+		m["missing"] = append([]string{}, ref.Missing...)
+	case domain.CodeLimitExceeded:
+		m["limit"], m["max"] = ref.Limit, ref.Max
+	}
+}
+
+func orNull(s string) any {
+	if s == "" {
+		return nil
+	}
+	return s
 }
 
 // fieldError is one entry of a problem's errors: the field, its code and the sentence, and for a

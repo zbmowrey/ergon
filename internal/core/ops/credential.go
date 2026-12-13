@@ -139,13 +139,13 @@ func (c *Core) RevokeCredential(ctx context.Context, caller domain.Caller, in Cr
 		body: func(ctx context.Context, in CredentialRevokeInput, now time.Time) (domain.Credential, []effect, error) {
 			before, err := c.ports.Credentials.Credential(ctx, in.ID)
 			if errors.Is(err, ErrNotFound) {
-				return domain.Credential{}, nil, &domain.RefusalError{Code: domain.CodeNotFound, Detail: "no credential " + in.ID.String()}
+				return domain.Credential{}, nil, &domain.RefusalError{Code: domain.CodeNotFound, Entity: domain.EntityCredential, Detail: "no credential " + in.ID.String()}
 			} else if err != nil {
 				return domain.Credential{}, nil, err
 			}
 			if admin, err := c.callerCan(ctx, caller, domain.CapAdmin); err != nil || (!admin && before.Actor != caller.ActorID) {
 				return domain.Credential{}, nil, errors.Join(err, &domain.RefusalError{
-					Code: domain.CodeForbidden, Detail: "revoking another actor's credential needs the admin capability",
+					Code: domain.CodeForbidden, Capability: domain.CapAdmin, Detail: "revoking another actor's credential needs the admin capability",
 				})
 			}
 			after, changed := domain.RevokeCredential(before, caller.ActorID, in.Reason, now)

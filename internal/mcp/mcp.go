@@ -153,7 +153,11 @@ type ToolError struct {
 // refusalToolError is the tool error a refusal becomes: its code and detail, with the fields
 // or the limit it names.
 func refusalToolError(ref *domain.RefusalError) ToolError {
-	te := ToolError{Code: string(ref.Code), Message: ref.Detail}
+	retry, ok := retryable[ref.Code]
+	if !ok { // a code with no row is not answered as a guess
+		return ToolError{Code: transport.CodeInternal, Retryable: true, Message: "Something failed inside Ergon; retry with the same idempotency key."}
+	}
+	te := ToolError{Code: string(ref.Code), Message: ref.Detail, Retryable: retry, Details: refusalDetails(ref)}
 	if len(ref.Fields) > 0 {
 		fields := make([]map[string]any, 0, len(ref.Fields))
 		for _, f := range ref.Fields {
@@ -165,10 +169,47 @@ func refusalToolError(ref *domain.RefusalError) ToolError {
 		}
 		te.Details = map[string]any{"fields": fields}
 	}
-	if ref.Code == domain.CodeLimitExceeded {
-		te.Details = map[string]any{"limit": ref.Limit, "max": ref.Max}
-	}
 	return te
+}
+
+// retryable is 05#13's table: whether a refusal is worth calling again (after a re-read, or
+// later); a test walks every code the core can return and finds it here.
+var retryable = map[domain.Code]bool{ //nolint:gochecknoglobals // a read-only table of 05#13
+	domain.CodeValidationFailed: false, domain.CodeFieldNotWritable: false, domain.CodeNotFound: false,
+	domain.CodeForbidden: false, domain.CodeVersionConflict: true, domain.CodeIdempotencyConflict: false,
+	domain.CodeInvalidTransition: false, domain.CodeNotReady: false, domain.CodeNotEligible: true,
+	domain.CodeTaskHeld: true, domain.CodeAttemptEnded: false, domain.CodeActorHeld: true,
+	domain.CodeEvidenceRequired: false, domain.CodeOpenChildren: false, domain.CodeCycle: false,
+	domain.CodeDuplicate: false, domain.CodeQuestionClosed: false, domain.CodeLimitExceeded: false,
+}
+
+// Retryable is whether a refusal code is retryable over MCP, and whether the code is mapped.
+func Retryable(code domain.Code) (retry, ok bool) {
+	retry, ok = retryable[code]
+	return retry, ok
+}
+
+// refusalDetails is what 05#13 says a code's details carry, as far as the core fills it.
+func refusalDetails(ref *domain.RefusalError) map[string]any {
+	switch ref.Code { //nolint:exhaustive // the other codes carry no detail the core fills yet
+	case domain.CodeForbidden:
+		return map[string]any{"capability": ref.Capability}
+	case domain.CodeNotFound:
+		return map[string]any{"entity": ref.Entity}
+	case domain.CodeVersionConflict:
+		return map[string]any{"version": ref.Version, "changed_fields": []string{}}
+	case domain.CodeInvalidTransition:
+		allowed := make([]string, 0, len(ref.Allowed))
+		for _, op := range ref.Allowed {
+			allowed = append(allowed, ToolName(op))
+		}
+		return map[string]any{"status": ref.Status, "allowed": allowed}
+	case domain.CodeNotReady:
+		return map[string]any{"missing": ref.Missing}
+	case domain.CodeLimitExceeded:
+		return map[string]any{"limit": ref.Limit, "max": ref.Max}
+	}
+	return nil
 }
 
 // toolError turns err into a tool result with isError (MCP-09): a refusal with its code, a
