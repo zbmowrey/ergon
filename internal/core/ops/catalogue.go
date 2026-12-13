@@ -20,8 +20,8 @@ type Entry struct {
 	Summary  string
 }
 
-// The probe's operations (docs/11-roadmap.md section 4.2), deleted in phase 2. The file pair
-// is offered on REST only: bytes over 1 MB travel through REST (MCP-14).
+// The probe's operations (docs/11-roadmap.md section 4.2), deleted by W2-12 a surface at a time
+// (decision W2-12f): REST has none left, MCP keeps the write and the read until the next step.
 const (
 	OpProbeWrite    = "probe.write"
 	OpProbeRead     = "probe.read"
@@ -63,12 +63,12 @@ var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is
 	},
 	{
 		Name: OpProbeWrite, Kind: KindWrite,
-		Surfaces: []domain.Surface{domain.SurfaceAPI, domain.SurfaceMCP},
+		Surfaces: []domain.Surface{domain.SurfaceMCP},
 		Summary:  "Store one probe row holding each column type, and signal it (walking skeleton)",
 	},
 	{
 		Name: OpProbeRead, Kind: KindRead,
-		Surfaces: []domain.Surface{domain.SurfaceAPI, domain.SurfaceMCP},
+		Surfaces: []domain.Surface{domain.SurfaceMCP},
 		Summary:  "Read one probe row (walking skeleton)",
 	},
 	{
@@ -78,13 +78,11 @@ var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is
 	},
 	{
 		Name: OpProbeUpload, Kind: KindWrite,
-		Surfaces: []domain.Surface{domain.SurfaceAPI},
-		Summary:  "Stream one file of up to 25 MB onto a probe row (walking skeleton, check B3)",
+		Summary: "Stream one file of up to 25 MB onto a probe row (walking skeleton, check B3)",
 	},
 	{
 		Name: OpProbeDownload, Kind: KindRead,
-		Surfaces: []domain.Surface{domain.SurfaceAPI},
-		Summary:  "Stream a probe file back (walking skeleton, check B3)",
+		Summary: "Stream a probe file back (walking skeleton, check B3)",
 	},
 }
 
