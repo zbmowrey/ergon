@@ -2,6 +2,7 @@ package domain
 
 import (
 	"bytes"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -113,6 +114,35 @@ func DuplicateLinkRefusal(existing uuid.UUID) error {
 		Code: CodeDuplicate, Existing: existing.String(),
 		Detail: "the two tasks already have a link of this kind (LK-1); use the existing one",
 	}
+}
+
+// DependencyPath is the shortest chain of depends_on links from one task to another, both ends
+// included, or nil when there is none: a walk breadth first, where next reads the tasks one task
+// depends on. A link from the second task to the first would close a loop of this chain (LK-2).
+func DependencyPath(from, to uuid.UUID, next func(uuid.UUID) ([]uuid.UUID, error)) ([]uuid.UUID, error) {
+	came := map[uuid.UUID]uuid.UUID{from: uuid.Nil}
+	for queue := []uuid.UUID{from}; len(queue) > 0; queue = queue[1:] {
+		n := queue[0]
+		if n == to {
+			path := []uuid.UUID{}
+			for ; n != uuid.Nil; n = came[n] {
+				path = append(path, n)
+			}
+			slices.Reverse(path)
+			return path, nil
+		}
+		deps, err := next(n)
+		if err != nil {
+			return nil, err
+		}
+		for _, d := range deps {
+			if _, seen := came[d]; !seen {
+				came[d] = n
+				queue = append(queue, d)
+			}
+		}
+	}
+	return nil, nil
 }
 
 func joinArrow(keys []string) string {

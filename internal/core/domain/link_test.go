@@ -2,6 +2,8 @@ package domain_test
 
 import (
 	"encoding/json"
+	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -81,6 +83,26 @@ func TestLinkChangesKeepWhatTheLinkWas(t *testing.T) {
 	var kind string
 	if err := json.Unmarshal(removed[2].Before, &kind); err != nil || removed[2].Field != "kind" || kind != "supersedes" {
 		t.Errorf("the kind removed: %v %q %v", removed[2], kind, err)
+	}
+}
+
+// LK-2's walk: the shortest chain of depends_on links, or none.
+func TestDependencyPathIsTheShortestChain(t *testing.T) {
+	ids := make([]uuid.UUID, 5)
+	for i := range ids {
+		ids[i] = uuid.New()
+	}
+	deps := map[uuid.UUID][]uuid.UUID{ids[0]: {ids[1], ids[2]}, ids[1]: {ids[3]}, ids[2]: {ids[3], ids[0]}, ids[3]: {ids[4]}}
+	next := func(id uuid.UUID) ([]uuid.UUID, error) { return deps[id], nil }
+	if got, err := domain.DependencyPath(ids[0], ids[4], next); err != nil || !slices.Equal(got, []uuid.UUID{ids[0], ids[1], ids[3], ids[4]}) {
+		t.Errorf("0 to 4: %v %v", got, err)
+	}
+	if got, err := domain.DependencyPath(ids[4], ids[0], next); err != nil || got != nil {
+		t.Errorf("4 to 0: %v %v", got, err)
+	}
+	boom := errors.New("store down")
+	if _, err := domain.DependencyPath(ids[0], ids[4], func(uuid.UUID) ([]uuid.UUID, error) { return nil, boom }); !errors.Is(err, boom) {
+		t.Errorf("a failed read: %v", err)
 	}
 }
 
