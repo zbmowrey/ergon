@@ -65,10 +65,10 @@ func unmatched(mux *http.ServeMux) http.Handler {
 			mux.ServeHTTP(w, r)
 			return
 		}
-		probe := &probeWriter{header: http.Header{}}
-		mux.ServeHTTP(probe, r)
-		if probe.status == http.StatusMethodNotAllowed {
-			w.Header().Set("Allow", probe.header.Get("Allow"))
+		peek := &peekWriter{header: http.Header{}}
+		mux.ServeHTTP(peek, r)
+		if peek.status == http.StatusMethodNotAllowed {
+			w.Header().Set("Allow", peek.header.Get("Allow"))
 			transport.WriteProblem(w, r, transport.Problem{
 				Status: http.StatusMethodNotAllowed, Code: transport.CodeMethodNotAllowed,
 				Detail: r.Method + " is not allowed here; see the Allow header.",
@@ -81,15 +81,15 @@ func unmatched(mux *http.ServeMux) http.Handler {
 	})
 }
 
-// probeWriter keeps the status and headers the mux would answer with and drops its body.
-type probeWriter struct {
+// peekWriter keeps the status and headers the mux would answer with and drops its body.
+type peekWriter struct {
 	header http.Header
 	status int
 }
 
-func (p *probeWriter) Header() http.Header         { return p.header }
-func (p *probeWriter) WriteHeader(status int)      { p.status = status }
-func (p *probeWriter) Write(b []byte) (int, error) { return len(b), nil }
+func (p *peekWriter) Header() http.Header         { return p.header }
+func (p *peekWriter) WriteHeader(status int)      { p.status = status }
+func (p *peekWriter) Write(b []byte) (int, error) { return len(b), nil }
 
 // fail answers err: a refusal as its problem (PL-5), a body over its limit as 413, a request
 // past its deadline as 503, a key still in flight as 409 idempotency_in_progress (IK-5), anything else as 500 with only the request id, logged.

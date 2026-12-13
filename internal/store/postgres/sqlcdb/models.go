@@ -49,31 +49,6 @@ type IdempotencyKey struct {
 	CreatedAt   time.Time
 }
 
-type Probe struct {
-	ID        uuid.UUID
-	Label     string
-	Tags      []string
-	Payload   json.RawMessage
-	Bytes     []byte
-	CreatedAt time.Time
-	SeenAt    sql.NullTime
-}
-
-type ProbeChunk struct {
-	BlobID uuid.UUID
-	N      int32
-	Data   []byte
-}
-
-type ProbeFile struct {
-	ID        uuid.UUID
-	ProbeID   uuid.UUID
-	Size      int64
-	Sha256    []byte
-	MediaType string
-	CreatedAt time.Time
-}
-
 type Setting struct {
 	Key       string
 	Value     json.RawMessage

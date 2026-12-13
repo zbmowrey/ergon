@@ -87,3 +87,8 @@ type Task struct {
 	// 4.10 Custom: a JSON object, {} when empty
 	Custom json.RawMessage
 }
+
+// StorageTime is t in UTC, cut to the microsecond: every time the store keeps (02#4.9).
+func StorageTime(t time.Time) time.Time {
+	return t.UTC().Truncate(time.Microsecond)
+}

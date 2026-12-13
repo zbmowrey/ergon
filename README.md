@@ -75,9 +75,9 @@ curl -X POST https://ergon.example.com/api/v1/queue/claim \
   -d '{"lane": "opus"}'
 ```
 
-These two are the contract. The walking skeleton built so far serves only a probe operation on each
-surface, which proves the route end to end; the queue, the tasks and their tools arrive in phase 2
-([the roadmap](docs/11-roadmap.md)).
+These two are the contract. So far each surface files and reads tasks and their events
+(`task.create`, `task.get`, `task.history`, `event.list`); the queue and the rest of the
+tasks' operations arrive during phase 2 ([the roadmap](docs/11-roadmap.md)).
 
 **MCP server.** Described in [docs/05-mcp.md](docs/05-mcp.md). The same claim as an MCP tool
 call to `/mcp`:
