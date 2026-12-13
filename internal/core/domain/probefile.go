@@ -1,8 +1,6 @@
 package domain
 
 import (
-	"fmt"
-	"io"
 	"time"
 
 	"github.com/google/uuid"
@@ -27,27 +25,3 @@ const FileMax int64 = 25_000_000
 
 // LimitFile names AT-1's limit in a limit_exceeded refusal.
 const LimitFile = "file"
-
-// ProbeUploadInput is what a caller gives probe.upload. Body is read once, as a stream.
-type ProbeUploadInput struct {
-	ProbeID uuid.UUID
-	// Declared is the length the caller declared, or -1 when it declared none. A declared
-	// length over the limit is refused before a byte is read (01#8).
-	Declared int64
-	Body     io.Reader
-}
-
-// ValidateProbeUpload checks an upload before anything is read.
-func ValidateProbeUpload(in ProbeUploadInput) error {
-	if in.Declared > FileMax {
-		return LimitExceeded(LimitFile, FileMax,
-			fmt.Sprintf("the file is %d bytes; at most %d are accepted", in.Declared, FileMax))
-	}
-	if in.Body == nil {
-		return &RefusalError{
-			Code: CodeValidationFailed, Detail: "the upload has no body",
-			Fields: []FieldProblem{{Field: "body", Problem: "is required"}},
-		}
-	}
-	return nil
-}
