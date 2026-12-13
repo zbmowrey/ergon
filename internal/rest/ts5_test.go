@@ -32,6 +32,8 @@ func TestTS5_EveryRouteAnswersAsTheContractSays(t *testing.T) {
 		{ops.OpTaskList, http.MethodGet, "/tasks?status_group=backlog&tag=ts5&sort=-created_at&limit=1&view=full", ""},
 		{ops.OpTaskHistory, http.MethodGet, "/tasks/{task}/history?limit=1", ""},
 		{ops.OpEventList, http.MethodGet, "/events?after_seq=0&limit=2", ""},
+		{ops.OpTaskCreate, http.MethodPost, "/tasks", `{"title":"TS-5 dependency"}`},
+		{ops.OpLinkAdd, http.MethodPost, "/links", `{"from":"{first}","to":"{task}","kind":"depends_on","note":"walk","reason":"walk"}`},
 		{ops.OpActorSave, http.MethodPut, "/actors/ts5-worker", `{"display_name":"TS-5","kind":"agent","agent_kind":"claude-code","capabilities":["read"]}`},
 		{ops.OpActorList, http.MethodGet, "/actors", ""},
 		{ops.OpActorMe, http.MethodGet, "/actors/me", ""},
@@ -47,12 +49,12 @@ func TestTS5_EveryRouteAnswersAsTheContractSays(t *testing.T) {
 		{ops.OpSettingSet, http.MethodPut, "/settings/lease.seconds", `{"value":1200}`},
 		{ops.OpMetaDescribe, http.MethodGet, "/meta", ""},
 	} {
-		path := s.path
+		path, sent := s.path, s.body
 		for name, v := range vars {
-			path = strings.ReplaceAll(path, "{"+name+"}", v)
+			path, sent = strings.ReplaceAll(path, "{"+name+"}", v), strings.ReplaceAll(sent, "{"+name+"}", v)
 		}
 		ct := map[bool]string{true: "application/json"}[s.body != ""]
-		res := a.do(s.method, rest.Prefix+path, ct, strings.NewReader(s.body))
+		res := a.do(s.method, rest.Prefix+path, ct, strings.NewReader(sent))
 		o, _ := contract.OperationNamed(s.op)
 		if res.StatusCode != o.Status && (!o.Upsert || res.StatusCode != http.StatusCreated) {
 			t.Errorf("%s: %d %s, want %d", s.op, res.StatusCode, res.Body, o.Status)
@@ -60,7 +62,10 @@ func TestTS5_EveryRouteAnswersAsTheContractSays(t *testing.T) {
 		}
 		body := holdTo(t, s.op, o.Result, res.Body)
 		if id, ok := body["id"].(string); ok {
-			vars[map[string]string{ops.OpTaskCreate: "task", ops.OpCredentialIssue: "credential"}[s.op]] = id
+			vars[map[string]string{ops.OpTaskCreate: "task", ops.OpCredentialIssue: "credential", ops.OpLinkAdd: "link"}[s.op]] = id
+		}
+		if _, ok := vars["first"]; !ok && s.op == ops.OpTaskCreate {
+			vars["first"] = vars["task"]
 		}
 		called[s.op] = true
 	}

@@ -394,6 +394,37 @@ paths:
         "429": {$ref: '#/components/responses/TooManyRequests'}
         "503": {$ref: '#/components/responses/Unavailable'}
         default: {$ref: '#/components/responses/Internal'}
+  /links:
+    post:
+      operationId: link.add
+      summary: 'Relate two tasks: depends_on, duplicate_of, supersedes, follow_up_of or related_to'
+      tags: [link]
+      x-ergon-capability: [produce]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LinkAdd'}
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Link'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "409": {$ref: '#/components/responses/Conflict'}
+        "413": {$ref: '#/components/responses/ContentTooLarge'}
+        "415": {$ref: '#/components/responses/UnsupportedMediaType'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
   /meta:
     get:
       operationId: meta.describe
@@ -1576,6 +1607,59 @@ components:
           type: [string, "null"]
           description: 'Why: recorded on the event (OP-7).'
       required: [name]
+      additionalProperties: false
+    Link:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        from_task:
+          type: string
+          description: The from task's key.
+        to_task:
+          type: string
+          description: The to task's key.
+        from_task_id:
+          type: string
+          format: uuid
+        to_task_id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [depends_on, duplicate_of, supersedes, follow_up_of, related_to]
+        note:
+          type: [string, "null"]
+          description: Why the link exists.
+        created_by:
+          type: string
+          description: The actor who made it.
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+      description: 'A link between two tasks (02#7): from depends on, duplicates, supersedes, follows up or relates to to.'
+      required: [id, from_task, to_task, from_task_id, to_task_id, kind, note, created_by, created_at]
+    LinkAdd:
+      type: object
+      properties:
+        from:
+          type: string
+          description: 'The task that depends on, duplicates, supersedes, follows up or relates to the other: its id or key.'
+        to:
+          type: string
+          description: 'The other task: its id or key.'
+        kind:
+          type: string
+          enum: [depends_on, duplicate_of, supersedes, follow_up_of, related_to]
+        note:
+          type: [string, "null"]
+          description: Why the link exists; one line.
+        reason:
+          type: [string, "null"]
+          description: 'Why: recorded on the event (OP-7).'
+      required: [from, to, kind]
       additionalProperties: false
     Meta:
       type: object

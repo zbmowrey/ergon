@@ -65,6 +65,7 @@ type model struct {
 	lanes  map[string]domain.Lane  // by key; see model_lane_test.go
 	tags   map[string]domain.Tag   // by name, once a filed task used it; see model_tag_test.go
 	creds  []domain.Credential     // in the order issued; see model_credential_test.go
+	links  []domain.Link           // as stored; see model_link_test.go
 	// settings is each setting set, as its JSON value, by key; see model_meta_test.go.
 	settings map[string]string
 }
@@ -107,6 +108,7 @@ func (m *model) actions() map[string]func(*rapid.T) {
 		ops.OpTaskList:           m.taskList,
 		ops.OpEventList:          m.list,
 		ops.OpTaskCount:          m.count,
+		ops.OpLinkAdd:            m.linkAdd,
 		ops.OpActorSave:          m.actorSave,
 		ops.OpActorDisable:       m.actorDisable,
 		ops.OpActorList:          m.actorReads,
