@@ -218,6 +218,10 @@ func refusalDetails(ref *domain.RefusalError) map[string]any {
 		return map[string]any{"missing": ref.Missing}
 	case domain.CodeLimitExceeded:
 		return map[string]any{"limit": ref.Limit, "max": ref.Max}
+	case domain.CodeCycle:
+		return map[string]any{"cycle": append([]string{}, ref.Cycle...)}
+	case domain.CodeDuplicate:
+		return map[string]any{"existing": ref.Existing}
 	}
 	return nil
 }

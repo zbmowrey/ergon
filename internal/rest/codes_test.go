@@ -60,6 +60,7 @@ func TestS07_AC1_EveryRefusalIsAProblemWithItsCode(t *testing.T) {
 		ref := &domain.RefusalError{
 			Code: c, Detail: "d", Capability: domain.CapAdmin, Entity: domain.EntityTask, Version: 4,
 			Status: domain.StatusReady, Allowed: []string{"task.unready"}, Missing: []string{"lane"}, Limit: "title", Max: 200,
+			Cycle: []string{"ERG-1", "ERG-2", "ERG-1"}, Existing: "0193b6a0-0000-7000-8000-000000000001",
 		}
 		rec := httptest.NewRecorder()
 		rest.Fail(rec, httptest.NewRequest(http.MethodGet, "/api/v1/x", nil), ref)
@@ -71,6 +72,7 @@ func TestS07_AC1_EveryRefusalIsAProblemWithItsCode(t *testing.T) {
 		members := map[domain.Code]string{
 			domain.CodeForbidden: "capability", domain.CodeNotFound: "entity", domain.CodeVersionConflict: "current_version",
 			domain.CodeInvalidTransition: "allowed_operations", domain.CodeNotReady: "missing", domain.CodeLimitExceeded: "max",
+			domain.CodeCycle: "cycle", domain.CodeDuplicate: "existing",
 		}
 		if m, ok := members[c]; ok && p[m] == nil {
 			t.Errorf("%s: no member %s in %v", c, m, p)
