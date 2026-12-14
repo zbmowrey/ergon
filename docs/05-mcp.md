@@ -593,7 +593,7 @@ rules, `expected_version` and `force`, the bundle's cut order, and every error c
 | `attempt.get` | `attempt_get` | read | yes |  |
 | `attempt.list` | `attempt_list` | read | yes |  |
 | `question.list` | `question_list` | read | yes |  |
-| `comment.list` | `comment_list` | read | yes |  |
+| `comment.list` | none yet (W2-31: the tool comes in a later part) | read | yes | REST only until `comment_list` lands |
 | `attachment.list` | `attachment_list` | read | yes |  |
 | `attachment.get` | `attachment_get` | read | yes |  |
 | `attachment.download` | `attachment_download` | read | yes | MCP: 256 KB of text a call, 1 MB of bytes (MCP-14) |

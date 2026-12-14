@@ -37,6 +37,7 @@ func TestTS5_EveryRouteAnswersAsTheContractSays(t *testing.T) {
 		{ops.OpTaskUnblock, http.MethodPost, "/tasks/{task}/unblock", `{"reason":"walk"}`},
 		{ops.OpAttachmentAdd, http.MethodPost, "/tasks/{task}/attachments", `{"kind":"commit","repo":"zbmowrey/ergon","ref":"0123abc","title":"walk"}`},
 		{ops.OpCommentAdd, http.MethodPost, "/tasks/{task}/comments", `{"kind":"decision","body":"walk","reason":"walk"}`},
+		{ops.OpCommentList, http.MethodGet, "/tasks/{task}/comments?kind=decision,note&limit=1", ""},
 		{ops.OpTaskGet, http.MethodGet, "/tasks/{task}", ""},
 		{ops.OpTaskList, http.MethodGet, "/tasks?status_group=backlog&tag=ts5&sort=-created_at&limit=1&view=full", ""},
 		{ops.OpTaskHistory, http.MethodGet, "/tasks/{task}/history?limit=1", ""},

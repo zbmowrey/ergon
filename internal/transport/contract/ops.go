@@ -198,15 +198,13 @@ func operations() []Operation {
 		}, page()...), Result: EventPage(), Status: ok},
 		attachmentAddOp(),
 		commentAddOp(),
+		commentListOp(),
 		{Name: ops.OpLinkAdd, args: []member{
 			req("from", described(str(), "The task that depends on, duplicates, supersedes, follows up or relates to the other: its id or key.")),
 			req("to", described(str(), "The other task: its id or key.")), req("kind", enumOf("link_kind")),
 			opt("note", described(nullable(str()), "Why the link exists; one line.")), reason(),
 		}, Result: Link(), Tool: object("The link and the from task.", req("link", LinkTool()), req("task", TaskRef())), Status: created},
-		{
-			Name: ops.OpLinkRemove, args: []member{req("link", described(id(), "The link's id.")), reason()}, Result: Link(),
-			Tool: object("The from task.", req("task", TaskRef())), Status: ok,
-		},
+		linkRemoveOp(),
 		{Name: ops.OpActorSave, args: []member{
 			req("actor", described(str(), "The actor's handle.")), req("display_name", str()), req("kind", enumOf("actor_kind")),
 			opt("agent_kind", nullable(str())), req("capabilities", listOf(enumOf("capability"))), reason(),
@@ -342,4 +340,22 @@ func commentAddOp() Operation {
 func attachmentAddOp() Operation {
 	return Operation{Name: ops.OpAttachmentAdd, args: attachmentAddMembers(), Result: Attachment(), Tool: object("The attachment and the task it is on.",
 		req("attachment", Attachment()), req("task", TaskRef())), Status: http.StatusCreated}
+}
+
+// commentListOp is comment.list's contract: the task, the kinds (REST's kind, any of; MCP's kinds,
+// a list) and a page.
+func commentListOp() Operation {
+	return Operation{Name: ops.OpCommentList, args: append([]member{
+		taskArg(),
+		{name: "kind", only: domain.SurfaceAPI, schema: described(str(), "Only comments of these kinds: any of note, decision, tried, failed, worked, learned, next; repeat it or separate values with commas.")},
+		{name: "kinds", only: domain.SurfaceMCP, schema: described(listOf(enumOf("comment_kind")), "Only comments of these kinds.")},
+	}, page()...), Result: Items(Comment()), Status: http.StatusOK}
+}
+
+// linkRemoveOp is link.remove's contract: the link and the reason (LK-4).
+func linkRemoveOp() Operation {
+	return Operation{
+		Name: ops.OpLinkRemove, args: []member{req("link", described(id(), "The link's id.")), reason()}, Result: Link(),
+		Tool: object("The from task.", req("task", TaskRef())), Status: http.StatusOK,
+	}
 }
