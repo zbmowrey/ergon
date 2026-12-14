@@ -3,6 +3,7 @@
 //
 //	testframe coverage   T2: every measured package at or above its floor, and the lines this
 //	                     change adds at or above the diff floor (DOD-S-10)
+//	testframe mutation   T3: every package of a gremlins report at or above the efficacy floor
 //	testframe isolation  T6: every Go package with tests runs them under goleak's TestMain check
 //
 // Each finding starts with its rule id. Exit status: 0 clean, 1 findings, 2 the check could not
@@ -33,7 +34,7 @@ func main() {
 
 func run(args []string, out io.Writer) int {
 	if len(args) == 0 {
-		_, _ = fmt.Fprintln(out, "usage: testframe coverage|isolation [flags]")
+		_, _ = fmt.Fprintln(out, "usage: testframe coverage|mutation|isolation [flags]")
 		return 2
 	}
 	var (
@@ -44,6 +45,8 @@ func run(args []string, out io.Writer) int {
 	switch args[0] {
 	case "coverage":
 		findings, summary, err = coverageCmd(args[1:], out)
+	case "mutation":
+		findings, summary, err = mutationCmd(args[1:], out)
 	case "isolation":
 		findings, summary, err = isolationCmd(args[1:], out)
 	default:
@@ -65,13 +68,15 @@ func run(args []string, out io.Writer) int {
 
 // config is tools/testframe/coverage.json.
 type config struct {
-	Comment      string   `json:"_comment"`
-	Module       string   `json:"module"`
-	PackageFloor float64  `json:"packageFloor"`
-	DiffFloor    float64  `json:"diffFloor"`
-	TestSupport  []string `json:"testSupport"`
-	Exempt       []exempt `json:"exempt"`
-	Isolation    []exempt `json:"isolationExempt"`
+	Comment      string  `json:"_comment"`
+	Module       string  `json:"module"`
+	PackageFloor float64 `json:"packageFloor"`
+	// PackageFloors raises the floor of the packages named, to what each reached (G10's ratchet).
+	PackageFloors map[string]float64 `json:"packageFloors"`
+	DiffFloor     float64            `json:"diffFloor"`
+	TestSupport   []string           `json:"testSupport"`
+	Exempt        []exempt           `json:"exempt"`
+	Isolation     []exempt           `json:"isolationExempt"`
 }
 
 // exempt is a package left out of one check, with the reason and when it ends.
@@ -93,6 +98,11 @@ func readConfig(p string) (config, error) {
 	}
 	if c.Module == "" || c.PackageFloor <= 0 || c.DiffFloor <= 0 {
 		return c, fmt.Errorf("%s: module, packageFloor and diffFloor are required", p)
+	}
+	for p, f := range c.PackageFloors {
+		if f < c.PackageFloor || f > 100 {
+			return c, fmt.Errorf("%s: the floor of %s (%v) is not between packageFloor and 100", p, p, f)
+		}
 	}
 	for _, e := range append(append([]exempt(nil), c.Exempt...), c.Isolation...) {
 		if strings.TrimSpace(e.Why) == "" {
@@ -253,19 +263,47 @@ func pct(covered, total int) float64 {
 	return 100 * float64(covered) / float64(total)
 }
 
-func packageFloors(cfg config, blocks []block) ([]string, string) {
-	type tally struct{ covered, total int }
-	pkgs := map[string]*tally{}
+// coverTally counts one package's statements and the covered ones.
+type coverTally struct{ covered, total int }
+
+func tallyPackages(blocks []block) map[string]*coverTally {
+	pkgs := map[string]*coverTally{}
 	for _, b := range blocks {
 		p := pkgOf(b.file)
 		if pkgs[p] == nil {
-			pkgs[p] = &tally{}
+			pkgs[p] = &coverTally{}
 		}
 		pkgs[p].total += b.stmts
 		if b.hit {
 			pkgs[p].covered += b.stmts
 		}
 	}
+	return pkgs
+}
+
+// staleEntries names the exemptions and raised floors whose package has no measured statements.
+func staleEntries(cfg config, pkgs map[string]*coverTally) []string {
+	var findings []string
+	for _, e := range cfg.Exempt {
+		if pkgs[e.Package] == nil {
+			findings = append(findings, fmt.Sprintf("T2-exempt %s: exempted in the config but has no measured statements; remove the exemption", e.Package))
+		}
+	}
+	floors := make([]string, 0, len(cfg.PackageFloors))
+	for p := range cfg.PackageFloors {
+		floors = append(floors, p)
+	}
+	sort.Strings(floors)
+	for _, p := range floors {
+		if pkgs[p] == nil {
+			findings = append(findings, fmt.Sprintf("T2-floor %s: has a floor in the config but no measured statements; remove the floor", p))
+		}
+	}
+	return findings
+}
+
+func packageFloors(cfg config, blocks []block) ([]string, string) {
+	pkgs := tallyPackages(blocks)
 	names := make([]string, 0, len(pkgs))
 	for p := range pkgs {
 		names = append(names, p)
@@ -279,18 +317,15 @@ func packageFloors(cfg config, blocks []block) ([]string, string) {
 			continue
 		}
 		checked++
-		if got := pct(t.covered, t.total); got < cfg.PackageFloor {
+		floor := max(cfg.PackageFloor, cfg.PackageFloors[p])
+		if got := pct(t.covered, t.total); got < floor {
 			findings = append(findings, fmt.Sprintf("T2-package %s: %.1f%% of %d statements covered, under the floor of %.0f%%",
-				p, got, t.total, cfg.PackageFloor))
+				p, got, t.total, floor))
 		}
 	}
-	for _, e := range cfg.Exempt {
-		if pkgs[e.Package] == nil {
-			findings = append(findings, fmt.Sprintf("T2-exempt %s: exempted in the config but has no measured statements; remove the exemption", e.Package))
-		}
-	}
-	return findings, fmt.Sprintf("coverage: %d packages measured against the %.0f%% floor, %d exempt with a reason, %d finding(s)",
-		checked, cfg.PackageFloor, len(cfg.Exempt), len(findings))
+	findings = append(findings, staleEntries(cfg, pkgs)...)
+	return findings, fmt.Sprintf("coverage: %d packages measured against the %.0f%% floor (%d with a raised floor), %d exempt with a reason, %d finding(s)",
+		checked, cfg.PackageFloor, len(cfg.PackageFloors), len(cfg.Exempt), len(findings))
 }
 
 // changedLines returns, per Go file, the lines added or changed since base, from git diff.

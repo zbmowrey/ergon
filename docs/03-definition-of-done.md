@@ -176,8 +176,8 @@ baseline. Tool choices are T14's and the runtime maps'; the numbers are *provisi
 | Control | Go (core, adapters, shell) | TypeScript (Observer UI) | Stage |
 |---|---|---|---|
 | T1 Strict test runner | race detector on, shuffled order; a committed bare skip fails | shuffled; focused or skipped tests fail; every test asserts | commit, CI |
-| T2 Coverage floor | 80% per package (strata's floor), 90% diff coverage on changed lines | 80% per file, 90% diff coverage | CI |
-| T3 Mutation score | 70% on core packages, 50% on adapters | 60% on view logic | schedule; floor blocks a phase exit (DOD-P-3) |
+| T2 Coverage floor | 80% per package (strata's floor), raised per package to what it reached at a phase exit (W2-44b); 90% diff coverage on changed lines | 80% per file, 90% diff coverage | CI |
+| T3 Mutation score | 70% on each core package, 50% on each adapter package, each package on its own (W2-44a) | 60% on view logic | schedule; floor blocks a phase exit (DOD-P-3) |
 | T4 Property-based tests | state machine and claim rules (TS-2) | filter and sort logic | CI |
 | T5 Golden tests | rendered briefs, results, contract snapshots (TS-7) | none planned; screenshots out of v1 | CI; never regenerated in CI |
 | T6 Test isolation | leak check for goroutines; per-test timeout; no network | no network; fake timers; console output fails | CI |
