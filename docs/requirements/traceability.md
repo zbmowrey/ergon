@@ -124,9 +124,9 @@ An operation with no story is kept by its rule alone; T17 decides whether it shi
 | `task.block` | C-13, O-17 |
 | `task.unblock` | O-15 |
 | `task.decide_approval` | P-16, P-17, O-10 |
-| `task.close` | P-15, O-15 |
+| `task.close` | P-15, O-15; T-23 is tested by transition (W2-24, phase 2: `acceptance/t23_t24_test.go`) |
 | `task.drop` | P-18 |
-| `task.reopen` | O-15 |
+| `task.reopen` | O-15; T-24 is tested by transition (W2-24, phase 2: `acceptance/t23_t24_test.go`) |
 | `task.delete` / `task.restore` | O-15 (criterion 6) |
 | `link.add` / `link.remove` | P-14, P-15 |
 | `comment.add` | P-10, C-08, O-14 |
