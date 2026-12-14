@@ -61,6 +61,7 @@ func Limits() []Limit {
 		{"one_line_text", LineMax, UnitCharacters, ruleLimits},
 		{"markdown", MarkdownMax, UnitBytes, ruleLimits},
 		{"custom", CustomMax, UnitBytes, ruleLimits},
+		{"custom_keys", CustomKeysMax, UnitItems, ruleLimits},
 		{"tags_per_task", TagsMax, UnitItems, ruleLimits},
 		{"tag", TagMax, UnitCharacters, ruleLimits},
 		{"attachments_per_task", AttachmentsMax, UnitItems, ruleLimits},

@@ -164,6 +164,7 @@ func (f Field) checkValue(v any) issue {
 		if json.Unmarshal(x, &object) != nil || object == nil {
 			return bad(FieldWrongType, "must be a JSON object")
 		}
+		return checkCustom(object)
 	}
 	return issue{}
 }
