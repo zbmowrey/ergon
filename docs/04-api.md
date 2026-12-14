@@ -349,7 +349,7 @@ All need `read` (section 3.2). None writes an event (E-5). Safe to retry; no ide
 
 | Operation | Method and path | Answer |
 |---|---|---|
-| `task.get` | `GET /tasks/{task}` | One task, all fields and derived values; `include` adds related rows (7.4) |
+| `task.get` | `GET /tasks/{task}` | One task, all fields and derived values; `include` adds related rows (7.4). `view=summary`: the summary view of `05-mcp.md` section 6 (P-20, W2-37a); an unknown key's `not_found` names the `closest` keys (W2-37c) |
 | `task.list` | `GET /tasks` | A page of tasks (section 7) |
 | `task.search` | `GET /tasks/search?q=` | A page of tasks with `match` (which fields matched, a snippet) |
 | `task.bundle` | `GET /tasks/{task}/bundle` | The context bundle (section 8); `format=brief` for the Markdown brief (8.1) |

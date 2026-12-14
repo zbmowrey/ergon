@@ -228,7 +228,7 @@ section is what they must say.
 |---|---|
 | **TaskRef** | `id`, `key`, `status`, `version`, `last_event_seq` |
 | **TaskRow** | TaskRef + `title`, `type`, `priority`, `lane`, `attention`, `age_in_status`, `holder` (handle, if claimed), `parent` (key), `due_at`, `open_questions`. About 250 bytes |
-| **TaskSummary** | TaskRow + `status_reason`, `status_note`, `blocked_on`, the last 3 comments (each `kind`, `author`, `created_at`, the first 200 characters of `body`), `url` (the detail pane). At most 1,500 characters (P-20) |
+| **TaskSummary** | TaskRow + `status_reason`, `status_note`, `blocked_on`, the last 3 comments (each `kind`, `author`, `created_at`, the first 200 characters of `body`), `url` (the detail pane). At most 1,500 characters (P-20). As built in phase 2: W2-37a |
 | **TaskFull** | Every field of the domain model's section 4 that is set, the derived values of its section 15 (`flags`, `eligible`, `not_eligible_because`, `waiting_on`, `blocks`, `children`, `closable`, `waiting_on_owner`, `usage_total`), `available_operations`, and the parts asked for with `include` |
 | **AttemptView** | `id`, `number`, `state`, `outcome`, `holder`, `claimed_by`, `lane`, `worker_label`, `session_ref`, `model`, `claimed_at`, `started_at`, `lease_expires_at`, `lease_state`, `heartbeat_seconds`, `last_heartbeat_at`, `progress_note`, `nudge_count`; once ended: `ended_at`, `ended_by`, `end_note`, the result fields (domain model 10.2) and usage (10.3) |
 | **Comment** | The fields of the domain model's section 8 |
@@ -325,7 +325,7 @@ All need `read`; all carry `readOnlyHint: true`. Default and maximum sizes are i
 
 | Tool | Input | Returns |
 |---|---|---|
-| `task_get` | **`task`**; `view` (`summary`, default, or `full`); `fields` (with `full`: only these fields); `include` (any of `comments`, `attachments`, `links`, `attempts`, `questions`, `children`); `include_limit` (per part) | TaskSummary, or TaskFull. `notices` when the caller holds the task. Unknown key: `not_found` with up to 3 close keys (P-20) |
+| `task_get` | **`task`**; `view` (`summary`, or `full`, the default: W2-37a); `fields` (with `full`: only these fields); `include` (any of `comments`, `attachments`, `links`, `attempts`, `questions`, `children`); `include_limit` (per part) | TaskSummary, or TaskFull. `notices` when the caller holds the task. Unknown key: `not_found` with up to 3 close keys (P-20) |
 | `task_list` | Filters, all optional and combined with AND: `status` (list), `status_group` (`backlog`, `queued`, `active`, `waiting`, `closed` or `open`; default `open`), `lane`, `tags` (all of), `project`, `repo`, `area`, `type`, `priority`, `reasoning_effort`, `agent_kind` (W2-34b), `holder`, `parent`, `flag`, `attention`, `waiting_on_owner`, `eligible`, `created_after`, `created_before`, `updated_after`, `due_before`; `order` (default the one list of 13.5; or `updated_at`, `created_at`, `age_in_status`, `due_at`, each with `direction`); `fields` (extra fields on each row); `limit`; `cursor` | Page of TaskRow. Soft-deleted tasks (PQ-2) are left out; there is no `deleted` argument (FX-26) |
 | `task_search` | **`query`**; `status_group` (default `open`); `lane`; `project`; `limit` | Page of `{key, title, status, lane, score, matched_field, snippet}`, best first; `snippet` at most 200 characters. Soft-deleted tasks are left out |
 | `task_bundle` | **`task`**; `max_bytes`; `format` (`json`, default, or `brief`) | Bundle (section 9.3), or with `brief` the same bundle as one Markdown document (9.3, FX-23) |
@@ -367,7 +367,7 @@ until build phase 3 measures them.
   set about 28,000 in the first request. Ergon's 57 tools would cost about 12,000 tokens unfiltered.
 - Budgets, checked by a test on the serialized `tools/list` answer: **80 KB** for the full set
   (48 KB until W2-24d: a budget is friction, not a stop; near it, trim first, then raise it with headroom),
-  **28 KB** for a `read` plus `consume` token (MCP-05), on average **850 bytes** a tool.
+  **40 KB** for a `read` token (MCP-05; 28 KB until W2-37b; `consume` joins it in phase 4), on average **850 bytes** a tool.
   The golden of `tools/list` (section 16) shows every change in size in review.
 - Some clients load MCP tool schemas only when a tool is searched for; Ergon does not rely on it.
 - The same experiment found that an agent offered both a shell and tools used the shell every
