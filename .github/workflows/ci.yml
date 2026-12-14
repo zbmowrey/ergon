@@ -48,6 +48,23 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
+      # Decision RO-a: release-please's pull request changes only CHANGELOG.md and
+      # .release-please-manifest.json, on code that passed this job on main (the ruleset's
+      # up-to-date rule). The script answers "true" for exactly that pull request (the release App
+      # as author, a branch of this repository, release-please's branch, those two files and nothing
+      # else); the job then runs `just release-check`, every check that reads those two files, in
+      # place of `just check`. Any other answer runs `just check`, and a script that cannot judge
+      # fails the job. The choice is inside the job, so the required check `check` always reports.
+      # The push to main after the merge runs `just check`. The author login and the head
+      # repository cannot be set by the pull request's content.
+      - name: Is this release-please's pull request and nothing else?
+        id: scope
+        env:
+          ERGON_PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          ERGON_PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          answer="$(bash tools/releaseonly/releaseonly.sh HEAD^1)"
+          echo "release_only=$answer" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
@@ -61,7 +78,13 @@ jobs:
         with:
           just-version: 1.59.0
       - name: just check
+        if: steps.scope.outputs.release_only != 'true'
         run: just check
+      - name: just release-check
+        if: steps.scope.outputs.release_only == 'true'
+        run: |
+          echo "::notice::release-please's pull request changes only its own files: just release-check in place of just check (decision RO-a)"
+          just release-check
 
   # 09#10 (PW-7b): gates-selftest runs when the change touches a gate's configuration, a tool
   # version or a canary (the list is in `just selftest-needed`); otherwise it shows as skipped.

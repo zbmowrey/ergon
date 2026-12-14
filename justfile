@@ -852,6 +852,21 @@ links: lychee-tools
       --exclude 'api\.scorecard\.dev|scorecard\.dev/viewer' \
       README.md CONTRIBUTING.md SECURITY.md MAINTAINERS.md CODE_OF_CONDUCT.md docs
 
+# Decision RO-a (09#5): what ci.yml's check job runs on release-please's pull request in place of
+# `just check`: every check that reads the two files a release changes. S-24's test holds the
+# manifest's version to a semver and to CHANGELOG.md's newest entry (a run that matches no test is a
+# failure, not a pass); then typos and the hygiene checks over the two files.
+release-check: pytools
+    #!/usr/bin/env bash
+    set -euo pipefail
+    files=(CHANGELOG.md .release-please-manifest.json)
+    out="$(go test -count=1 -v -run '^TestS24_AC3_' ./tools/stories)" || { echo "$out"; exit 1; }
+    grep -q '^--- PASS: TestS24_AC3_' <<<"$out" || { echo "$out"; echo "release-check: scan failed (the S-24 release test did not run)"; exit 2; }
+    echo "release-check: the manifest and the changelog agree (TestS24_AC3)"
+    .tools/pytools/bin/typos "${files[@]}"
+    just hygiene-staged "${files[@]}"
+    echo "release-check: clean"
+
 # 09#10 (decision PW-7b): print "true" when the change since base touches a gate's configuration, a
 # tool version or a canary, so CI runs gates-selftest on it; the files that matched go to stderr.
 selftest-needed base="HEAD^1":
