@@ -1,6 +1,8 @@
 package domain_test
 
 import (
+	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
@@ -25,6 +27,34 @@ func TestCheckTagPatch(t *testing.T) {
 	}
 	if err := domain.CheckTagPatch(domain.TagPatch{"description": nil, "color": nil}); err != nil {
 		t.Errorf("clearing both: %v", err)
+	}
+}
+
+func TestTagNamesThatDifferInCaseOrSpacesAreOne(t *testing.T) {
+	if got := domain.TagName("  Bug "); got != "bug" {
+		t.Errorf("TagName: %q", got)
+	}
+	if !domain.TagValid(" Needs-Review ") || domain.TagValid("  ") || domain.TagValid("a b") {
+		t.Error("TagValid reads the name without the spaces around it, and no further")
+	}
+	if got := domain.TagTask([]string{"bug"}, []string{" BUG", "ui ", "Ui"}, true); !slices.Equal(got, []string{"bug", "ui"}) {
+		t.Errorf("tag: %v", got)
+	}
+	if got := domain.TagTask([]string{"bug", "ui"}, []string{" UI", "missing"}, false); !slices.Equal(got, []string{"bug"}) {
+		t.Errorf("untag: %v", got)
+	}
+}
+
+func TestCheckTagNames(t *testing.T) {
+	many := make([]string, domain.TagNamesMax+1)
+	for i := range many {
+		many[i] = fmt.Sprintf("t%d", i)
+	}
+	for name, in := range map[string][]string{"none": {}, "too many": many, "malformed": {"ok", "not ok"}} {
+		t.Run(name, func(t *testing.T) { refusedOn(t, domain.CheckTagNames(in), domain.CodeValidationFailed, "names") })
+	}
+	if err := domain.CheckTagNames(many[:domain.TagNamesMax]); err != nil {
+		t.Errorf("30 names: %v", err)
 	}
 }
 

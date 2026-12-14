@@ -21,7 +21,7 @@ func parse(t *testing.T, query string) (transport.TaskListArgs, error) {
 }
 
 func TestParseTaskListReadsEachArgument(t *testing.T) {
-	a, err := parse(t, "status_group=queued&status=inbox,done&priority=urgent&priority=low&tag=a&tag=b&any_tag=c"+
+	a, err := parse(t, "status_group=queued&status=inbox,done&priority=urgent&priority=low&tag=A&tag=b&any_tag=c"+
 		"&parent=none&created_by=agent-1&due_before=2026-12-13T10:00:00%2B01:00&deleted=include&sort=-due_at&limit=3&view=full")
 	due := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
 	want := transport.TaskListArgs{

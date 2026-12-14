@@ -234,3 +234,12 @@ func TestWritableByFollowsTheWritesColumn(t *testing.T) {
 		}
 	}
 }
+
+// P-06 criterion 3: an unknown type is refused, and the problem lists the allowed types.
+func TestAnUnknownTypeListsTheAllowedTypes(t *testing.T) {
+	f, _ := domain.FieldNamed("type")
+	p := f.Check("epic")
+	if p == nil || p.Code != domain.FieldNotAllowed || !strings.HasSuffix(p.Problem, "one of task, bug, research, chore, decision, group") {
+		t.Fatalf("type epic: %+v", p)
+	}
+}

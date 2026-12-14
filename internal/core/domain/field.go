@@ -180,7 +180,7 @@ func (f Field) checkString(s string) issue {
 		return bad(FieldMalformed, "is empty; send null for no value")
 	case f.Kind == KindEnum:
 		if e, _ := EnumNamed(f.Of); !e.Has(s) {
-			return bad(FieldNotAllowed, "is not a value of "+f.Of)
+			return bad(FieldNotAllowed, "is not a value of "+f.Of+": one of "+strings.Join(e.Values, ", "))
 		}
 	case f.Kind == KindMarkdown:
 		if len(s) > int(f.Max) {
@@ -195,12 +195,14 @@ func (f Field) checkString(s string) issue {
 }
 
 // TagValid is the tag name rule of 02#6: lower-case letters, digits and "- _ . : /", starting
-// with a letter or a digit, at most 50 characters. Upper case is read as lower case.
+// with a letter or a digit, at most 50 characters. Upper case is read as lower case and the
+// spaces around a name are dropped (P-06 criterion 2), as TagName stores it.
 func TagValid(name string) bool {
+	name = TagName(name)
 	if name == "" || utf8.RuneCountInString(name) > TagMax {
 		return false
 	}
-	for i, r := range strings.ToLower(name) {
+	for i, r := range name {
 		alnum := (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9')
 		if !alnum && (i == 0 || !strings.ContainsRune("-_.:/", r)) {
 			return false
@@ -224,7 +226,7 @@ func checkTags(tags []string, maxCount int64) issue {
 func tagSet(tags []string) []string {
 	set := make([]string, 0, len(tags))
 	for _, tag := range tags {
-		set = append(set, strings.ToLower(tag))
+		set = append(set, TagName(tag))
 	}
 	slices.Sort(set)
 	return slices.Compact(set)
