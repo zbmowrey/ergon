@@ -1,7 +1,6 @@
 package acceptance_test
 
 import (
-	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -41,17 +40,7 @@ func fileToClassify(t *testing.T, title string) string {
 // accepted) and the answer.
 func changeOver(t *testing.T, surface, id string, args map[string]any) (string, map[string]any) {
 	t.Helper()
-	if surface == "rest" {
-		status, body := apiAs(t, classifier(t), http.MethodPatch, "/tasks/"+id, args)
-		if status == http.StatusOK {
-			return "", body
-		}
-		return str(body["code"]), body
-	}
-	in := map[string]any{"task": id}
-	maps.Copy(in, args)
-	out, code := tool(t, mcpSessionAs(t, classifier(t)), "task_update", in)
-	return code, out
+	return updateAsOver(t, classifier(t), surface, id, args)
 }
 
 // classified reads the task as the P-06 agent.
