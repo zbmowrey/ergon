@@ -90,7 +90,7 @@ var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is
 	{Name: OpTaskClose, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: api, Summary: "Mark a task done by hand, without an attempt's result, with a reason (T-23)"},
 	{Name: OpTaskReopen, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: api, Summary: "Bring a done or dropped task back to inbox, or to ready when asked and the ready rule holds (T-24)"},
 	{Name: OpTaskDrop, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP, Summary: "Close a task that will not be worked, with a resolution and a reason; duplicate and superseded name the other task and link it"},
-	{Name: OpTaskMove, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: api, Summary: "Place a task just before or after another task, taking its priority, or at the top or bottom of a priority"},
+	{Name: OpTaskMove, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP, Summary: "Place a task just before or after another task, taking its priority, or at the top or bottom of a priority"},
 	{Name: OpLinkAdd, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP, Summary: "Relate two tasks: depends_on, duplicate_of, supersedes, follow_up_of or related_to"},
 	{Name: OpLinkRemove, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP, Summary: "Remove a link: both tasks lose it, and its event keeps what it was"},
 	{Name: OpActorSave, Kind: KindWrite, Needs: domain.CapAdmin, Surfaces: api, Summary: "Create an actor by its handle, or change its name, kind of agent and capabilities"},
