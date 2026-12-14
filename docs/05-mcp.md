@@ -552,7 +552,7 @@ rules, `expected_version` and `force`, the bundle's cut order, and every error c
 | `task.update` | `task_update` | write | yes |  |
 | `task.tag` | `task_tag` | write | yes |  |
 | `task.untag` | `task_untag` | write | yes |  |
-| `task.move` | `task_move` | write | yes |  |
+| `task.move` | none | write | yes | Until W2-28's tool lands (task 20261214-26): REST only |
 | `task.ready` | `task_ready` | write | yes |  |
 | `task.unready` | `task_unready` | write | yes |  |
 | `task.block` | `task_block` | write | yes |  |

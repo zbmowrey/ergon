@@ -1064,6 +1064,45 @@ paths:
         "429": {$ref: '#/components/responses/TooManyRequests'}
         "503": {$ref: '#/components/responses/Unavailable'}
         default: {$ref: '#/components/responses/Internal'}
+  /tasks/{task}/move:
+    post:
+      operationId: task.move
+      summary: Place a task just before or after another task, taking its priority, or at the top or bottom of a priority
+      tags: [task]
+      x-ergon-capability: [produce]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+        - name: task
+          in: path
+          required: true
+          schema:
+            type: string
+            description: The task's id or key, such as ERG-12.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TaskMove'}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Task'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "404": {$ref: '#/components/responses/NotFound'}
+        "409": {$ref: '#/components/responses/Conflict'}
+        "413": {$ref: '#/components/responses/ContentTooLarge'}
+        "415": {$ref: '#/components/responses/UnsupportedMediaType'}
+        "428": {$ref: '#/components/responses/PreconditionRequired'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
   /tasks/{task}/reopen:
     post:
       operationId: task.reopen
@@ -3131,6 +3170,31 @@ components:
         - last_activity_at
         - status_changed_at
         - custom
+    TaskMove:
+      type: object
+      properties:
+        before:
+          type: string
+          description: Place the task just before this task (its id or key), taking its priority.
+        after:
+          type: string
+          description: Place the task just after this task (its id or key), taking its priority.
+        top:
+          type: string
+          description: Place the task first in this priority.
+          enum: [urgent, high, normal, low]
+        bottom:
+          type: string
+          description: Place the task last in this priority.
+          enum: [urgent, high, normal, low]
+        expected_version:
+          type: integer
+          description: The task's version as read; when it has moved on, nothing is written (OP-5, 04#5).
+        reason:
+          type: [string, "null"]
+          description: 'Why: recorded on the event (OP-7).'
+      required: [expected_version]
+      additionalProperties: false
     TaskPage:
       type: object
       properties:
