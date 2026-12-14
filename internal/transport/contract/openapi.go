@@ -52,7 +52,7 @@ func (d doc) MarshalJSON() ([]byte, error) {
 func resultNames() map[string]string {
 	const task = "Task"
 	return map[string]string{
-		ops.OpTaskCreate: "TaskCreated", ops.OpTaskUpdate: task, ops.OpTaskGet: "TaskGot", ops.OpTaskList: "TaskPage", ops.OpTaskHistory: "EventPage", ops.OpEventList: "EventPage",
+		ops.OpTaskCreate: "TaskCreated", ops.OpTaskUpdate: task, ops.OpTaskTag: task, ops.OpTaskUntag: task, ops.OpTaskGet: "TaskGot", ops.OpTaskList: "TaskPage", ops.OpTaskHistory: "EventPage", ops.OpEventList: "EventPage",
 		ops.OpLinkAdd: "Link", ops.OpLinkRemove: "Link",
 		ops.OpActorSave: "Actor", ops.OpActorDisable: "Actor", ops.OpActorList: "ActorList", ops.OpActorMe: "ActorMe",
 		ops.OpLaneSave: "Lane", ops.OpLaneArchive: "Lane", ops.OpLaneList: "LaneList", ops.OpTagUpdate: "Tag",
@@ -73,6 +73,7 @@ func pascal(op string) string {
 // Member names the document repeats.
 const (
 	keyName     = "name"
+	keyTags     = "tags"
 	keyRequired = "required"
 	keyBearer   = "bearer"
 	keyContent  = "content"
@@ -109,7 +110,7 @@ func OpenAPI(routes []Route) ([]byte, error) {
 	paths["/openapi.yaml"] = doc{{"get", doc{
 		{"operationId", "contract.get"},
 		{"summary", "This document. No token needed"},
-		{"tags", []string{"contract"}},
+		{keyTags, []string{"contract"}},
 		{"x-ergon-not-an-operation", true},
 		{"security", []any{}},
 		{keyAnswers, doc{{"200", doc{{keyDesc, "OpenAPI 3.1 YAML"}, {keyContent, doc{{"application/yaml", doc{{keySchema, str()}}}}}}}}},
@@ -165,7 +166,7 @@ func operation(rt Route, o Operation, e ops.Entry, result string, schemas map[st
 	item := doc{
 		{"operationId", o.Name},
 		{"summary", e.Summary},
-		{"tags", []string{tag}},
+		{keyTags, []string{tag}},
 		{"x-ergon-capability", []string{string(e.Needs)}},
 		{"parameters", params},
 	}

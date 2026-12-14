@@ -44,7 +44,7 @@ func rows() map[string]row {
 	get := func(path string, args map[string]any) call {
 		return call{method: http.MethodGet, path: path, args: args}
 	}
-	return map[string]row{
+	r := map[string]row{
 		ops.OpTaskCreate: {
 			accepted: call{
 				method: http.MethodPost, path: "/tasks", body: `{"title":"Parity","tags":["parity"],"reason":"TS-6"}`,
@@ -111,6 +111,35 @@ func rows() map[string]row {
 			refused:  new(get("/tags?limit=201", map[string]any{"limit": 201})),
 		},
 		ops.OpMetaDescribe: {accepted: get("/meta", map[string]any{})},
+	}
+	maps.Copy(r, tagRows())
+	return r
+}
+
+// tagRows are task.tag's and task.untag's rows: a name in another case or with spaces is the
+// task's tag (W2-27a).
+func tagRows() map[string]row {
+	return map[string]row{
+		ops.OpTaskTag: {
+			accepted: call{
+				method: http.MethodPost, path: "/tasks/ERG-1/tag", body: `{"names":[" Parity","ui"],"reason":"TS-6"}`,
+				args: map[string]any{"task": "ERG-1", "tags": []any{" Parity", "ui"}, "reason": "TS-6"}, key: "parity-tag-1",
+			},
+			refused: &call{
+				method: http.MethodPost, path: "/tasks/ERG-1/tag", body: `{"names":["not ok"]}`,
+				args: map[string]any{"task": "ERG-1", "tags": []any{"not ok"}}, key: "parity-tag-2",
+			},
+		},
+		ops.OpTaskUntag: {
+			accepted: call{
+				method: http.MethodPost, path: "/tasks/ERG-1/untag", body: `{"names":["UI "],"reason":"TS-6"}`,
+				args: map[string]any{"task": "ERG-1", "tags": []any{"UI "}, "reason": "TS-6"}, key: "parity-tag-3",
+			},
+			refused: &call{
+				method: http.MethodPost, path: "/tasks/ERG-404/untag", body: `{"names":["ui"]}`,
+				args: map[string]any{"task": "ERG-404", "tags": []any{"ui"}}, key: "parity-tag-4",
+			},
+		},
 	}
 }
 

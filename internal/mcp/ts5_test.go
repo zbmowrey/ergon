@@ -40,13 +40,16 @@ func ts5Walk(t *testing.T, version string) {
 		ops.OpTaskGet:       {"task": task["key"]},
 		ops.OpAttachmentAdd: {"task": task["key"], "kind": "link", "url": "https://example.com/walk", "title": "walk"}, ops.OpTaskHistory: {"task": task["id"], "limit": 1},
 		ops.OpTaskList:   {"tags": []string{"ts5"}, "order": "age_in_status", "fields": []string{"owner_words", "tags"}, "limit": 1},
-		ops.OpTaskUpdate: {"task": task["key"], "priority": "high", "owner_words": nil, "expected_version": 1},
-		ops.OpEventList:  {"after_seq": 0, "limit": 2}, ops.OpActorList: {}, ops.OpActorMe: {},
+		ops.OpTaskUpdate: {"task": task["key"], "priority": "high", "owner_words": nil, "expected_version": 1}, ops.OpEventList: {"after_seq": 0, "limit": 2}, ops.OpActorList: {}, ops.OpActorMe: {},
 		ops.OpLaneList: {"include_archived": true}, ops.OpTagList: {"limit": 1}, ops.OpMetaDescribe: {},
 	} {
 		ts5Call(t, cs, op, args)
 		called[op] = true
 	}
+	// Each moves the task's version, so after the map (task_update sends version 1).
+	ts5Call(t, cs, ops.OpTaskTag, map[string]any{"task": task["key"], "tags": []string{" Walk"}})
+	ts5Call(t, cs, ops.OpTaskUntag, map[string]any{"task": task["key"], "tags": []string{"absent"}})
+	called[ops.OpTaskTag], called[ops.OpTaskUntag] = true, true
 	for _, part := range []string{"enums", "fields", "limits", "settings", "rules", "tools"} {
 		ts5Call(t, cs, ops.OpMetaDescribe, map[string]any{"part": part})
 	}

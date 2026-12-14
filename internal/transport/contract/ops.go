@@ -90,6 +90,25 @@ func page() []member {
 	}
 }
 
+// tagNamesMembers are task.tag's and task.untag's arguments: the task, the names (REST's names,
+// MCP's tags: 04#5, 05#7.1; decision W2-27c) and the reason.
+func tagNamesMembers(about string) []member {
+	names := described(listOf(str()), about)
+	names.MinItems, names.MaxItems = new(1), new(domain.TagNamesMax)
+	return []member{
+		taskArg(),
+		{name: "names", schema: names, required: true, only: domain.SurfaceAPI},
+		{name: keyTags, schema: names, required: true, only: domain.SurfaceMCP},
+		reason(),
+	}
+}
+
+// taggedTool is task_tag's and task_untag's result (05#7.1): the task and its whole tag set after.
+func taggedTool() *Schema {
+	return object("The task and its tags after the call.",
+		req("task", TaskRef()), req(keyTags, described(listOf(str()), "The task's whole tag set after the call, lower case and sorted.")))
+}
+
 func taskArg() member { return req("task", described(str(), "The task's id or key, such as ERG-12.")) }
 
 func operations() []Operation {
@@ -98,6 +117,8 @@ func operations() []Operation {
 		{Name: ops.OpTaskCreate, args: taskCreateMembers(), Result: TaskCreated(), Tool: object("The new task.", req("task", TaskRef()), taskURL()), Status: created},
 		{Name: ops.OpTaskUpdate, args: taskUpdateMembers(), Result: Task(), Tool: object("The task as changed.",
 			req("task", TaskRef()), req("changed", described(listOf(str()), "The fields that changed, in table order; none when nothing did."))), Status: ok},
+		{Name: ops.OpTaskTag, args: tagNamesMembers("The names to add, 1 to 30: case and the spaces around a name do not matter."), Result: Task(), Tool: taggedTool(), Status: ok},
+		{Name: ops.OpTaskUntag, args: tagNamesMembers("The names to take away, 1 to 30; a name the task does not hold changes nothing."), Result: Task(), Tool: taggedTool(), Status: ok},
 		{Name: ops.OpTaskGet, args: []member{
 			taskArg(),
 			{name: "include", only: domain.SurfaceAPI, schema: described(str(), "Lists to add to the task, comma separated: attachments, links (the first 50 of each).")},
@@ -204,7 +225,7 @@ func taskListMembers() []member {
 	}
 	members = append(members,
 		rest(opt("risk", anyOf(enumOf("risk"), "Of these risks."))), rest(opt("resolution", anyOf(enumOf("resolution"), "Closed with these resolutions."))),
-		rest(opt("tag", described(str(), "Holds every tag named: repeat it for more."))), tool(opt("tags", described(listOf(str()), "Holds every one of these tags."))),
+		rest(opt("tag", described(str(), "Holds every tag named: repeat it for more."))), tool(opt(keyTags, described(listOf(str()), "Holds every one of these tags."))),
 		rest(opt("any_tag", anyOf(str(), "Holds at least one of these tags."))),
 		opt("parent", described(str(), "Children of this task, by id or key; none for tasks with no parent.")),
 		rest(opt("deleted", described(oneOfWords("exclude", "include", "only"), "Soft-deleted tasks: left out (exclude, the default); include and only need admin."))),

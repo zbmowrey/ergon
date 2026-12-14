@@ -101,6 +101,8 @@ func (m *model) actions() map[string]func(*rapid.T) {
 		"":                       m.check,
 		ops.OpTaskCreate:         m.create,
 		ops.OpTaskUpdate:         m.update,
+		ops.OpTaskTag:            m.tag,
+		ops.OpTaskUntag:          m.untag,
 		"task.create sent again": m.resend,
 		ops.OpAttachmentAdd:      m.attachmentAdd,
 		ops.OpTaskGet:            m.get,
