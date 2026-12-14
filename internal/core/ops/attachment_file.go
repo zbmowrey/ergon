@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -49,6 +50,54 @@ type duplicateFileError struct {
 }
 
 func (d *duplicateFileError) Error() string { return "ops: the task holds this file already" }
+
+// UploadAttachment stores a file on a task (P-11): the bytes as they arrive, in chunks, with
+// their size, checksum and media type (02#9), then the attachment row and its event, all in one
+// unit (OP-3). The task is locked only after the bytes are in (01#8). A file over AT-1's limit,
+// or a body that ends before the length it declared, stores nothing.
+func (c *Core) UploadAttachment(ctx context.Context, caller domain.Caller, in AttachmentUpload) (AttachmentUploaded, error) {
+	body := &onceReader{r: in.Body}
+	out, err := write(ctx, c, caller, writeOp[AttachmentUpload, *AttachmentUploaded]{
+		op: OpAttachmentUpload, in: in, validate: checkUpload, body: c.uploadAttachment(caller.ActorID, body),
+	})
+	if dup, ok := errors.AsType[*duplicateFileError](err); ok {
+		return AttachmentUploaded{Attachment: dup.file, Task: dup.task, Deduplicated: true}, nil
+	}
+	if err != nil {
+		return AttachmentUploaded{}, err
+	}
+	return *out, nil
+}
+
+func checkUpload(in AttachmentUpload) error {
+	if in.Body == nil {
+		return errors.New("ops: attachment.upload was given no body")
+	}
+	if err := domain.CheckFile(in.File); err != nil {
+		return err
+	}
+	return domain.CheckReason(in.Reason)
+}
+
+func (c *Core) uploadAttachment(by uuid.UUID, body *onceReader) func(context.Context, AttachmentUpload, time.Time) (*AttachmentUploaded, []effect, error) {
+	return func(ctx context.Context, in AttachmentUpload, now time.Time) (*AttachmentUploaded, []effect, error) {
+		t, f, err := c.receiveFile(ctx, in, body)
+		if err != nil {
+			return nil, nil, err
+		}
+		a := domain.NewFile(t.ID, by, in.File, f, now)
+		if err = c.ports.Attachments.InsertAttachment(ctx, a); err != nil {
+			return nil, nil, err
+		}
+		t.LastActivityAt = now // a row on the task: its version stays (W2-32c)
+		if err = c.ports.Tasks.UpdateTask(ctx, t); err != nil {
+			return nil, nil, err
+		}
+		e := &domain.Event{Action: OpAttachmentUpload, Entity: domain.EntityAttachment, EntityID: a.ID, Changes: domain.AttachmentChanges(a), Reason: in.Reason}
+		out := &AttachmentUploaded{Attachment: a, Task: t}
+		return out, []effect{{event: e, task: &out.Task}}, nil
+	}
+}
 
 // receiveFile takes the bytes for the task, then locks it (01#8): its room for one more attachment
 // and the instance's for the bytes are checked, and a checksum the task holds already ends the

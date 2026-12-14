@@ -50,13 +50,13 @@ func (d doc) MarshalJSON() ([]byte, error) {
 // resultNames names each operation's REST answer among the components; operations that answer
 // the same row share its name.
 func resultNames() map[string]string {
-	const task = "Task"
+	const task, attachment = "Task", "Attachment"
 	return map[string]string{
 		ops.OpTaskCreate: "TaskCreated", ops.OpTaskCreateBatch: "TaskBatchCreated", ops.OpTaskUpdate: task, ops.OpTaskTag: task, ops.OpTaskUntag: task, ops.OpTaskReady: task, ops.OpTaskDecideApproval: task, ops.OpTaskUnready: task, ops.OpTaskBlock: task, ops.OpTaskUnblock: task, ops.OpTaskClose: task, ops.OpTaskReopen: task, ops.OpTaskDrop: task, ops.OpTaskMove: task, ops.OpTaskGet: "TaskGot", ops.OpTaskList: "TaskPage", ops.OpTaskSearch: "SearchHits", ops.OpTaskBundle: "Bundle", ops.OpTaskHistory: "EventPage", ops.OpEventList: "EventPage",
 		ops.OpLinkAdd: "Link", ops.OpLinkRemove: "Link",
 		ops.OpActorSave: "Actor", ops.OpActorDisable: "Actor", ops.OpActorList: "ActorList", ops.OpActorMe: "ActorMe",
 		ops.OpLaneSave: "Lane", ops.OpLaneArchive: "Lane", ops.OpLaneList: "LaneList", ops.OpTagUpdate: "Tag",
-		ops.OpAttachmentAdd: "Attachment", ops.OpCommentAdd: "Comment", ops.OpCommentList: "CommentPage", ops.OpAttachmentList: "AttachmentPage", ops.OpAttachmentGet: "Attachment", ops.OpTagList: "TagPage", ops.OpSettingSet: "Setting", ops.OpMetaDescribe: "Meta",
+		ops.OpAttachmentAdd: attachment, ops.OpCommentAdd: "Comment", ops.OpCommentList: "CommentPage", ops.OpAttachmentList: "AttachmentPage", ops.OpAttachmentUpload: attachment, ops.OpAttachmentGet: attachment, ops.OpTagList: "TagPage", ops.OpSettingSet: "Setting", ops.OpMetaDescribe: "Meta",
 		ops.OpCredentialIssue: "Credential", ops.OpCredentialList: "CredentialList", ops.OpCredentialRevoke: "Credential",
 	}
 }
@@ -152,7 +152,7 @@ func operation(rt Route, o Operation, e ops.Entry, result string, schemas map[st
 		if inPath[name] {
 			continue
 		}
-		if rt.Method == http.MethodGet || rt.Method == http.MethodDelete { // a DELETE has no body (04#6.1)
+		if rt.Method == http.MethodGet || rt.Method == http.MethodDelete || o.Raw { // a DELETE has no body (04#6.1); a raw one is the file (04#9)
 			params = append(params, doc{{keyName, name}, {"in", "query"}, {keyRequired, slices.Contains(args.Required, name)}, {keySchema, args.Properties[name]}})
 			continue
 		}
@@ -170,7 +170,12 @@ func operation(rt Route, o Operation, e ops.Entry, result string, schemas map[st
 		{"x-ergon-capability", []string{string(e.Needs)}},
 		{"parameters", params},
 	}
-	if rt.Method != http.MethodGet && rt.Method != http.MethodDelete {
+	if o.Raw {
+		item = append(item, kv{"requestBody", doc{
+			{keyRequired, true},
+			{keyContent, doc{{"application/octet-stream", doc{{keySchema, &Schema{Type: typeString, Format: "binary"}}}}}},
+		}})
+	} else if rt.Method != http.MethodGet && rt.Method != http.MethodDelete {
 		body := pascal(o.Name)
 		schemas[body] = rest
 		item = append(item, kv{"requestBody", doc{
