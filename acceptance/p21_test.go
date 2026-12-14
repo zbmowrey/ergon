@@ -73,6 +73,7 @@ func checkTimes(t *testing.T, where string, task map[string]any, want map[string
 }
 
 func TestP21_AC2_ADueTimeBeforeTheNotBeforeTimeIsRefused(t *testing.T) {
+	producerFor(t) // made before the count below: making it writes two events (actor.save, credential.issue)
 	for _, s := range []string{"rest", "mcp"} {
 		before := highWater(t)
 		code, out := createOver(t, s, map[string]any{"title": unique("P21 AC2"), "not_before": "2026-12-20T10:00:00Z", "due_at": "2026-12-20T09:59:59Z"})
