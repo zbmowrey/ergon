@@ -27,12 +27,17 @@ func (a *api) taskCreate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	inherit, err := transport.DecodeInherit(body)
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
 	fields, err := transport.DecodeTaskInput(body)
 	if err != nil {
 		fail(w, r, err)
 		return
 	}
-	t, err := a.core.CreateTask(r.Context(), transport.Caller(r, domain.SurfaceAPI), ops.TaskInput{Fields: fields, Reason: reason})
+	t, err := a.core.CreateTask(r.Context(), transport.Caller(r, domain.SurfaceAPI), ops.TaskInput{Fields: fields, Inherit: inherit, Reason: reason})
 	if err != nil {
 		fail(w, r, err)
 		return

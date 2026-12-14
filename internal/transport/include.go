@@ -1,9 +1,11 @@
 package transport
 
 import (
+	"encoding/json"
 	"slices"
 	"strings"
 
+	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
 )
 
@@ -93,3 +95,24 @@ const (
 	keyChildCounts = "child_counts"
 	keyClosable    = "closable"
 )
+
+// DecodeInherit takes task.create's inherit out of its arguments (PC-6): a list of group names, or
+// nothing. A value that is not a list of strings is refused naming inherit.
+func DecodeInherit(raw map[string]json.RawMessage) ([]string, error) {
+	b, ok := raw[argInherit]
+	if !ok {
+		return nil, nil
+	}
+	delete(raw, argInherit)
+	var groups []string
+	if json.Unmarshal(b, &groups) != nil {
+		return nil, &domain.RefusalError{
+			Code: domain.CodeValidationFailed, Detail: "the task input is not valid",
+			Fields: []domain.FieldProblem{{Field: argInherit, Code: domain.FieldWrongType, Problem: "must be a list of group names"}},
+		}
+	}
+	return groups, nil
+}
+
+// argInherit is task.create's inherit argument.
+const argInherit = "inherit"

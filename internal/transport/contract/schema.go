@@ -12,6 +12,7 @@ import (
 	"github.com/google/jsonschema-go/jsonschema"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
+	"github.com/zbmowrey/ergon/internal/core/ops"
 )
 
 // Schema is a JSON Schema (2020-12): the dialect OpenAPI 3.1 and MCP share.
@@ -234,7 +235,9 @@ func taskCreateMembers() []member {
 		}
 		members = append(members, member{name: f.Name, schema: s, required: f.Null == domain.NullNever && f.Default == nil})
 	}
-	return append(members, reason())
+	inherit := described(listOf(oneOfWords(ops.InheritGroups()...)),
+		"With parent_id: parent's fields to copy once where unset (PC-6): classification (project, repo, area), tags, lane, contract.")
+	return append(members, opt("inherit", inherit), reason())
 }
 
 // TaskCreated is task.create's REST answer: the task and the link to its detail pane (P-01).
