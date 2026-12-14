@@ -36,14 +36,27 @@ if [ -z "$tag" ]; then
   }
 fi
 if ! git rev-parse --verify --quiet "refs/tags/$tag^{commit}" >/dev/null; then
-  # A shallow checkout (CI) takes the tag's commit alone; a full clone must not become shallow.
-  depth=""
-  [ "$(git rev-parse --is-shallow-repository)" = true ] && depth="--depth=1"
-  # shellcheck disable=SC2086 # depth is one flag or none
-  git fetch --quiet --no-tags $depth origin "refs/tags/$tag:refs/tags/$tag" || {
-    echo "last-release: scan failed (could not fetch $tag from origin)" >&2
-    exit 2
-  }
+  # The tag's commit can be here already, without the tag: on the push of a release merge to main
+  # the newest tag names HEAD itself. A shallow fetch of a commit that is here marks it shallow and
+  # cuts off its parents, so HEAD^1 (the base of testframe coverage and the floor guards) would
+  # be gone. Name that commit locally instead of fetching it. The peeled line (^{}) is the commit
+  # of an annotated tag; it sorts after the tag's own line.
+  commit="$(git ls-remote origin "refs/tags/$tag" "refs/tags/$tag^{}" | sort -k2 | tail -1 | cut -f1)"
+  if [ -n "$commit" ] && git cat-file -e "$commit^{commit}" 2>/dev/null; then
+    git update-ref "refs/tags/$tag" "$commit" || {
+      echo "last-release: scan failed (could not name $commit as $tag)" >&2
+      exit 2
+    }
+  else
+    # A shallow checkout (CI) takes the tag's commit alone; a full clone must not become shallow.
+    depth=""
+    [ "$(git rev-parse --is-shallow-repository)" = true ] && depth="--depth=1"
+    # shellcheck disable=SC2086 # depth is one flag or none
+    git fetch --quiet --no-tags $depth origin "refs/tags/$tag:refs/tags/$tag" || {
+      echo "last-release: scan failed (could not fetch $tag from origin)" >&2
+      exit 2
+    }
+  fi
 fi
 if [ -z "$tree" ]; then
   echo "$tag"
