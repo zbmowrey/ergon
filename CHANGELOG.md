@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.9.0](https://github.com/zbmowrey/ergon/compare/v0.8.0...v0.9.0) (2026-12-14)
+
+
+### Features
+
+* **api:** read task.drop's arguments (W2-36) ([#229](https://github.com/zbmowrey/ergon/issues/229)) ([929e975](https://github.com/zbmowrey/ergon/commit/929e97522a351cb8c055cfe731129615e77e2e9c))
+* **api:** task.close on REST (W2-24) ([#235](https://github.com/zbmowrey/ergon/issues/235)) ([42a2052](https://github.com/zbmowrey/ergon/commit/42a205266697c1f72c9ba067559d8078274d01ae))
+* **api:** task.drop on REST (W2-36) ([#230](https://github.com/zbmowrey/ergon/issues/230)) ([d6ed24c](https://github.com/zbmowrey/ergon/commit/d6ed24cf3195256dde8ad6b1f08724720e548207))
+* **api:** task.reopen on REST (W2-24) ([#236](https://github.com/zbmowrey/ergon/issues/236)) ([fcd60b2](https://github.com/zbmowrey/ergon/commit/fcd60b27b76657dd1e56cf569d7e685223ef812b))
+* **api:** task.tag and task.untag (W2-27) ([#224](https://github.com/zbmowrey/ergon/issues/224)) ([2795d70](https://github.com/zbmowrey/ergon/commit/2795d70b617d9cce793f89f65be356514525a134))
+* **core:** guarded lanes and known agent kinds (W2-34) ([#233](https://github.com/zbmowrey/ergon/issues/233)) ([8567fc7](https://github.com/zbmowrey/ergon/commit/8567fc7ebd9b0b766a274ab67acb03fe8b717910))
+* **core:** tag names without their spaces (W2-27) ([#223](https://github.com/zbmowrey/ergon/issues/223)) ([65a211f](https://github.com/zbmowrey/ergon/commit/65a211fd718724c4d75337670d3b94028b4c91a0))
+* **core:** task.drop's rules (W2-36) ([#228](https://github.com/zbmowrey/ergon/issues/228)) ([597b8fb](https://github.com/zbmowrey/ergon/commit/597b8fb7ba0014d9c895f5e83614593e1582c142))
+* **core:** task.move's rules and arguments (W2-28) ([#238](https://github.com/zbmowrey/ergon/issues/238)) ([2610731](https://github.com/zbmowrey/ergon/commit/26107317edf4387d11ec887608e8a8dd9f4ba3ea))
+* **core:** the order lock, neighbours and OR-3 (W2-28) ([#237](https://github.com/zbmowrey/ergon/issues/237)) ([8a34acc](https://github.com/zbmowrey/ergon/commit/8a34accef41b910cbd6b1305de152e195af9c590))
+* **mcp:** task_close and task_reopen tools (W2-24) ([#239](https://github.com/zbmowrey/ergon/issues/239)) ([d684c41](https://github.com/zbmowrey/ergon/commit/d684c414be421138ff2a1ef4ca0cd87c89cda596))
+* **mcp:** the task_drop tool; P-18 tests (W2-36) ([#232](https://github.com/zbmowrey/ergon/issues/232)) ([339aa81](https://github.com/zbmowrey/ergon/commit/339aa81de976474ff2795e71dab07dba075ef7e0))
+
 ## [0.8.0](https://github.com/zbmowrey/ergon/compare/v0.7.0...v0.8.0) (2026-12-14)
 
 
