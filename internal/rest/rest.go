@@ -49,6 +49,7 @@ var routes = []Route{ //nolint:gochecknoglobals // a read-only route and status 
 	{Op: ops.OpTaskHistory, Method: http.MethodGet, Path: "/tasks/{task}/history", Limit: transport.LimitJSON, handle: (*api).taskHistory},
 	{Op: ops.OpAttachmentAdd, Method: http.MethodPost, Path: "/tasks/{task}/attachments", Limit: transport.LimitJSON, handle: (*api).attachmentAdd},
 	{Op: ops.OpCommentAdd, Method: http.MethodPost, Path: "/tasks/{task}/comments", Limit: transport.LimitJSON, handle: (*api).commentAdd},
+	{Op: ops.OpCommentList, Method: http.MethodGet, Path: "/tasks/{task}/comments", Limit: transport.LimitJSON, handle: (*api).commentList},
 	{Op: ops.OpEventList, Method: http.MethodGet, Path: "/events", Limit: transport.LimitJSON, handle: (*api).eventList},
 	{Op: ops.OpLinkAdd, Method: http.MethodPost, Path: "/links", Limit: transport.LimitJSON, handle: (*api).linkAdd},
 	{Op: ops.OpLinkRemove, Method: http.MethodDelete, Path: "/links/{link}", Limit: transport.LimitJSON, handle: (*api).linkRemove},

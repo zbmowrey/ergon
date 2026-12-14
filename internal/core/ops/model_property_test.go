@@ -108,6 +108,7 @@ func (m *model) actions() map[string]func(*rapid.T) {
 		"task.create sent again": m.resend,
 		ops.OpAttachmentAdd:      m.attachmentAdd,
 		ops.OpCommentAdd:         m.commentAdd,
+		ops.OpCommentList:        m.commentList,
 		ops.OpTaskGet:            m.get,
 		ops.OpTaskHistory:        m.history,
 		ops.OpTaskList:           m.taskList,

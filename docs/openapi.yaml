@@ -1068,6 +1068,52 @@ paths:
         "429": {$ref: '#/components/responses/TooManyRequests'}
         "503": {$ref: '#/components/responses/Unavailable'}
         default: {$ref: '#/components/responses/Internal'}
+    get:
+      operationId: comment.list
+      summary: Read a page of one task's comments, oldest first, of the kinds asked for
+      tags: [comment]
+      x-ergon-capability: [read]
+      parameters:
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+        - name: task
+          in: path
+          required: true
+          schema:
+            type: string
+            description: The task's id or key, such as ERG-12.
+        - name: kind
+          in: query
+          required: false
+          schema:
+            type: string
+            description: 'Only comments of these kinds: any of note, decision, tried, failed, worked, learned, next; repeat it or separate values with commas.'
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            description: How many, 1 to 200; 50 unless asked.
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            description: next_cursor of the page before.
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CommentPage'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "404": {$ref: '#/components/responses/NotFound'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
   /tasks/{task}/decide_approval:
     post:
       operationId: task.decide_approval
@@ -1887,6 +1933,51 @@ components:
           description: 'Why: recorded on the event (OP-7).'
       required: [body]
       additionalProperties: false
+    CommentPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              task_id:
+                type: string
+                format: uuid
+              attempt_id:
+                type: [string, "null"]
+                format: uuid
+              author:
+                type: string
+                format: uuid
+              on_behalf_of:
+                type: [string, "null"]
+                format: uuid
+              kind:
+                type: string
+                enum: [note, decision, tried, failed, worked, learned, next]
+              body:
+                type: string
+              reply_to:
+                type: [string, "null"]
+                format: uuid
+              created_at:
+                type: string
+                format: date-time
+              edited_at:
+                type: [string, "null"]
+                format: date-time
+              version:
+                type: integer
+            description: A comment (domain model section 8).
+            required: [id, task_id, author, kind, body, created_at, version]
+        next_cursor:
+          type: [string, "null"]
+      description: A list or a page of it.
+      required: [items]
     Credential:
       type: object
       properties:
