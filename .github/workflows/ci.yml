@@ -147,6 +147,10 @@ jobs:
     name: commit-format
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    # A closed pull request has nothing left to merge, and its head may no longer be fetchable:
+    # release-please relabels its PR seconds after the merge, which ran this job against a deleted
+    # branch ("Invalid revision range"). The commit that landed is linted on the push to main.
+    if: github.event_name != 'pull_request' || github.event.pull_request.state == 'open'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
