@@ -75,6 +75,23 @@ test:
 coverage:
     go run ./tools/testframe coverage
 
+# E3.2 (W3-02): the MCP budget recipe. Seeds 1,000 made-up tasks in a scratch instance (the memory
+# store), calls each read tool at its maximum and the main writes at maximum-size text, and writes the
+# table of answer sizes against 05#9.2's budgets to evidence/e3/mcp-budgets.md. Exit 1 when a tool is
+# over its budget and was not over at the phase 2 baseline (the byte caps are W3-10).
+mcp-budgets out="evidence/e3/mcp-budgets.md":
+    ERGON_MCP_BUDGETS_OUT="$(pwd)/{{out}}" go test ./internal/mcp -run TestRecipe_MCPBudgetsOver1000Tasks -count=1
+
+# Canary for mcp-budgets: a budget planted too low (tag_list at 1,000 bytes) makes the recipe exit 1.
+mcp-budgets-canary:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    if ERGON_MCP_BUDGETS_OUT="$(mktemp)" ERGON_MCP_BUDGETS_PLANT=tag_list=1000 go test ./internal/mcp -run TestRecipe_MCPBudgetsOver1000Tasks -count=1 >/dev/null 2>&1; then
+      echo "mcp-budgets-canary: a planted budget did not fail the recipe" >&2
+      exit 1
+    fi
+    echo "mcp-budgets-canary: the planted budget failed the recipe, as it should"
+
 # T6 (03#6): every Go package with tests checks for leaked goroutines (goleak in TestMain).
 isolation:
     go run ./tools/testframe isolation
