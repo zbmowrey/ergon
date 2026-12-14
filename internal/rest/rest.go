@@ -31,6 +31,7 @@ type Route struct {
 var routes = []Route{ //nolint:gochecknoglobals // a read-only route and status table, never written after init
 	{Op: ops.OpTaskCreate, Method: http.MethodPost, Path: "/tasks", Limit: transport.LimitJSON, handle: (*api).taskCreate},
 	{Op: ops.OpTaskUpdate, Method: http.MethodPatch, Path: "/tasks/{task}", Limit: transport.LimitJSON, handle: (*api).taskUpdate},
+	{Op: ops.OpTaskDrop, Method: http.MethodPost, Path: "/tasks/{task}/drop", Limit: transport.LimitJSON, handle: (*api).taskDrop},
 	{Op: ops.OpTaskGet, Method: http.MethodGet, Path: "/tasks/{task}", Limit: transport.LimitJSON, handle: (*api).taskGet},
 	{Op: ops.OpTaskList, Method: http.MethodGet, Path: "/tasks", Limit: transport.LimitJSON, handle: (*api).taskList},
 	{Op: ops.OpTaskTag, Method: http.MethodPost, Path: "/tasks/{task}/tag", Limit: transport.LimitJSON, handle: (*api).taskTag},
