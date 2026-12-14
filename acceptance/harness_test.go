@@ -21,9 +21,8 @@ import (
 // baseURL is the Ergon the suite drives: one this package built and started, or the one
 // ERGON_ACCEPTANCE_URL names (an instance already running, as the deploy smoke TS-15 will use).
 // token is the bearer the suite sends: the owner's token, which the bootstrap command prints for
-// the Ergon the suite starts, or ERGON_ACCEPTANCE_TOKEN for a running instance. envToken is the
-// environment's token the suite hands its Ergon, which speaks as the read-only smoke actor (P2-h).
-var baseURL, token, envToken string
+// the Ergon the suite starts, or ERGON_ACCEPTANCE_TOKEN for a running instance.
+var baseURL, token string
 
 // bin is the binary the suite built, "" when it drives a running instance; runEnv its environment.
 var (
@@ -95,7 +94,6 @@ func start(dir string) (stop func() error, logPath string, err error) {
 		"SERVER_HOST=127.0.0.1",
 		"SERVER_PORT="+strconv.Itoa(port),
 		"LOG_CHANNEL=stderr",
-		"ERGON_PROBE_TOKEN="+envToken, // the skeleton's bearer, the smoke actor's for one release (P2-h)
 	)
 	runEnv = env
 	if err = prepare(bin, env); err != nil {
@@ -257,19 +255,15 @@ func revokeToken() error {
 	return nil
 }
 
-// secrets picks this run's port and makes its APP_KEY and the environment's token (envToken).
+// secrets picks this run's port and makes its APP_KEY.
 func secrets() (port int, key []byte, err error) {
 	if port, err = freePort(); err != nil {
 		return 0, nil, err
 	}
-	key, raw := make([]byte, 32), make([]byte, 24)
+	key = make([]byte, 32)
 	if _, err = rand.Read(key); err != nil {
 		return 0, nil, err
 	}
-	if _, err = rand.Read(raw); err != nil {
-		return 0, nil, err
-	}
-	envToken = base64.RawURLEncoding.EncodeToString(raw)
 	return port, key, nil
 }
 

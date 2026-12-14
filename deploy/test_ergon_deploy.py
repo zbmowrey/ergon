@@ -126,7 +126,7 @@ class Base(unittest.TestCase):
 
     def deployer(self, codes: dict[str, int] | None = None, logs: str = "") -> d.Deployer:
         clock = Clock()
-        return d.Deployer(self.cfg, self.store, FakeCluster(self.store, logs), d.Probe("https://app", "t", answers(codes or {})),
+        return d.Deployer(self.cfg, self.store, FakeCluster(self.store, logs), d.Smoke("https://app", "t", answers(codes or {})),
                           self.state, self.reports.append, clock.sleep, clock)
 
     def verified(self, rc: int) -> None:
@@ -332,12 +332,12 @@ class ChecksTest(unittest.TestCase):
             def log(self, *a: object) -> str:
                 return ""
 
-        problems, _ = d.window(C(), d.Probe("https://app", "t", answers({})), 60, 30, set(), clock.sleep, clock)
+        problems, _ = d.window(C(), d.Smoke("https://app", "t", answers({})), 60, 30, set(), clock.sleep, clock)
         self.assertIn("restarted", problems[0])
 
     def test_smoke_needs_a_token_for_mcp(self) -> None:
-        self.assertEqual(d.Probe("https://app", "", answers({})).smoke(), ["MCP: no probe token given"])
-        self.assertEqual(d.Probe("https://app", "t", answers({"/up": 503})).smoke(), ["GET /up: HTTP 503"])
+        self.assertEqual(d.Smoke("https://app", "", answers({})).run(), ["MCP: no smoke credential given"])
+        self.assertEqual(d.Smoke("https://app", "t", answers({"/up": 503})).run(), ["GET /up: HTTP 503"])
 
 
 if __name__ == "__main__":

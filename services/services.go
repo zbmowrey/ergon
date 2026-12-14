@@ -12,7 +12,6 @@ import (
 	"go.laravel.com/db"
 
 	"github.com/zbmowrey/ergon/database/bridge"
-	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
 	"github.com/zbmowrey/ergon/internal/mcp"
 	"github.com/zbmowrey/ergon/internal/rest"
@@ -21,11 +20,6 @@ import (
 	"github.com/zbmowrey/ergon/realtime"
 	"github.com/zbmowrey/ergon/services/metrics"
 )
-
-// ProbeTokenEnv names the environment variable that holds phase 1's one bearer value
-// (docs/11-roadmap.md section 4.2). Beside credentials (S-02) it lives on for one release as the
-// read-only smoke actor, and W2-20 deletes it (P2-h). Unset or empty accepts no such token.
-const ProbeTokenEnv = "ERGON_PROBE_TOKEN" //nolint:gosec // G101: this is the name of an environment variable, not a credential
 
 // Services is the composition root's result (01#2): the core, built once, the ports it was
 // built with (so a shell test can rebuild it with one port replaced), and the two plain
@@ -47,10 +41,9 @@ func New(env *config.Env, app *laravel.App) Services {
 	if err != nil {
 		panic(err) // every port is set above; a missing one is a wiring bug
 	}
-	// The environment's token speaks as the read-only smoke actor for one release beside
-	// credentials (P2-h); every other bearer is a credential, checked by the core.
+	// Every bearer is a credential, checked by the core (P2-h ended with W2-20: no environment token).
 	cfg := transport.Config{
-		Token: env.String(ProbeTokenEnv, ""), Actor: domain.SmokeActorID(), Verify: core.Authenticate, OnActor: logActor, OnTool: countTool,
+		Verify: core.Authenticate, OnActor: logActor, OnTool: countTool,
 		Rates: transport.NewRates(time.Now, nil), AppURL: env.String("APP_URL", ""),
 	}
 	// The failed counter of each job starts at 0, so the queue-failing alert sees the first

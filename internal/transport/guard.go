@@ -16,9 +16,9 @@ import (
 // behaves the same under a test server, in the binary and behind any router. A missing bearer,
 // or one that speaks for no one (malformed, unknown, expired, revoked, a disabled actor's) gets
 // the same 401 problem with WWW-Authenticate: Bearer; only the detail differs (04#3.1, S-02
-// criterion 5). The environment's token (cfg.Token) is compared by its SHA-256 in constant time
-// and speaks as cfg.Actor with no scopes (P2-h); any other bearer goes to cfg.Verify, the core's
-// token verifier.
+// criterion 5). cfg.Token, when set, is compared by its SHA-256 in constant time and speaks as
+// cfg.Actor with no scopes: a seam for tests, which the binary never sets (W2-20); any other
+// bearer goes to cfg.Verify, the core's token verifier.
 func Guard(cfg Config) func(http.Handler) http.Handler {
 	want := sha256.Sum256([]byte(cfg.Token))
 	return func(next http.Handler) http.Handler {

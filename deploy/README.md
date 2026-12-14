@@ -10,7 +10,7 @@ everything comes from the environment.
 | `verify.sh` | `cosign verify` and `cosign verify-attestation --type slsaprovenance1` on the candidate, for that exact signer. Writes `verify.rc` and `verify.log`; never fails by itself |
 | `ergon_deploy.py apply` | Only when both checks passed: sets every pin line of the image in the pin file to `<version>@<digest>`, waits until the cluster runs that digest, runs the smoke and the stability window, and puts the previous pin back if any of them fails. Otherwise reports "NOT PINNED" and exits 1 |
 | `ergon_deploy.py running-image [<digest>]` | DOD-P-6: every container of the image, init containers included, runs the digest (from the pods' `imageID`). Without a digest, the pin file's |
-| `ergon_deploy.py smoke` | TS-15, skeleton form: `/up`, `/`, one MCP `initialize` with the probe token |
+| `ergon_deploy.py smoke` | TS-15, skeleton form: `/up`, `/`, one MCP `initialize` with the smoke credential |
 | `ergon_deploy.py window` | DOD-R-8, skeleton form (see section 9 of the hosting doc) |
 
 ## Environment
@@ -21,7 +21,7 @@ everything comes from the environment.
 | `WORK_DIR` | Shared by the three steps (default `/work`) |
 | `PIN_REPO_API`, `PIN_FILE`, `PIN_BRANCH`, `PIN_TOKEN_FILE` | The GitOps repository's contents API (Forgejo or Gitea: `…/api/v1/repos/<owner>/<repo>`), the pin file's path, its branch, and a token that may change only that file |
 | `NAMESPACE`, `SELECTOR`, `STATE_CONFIGMAP` | Where the app's pods are (`app=ergon`), and the ConfigMap the poller keeps its memory in. The service account needs get/list on pods, get on pods/log, and get/create/patch on that ConfigMap |
-| `APP_URL`, `PROBE_TOKEN_FILE` | The app as a client reaches it, and the bearer for the MCP call |
+| `APP_URL`, `SMOKE_TOKEN_FILE` | The app as a client reaches it, and the smoke credential for the MCP call |
 | `NOTIFY_WEBHOOK` | Optional: a Discord-style webhook for every report |
 | `WINDOW_SECONDS`, `WINDOW_INTERVAL`, `ROLLOUT_SECONDS` | 900, 30, 900 |
 | `DIGEST_WAIT_SECONDS` | 3600: how long after `published_at` a release may have notes with no image digest before it is refused |

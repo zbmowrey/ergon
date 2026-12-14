@@ -76,9 +76,9 @@ client events: `06-realtime.md` section 3, D-04). The settings are `REVERB_APP_P
 
 Agent and owner tokens are not configuration: they are issued through Ergon and stored hashed in
 Postgres (`04-api.md`). The first owner token comes from a one-off command of the binary,
-`ergon credential:owner-token`, which prints it once (decision W2-14e). Phase 1's one bearer,
-`ERGON_PROBE_TOKEN` (W1-08h), is accepted for one more release as the read-only `smoke` actor
-(P2-h) and W2-20 removes it. The owner's dashboard sign-in comes from another one-off command,
+`ergon credential:owner-token`, which prints it once (decision W2-14e). Phase 1's one environment
+bearer is gone (W2-20): every bearer is a credential. The deploy smoke signs in with its own, a
+read-only credential of the `smoke` actor (W2-19b). The owner's dashboard sign-in comes from another one-off command,
 `ergon user:owner-login <email>`, which reads the password from stdin (a hidden prompt, or the
 first line of a pipe: `kubectl exec -i … -- ergon user:owner-login <email> < file`), never from
 the arguments; run again, it replaces the owner's login and ends its sessions (decision W2-18e).

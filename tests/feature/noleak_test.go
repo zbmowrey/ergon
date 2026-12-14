@@ -23,7 +23,6 @@ import (
 	"github.com/zbmowrey/ergon/internal/core/ops"
 	"github.com/zbmowrey/ergon/internal/mcp"
 	"github.com/zbmowrey/ergon/internal/rest"
-	"github.com/zbmowrey/ergon/services"
 )
 
 // The no-leak suite (W2-43; S-20 criteria 1 and 2; E2.9; DOD-S-21), generated from the catalogue:
@@ -123,13 +122,12 @@ func newLeakRun(t *testing.T) *leakRun {
 		laraveltest.Env(map[string]string{
 			"APP_ENV": "testing", "APP_DEBUG": "true", "BROADCAST_CONNECTION": "discard", "CACHE_STORE": "memory",
 			"QUEUE_CONNECTION": "sync", "SESSION_DRIVER": "memory", "OTEL_SDK_DISABLED": "true", "BCRYPT_ROUNDS": "4",
-			services.ProbeTokenEnv: probeToken,
 		}),
 		laraveltest.RefreshDatabase)
 	owner := strings.TrimSpace(client.Command("credential:owner-token").AssertSuccessful().Stdout)
 	return &leakRun{
 		t: t, client: client, sink: sink, owner: owner,
-		secrets: []string{owner, probeToken, domain.NewSecret([32]byte{0x51, 0x4e})},
+		secrets: []string{owner, domain.NewSecret([32]byte{0x51, 0x4e})},
 		lacking: map[domain.Capability]string{}, got: map[string][2]int{},
 	}
 }

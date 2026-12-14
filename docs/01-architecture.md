@@ -129,7 +129,7 @@ All four are commands of the one binary (ADR section 8), run from one image dige
   records are a short memory and the aggregates a cache, so the tick writes no event.
 - **One-off commands** run in the same image: create the owner, issue the owner's first token
   (`10-hosting-and-deploy.md` section 3). They call the core like any adapter. Phase 1 built none of them (its one bearer
-  is `ERGON_PROBE_TOKEN`, W1-08h); they come with the real tokens (story S-02, phase 2), and the credential
+  was an environment value, W1-08h, removed by W2-20); they come with the real tokens (story S-02, phase 2), and the credential
   operations are `04-api.md`'s.
 - **No scheduler process.** The framework's scheduler needs `schedule:run` every minute
   (`deployment`) and v1 has nothing on a timetable.

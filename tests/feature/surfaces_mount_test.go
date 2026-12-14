@@ -101,7 +101,7 @@ func TestB1RESTReachesTheCoreBuiltAtStart(t *testing.T) {
 func TestTheBearerCheckGuardsBothMounts(t *testing.T) {
 	client := surfaces(t)
 	for _, path := range []string{"/api/v1/tasks", "/api/v1/nothing", "/mcp"} {
-		for _, auth := range []string{"", "Bearer wrong", "Basic " + probeToken, "Bearer"} {
+		for _, auth := range []string{"", "Bearer wrong", "Basic wrong", "Bearer"} {
 			req := httptest.NewRequest(http.MethodPost, path, strings.NewReader("{}"))
 			req.Header.Set("Content-Type", "application/json")
 			if auth != "" {
@@ -116,21 +116,10 @@ func TestTheBearerCheckGuardsBothMounts(t *testing.T) {
 	}
 }
 
-// With no environment token configured, that value is refused like any unknown token.
-func TestNoConfiguredTokenRefusesEveryRequest(t *testing.T) {
-	client := tests.New(t).WithHeader("Authorization", "Bearer "+probeToken)
+// A bearer that is no credential is refused like any unknown token.
+func TestAnUnknownBearerIsRefused(t *testing.T) {
+	client := tests.New(t).WithHeader("Authorization", "Bearer some-token")
 	wantProblem(t, client.PostJSON("/api/v1/tasks", map[string]any{"title": "x"}), http.StatusUnauthorized, "unauthenticated")
-}
-
-// P2-h: the environment's token speaks as the smoke actor, which reads and never writes.
-func TestTheEnvironmentTokenOnlyReads(t *testing.T) {
-	client := surfaces(t).WithHeader("Authorization", "Bearer "+probeToken)
-	me := decode(t, client.GetJSON("/api/v1/actors/me").AssertOK())
-	if actor, _ := me["actor"].(map[string]any); actor["handle"] != "smoke" {
-		t.Errorf("the environment's token speaks as %v", me["actor"])
-	}
-	wantProblem(t, keyed(client).PostJSON("/api/v1/tasks", map[string]any{"title": "x"}), http.StatusForbidden, "forbidden")
-	wantProblem(t, client.PostJSON("/api/v1/tasks", map[string]any{"title": "x"}), http.StatusBadRequest, "idempotency_key_required")
 }
 
 func TestRESTAnswersItsOwnProblemsForUnknownRoutes(t *testing.T) {
