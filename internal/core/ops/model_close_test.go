@@ -11,8 +11,9 @@ import (
 	"github.com/zbmowrey/ergon/internal/core/ops"
 )
 
-// The model's task.close (TS-2, W2-24): an open task closes to done with resolution completed
-// (T-23). An accepted move is one event on the task at its next version.
+// The model's task.close and task.reopen (TS-2, W2-24): an open task closes to done with resolution
+// completed (T-23); a done or dropped one reopens to inbox, or to ready when asked and the ready rule
+// holds (T-24). An accepted move is one event on the task at its next version.
 
 func (m *model) close(rt *rapid.T) {
 	c := caller(rt)
@@ -44,10 +45,40 @@ func (m *model) expectClose(rt *rapid.T, c domain.Caller, in ops.TaskClose, i in
 		return domain.CodeNotFound
 	case !m.tasks[i].Status.Open() || m.tasks[i].Status == domain.StatusInReview:
 		return domain.CodeInvalidTransition
-	case m.openChild(m.tasks[i].ID):
+	case m.hasChild(m.tasks[i].ID, true):
 		return domain.CodeOpenChildren
 	}
 	return ""
+}
+
+func (m *model) reopen(rt *rapid.T) {
+	c := caller(rt)
+	i, ref := m.drawTask(rt)
+	in := ops.TaskReopen{Task: ref, Ready: sometimes(rt, 2, "ready"), Reason: rapid.SampledFrom([]*string{nil, new("more to do"), new("")}).Draw(rt, "reason")}
+	code := m.admits(rt, c, domain.CapProduce)
+	switch {
+	case code != "":
+	case codeOf(domain.CheckReason(in.Reason)) != "":
+		code = codeOf(domain.CheckReason(in.Reason))
+	case i < 0:
+		code = domain.CodeNotFound
+	case m.tasks[i].Status.Open():
+		code = domain.CodeInvalidTransition
+	}
+	before := m.written()
+	got, err := m.h.ReopenTask(context.Background(), c, in)
+	if m.refusedMove(rt, ops.OpTaskReopen, before, code, err) {
+		return
+	}
+	want := domain.StatusInbox
+	if t := m.tasks[i]; in.Ready && !domain.ApprovalPending(&t) && len(domain.ReadyMissing(&t, m.readyFacts(t))) == 0 {
+		want = domain.StatusReady
+	}
+	if got.Status != want || got.Resolution != nil || got.ClosedAt != nil || got.ResultAttemptID != nil ||
+		got.StatusReason == nil || *got.StatusReason != domain.ReasonReopened {
+		rt.Fatalf("task.reopen of %+v answered %+v; want status %s", in, got, want)
+	}
+	m.moved(rt, before, ops.OpTaskReopen, i, got)
 }
 
 // drawTask is a filed task, by its index and key, or now and then one that is not there (-1).
@@ -59,11 +90,20 @@ func (m *model) drawTask(rt *rapid.T) (int, string) {
 	return i, m.tasks[i].Key
 }
 
-// openChild says whether a task has an open child (PC-4).
-func (m *model) openChild(parent uuid.UUID) bool {
+// hasChild says whether a task has a child, or only an open one.
+func (m *model) hasChild(parent uuid.UUID, open bool) bool {
 	return slices.ContainsFunc(m.tasks, func(k domain.Task) bool {
-		return k.ParentID != nil && *k.ParentID == parent && k.Status.Open()
+		return k.ParentID != nil && *k.ParentID == parent && (!open || k.Status.Open())
 	})
+}
+
+func (m *model) readyFacts(t domain.Task) domain.ReadyFacts {
+	f := domain.ReadyFacts{HasChildren: m.hasChild(t.ID, false)}
+	if t.Lane != nil {
+		l, ok := m.lanes[*t.Lane]
+		f.LaneArchived = ok && l.ArchivedAt != nil
+	}
+	return f
 }
 
 // refusedMove holds a refusal the model expected (code) and reports whether there was one.

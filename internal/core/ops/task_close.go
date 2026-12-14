@@ -2,6 +2,7 @@ package ops
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -9,13 +10,25 @@ import (
 	"github.com/zbmowrey/ergon/internal/core/domain"
 )
 
-// OpTaskClose marks a task done by hand, without an attempt's result (T-23).
-const OpTaskClose = domain.OpTaskClose
+// task.close marks a task done by hand, without an attempt's result (T-23); task.reopen brings a
+// done or dropped task back (T-24).
+const (
+	OpTaskClose  = domain.OpTaskClose
+	OpTaskReopen = domain.OpTaskReopen
+)
 
 // TaskClose is what task.close takes: the task by id or key and the reason, which a close requires
 // (E-4). force comes with the tasks that build claims: no task is held before then (decision W2-24a).
 type TaskClose struct {
 	Task   string  `json:"task"`
+	Reason *string `json:"reason,omitempty"`
+}
+
+// TaskReopen is what task.reopen takes: the task, whether to go on to ready, and a reason, which
+// is optional.
+type TaskReopen struct {
+	Task   string  `json:"task"`
+	Ready  bool    `json:"ready,omitempty"`
 	Reason *string `json:"reason,omitempty"`
 }
 
@@ -36,6 +49,24 @@ func (c *Core) CloseTask(ctx context.Context, caller domain.Caller, in TaskClose
 			return domain.Move{Op: OpTaskClose, Note: in.Reason}, nil
 		},
 		check: c.childrenClosed,
+	})
+}
+
+// ReopenTask moves a done or dropped task to inbox, or to ready when the call asks and the ready
+// rule holds (T-24). It clears resolution, closed_at and result_attempt_id; attempts and history stay.
+func (c *Core) ReopenTask(ctx context.Context, caller domain.Caller, in TaskReopen) (domain.Task, error) {
+	return transit(ctx, c, caller, mover[TaskReopen]{
+		op: OpTaskReopen, in: in, task: in.Task, reason: in.Reason,
+		validate: func(in TaskReopen) error { return domain.CheckReason(in.Reason) },
+		move: func(ctx context.Context, t *domain.Task) (domain.Move, error) {
+			m := domain.Move{Op: OpTaskReopen, Note: in.Reason, Ready: in.Ready}
+			if !in.Ready || t.Status.Open() {
+				return m, nil
+			}
+			var err error
+			m.Facts, err = c.readyFacts(ctx, t)
+			return m, err
+		},
 	})
 }
 
@@ -90,4 +121,23 @@ func transit[In any](ctx context.Context, c *Core, caller domain.Caller, mv move
 		return domain.Task{}, err
 	}
 	return *out, nil
+}
+
+// readyFacts is what the ready rule needs beyond the task's row (13.2): whether its lane is
+// archived and whether it has a child. No question is open before phase 3 builds them (W2-24c).
+func (c *Core) readyFacts(ctx context.Context, t *domain.Task) (domain.ReadyFacts, error) {
+	var f domain.ReadyFacts
+	if t.Lane != nil {
+		lanes, err := c.ports.Lanes.Lanes(ctx)
+		if err != nil {
+			return f, err
+		}
+		i := slices.IndexFunc(lanes, func(l domain.Lane) bool { return l.Key == *t.Lane })
+		f.LaneArchived = i >= 0 && lanes[i].ArchivedAt != nil
+	}
+	children, err := c.ports.Tasks.ListTasks(ctx, TaskListQuery{Query: domain.TaskQuery{
+		Filter: domain.TaskFilter{Parent: &t.ID, IncludeClosed: true}, Sort: domain.TaskSort{Key: domain.SortOrder},
+	}, Limit: 1})
+	f.HasChildren = len(children) > 0
+	return f, err
 }

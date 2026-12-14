@@ -13,6 +13,11 @@ func (a *api) taskClose(w http.ResponseWriter, r *http.Request) {
 	move(w, r, transport.DecodeTaskClose, a.core.CloseTask)
 }
 
+// taskReopen is POST /tasks/{task}/reopen: {ready, reason}. It answers 200 with the task reopened.
+func (a *api) taskReopen(w http.ResponseWriter, r *http.Request) {
+	move(w, r, transport.DecodeTaskReopen, a.core.ReopenTask)
+}
+
 // move reads a status move's body beside the path's task, makes it and answers 200 with the task.
 func move[In any](
 	w http.ResponseWriter, r *http.Request, decode func(string, map[string]any) (In, error),

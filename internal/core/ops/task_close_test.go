@@ -12,12 +12,18 @@ import (
 	"github.com/zbmowrey/ergon/internal/store/memory"
 )
 
-// brokenClose adds to brokenLinks the store methods task.close calls beside TaskForUpdate.
+// brokenClose adds to brokenLinks the store methods task.close and task.reopen call beside
+// TaskForUpdate.
 type brokenClose struct{ brokenLinks }
 
 func (b brokenClose) ListTasks(ctx context.Context, q ops.TaskListQuery) ([]domain.Task, error) {
 	ts, err := b.Store.ListTasks(ctx, q)
 	return ts, errors.Join(b.err("ListTasks"), err)
+}
+
+func (b brokenClose) Lanes(ctx context.Context) ([]domain.Lane, error) {
+	ls, err := b.Store.Lanes(ctx)
+	return ls, errors.Join(b.err("Lanes"), err)
 }
 
 func (b brokenClose) UpdateTask(ctx context.Context, t domain.Task) error {
@@ -29,13 +35,18 @@ func closing(t *testing.T, fail *string) (harness.Core, domain.Caller) {
 	t.Helper()
 	h := harness.NewCore(t, func(p *ops.Ports) {
 		store, _ := p.Tasks.(*memory.Store)
-		p.Tasks = brokenClose{brokenLinks{Store: store, fail: fail}}
+		b := brokenClose{brokenLinks{Store: store, fail: fail}}
+		p.Tasks, p.Lanes = b, b
 	})
 	return h, domain.Caller{ActorID: harness.Agent(0).ID}
 }
 
 func closeTask(h harness.Core, c domain.Caller, task string) (domain.Task, error) {
 	return h.CloseTask(context.Background(), c, ops.TaskClose{Task: task, Reason: new("done outside Ergon")})
+}
+
+func reopenTask(h harness.Core, c domain.Caller, task string, ready bool) (domain.Task, error) {
+	return h.ReopenTask(context.Background(), c, ops.TaskReopen{Task: task, Ready: ready})
 }
 
 func filed(t *testing.T, h harness.Core, c domain.Caller, fields domain.Input) domain.Task {
@@ -93,6 +104,74 @@ func TestATaskCloseStoreFailureLeavesNothing(t *testing.T) {
 			before, _ := h.Store.HighWaterSeq(context.Background())
 			fail = method
 			if _, err := closeTask(h, agent, task.Key); !errors.Is(err, errBroken) {
+				t.Errorf("%v; want the store's failure", err)
+			}
+			if after, _ := h.Store.HighWaterSeq(context.Background()); after != before {
+				t.Errorf("%d events written", after-before)
+			}
+		})
+	}
+}
+
+// T-24: a reopen clears what closing set and goes to ready when asked and the rule holds; an open
+// task is not reopened.
+func TestT24_ReopenUndoesTheClose(t *testing.T) {
+	fail := ""
+	h, agent := closing(t, &fail)
+	task := filed(t, h, agent, domain.Input{"title": "reopened", "goal": "g", "lane": domain.LaneAny})
+	if _, err := closeTask(h, agent, task.Key); err != nil {
+		t.Fatal(err)
+	}
+	got, err := reopenTask(h, agent, task.Key, true)
+	if err != nil || got.Status != domain.StatusReady || got.Resolution != nil || got.ClosedAt != nil || *got.StatusReason != domain.ReasonReopened {
+		t.Errorf("task.reopen ready: %+v %v", got, err)
+	}
+	if _, err = reopenTask(h, agent, task.Key, false); codeOf(err) != domain.CodeInvalidTransition {
+		t.Errorf("reopening an open task: %v", err)
+	}
+}
+
+// A parent reopened as ready needs no lane (13.6); a task on a lane archived since goes to inbox.
+func TestT24_ReadyNeedsTheRule(t *testing.T) {
+	fail := ""
+	h, agent := closing(t, &fail)
+	ctx := context.Background()
+	lane := domain.Lane{ID: h.IDs.New(), Key: "walk", Name: "walk", AcceptsFrom: []string{}}
+	if err := h.Store.PutLane(ctx, lane); err != nil {
+		t.Fatal(err)
+	}
+	parent := filed(t, h, agent, domain.Input{"title": "parent", "goal": "g"})
+	child := filed(t, h, agent, domain.Input{"title": "child", "parent_id": parent.ID})
+	task := filed(t, h, agent, domain.Input{"title": "on a lane", "goal": "g", "lane": "walk"})
+	for _, key := range []string{child.Key, parent.Key, task.Key} {
+		if _, err := closeTask(h, agent, key); err != nil {
+			t.Fatal(err)
+		}
+	}
+	lane.ArchivedAt = new(h.Clock.Now())
+	if err := h.Store.PutLane(ctx, lane); err != nil {
+		t.Fatal(err)
+	}
+	for key, want := range map[string]domain.Status{parent.Key: domain.StatusReady, task.Key: domain.StatusInbox} {
+		if got, err := reopenTask(h, agent, key, true); err != nil || got.Status != want {
+			t.Errorf("reopening %s as ready: %+v %v; want %s", key, got, err, want)
+		}
+	}
+}
+
+// A store failure inside task.reopen is its error, and writes no event.
+func TestATaskReopenStoreFailureLeavesNothing(t *testing.T) {
+	for _, method := range []string{"TaskForUpdate", "ListTasks", "Lanes", "UpdateTask"} {
+		t.Run(method, func(t *testing.T) {
+			fail := ""
+			h, agent := closing(t, &fail)
+			task := filed(t, h, agent, domain.Input{"title": "t", "goal": "g", "lane": domain.LaneAny})
+			if _, err := closeTask(h, agent, task.Key); err != nil {
+				t.Fatal(err)
+			}
+			before, _ := h.Store.HighWaterSeq(context.Background())
+			fail = method
+			if _, err := reopenTask(h, agent, task.Key, true); !errors.Is(err, errBroken) {
 				t.Errorf("%v; want the store's failure", err)
 			}
 			if after, _ := h.Store.HighWaterSeq(context.Background()); after != before {
