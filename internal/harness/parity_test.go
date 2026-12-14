@@ -42,6 +42,14 @@ type row struct {
 	before *call
 }
 
+// moveRow is task.move's: ERG-2 just before ERG-1, then after a task that is not there.
+func moveRow() row {
+	return row{
+		accepted: call{method: http.MethodPost, path: "/tasks/ERG-2/move", body: `{"before":"ERG-1","expected_version":1,"reason":"TS-6"}`, args: map[string]any{"task": "ERG-2", "before": "ERG-1", "expected_version": 1, "reason": "TS-6"}, key: "parity-move-1"},
+		refused:  &call{method: http.MethodPost, path: "/tasks/ERG-2/move", body: `{"after":"ERG-404","expected_version":1}`, args: map[string]any{"task": "ERG-2", "after": "ERG-404", "expected_version": 1}, key: "parity-move-2"},
+	}
+}
+
 // rows is TS-6's table, by operation (05#14: each operation on both surfaces has one).
 func rows() map[string]row {
 	get := func(path string, args map[string]any) call {
@@ -89,6 +97,7 @@ func rows() map[string]row {
 			accepted: call{method: http.MethodDelete, path: "/links/{link}?reason=TS-6", args: map[string]any{"link": "{link}", "reason": "TS-6"}, key: "parity-link-3"},
 			refused:  &call{method: http.MethodDelete, path: "/links/ERG-1", args: map[string]any{"link": "ERG-1"}, key: "parity-link-4"},
 		},
+		ops.OpTaskMove: moveRow(),
 		ops.OpTaskDrop: {
 			accepted: call{method: http.MethodPost, path: "/tasks/ERG-1/drop", body: `{"resolution":"duplicate","other_task":"ERG-2","reason":"TS-6"}`, args: map[string]any{"task": "ERG-1", "resolution": "duplicate", "other_task": "ERG-2", "reason": "TS-6"}, key: "parity-drop-1"},
 			refused:  &call{method: http.MethodPost, path: "/tasks/ERG-1/drop", body: `{"resolution":"superseded","reason":"TS-6"}`, args: map[string]any{"task": "ERG-1", "resolution": "superseded", "reason": "TS-6"}, key: "parity-drop-2"},
