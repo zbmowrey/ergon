@@ -461,11 +461,15 @@ this route, so a gap here would lose a change for good.
 
 ### 7.6 Search
 
-`task.search` takes `q` (required, 2 to 200 characters) and the filters of 7.2 except `deleted`:
-search always leaves soft-deleted tasks out (FX-26). It matches
-words in title, description, owner's words, the work contract, comments and questions; the order
-is relevance, then the one order. Each item adds `match: {fields, snippet}`. A Producer calls it
-before filing (P-01). The matching engine is `01-architecture.md`'s choice.
+`task.search` takes `q` (required, 2 to 200 characters) and the filters of 7.2 except `deleted`,
+`sort`, `view` and `cursor`: search always leaves soft-deleted tasks out (FX-26). It matches
+words in title, description, owner's words, the work contract and comments (questions join in
+phase 4); every word must be in the task's fields together or in one comment. The order is
+relevance, then the one order. The answer is `{items, truncated}`: one row a hit (`key`, `title`,
+`status`, `project`, `lane`, `updated_at`, `score`, `matched_field`, `snippet` of at most 200
+characters), under 4,000 characters unless `limit` (1 to 25, default 10) asks for more; a miss is an
+empty list (W3-06c). A Producer calls it before filing (P-01). The engine is PostgreSQL full-text
+search (01#7.5, W3-06a).
 
 ## 8. The context bundle
 

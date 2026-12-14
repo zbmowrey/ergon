@@ -16,7 +16,7 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | P-01 | File a task from the owner's words in one call | must | M | 02#4.2, 02#16.2, 04#6.1, 05#7.1, 08#4.1 |  | 2 | done |
 | P-02 | Retry a filing without creating a duplicate | must | S | 04#4 (IK-1, IK-1a), 05#5.5, 08#11.2 |  | 2 | done |
 | P-03 | Record where a task came from | must | S | 02#3, 02#4.2, 04#3.3 |  | 2 | done |
-| P-04 | Find existing tasks before filing | must | M | 02#16.3, 04#7.6, 05#8 |  | 3 |  |
+| P-04 | Find existing tasks before filing | must | M | 02#16.3, 04#7.6, 05#8 |  | 3 | done |
 | P-05 | File several related tasks in one call | should | M | 02#16.2, 04#6.1, 05#7.1 |  | 3 | done |
 | P-06 | Classify a task | must | S | 02#4.3, 02#5, 02#6 |  | 2 | done |
 | P-07 | Set priority and place a task in the list | must | M | 02#13.5, 04#5 |  | 2 | done |
