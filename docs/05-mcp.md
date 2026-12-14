@@ -327,7 +327,7 @@ All need `read`; all carry `readOnlyHint: true`. Default and maximum sizes are i
 |---|---|---|
 | `task_get` | **`task`**; `view` (`summary`, or `full`, the default: W2-37a); `fields` (with `full`: only these fields); `include` (any of `comments`, `attachments`, `links`, `attempts`, `questions`, `children`); `include_limit` (per part) | TaskSummary, or TaskFull. `notices` when the caller holds the task. Unknown key: `not_found` with up to 3 close keys (P-20) |
 | `task_list` | Filters, all optional and combined with AND: `status` (list), `status_group` (`backlog`, `queued`, `active`, `waiting`, `closed` or `open`; default `open`), `lane`, `tags` (all of), `project`, `repo`, `area`, `type`, `priority`, `reasoning_effort`, `agent_kind` (W2-34b), `holder`, `parent`, `flag`, `attention`, `waiting_on_owner`, `eligible`, `created_after`, `created_before`, `updated_after`, `due_before`; `order` (default the one list of 13.5; or `updated_at`, `created_at`, `age_in_status`, `due_at`, each with `direction`); `fields` (extra fields on each row); `limit`; `cursor` | Page of TaskRow. Soft-deleted tasks (PQ-2) are left out; there is no `deleted` argument (FX-26) |
-| `task_search` | **`query`**; `status_group` (default `open`); `lane`; `project`; `limit` | Page of `{key, title, status, lane, score, matched_field, snippet}`, best first; `snippet` at most 200 characters. Soft-deleted tasks are left out |
+| `task_search` | **`q`**; `status`; `status_group` (default `open`); `lane`; `project`; `tags`; `created_after`; `limit` (W3-06c) | `{items, truncated}`: rows of `{key, title, status, project, lane, updated_at, score, matched_field, snippet}`, best first; `snippet` at most 200 characters; under 4,000 characters unless `limit` is named. Soft-deleted tasks are left out |
 | `task_bundle` | **`task`**; `max_bytes`; `format` (`json`, default, or `brief`) | Bundle (section 9.3), or with `brief` the same bundle as one Markdown document (9.3, FX-23) |
 | `task_history` | **`task`**; `after_seq`; `actions` (tool names); `full_values`; `limit`; `cursor` | Page of Event, oldest first |
 | `queue_peek` | `lane` (optional; omitted: every lane, empty ones included, C-17); `include_accepted`; `limit` | `eligible_count`, `next` (TaskRows in pull order), `open_attempts` (AttemptViews without result fields) |
@@ -379,7 +379,7 @@ until build phase 3 measures them.
 | Tool | Default | Maximum | Byte cap per answer |
 |---|---|---|---|
 | `task_list` | 20 rows | 100 | 32 KB; the page ends early with `truncated: true` and a `next_cursor` |
-| `task_search` | 5 | 25 | 8 KB |
+| `task_search` | 10 (W3-06c) | 25 | 4,000 characters unless `limit` is named, then 8 KB |
 | `task_get` `summary` | one task | | 1,500 characters (P-20) |
 | `task_get` `full` | `include_limit` 10 per part | 50 per part | 64 KB; a comment, result or attachment field over 32 KB is cut |
 | `task_bundle`, `queue_claim` | `max_bytes` 64 KB | 200 KB (C-06) | as asked; see 9.3 |
@@ -484,7 +484,7 @@ reads made with the caller's token, capped at 32 KB, and asks the model to act t
 
 | Prompt | Arguments | What it gives the model |
 |---|---|---|
-| `file_task` | **`words`** (the owner's request), `project` | The filing steps: `task_search` for a duplicate (5 rows); if none, `task_create` with `owner_words` verbatim, in `inbox` unless the owner said it is ready; then `task_get` (summary) to confirm in one line (P-01, P-20) |
+| `file_task` | **`words`** (the owner's request), `project` | The filing steps: `task_search` for a duplicate (10 rows); if none, `task_create` with `owner_words` verbatim, in `inbox` unless the owner said it is ready; then `task_get` (summary) to confirm in one line (P-01, P-20) |
 | `work_task` | `task` or `lane` | The worker loop: `queue_claim`, read the bundle, `attempt_heartbeat` at the given interval, finish with evidence (R-2) or `question_ask` |
 | `owner_queue` | none | The open questions and the tasks waiting for approval or review, each with its options and recommendation, and the instruction to put them to the owner and record each answer verbatim with `question_answer`, `task_decide_approval` or `review_accept` on the owner's behalf |
 | `triage` | `lane` | The `blocked` tasks with their reason and their last attempt's summary, and the choices for each: unblock, reroute (`task_update` of `lane`), split (`task_create` with `parent`) or drop |
@@ -586,7 +586,7 @@ rules, `expected_version` and `force`, the bundle's cut order, and every error c
 | `actor.unhold` | `actor_unhold` | write | yes |  |
 | `task.get` | `task_get` | read | yes | MCP default view is `summary` |
 | `task.list` | `task_list` | read | yes | 20 rows by default, 100 at most (REST: 50 and 200). No `deleted` argument: soft-deleted tasks always left out (REST: admin may ask for them, FX-26) |
-| `task.search` | `task_search` | read | yes | MCP default 5 rows |
+| `task.search` | `task_search` | read | yes | default 10 rows on both (W3-06c) |
 | `task.bundle` | `task_bundle` | read | yes | as `queue.claim`; with `format: "brief"` the text block is the Markdown (FX-23), on REST a `text/markdown` answer |
 | `task.history` | `task_history` | read | yes |  |
 | `queue.peek` | `queue_peek` | read | yes |  |
