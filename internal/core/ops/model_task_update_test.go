@@ -63,6 +63,7 @@ func (m *model) updateInput(rt *rapid.T) (ops.TaskUpdate, int) {
 	if sometimes(rt, 4, "with an agent kind") {
 		in.Fields["agent_kind"] = rapid.SampledFrom([]string{"test", "claude-code", "codex", "nope"}).Draw(rt, "agent kind")
 	}
+	laterFields(rt, in.Fields)
 	if sometimes(rt, 8, "without the version") {
 		return in, i
 	}
@@ -94,6 +95,9 @@ func (m *model) expectUpdate(c domain.Caller, in ops.TaskUpdate, i int) domain.C
 	}
 	if r, ok := domain.RefusalOf(domain.CheckOwnerWords(&t, in.Fields, c.ActorID == domain.OwnerActorID())); ok {
 		return r.Code
+	}
+	if code := timesRefusal(t, in.Fields); code != "" {
+		return code
 	}
 	return m.expectRouting(c, t, in.Fields)
 }

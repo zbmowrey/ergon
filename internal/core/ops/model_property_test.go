@@ -49,6 +49,7 @@ func modelProperty(tb testing.TB, change ...func(*ops.Ports)) func(*rapid.T) {
 			h: harness.NewCore(tb, change...), keys: map[keyID]keyed{}, tags: map[string]domain.Tag{},
 			lanes: map[string]domain.Lane{domain.LaneAny: domain.BuiltinLane()},
 		}
+		m.seed(rt)
 		rt.Repeat(m.actions())
 	}
 }
@@ -187,6 +188,7 @@ func taskInput(rt *rapid.T) ops.TaskInput {
 	if sometimes(rt, 3, "with tags") {
 		in.Fields["tags"] = rapid.SliceOfN(rapid.SampledFrom([]string{"bug", "ci", "Bug"}), 1, 2).Draw(rt, "tags")
 	}
+	laterFields(rt, in.Fields)
 	if r := rapid.SampledFrom([]string{"", "why", "", "", " "}).Draw(rt, "reason"); r != "" {
 		in.Reason = &r
 	}
@@ -270,6 +272,9 @@ func (m *model) expectCreate(c domain.Caller, in ops.TaskInput) (outcome, error)
 			return outcome{code: domain.CodeIdempotencyConflict}, nil
 		}
 		return outcome{replay: &prev}, nil
+	}
+	if _, err := domain.NewTask(domain.Filing{}, in.Fields, domain.WriterProducer, m.h.Clock.Now()); codeOf(err) != "" {
+		return outcome{code: codeOf(err), keep: k != "", call: call}, nil // the times (P-21), checked in the unit
 	}
 	ref, _ := in.Fields["external_ref"].(string)
 	if ref != "" && slices.ContainsFunc(m.tasks, func(t domain.Task) bool { return t.ExternalRef != nil && *t.ExternalRef == ref }) {
