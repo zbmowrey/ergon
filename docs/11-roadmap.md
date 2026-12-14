@@ -510,6 +510,54 @@ in favour of Ergon's rendering.
 
 **Gate G1** follows (section 6).
 
+### 5.2.1 Phase 3 cut into tasks
+
+Cut on 2026-12-14 (know task 20261214-77), while phase 2's exit chain (W2-41's runs, W2-46, W2-47,
+W2-48) is still open, because the owner will not hold development for it (P3-a). Same columns as
+5.1.1. `W3-nn` is a phase 3 task; `P3-x` is a decision of this cut. Rules 1 to 8 of 5.1.1 hold
+(both surfaces, the whole kit per operation, black-box tests, no workflow change outside a batch,
+releases, migrations, the diff budget), with rule 7 read as P3-c says.
+
+**When a task may start** (P3-b):
+
+- **now**: adds no catalogue operation, route, tool or migration, and no `feat:` or `fix:`
+  commit; code it adds is reachable from no route or tool. It merges when green. Nothing it does
+  reaches the exit release's behaviour.
+- **cut**: adds an operation, a migration or a `feat:`. It is built and reviewed on its branch
+  now and merges once the exit release pull request of W2-46 is merged, so the phase 2 exit
+  release carries phase 2 only and its E2.8 and E2.9 run proves what phase 2 built.
+
+| Task | Lane | Start | After | Covers | Goal | Done when |
+|---|---|---|---|---|---|---|
+| **W3-01** | opus/medium | now | | C-07 criteria 1 to 3, P-09 criteria 2 and 3 (core); E3.4; TS-7 | The brief as pure core code: render a task into 08#6's shape (labels, "none" for an empty field, B-rules) and parse it back; golden briefs for a task with every contract field set and one with every field empty | Goldens and the round trip pass (B-4 the one exception); mutation and coverage floors of a new package met; no route or tool calls it yet |
+| **W3-02** | sonnet/medium | now | | E3.2 (tool); S-10 criterion 2 | A recipe that seeds 1,000 made-up tasks in a scratch instance and records the largest answer of every MCP tool against its 05#9 budget; first run on phase 2's tools as the baseline | The table for phase 2's tools is committed under `evidence/`; a budget planted too low makes the recipe exit 1 |
+| **W3-03** | opus/medium | now | | Dispatcher side, stage 1 (08#13 crew row); S-26 criteria 1 to 3 for filings | In the dispatcher's repository, not Ergon's (rule 8 of section 2): crew's REST client and its journal, filing over phase 2's operations (create, update, comment, attachment reference, close) | With Ergon stopped during a filing, the journal replays it once and in order when Ergon returns; a refused replay stops that task's entries only |
+| **W3-04** | opus/high | cut | W3-01 | C-06; C-07; P-09 (done); E3.4 | `task.bundle` on REST and MCP with its size budgets, the cut order and "what was cut"; its brief form from W3-01. Questions and attempts are owed to phase 4 (P2-e) | `C06_AC1` to `C06_AC4`, `C07_AC1` to `C07_AC3`, `P09_AC2` and `P09_AC3` pass |
+| **W3-05** | opus/high | cut | | P-11; S-08 (file limits, the upload rate); S-10 criterion 3; E3.5 | Files: `attachment_chunks` (01#8, AR-09), `attachment.upload`, `attachment.update`, `attachment.remove`, `attachment.list` and the file reads; over MCP a file above 1 MB is answered with where to fetch it | `P11_AC1` to `P11_AC4` pass; a 25 MB file in and out with flat memory; 25 MB plus one byte refused naming the limit |
+| **W3-06** | opus/medium | cut | | P-04 | `task.search`: words, tags, project, status, filed-since; one line per result within 4,000 characters; a miss is not an error | `P04_AC1` to `P04_AC4` pass; AC1's timing on 5,000 made-up tasks recorded |
+| **W3-07** | opus/medium | cut | | P-05 | `task.create_batch`: up to 50 tasks with local references, all or none, the failing item and field named, replay by key | `P05_AC1` to `P05_AC3` pass |
+| **W3-08** | sonnet/medium | cut | | P-15 | Split: the parent lists children with status and a derived done count; copy of project, tags and contract once on request; no task its own ancestor | `P15_AC1` to `P15_AC4` pass |
+| **W3-09** | opus/medium | cut | W3-05 | S-06 | `admin.redact` for a field, a comment and an attachment (its chunks deleted), in the record and every event that held it; the redaction is an event without the content | `S06_AC1` to `S06_AC3` pass |
+| **W3-10** | sonnet/medium | cut | W3-05 | S-08; S-10 criteria 2 and 4 | The rest of the limits: one read returns every limit, a request over 30 s is ended and rolled back, an unserved protocol version is refused with the served ones | `S08_AC1` to `S08_AC4` and `S10_AC1` to `S10_AC4` pass; S-08 and S-10 marked done |
+| **W3-11** | opus/medium | cut | W3-04 | 05#11, 05#12; E3.3 | MCP resources and prompts; Claude Code connected with a `consume`-only token lists only the consumer tools | E3.3 holds on a scratch instance, recorded |
+| **W3-12** | opus/medium | cut | W3-03, W3-04 | Dispatcher side, stage 1 (08#4, 08#13) | crew's `task new --from <key>` writes Ergon's brief plus crew's footer; Conductor's skill files over MCP (08#4); the brief template is retired | E3.6 rehearsed on a scratch instance: three made-up filings, each brief byte for byte Ergon's |
+| **W3-13** | opus + owner | cut | W3-04 to W3-12; W2-48 | E3.1, E3.2 (rerun of W3-02), E3.6; DOD-P-6 | The exit release on the cluster and the stage 1 rehearsal against it | E3.2's table for every tool within budget or a decision; the running digest is the released one |
+| **W3-14** | sonnet | cut | W3-13 | E3.1 to E3.6 as evidence | Exit evidence, as W2-47 | The evidence file is complete |
+| **W3-15** | fable | cut | W3-14 | E3, line by line; DOD-P-1 to DOD-P-9 | Exit review by a worker that built none of it | A verdict per E3 line; the pull request that marks phase 3 `done` |
+
+Each operation task adds its action to the property model (rule 2), so W2-41's runs that land
+after it still drive every phase 2 operation.
+
+**Decisions made by this cut** (P3-a is the owner's; the rest are worker defaults the owner may
+overrule; copied to `decisions.md`):
+
+| Id | Decision | Reason |
+|---|---|---|
+| P3-a | **Phases overlap: phase 3 starts while phase 2's exit chain runs** (owner, 2026-12-14: "I do not accept an artificial 3 day delay for continuing development."). Rule 5 of section 2 (tasks are cut at the start of a phase) is read as "cut when the phase starts", and phase 3 starts now | The exit chain waits on three daily property runs and owner items; none of it needs phase 3 to stand still |
+| P3-b | Phase 3 work is `now` or `cut` as above. `cut` work merges after the exit release pull request of W2-46 is merged; it is built and reviewed before that | The exit release must carry what E2.8 and E2.9 prove and nothing that phase 2 did not test; merging only after the release keeps phase 2's judgement clean without stopping work |
+| P3-c | Rule 7's cap of three counts tasks that merge code into Ergon's main. A `cut` task waiting to merge, the dispatcher's side (W3-03, W3-12) and the exit chain's cluster and evidence work (W2-46, W2-47, W2-48) do not count | The cap exists because each merge makes open pull requests run again; work that does not merge causes none |
+| P3-d | E2.3's three runs keep counting on main after phase 3 operations merge, as long as each brings its model action; a red run caused by a phase 3 change resets the count and is fixed first | P2-k counts runs after the last phase 2 operation merged; a run that drives more operations still drives every phase 2 one |
+
 ### 5.3 Phase 4: queue and dispatch
 
 **Goal.** A Consumer can pull, hold, report, ask and finish; the dispatcher's loop runs on
