@@ -51,6 +51,8 @@ func leakBodies() map[string]map[string]any {
 		ops.OpLaneSave:        {"name": ownersWords, "description": ownersWords},
 		ops.OpAttachmentAdd:   {"kind": "link", "url": "https://example.com/leak", "title": ownersWords, "description": ownersWords},
 		ops.OpTagUpdate:       {"description": ownersWords},
+		ops.OpTaskTag:         {"names": []string{"leak-tag-2"}},
+		ops.OpTaskUntag:       {"names": []string{"leak-tag"}},
 		ops.OpCredentialIssue: {"actor": "leak-reader", "name": ownersWords, "scopes": []string{"read"}},
 		ops.OpEventList:       {"after_seq": 0},
 		ops.OpSettingSet:      {"value": 45},
@@ -62,6 +64,12 @@ func leakBodies() map[string]map[string]any {
 // the row the body names: the link REST added, or removed.
 func leakToolArgs() map[string]map[string]string {
 	return map[string]map[string]string{ops.OpLinkAdd: {"to": "task", "from": "other"}, ops.OpLinkRemove: {"link": "link2"}}
+}
+
+// leakToolNames are body members a tool names otherwise, by operation: REST's names is MCP's
+// tags (decision W2-27c).
+func leakToolNames() map[string]map[string]string {
+	return map[string]map[string]string{ops.OpTaskTag: {"names": "tags"}, ops.OpTaskUntag: {"names": "tags"}}
 }
 
 // leakUICalls call an operation offered on neither REST nor MCP the way the dashboard does. It
@@ -231,6 +239,10 @@ func (l *leakRun) toolCalls(e ops.Entry, body map[string]any) {
 	}
 	for p, v := range leakToolArgs()[e.Name] { // where REST's accepted call used the row up
 		args[p] = l.paths[v]
+	}
+	for rest, tool := range leakToolNames()[e.Name] {
+		args[tool] = args[rest]
+		delete(args, rest)
 	}
 	call := func(a map[string]any) map[string]any {
 		if e.Kind == ops.KindWrite { // a fresh key for each new write (IK-1)

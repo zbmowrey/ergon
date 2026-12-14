@@ -56,6 +56,14 @@ var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is
 		Summary: "Change the named fields of a task, null to clear; once set, owner_words changes only for the owner",
 	},
 	{
+		Name: OpTaskTag, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP,
+		Summary: "Add tags to a task; names that differ only in case or the spaces around them are one tag",
+	},
+	{
+		Name: OpTaskUntag, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP,
+		Summary: "Take tags away from a task; a name it does not hold changes nothing",
+	},
+	{
 		Name: OpTaskGet, Kind: KindRead, Needs: domain.CapRead, Surfaces: []domain.Surface{domain.SurfaceAPI, domain.SurfaceMCP},
 		Summary: "Read one task by its id or its key",
 	},
