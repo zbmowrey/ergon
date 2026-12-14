@@ -76,6 +76,10 @@ var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is
 		Summary: "Read a page of tasks by the filters, open ones unless closed are asked for, in the one order unless another is",
 	},
 	{
+		Name: OpTaskSearch, Kind: KindRead, Needs: domain.CapRead, Surfaces: apiMCP,
+		Summary: "Find tasks whose words hold a phrase, best first, before filing one; a miss is an empty list",
+	},
+	{
 		Name: OpTaskHistory, Kind: KindRead, Needs: domain.CapRead, Surfaces: []domain.Surface{domain.SurfaceAPI, domain.SurfaceMCP},
 		Summary: "Read a page of one task's events in seq order",
 	},
