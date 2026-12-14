@@ -115,6 +115,7 @@ func (m *model) actions() map[string]func(*rapid.T) {
 		ops.OpTaskReady:          m.ready,
 		ops.OpTaskUnready:        m.unready,
 		ops.OpTaskBlock:          m.block,
+		ops.OpTaskUnblock:        m.unblock,
 		ops.OpTaskDecideApproval: m.decideApproval,
 		ops.OpTaskClose:          m.close,
 		ops.OpTaskReopen:         m.reopen,

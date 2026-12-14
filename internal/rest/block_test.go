@@ -25,4 +25,7 @@ func TestTaskBlockRoutes(t *testing.T) {
 	if got := decode(t, post(key, "block", `{"reason":"waits","blocked_on":"a reply"}`)); got["status"] != "blocked" || got["blocked_on"] != "a reply" {
 		t.Errorf("block: %v", got)
 	}
+	if got := decode(t, post(key, "unblock", `{"reason":"answered"}`)); got["status"] != "inbox" || got["status_reason"] != "unblocked" {
+		t.Errorf("unblock: %v", got)
+	}
 }

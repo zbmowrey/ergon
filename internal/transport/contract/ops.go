@@ -142,7 +142,7 @@ func decideApprovalMembers() []member {
 	}
 }
 
-// holdOperations are task.unready and task.block (T-04, T-20). force comes with
+// holdOperations are task.unready, task.block and task.unblock (T-04, T-20, T-21). force comes with
 // claims (W2-38a).
 func holdOperations() []Operation {
 	task := func(about string) *Schema { return object(about, req("task", TaskRef())) }
@@ -154,6 +154,7 @@ func holdOperations() []Operation {
 			opt("reason_code", described(oneOfWords(string(domain.ReasonManual), string(domain.ReasonNoResponse)), "manual (the default), or no_response for a silent worker.")),
 			opt("blocked_on", described(str(), "What the task waits for, at most 500 characters.")),
 		}, Result: Task(), Tool: task("The task as blocked."), Status: http.StatusOK},
+		{Name: ops.OpTaskUnblock, args: []member{taskArg(), why("Why the task can go on.")}, Result: Task(), Tool: task("The task, to ready while the ready rule holds, else inbox."), Status: http.StatusOK},
 	}
 }
 

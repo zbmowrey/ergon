@@ -58,6 +58,10 @@ func ts5Walk(t *testing.T, version string) {
 	ts5Call(t, cs, ops.OpTaskReady, map[string]any{"task": waiting["key"], "reason": "walk"})
 	ts5Call(t, cs, ops.OpTaskDecideApproval, map[string]any{"task": waiting["key"], "decision": "approved", "note": "walk"})
 	called[ops.OpTaskReady], called[ops.OpTaskDecideApproval] = true, true
+	ts5Call(t, cs, ops.OpTaskUnready, map[string]any{"task": waiting["key"], "reason": "walk"})
+	ts5Call(t, cs, ops.OpTaskBlock, map[string]any{"task": waiting["key"], "reason": "walk", "reason_code": "no_response", "blocked_on": "walk"})
+	ts5Call(t, cs, ops.OpTaskUnblock, map[string]any{"task": waiting["key"]})
+	called[ops.OpTaskUnready], called[ops.OpTaskBlock], called[ops.OpTaskUnblock] = true, true, true
 	ts5Call(t, cs, ops.OpTaskDrop, map[string]any{"task": other["key"], "resolution": "duplicate", "other_task": task["key"], "reason": "walk"})
 	called[ops.OpTaskDrop] = true
 	for _, part := range []string{"enums", "fields", "limits", "settings", "rules", "tools"} {
