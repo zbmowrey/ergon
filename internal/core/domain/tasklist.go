@@ -236,6 +236,15 @@ func ListTasks(tasks []Task, q TaskQuery, from *Position, limit int) []Task {
 	return out[:min(len(out), limit)]
 }
 
+// SummaryViewFields are the task's fields in task.get's summary view (05#6 TaskSummary, P-20) as
+// phase 2 holds it; the view adds the last notes and the link.
+func SummaryViewFields() []string {
+	return []string{
+		"id", "key", fieldTitle, "type", "status", "status_reason", "status_note", "blocked_on", "priority", string(EntityLane),
+		"parent_id", "due_at", "version", "last_event_seq",
+	}
+}
+
 // SummaryFields are a task's fields in task.list's summary view (04#7.3), in table order; the
 // derived values of that view come with the phases that build them.
 func SummaryFields() []string {

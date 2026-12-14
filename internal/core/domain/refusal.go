@@ -114,6 +114,9 @@ type RefusalError struct {
 	Cycle []string `json:"cycle,omitempty"`
 	// Existing is the id of the row a duplicate refusal found (04#10: "use the existing row").
 	Existing string `json:"existing,omitempty"`
+	// Closest are the keys of the live tasks nearest an unknown task key, for task.get's not_found
+	// (P-20 criterion 2).
+	Closest []string `json:"closest,omitempty"`
 }
 
 // FileMax is rule AT-1's limit on one file: 25 MB, in bytes of 10^6 (the docs write MiB where
