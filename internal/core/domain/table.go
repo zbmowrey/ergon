@@ -69,12 +69,12 @@ func workflowFields() []Field {
 func estimateFields() []Field {
 	return slices.Concat(
 		section("4.5",
-			fld("effort", KindInt, NullOK, wP, func(t *Task) slot { return opt(&t.Effort) }).oneTo(5),
-			fld("impact", KindInt, NullOK, wP, func(t *Task) slot { return opt(&t.Impact) }).oneTo(5),
-			fld("confidence", KindInt, NullOK, wP, func(t *Task) slot { return opt(&t.Confidence) }).oneTo(5),
+			fld("effort", KindInt, NullOK, wP, func(t *Task) slot { return opt(&t.Effort) }).oneTo(5).scaled("1 minutes, 2 under an hour, 3 one session, 4 several sessions, 5 should be split"),
+			fld("impact", KindInt, NullOK, wP, func(t *Task) slot { return opt(&t.Impact) }).oneTo(5).scaled("1 nice to have, 5 changes how the owner works"),
+			fld("confidence", KindInt, NullOK, wP, func(t *Task) slot { return opt(&t.Confidence) }).oneTo(5).scaled("1 a guess, 5 sure"),
 			fld("risk", KindEnum, NullOK, wP, func(t *Task) slot { return enumOpt(&t.Risk) }).of("risk"),
 			fld("reversible", KindBool, NullOK, wP, func(t *Task) slot { return opt(&t.Reversible) }),
-			fld("expected_minutes", KindInt, NullOK, wP, func(t *Task) slot { return opt(&t.ExpectedMinutes) }).positive(),
+			fld("expected_minutes", KindInt, NullOK, wP, func(t *Task) slot { return opt(&t.ExpectedMinutes) }).positive().scaled("whole minutes for one attempt"),
 		),
 		section("4.6",
 			fld("lane", KindRef, NullRule, wP, func(t *Task) slot { return opt(&t.Lane) }).of("lane").max(LineMax),
@@ -163,9 +163,12 @@ func fld(name string, kind Kind, null Null, w Writer, s func(*Task) slot) Field 
 func (f Field) of(name string) Field { f.Of = name; return f }
 func (f Field) max(n int64) Field    { f.Max = n; return f }
 func (f Field) oneTo(hi int64) Field { f.Min, f.Max = 1, hi; return f }
-func (f Field) positive() Field      { f.Min = 1; return f }
-func (f Field) def(v any) Field      { f.Default = v; return f }
-func (f Field) meta() Field          { f.Meta = true; return f }
+
+// scaled names what the numbers of a field's range mean (02#4.5).
+func (f Field) scaled(s string) Field { f.Scale = s; return f }
+func (f Field) positive() Field       { f.Min = 1; return f }
+func (f Field) def(v any) Field       { f.Default = v; return f }
+func (f Field) meta() Field           { f.Meta = true; return f }
 
 // slot reads and writes one field of one task. set reports false, and writes nothing, when v is
 // not of the field's Go type.

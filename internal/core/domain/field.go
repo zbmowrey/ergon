@@ -73,6 +73,9 @@ type Field struct {
 	// Min and Max bound an int; Max is the length of a text in characters, of markdown and
 	// json in bytes, of a set in members. Zero Max means no limit.
 	Min, Max int64
+	// Scale says what the numbers of an int field mean (02#4.5); a refusal for a value outside the
+	// range names it (P-08 criterion 2). Empty for a field with no scale.
+	Scale string
 	// Default is the value a new task gets when the caller gives none (nil: null).
 	Default any
 	// Meta marks the fields that move with every event (version, updated_at, last_activity_at,
@@ -165,11 +168,19 @@ func (f Field) checkValue(v any) issue {
 	return issue{}
 }
 
+// scaleNote is the scale in brackets, or nothing.
+func (f Field) scaleNote() string {
+	if f.Scale == "" {
+		return ""
+	}
+	return " (" + f.Scale + ")"
+}
+
 func (f Field) rangeProblem() string {
 	if f.Max == 0 {
-		return fmt.Sprintf("must be at least %d", f.Min)
+		return fmt.Sprintf("must be at least %d", f.Min) + f.scaleNote()
 	}
-	return fmt.Sprintf("must be from %d to %d", f.Min, f.Max)
+	return fmt.Sprintf("must be from %d to %d", f.Min, f.Max) + f.scaleNote()
 }
 
 func (f Field) checkString(s string) issue {
