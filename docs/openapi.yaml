@@ -992,6 +992,44 @@ paths:
         "429": {$ref: '#/components/responses/TooManyRequests'}
         "503": {$ref: '#/components/responses/Unavailable'}
         default: {$ref: '#/components/responses/Internal'}
+  /tasks/{task}/decide_approval:
+    post:
+      operationId: task.decide_approval
+      summary: 'The owner approves or declines a task waiting in needs_owner: approved goes on to ready, declined to inbox (AP-2)'
+      tags: [task]
+      x-ergon-capability: [admin]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+        - name: task
+          in: path
+          required: true
+          schema:
+            type: string
+            description: The task's id or key, such as ERG-12.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TaskDecideApproval'}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Task'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "404": {$ref: '#/components/responses/NotFound'}
+        "409": {$ref: '#/components/responses/Conflict'}
+        "413": {$ref: '#/components/responses/ContentTooLarge'}
+        "415": {$ref: '#/components/responses/UnsupportedMediaType'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
   /tasks/{task}/drop:
     post:
       operationId: task.drop
@@ -2866,6 +2904,24 @@ components:
         - status_changed_at
         - custom
         - url
+    TaskDecideApproval:
+      type: object
+      properties:
+        decision:
+          type: string
+          description: 'The owner''s decision: approved moves the task on, declined sends it to inbox.'
+          enum: [approved, declined]
+        note:
+          type: string
+          description: The owner's words, kept as the status note.
+        reason:
+          type: string
+          description: The event's reason.
+        on_behalf_of:
+          type: string
+          description: The owner's handle, when a relay records the owner's decision (A-3).
+      required: [decision]
+      additionalProperties: false
     TaskDrop:
       type: object
       properties:

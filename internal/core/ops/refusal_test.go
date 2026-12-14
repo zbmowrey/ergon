@@ -20,7 +20,7 @@ func TestS03_AC4_EveryOperationRefusesNoIdentityAndAMissingCapability(t *testing
 	ctx, h := context.Background(), harness.NewCore(t)
 	for _, e := range ops.Catalogue() {
 		saved, err := h.SaveActor(ctx, ownerOnUI, ops.ActorSaveInput{Actor: domain.ActorSave{
-			Handle: "lacks-" + strings.ReplaceAll(e.Name, ".", "-"), DisplayName: "x", Kind: domain.ActorAgent,
+			Handle: "lacks-" + strings.NewReplacer(".", "-", "_", "-").Replace(e.Name), DisplayName: "x", Kind: domain.ActorAgent,
 			AgentKind: new("test"), Capabilities: harness.Without(e.Needs),
 		}})
 		if err != nil {

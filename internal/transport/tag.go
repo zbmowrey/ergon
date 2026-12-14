@@ -34,7 +34,7 @@ func DecodeTaskTag(op, task, list string, args map[string]any) (ops.TaskTagInput
 		}
 	}
 	if len(bad) > 0 {
-		return in, &domain.RefusalError{Code: domain.CodeValidationFailed, Detail: "the call is not valid", Fields: bad}
+		return in, &domain.RefusalError{Code: domain.CodeValidationFailed, Detail: callNotValid, Fields: bad}
 	}
 	return in, nil
 }

@@ -88,6 +88,10 @@ var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is
 		Summary: "Point a task at something outside Ergon: a web address, a path, a commit, a pull request or a knowledge-base id; nothing is fetched",
 	},
 	{Name: OpTaskReady, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: api, Summary: "Move an inbox task to ready when the ready rule holds, or to needs_owner while its approval is pending (T-02, T-03)"},
+	{
+		Name: OpTaskDecideApproval, Kind: KindWrite, Needs: domain.CapAdmin, Surfaces: api, Relay: true,
+		Summary: "The owner approves or declines a task waiting in needs_owner: approved goes on to ready, declined to inbox (AP-2)",
+	},
 	{Name: OpTaskClose, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP, Summary: "Mark a task done by hand, without an attempt's result, with a reason (T-23)"},
 	{Name: OpTaskReopen, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP, Summary: "Bring a done or dropped task back to inbox, or to ready when asked and the ready rule holds (T-24)"},
 	{Name: OpTaskDrop, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP, Summary: "Close a task that will not be worked, with a resolution and a reason; duplicate and superseded name the other task and link it"},

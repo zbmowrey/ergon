@@ -10,7 +10,7 @@ const fieldCreatedBy = "created_by"
 func LinkJSON(l domain.Link, from, to domain.Task) map[string]any {
 	return map[string]any{
 		"id": l.ID.String(), "from_task": from.Key, "to_task": to.Key, "from_task_id": l.From.String(), "to_task_id": l.To.String(),
-		fieldKind: l.Kind, "note": orNil(l.Note), fieldCreatedBy: l.CreatedBy.String(), fieldCreatedAt: wire(l.CreatedAt),
+		fieldKind: l.Kind, fieldNote: orNil(l.Note), fieldCreatedBy: l.CreatedBy.String(), fieldCreatedAt: wire(l.CreatedAt),
 	}
 }
 
@@ -38,7 +38,7 @@ func DecodeLinkAdd(body map[string]any) (domain.LinkInput, *string, error) {
 			if s := text(name, v); s != nil {
 				*map[string]*string{"from": &in.From, "to": &in.To, fieldKind: &in.Kind}[name] = *s
 			}
-		case "note":
+		case fieldNote:
 			in.Note = text(name, v)
 		case fieldReason:
 			reason = text(name, v)

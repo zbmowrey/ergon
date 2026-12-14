@@ -23,4 +23,13 @@ func TestTaskReadyRoute(t *testing.T) {
 	if got := decode(t, post(key, "ready", `{"reason":"filed"}`)); got["status"] != "needs_owner" || got["status_reason"] != "approval" {
 		t.Errorf("ready of a task needing approval: %v", got)
 	}
+	for _, body := range []string{`{"decision":"perhaps"}`, `{"decision":true}`, `{"decision":"approved","note":3}`, `{"decision":"approved","force":true}`} {
+		if res := post(key, "decide_approval", body); res.StatusCode != http.StatusUnprocessableEntity {
+			t.Errorf("decide_approval %s: %d %s", body, res.StatusCode, res.Body)
+		}
+	}
+	res := post(key, "decide_approval", `{"decision":"approved","note":"go ahead","on_behalf_of":null}`)
+	if got := decode(t, res); res.StatusCode != http.StatusOK || got["status"] != "ready" || got["approved_at"] == nil {
+		t.Errorf("decide_approval approved: %d %v", res.StatusCode, got)
+	}
 }

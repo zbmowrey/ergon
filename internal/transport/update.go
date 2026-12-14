@@ -13,7 +13,7 @@ import (
 func DecodeTaskUpdate(task string, raw map[string]json.RawMessage) (ops.TaskUpdate, string, error) {
 	in := ops.TaskUpdate{Task: task}
 	var onBehalfOf *string
-	for name, into := range map[string]any{"expected_version": &in.ExpectedVersion, "reason": &in.Reason, "on_behalf_of": &onBehalfOf} {
+	for name, into := range map[string]any{"expected_version": &in.ExpectedVersion, "reason": &in.Reason, fieldOnBehalfOf: &onBehalfOf} {
 		b, ok := raw[name]
 		if !ok {
 			continue

@@ -114,6 +114,15 @@ func readyMembers() []member {
 	return []member{taskArg(), opt("reason", described(str(), "Why the task is ready now."))}
 }
 
+// decideApprovalMembers are task.decide_approval's arguments (AP-2).
+func decideApprovalMembers() []member {
+	return []member{
+		taskArg(), req("decision", described(oneOfWords(ops.DecisionApproved, ops.DecisionDeclined), "The owner's decision: approved moves the task on, declined sends it to inbox.")),
+		opt("note", described(str(), "The owner's words, kept as the status note.")), opt("reason", described(str(), "The event's reason.")),
+		opt("on_behalf_of", described(str(), "The owner's handle, when a relay records the owner's decision (A-3).")),
+	}
+}
+
 func taskArg() member { return req("task", described(str(), "The task's id or key, such as ERG-12.")) }
 
 func operations() []Operation {
@@ -125,6 +134,7 @@ func operations() []Operation {
 		{Name: ops.OpTaskTag, args: tagNamesMembers("The names to add, 1 to 30: case and the spaces around a name do not matter."), Result: Task(), Tool: taggedTool(), Status: ok},
 		{Name: ops.OpTaskUntag, args: tagNamesMembers("The names to take away, 1 to 30; a name the task does not hold changes nothing."), Result: Task(), Tool: taggedTool(), Status: ok},
 		{Name: ops.OpTaskReady, args: readyMembers(), Result: Task(), Tool: object("The task as ready, or as needs_owner while its approval is pending.", req("task", TaskRef())), Status: ok},
+		{Name: ops.OpTaskDecideApproval, args: decideApprovalMembers(), Result: Task(), Tool: object("The task after the decision.", req("task", TaskRef())), Status: ok},
 		{Name: ops.OpTaskClose, args: []member{
 			taskArg(), req("reason", described(str(), "Why the task is done without an attempt's result: a parent, or work finished outside Ergon.")),
 		}, Result: Task(), Tool: object("The task as closed.", req("task", TaskRef())), Status: ok},

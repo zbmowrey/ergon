@@ -44,20 +44,21 @@ const (
 // the suite fails until it is given a body.
 func leakBodies() map[string]map[string]any {
 	return map[string]map[string]any{
-		ops.OpTaskCreate:      {"title": ownersWords, "description": ownersWords, "tags": []string{"leak-tag"}},
-		ops.OpTaskUpdate:      {"description": ownersWords, "owner_words": ownersWords, "goal": ownersWords, "lane": "any", "expected_version": 1},
-		ops.OpActorSave:       {"display_name": ownersWords, "kind": "agent", "agent_kind": "test", "capabilities": []string{"read"}},
-		ops.OpLaneSave:        {"name": ownersWords, "description": ownersWords},
-		ops.OpAttachmentAdd:   {"kind": "link", "url": "https://example.com/leak", "title": ownersWords, "description": ownersWords},
-		ops.OpTagUpdate:       {"description": ownersWords},
-		ops.OpTaskTag:         {"names": []string{"leak-tag-2"}},
-		ops.OpTaskUntag:       {"names": []string{"leak-tag"}},
-		ops.OpCredentialIssue: {"actor": "leak-reader", "name": ownersWords, "scopes": []string{"read"}},
-		ops.OpEventList:       {"after_seq": 0},
-		ops.OpSettingSet:      {"value": 45},
-		ops.OpLinkAdd:         {"from": "{task}", "to": "{other}", "kind": "follow_up_of", "note": ownersWords},
-		ops.OpTaskDrop:        {"resolution": "duplicate", "other_task": "{other}"},
-		ops.OpTaskMove:        {"after": "{other}", "expected_version": "{version}"},
+		ops.OpTaskCreate:         {"title": ownersWords, "description": ownersWords, "tags": []string{"leak-tag"}},
+		ops.OpTaskUpdate:         {"description": ownersWords, "owner_words": ownersWords, "goal": ownersWords, "lane": "any", "requires_approval": true, "expected_version": 1},
+		ops.OpTaskDecideApproval: {"decision": "approved", "note": ownersWords},
+		ops.OpActorSave:          {"display_name": ownersWords, "kind": "agent", "agent_kind": "test", "capabilities": []string{"read"}},
+		ops.OpLaneSave:           {"name": ownersWords, "description": ownersWords},
+		ops.OpAttachmentAdd:      {"kind": "link", "url": "https://example.com/leak", "title": ownersWords, "description": ownersWords},
+		ops.OpTagUpdate:          {"description": ownersWords},
+		ops.OpTaskTag:            {"names": []string{"leak-tag-2"}},
+		ops.OpTaskUntag:          {"names": []string{"leak-tag"}},
+		ops.OpCredentialIssue:    {"actor": "leak-reader", "name": ownersWords, "scopes": []string{"read"}},
+		ops.OpEventList:          {"after_seq": 0},
+		ops.OpSettingSet:         {"value": 45},
+		ops.OpLinkAdd:            {"from": "{task}", "to": "{other}", "kind": "follow_up_of", "note": ownersWords},
+		ops.OpTaskDrop:           {"resolution": "duplicate", "other_task": "{other}"},
+		ops.OpTaskMove:           {"after": "{other}", "expected_version": "{version}"},
 	}
 }
 

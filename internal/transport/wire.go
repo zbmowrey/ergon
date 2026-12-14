@@ -44,7 +44,7 @@ func EventJSON(e domain.Event) map[string]any {
 	}
 	return map[string]any{
 		"seq": e.Seq, "id": e.ID.String(), "occurred_at": wire(e.OccurredAt), fieldActor: e.Actor.String(),
-		"on_behalf_of": orNil(e.OnBehalfOf), "session_ref": orNil(e.SessionRef), "worker_label": orNil(e.WorkerLabel),
+		fieldOnBehalfOf: orNil(e.OnBehalfOf), "session_ref": orNil(e.SessionRef), "worker_label": orNil(e.WorkerLabel),
 		"surface": string(e.Surface), "action": e.Action, "entity": string(e.Entity), "entity_id": e.EntityID.String(),
 		"task_id": orNil(e.TaskID), "attempt_id": orNil(e.AttemptID), "changes": changes, "reason": orNil(e.Reason),
 		"from_status": orNil(e.FromStatus), "to_status": orNil(e.ToStatus), "task_version": orNil(e.TaskVersion),
