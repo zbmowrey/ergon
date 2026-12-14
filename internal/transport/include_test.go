@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/zbmowrey/ergon/internal/core/domain"
+	"github.com/zbmowrey/ergon/internal/core/ops"
 	"github.com/zbmowrey/ergon/internal/transport"
 )
 
@@ -18,5 +20,20 @@ func TestParseIncludeTakesOnlyTheListsThatExist(t *testing.T) {
 		if _, problem := transport.ParseInclude([]string{"attachments," + name}); !strings.Contains(problem, say) {
 			t.Errorf("%s: %q, want %q", name, problem, say)
 		}
+	}
+}
+
+func TestTaskWithJSONHasAParentsCountsAndChildren(t *testing.T) {
+	kid := domain.Task{Key: "ERG-2", Title: "kid", Status: domain.StatusDone}
+	got := transport.TaskWithJSON(ops.TaskWith{Task: domain.Task{Key: "ERG-1"}, Children: &ops.ChildCounts{Total: 1, Done: 1}, ChildList: []domain.Task{kid}})
+	counts, _ := got["child_counts"].(map[string]any)
+	if counts["total"] != 1 || counts["done"] != 1 || got["closable"] != true {
+		t.Errorf("counts %v closable %v", got["child_counts"], got["closable"])
+	}
+	if list, _ := got["children"].([]map[string]any); len(list) != 1 || list[0]["key"] != "ERG-2" || list[0]["status"] != "done" {
+		t.Errorf("children %v", got["children"])
+	}
+	if plain := transport.TaskWithJSON(ops.TaskWith{}); plain["child_counts"] != nil || plain["children"] != nil {
+		t.Errorf("a task with no children: %v", plain)
 	}
 }
