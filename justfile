@@ -135,13 +135,19 @@ fuzz fuzz_time="60s" root=".":
 # PostgreSQL for the store's tests). A failure prints rapid's fail file (testdata/rapid/<test>/),
 # which replays the case with -rapid.failfile; no property at all fails as exit 2. A property with its
 # own seeded generator and a fixed count (the transition table's, W2-10) runs in full in `just test`;
-# it joins this recipe once it reads a count from here.
-property-long checks="10000" timeout="45m" root=".":
+# it joins this recipe once it reads a count from here. In Ergon's own tree the recipe first runs
+# E2.4's concurrency run in full (W2-42b): 8 writers x `e24` calls on PostgreSQL, against the 25
+# of `just test`; its log names the seed (ERGON_E24_SEED replays it).
+property-long checks="10000" timeout="45m" root="." e24="1000":
     #!/usr/bin/env bash
     set -euo pipefail
     cd "{{root}}"
     pkgs="$(go list -test -f '{{{{.ImportPath}} {{{{join .Deps " "}}' ./... | awk '$1 ~ /\.test$/ && / pgregory\.net\/rapid( |$)/ { print substr($1, 1, length($1) - 5) }')"
     [ -n "$pkgs" ] || { echo "property-long: no property found (no test links pgregory.net/rapid)"; exit 2; }
+    if [ "$(go list -m)" = github.com/zbmowrey/ergon ]; then
+      echo "property-long: E2.4, 8 writers x {{e24}} calls on PostgreSQL"
+      ERGON_E24_CHANGES={{e24}} go test -count=1 -timeout={{timeout}} -run '^TestE24WritersReplaysAndOrder$' -v ./internal/store/postgres
+    fi
     echo "property-long: {{checks}} checks per property in:"; sed 's/^/  /' <<<"$pkgs"
     # shellcheck disable=SC2086 # one package per word
     if ! go test -count=1 -shuffle=on -timeout={{timeout}} $pkgs -rapid.checks={{checks}}; then
