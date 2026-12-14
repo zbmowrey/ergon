@@ -66,6 +66,8 @@ type model struct {
 	tags   map[string]domain.Tag   // by name, once a filed task used it; see model_tag_test.go
 	creds  []domain.Credential     // in the order issued; see model_credential_test.go
 	links  []domain.Link           // as stored; see model_link_test.go
+	// comments are those added, in order; see model_comment_test.go.
+	comments []domain.Comment
 	// settings is each setting set, as its JSON value, by key; see model_meta_test.go.
 	settings map[string]string
 }
@@ -105,6 +107,7 @@ func (m *model) actions() map[string]func(*rapid.T) {
 		ops.OpTaskUntag:          m.untag,
 		"task.create sent again": m.resend,
 		ops.OpAttachmentAdd:      m.attachmentAdd,
+		ops.OpCommentAdd:         m.commentAdd,
 		ops.OpTaskGet:            m.get,
 		ops.OpTaskHistory:        m.history,
 		ops.OpTaskList:           m.taskList,
