@@ -49,7 +49,8 @@ func ts5Walk(t *testing.T, version string) {
 	// Each moves the task's version, so after the map (task_update sends version 1).
 	ts5Call(t, cs, ops.OpTaskTag, map[string]any{"task": task["key"], "tags": []string{" Walk"}})
 	ts5Call(t, cs, ops.OpTaskUntag, map[string]any{"task": task["key"], "tags": []string{"absent"}})
-	called[ops.OpTaskTag], called[ops.OpTaskUntag] = true, true
+	ts5Call(t, cs, ops.OpTaskMove, map[string]any{"task": task["key"], "top": "urgent", "expected_version": 3})
+	called[ops.OpTaskTag], called[ops.OpTaskUntag], called[ops.OpTaskMove] = true, true, true
 	ts5Call(t, cs, ops.OpTaskClose, map[string]any{"task": task["key"], "reason": "walk"})
 	ts5Call(t, cs, ops.OpTaskReopen, map[string]any{"task": task["key"], "ready": true})
 	called[ops.OpTaskClose], called[ops.OpTaskReopen] = true, true

@@ -13,7 +13,8 @@ func TestTaskCloseAndReopenTools(t *testing.T) {
 			t.Errorf("%s %v: %v", tool, args, res.StructuredContent)
 		}
 	}
-	for tool, want := range map[string]string{"task_close": "done", "task_reopen": "inbox"} {
+	for _, step := range [][2]string{{"task_close", "done"}, {"task_reopen", "inbox"}} { // in order: a map's is random
+		tool, want := step[0], step[1]
 		res := call(t, cs, tool, map[string]any{"task": "ERG-1", "reason": "x"})
 		var out map[string]any
 		remarshal(t, res.StructuredContent, &out)
