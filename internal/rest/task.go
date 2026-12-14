@@ -52,11 +52,21 @@ func (a *api) taskUpdate(w http.ResponseWriter, r *http.Request) {
 	}.serve(w, r)
 }
 
-// taskGet reads one task by its id or its key (OP-2), with the lists of include (04#7.4).
+// taskGet reads one task by its id or its key (OP-2), with the lists of include (04#7.4), or
+// with view=summary its summary view (P-20).
 func (a *api) taskGet(w http.ResponseWriter, r *http.Request) {
 	include, problem := transport.ParseInclude(r.URL.Query()["include"])
 	if problem != "" {
 		badParameter(w, r, "include", domain.FieldNotAllowed, problem)
+		return
+	}
+	summary, field, problem := transport.ParseView(r.URL.Query().Get("view"), include)
+	if problem != "" {
+		badParameter(w, r, field, domain.FieldNotAllowed, problem)
+		return
+	}
+	if summary {
+		a.taskSummary(w, r)
 		return
 	}
 	got, err := a.core.GetTaskWith(r.Context(), transport.Caller(r, domain.SurfaceAPI), r.PathValue("task"), include)
@@ -65,6 +75,16 @@ func (a *api) taskGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, transport.TaskWithJSON(got))
+}
+
+// taskSummary answers task.get's summary view (P-20, 05#6 TaskSummary).
+func (a *api) taskSummary(w http.ResponseWriter, r *http.Request) {
+	got, err := a.core.SummarizeTask(r.Context(), transport.Caller(r, domain.SurfaceAPI), r.PathValue("task"))
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, transport.TaskSummaryViewJSON(got, a.appURL))
 }
 
 // taskList answers a page of tasks (04#7): the summary view unless view=full, and next_cursor,

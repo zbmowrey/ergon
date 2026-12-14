@@ -326,6 +326,9 @@ func refusalMembers(ref *domain.RefusalError, m map[string]any) {
 		m["capability"] = orNull(string(ref.Capability))
 	case domain.CodeNotFound:
 		m["entity"] = orNull(string(ref.Entity))
+		if len(ref.Closest) > 0 {
+			m["closest"] = append([]string{}, ref.Closest...)
+		}
 	case domain.CodeVersionConflict:
 		m["current_version"], m["changed_fields"] = ref.Version, append([]string{}, ref.ChangedFields...)
 	case domain.CodeInvalidTransition:

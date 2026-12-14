@@ -40,7 +40,7 @@ type TaskListArgs struct {
 var taskListParams = []string{ //nolint:gochecknoglobals // a read-only list of names
 	"status", "status_group", "include_closed", "type", "priority", "lane", "project", "repo", "area", "risk",
 	"resolution", "reasoning_effort", "agent_kind", "tag", "any_tag", "parent", "deleted", "created_by", "external_ref", "created_after",
-	"created_before", "updated_after", "closed_after", "due_before", "view", "sort", argLimit, argCursor,
+	"created_before", "updated_after", "closed_after", "due_before", argView, "sort", argLimit, argCursor,
 }
 
 // The page's arguments.

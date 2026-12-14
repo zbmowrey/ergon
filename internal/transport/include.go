@@ -36,6 +36,26 @@ func ParseInclude(names []string) ([]string, string) {
 	return out, ""
 }
 
+// The views of task.get (05#7): full, the default, and summary (P-20); argView names the argument
+// on task.get and task.list.
+const (
+	ViewFull    = "full"
+	ViewSummary = "summary"
+	argView     = "view"
+)
+
+// ParseView reads task.get's view beside its include: whether the summary was asked for and, when
+// the view is not one of the two or comes with include, the argument at fault and what is wrong.
+func ParseView(view string, include []string) (summary bool, field, problem string) {
+	switch {
+	case view != "" && view != ViewFull && view != ViewSummary:
+		return false, argView, view + " is not a view of task.get; view takes full or summary."
+	case view == ViewSummary && len(include) > 0:
+		return false, "include", "include needs view full; the summary view holds the last notes only."
+	}
+	return view == ViewSummary, "", ""
+}
+
 // TaskWithJSON is the task as TaskJSON and the lists asked for beside its fields.
 func TaskWithJSON(got ops.TaskWith) map[string]any {
 	out := TaskJSON(got.Task)

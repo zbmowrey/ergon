@@ -37,6 +37,7 @@ type TaskUpdated struct {
 type TaskGetInput struct {
 	Task    string   `json:"task"`
 	Include []string `json:"include,omitempty"`
+	View    string   `json:"view,omitempty"`
 }
 
 func refOf(t domain.Task) TaskRef {
@@ -74,19 +75,35 @@ func taskTools(core *ops.Core, appURL string) map[string]func(*sdk.Server, ops.E
 			addTool(s, e, &sdk.ToolAnnotations{DestructiveHint: new(true), IdempotentHint: true, OpenWorldHint: closedWorld}, taskUpdate(core))
 		},
 		ops.OpTaskGet: func(s *sdk.Server, e ops.Entry) {
-			addTool(s, e, &sdk.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: closedWorld}, func(ctx context.Context, req *sdk.CallToolRequest, in TaskGetInput) (*sdk.CallToolResult, map[string]any, error) {
-				c := caller(req)
-				include, problem := transport.ParseInclude(in.Include)
-				if problem != "" {
-					return toolError(ctx, c, invalid("include", domain.FieldNotAllowed, problem)), nil, nil
-				}
-				got, err := core.GetTaskWith(ctx, c, in.Task, include)
-				if err != nil {
-					return toolError(ctx, c, err), nil, nil
-				}
-				return nil, transport.Compact(transport.TaskWithJSON(got)), nil
-			})
+			addTool(s, e, &sdk.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: closedWorld}, taskGet(core, appURL))
 		},
+	}
+}
+
+// taskGet is task_get's handler: the task with include's lists, or with view summary its summary
+// view (P-20).
+func taskGet(core *ops.Core, appURL string) handler[TaskGetInput, map[string]any] {
+	return func(ctx context.Context, req *sdk.CallToolRequest, in TaskGetInput) (*sdk.CallToolResult, map[string]any, error) {
+		c := caller(req)
+		include, problem := transport.ParseInclude(in.Include)
+		summary, field, viewProblem := transport.ParseView(in.View, include)
+		switch {
+		case problem != "":
+			return toolError(ctx, c, invalid("include", domain.FieldNotAllowed, problem)), nil, nil
+		case viewProblem != "":
+			return toolError(ctx, c, invalid(field, domain.FieldNotAllowed, viewProblem)), nil, nil
+		case summary:
+			got, err := core.SummarizeTask(ctx, c, in.Task)
+			if err != nil {
+				return toolError(ctx, c, err), nil, nil
+			}
+			return nil, transport.Compact(transport.TaskSummaryViewJSON(got, appURL)), nil
+		}
+		got, err := core.GetTaskWith(ctx, c, in.Task, include)
+		if err != nil {
+			return toolError(ctx, c, err), nil, nil
+		}
+		return nil, transport.Compact(transport.TaskWithJSON(got)), nil
 	}
 }
 
