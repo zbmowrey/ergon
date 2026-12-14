@@ -120,9 +120,9 @@ An operation with no story is kept by its rule alone; T17 decides whether it shi
 | `task.move` | P-07, O-16 |
 | `task.tag` / `task.untag` | P-06 |
 | `task.ready` | P-17 |
-| `task.unready` | O-15 |
-| `task.block` | C-13, O-17 |
-| `task.unblock` | O-15 |
+| `task.unready` | O-15; T-04 is tested by transition (W2-38, phase 2: `acceptance/t04_t20_t21_test.go`) |
+| `task.block` | C-13, O-17; T-20 is tested by transition (W2-38, phase 2: `acceptance/t04_t20_t21_test.go`) |
+| `task.unblock` | O-15; T-21 is tested by transition (W2-38, phase 2: `acceptance/t04_t20_t21_test.go`) |
 | `task.decide_approval` | P-16, P-17, O-10 |
 | `task.close` | P-15, O-15; T-23 is tested by transition (W2-24, phase 2: `acceptance/t23_t24_test.go`) |
 | `task.drop` | P-18 |
