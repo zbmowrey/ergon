@@ -259,7 +259,7 @@ the task's history, and a test does so (invariant I-9).
 
 | Field | Type | Null | Writes | Reads | Notes |
 |---|---|---|---|---|---|
-| `custom` | json | req | P | P C O | Default `{}`. Keys and values Ergon has no name for. Ergon stores and returns them and never reads meaning into them. At most 16 KB |
+| `custom` | json | req | P | P C O | Default `{}`. Keys and values Ergon has no name for. Ergon stores and returns them and never reads meaning into them. At most 16 KB and 50 keys; a key may not be a field's name, in any case (P-22, W2-40a) |
 
 ## 5. Enums
 
@@ -1161,6 +1161,7 @@ are kept the same (RF-11).
 | One-line text fields (`status_note`, `progress_note`, notes on links) | 500 characters |
 | Each markdown field; a comment body | 64 KB |
 | `custom`; `usage_detail` | 16 KB |
+| Keys in `custom` | 50 |
 | Tags on a task; length of a tag | 30; 50 characters |
 | Attachments on a task; size of a file | 100; 25 MB |
 | Tasks in one `task.create_batch` | 50 |

@@ -1,0 +1,27 @@
+package domain
+
+import (
+	"encoding/json"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+)
+
+// CustomKeysMax is the most keys a task's custom object may hold (02#18, P-22 criterion 2).
+const CustomKeysMax = 50
+
+// checkCustom is P-22 criteria 2 and 3 on a custom object already read: at most CustomKeysMax keys,
+// and no key that is the name of a task field, compared without case (decision W2-40a). Only the
+// top-level keys are judged; what lies under them is the caller's.
+func checkCustom(object map[string]json.RawMessage) issue {
+	if n := len(object); n > CustomKeysMax {
+		return issue{code: FieldTooLong, text: fmt.Sprintf("has %d keys; at most %d are allowed", n, CustomKeysMax), max: CustomKeysMax}
+	}
+	for _, k := range slices.Sorted(maps.Keys(object)) {
+		if f, ok := FieldNamed(strings.ToLower(k)); ok {
+			return bad(FieldNotAllowed, fmt.Sprintf("key %q is the name of the task field %s: set that field itself, or use another key", k, f.Name))
+		}
+	}
+	return issue{}
+}
