@@ -63,3 +63,20 @@ func Relay(ctx context.Context, c *Core, caller domain.Caller, words string) err
 func Authorize(ctx context.Context, c *Core, caller domain.Caller, op string) error {
 	return c.authorize(ctx, caller, op)
 }
+
+// ReceiveFile runs the first half of attachment.upload in one unit, before the operation is in the
+// catalogue (W3-05): the bytes streamed into a blob with their checks, then the task locked. It
+// answers the task and what was learned of the file. again runs it as a second run of the unit,
+// after the body was read.
+func ReceiveFile(ctx context.Context, c *Core, in AttachmentUpload, again bool) (domain.Task, domain.StoredFile, error) {
+	var (
+		t domain.Task
+		f domain.StoredFile
+	)
+	err := c.ports.Unit.Do(ctx, func(ctx context.Context) error {
+		var err error
+		t, f, err = c.receiveFile(ctx, in, &onceReader{r: in.Body, read: again})
+		return err
+	})
+	return t, f, err
+}
