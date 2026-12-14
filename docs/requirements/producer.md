@@ -168,7 +168,7 @@ Acceptance criteria
    word for word in the brief's shape.
 3. Given a task with missing contract fields, when it is rendered, then each missing field is
    marked missing, not dropped.
-4. Given a contract field over 20,000 characters (provisional), then it is refused with the
+4. Given a contract field over the markdown limit of 02#18 (64 KB, provisional), then it is refused with the
    limit; a long text goes in as an attachment (P-11).
 INVEST: pass (depends on P-01).
 
