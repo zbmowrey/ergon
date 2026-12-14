@@ -20,7 +20,7 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | P-05 | File several related tasks in one call | should | M | 02#16.2, 04#6.1, 05#7.1 |  | 3 |  |
 | P-06 | Classify a task | must | S | 02#4.3, 02#5, 02#6 |  | 2 | done |
 | P-07 | Set priority and place a task in the list | must | M | 02#13.5, 04#5 |  | 2 |  |
-| P-08 | Estimate effort, impact, confidence and reversibility | should | S | 02#4.5 |  | 2 |  |
+| P-08 | Estimate effort, impact, confidence and reversibility | should | S | 02#4.5 |  | 2 | done |
 | P-09 | Write the work contract on a task | must | M | 02#4.7, 02#19, 08#6 |  | 3 (from 2) |  |
 | P-10 | Add a note while the work is discussed | must | S | 02#8 |  | 2 |  |
 | P-11 | Attach a file | must | M | 02#9, 01#8, 04#9, 05#10 | answered 2026-12-11 | 3 |  |
