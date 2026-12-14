@@ -1,5 +1,40 @@
 # Changelog
 
+## [0.10.0](https://github.com/zbmowrey/ergon/compare/v0.9.0...v0.10.0) (2026-12-14)
+
+
+### ⚠ BREAKING CHANGES
+
+* **api:** task.get's answer schema (TaskGot) lists only the summary view's fields as required, since view=summary leaves the others out. The default answer (view=full) is unchanged.
+
+### Features
+
+* **api:** comment.add on REST (W2-31) ([#258](https://github.com/zbmowrey/ergon/issues/258)) ([30eb6c7](https://github.com/zbmowrey/ergon/commit/30eb6c7a0d3625c55dd1bc314f69f0965f662e97))
+* **api:** comment.list on REST (W2-31) ([#262](https://github.com/zbmowrey/ergon/issues/262)) ([b68271b](https://github.com/zbmowrey/ergon/commit/b68271b84a88984764917eb7a654139ca5a9360d))
+* **api:** custom keys: at most 50, none a field's name (W2-40) ([#254](https://github.com/zbmowrey/ergon/issues/254)) ([b4dfdc7](https://github.com/zbmowrey/ergon/commit/b4dfdc731a62e90844bfb3e9c04d3af9b72f8528))
+* **api:** not-before and due times, a zone required (W2-39) ([#244](https://github.com/zbmowrey/ergon/issues/244)) ([336571e](https://github.com/zbmowrey/ergon/commit/336571e9e63664a069222e43b5512b9129d378a5))
+* **api:** P-16 filters and acceptance tests (W2-34) ([#234](https://github.com/zbmowrey/ergon/issues/234)) ([239a5d0](https://github.com/zbmowrey/ergon/commit/239a5d09a9b8d5d0199551a8d5f81518bde003e6))
+* **api:** task.decide_approval on REST (W2-35) ([#250](https://github.com/zbmowrey/ergon/issues/250)) ([9dc254a](https://github.com/zbmowrey/ergon/commit/9dc254abbf489d88709019cd93aeeff5dfa5421b))
+* **api:** task.get view=summary and closest keys (W2-37) ([#267](https://github.com/zbmowrey/ergon/issues/267)) ([646df14](https://github.com/zbmowrey/ergon/commit/646df14e507afa154b01441aada1cf0cf64a3ba6))
+* **api:** task.move on REST (W2-28) ([#240](https://github.com/zbmowrey/ergon/issues/240)) ([9af4b68](https://github.com/zbmowrey/ergon/commit/9af4b684d601ce5d8a572154059b94a57fbeffd7))
+* **api:** task.ready on REST (W2-35) ([#246](https://github.com/zbmowrey/ergon/issues/246)) ([d96e56e](https://github.com/zbmowrey/ergon/commit/d96e56e99109489505718ea074880c477214279d))
+* **api:** task.unready and task.block on REST (W2-38) ([#259](https://github.com/zbmowrey/ergon/issues/259)) ([935658d](https://github.com/zbmowrey/ergon/commit/935658dc9efbc78c59d5a59beb51da8926f7c587))
+* **core:** a comment's rules (W2-31) ([#243](https://github.com/zbmowrey/ergon/issues/243)) ([ca1e43c](https://github.com/zbmowrey/ergon/commit/ca1e43c013e2aa88e31573b94f5c4ac299b09e4a))
+* **core:** changed approved contract goes back to owner (W2-35) ([#253](https://github.com/zbmowrey/ergon/issues/253)) ([be6392e](https://github.com/zbmowrey/ergon/commit/be6392e272102bb7a74b4e012daf131130bc0ac3))
+* **core:** estimate refusals give their scale; P08_AC1-4 (W2-29) ([#241](https://github.com/zbmowrey/ergon/issues/241)) ([febd64b](https://github.com/zbmowrey/ergon/commit/febd64b78209a4d5e171296cb163d65e26c649cd))
+* **core:** task.get's summary view and closest keys (W2-37) ([#266](https://github.com/zbmowrey/ergon/issues/266)) ([69e68b7](https://github.com/zbmowrey/ergon/commit/69e68b7a1b158d42faa2dfb25f621a3a2958c901))
+* **mcp:** task_move tool and P-07 tests (W2-28) ([#249](https://github.com/zbmowrey/ergon/issues/249)) ([22e0100](https://github.com/zbmowrey/ergon/commit/22e0100ead2de6957e91c14b83c54f622f474ef7))
+* **mcp:** task_ready and task_decide_approval tools (W2-35) ([#252](https://github.com/zbmowrey/ergon/issues/252)) ([2a8976c](https://github.com/zbmowrey/ergon/commit/2a8976c93a3e73a5554fd6221f5b709adf402bc5))
+* **mcp:** task.unblock; unready, block, unblock tools (W2-38) ([#260](https://github.com/zbmowrey/ergon/issues/260)) ([9f6e296](https://github.com/zbmowrey/ergon/commit/9f6e29633b4a36c959694fb3a7d80e7f152a8b29))
+* **mcp:** the comment_add and comment_list tools (W2-31) ([#263](https://github.com/zbmowrey/ergon/issues/263)) ([61bfe29](https://github.com/zbmowrey/ergon/commit/61bfe293caee05a9767b850c1d992dd4f473be56))
+* **store:** last comments and nearest task numbers (W2-37) ([#265](https://github.com/zbmowrey/ergon/issues/265)) ([95a3ddb](https://github.com/zbmowrey/ergon/commit/95a3ddb42c6f428b10c001eec9ee560634f1d13e))
+* **store:** the comments table and its store (W2-31) ([#248](https://github.com/zbmowrey/ergon/issues/248)) ([e513997](https://github.com/zbmowrey/ergon/commit/e513997b49ee4bf26528f83dc80525460f524ee1))
+
+
+### Bug Fixes
+
+* **api:** build the contract once per process ([#257](https://github.com/zbmowrey/ergon/issues/257)) ([b2355dd](https://github.com/zbmowrey/ergon/commit/b2355ddec6445618f923b536fb456e6cc595a58a))
+
 ## [0.9.0](https://github.com/zbmowrey/ergon/compare/v0.8.0...v0.9.0) (2026-12-14)
 
 
