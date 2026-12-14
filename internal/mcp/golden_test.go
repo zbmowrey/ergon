@@ -4,8 +4,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"net/http/httptest"
 	"os"
 	"testing"
+
+	"github.com/zbmowrey/ergon/internal/core/domain"
+	"github.com/zbmowrey/ergon/internal/harness"
+	"github.com/zbmowrey/ergon/internal/mcp"
 )
 
 // goldenPath is the MCP contract: the tools/list answer for the full capability set (05#16, D6).
@@ -36,6 +41,32 @@ func TestToolsListIsTheGolden(t *testing.T) {
 func TestToolsListIsWithinItsBudget(t *testing.T) {
 	if n := len(toolsList(t)); n > 80<<10 {
 		t.Errorf("tools/list is %d bytes, over the 80 KB budget of 05#9.1", n)
+	}
+}
+
+// TestToolsListForAReadTokenIsWithinItsBudget: a read-only token's tools/list is within 40 KB
+// (05#9.1; decision W2-37b raised it from 28 KB, which comment_list had already crossed).
+func TestToolsListForAReadTokenIsWithinItsBudget(t *testing.T) {
+	h := harness.NewCore(t)
+	c := cfg
+	c.Verify = h.Authenticate
+	srv := httptest.NewServer(mcp.New(h.Core, c))
+	t.Cleanup(srv.Close)
+	read := []domain.Capability{domain.CapRead}
+	list, err := session(t, srv.URL, harness.Token(t, h, "reader", read, read)).ListTools(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, tool := range list.Tools {
+		b, err := json.Marshal(tool)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n += len(b) + 1
+	}
+	if n > 40<<10 {
+		t.Errorf("a read token's tools/list is %d bytes, over the 40 KB budget of 05#9.1", n)
 	}
 }
 

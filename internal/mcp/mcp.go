@@ -213,6 +213,9 @@ func refusalDetails(ref *domain.RefusalError) map[string]any {
 	case domain.CodeForbidden:
 		return map[string]any{"capability": ref.Capability}
 	case domain.CodeNotFound:
+		if len(ref.Closest) > 0 {
+			return map[string]any{"entity": ref.Entity, "closest": append([]string{}, ref.Closest...)}
+		}
 		return map[string]any{"entity": ref.Entity}
 	case domain.CodeVersionConflict:
 		return map[string]any{"version": ref.Version, "changed_fields": append([]string{}, ref.ChangedFields...)}

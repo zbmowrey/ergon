@@ -166,7 +166,8 @@ func Problem() *Schema {
 		req("code", str()), req("request_id", str()), opt("errors", listOf(field)),
 		maybe("capability", enumOf("capability")), maybe("entity", enumOf("entity")), opt("current_version", integer()),
 		opt("changed_fields", listOf(str())), opt("allowed_operations", listOf(str())), opt("missing", listOf(str())),
-		opt("limit", str()), opt("max", integer()), opt("retry_after_seconds", integer()))
+		opt("limit", str()), opt("max", integer()), opt("retry_after_seconds", integer()),
+		opt("closest", described(listOf(str()), "A task key not found: the keys of the live tasks nearest it (P-20).")))
 }
 
 // ToolError is a refusal or failure as an MCP tool's result with isError (MCP-09, 05#13).

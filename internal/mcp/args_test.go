@@ -15,7 +15,7 @@ func TestBadArgumentsAreRefusedWithFieldCodes(t *testing.T) {
 		field, code string
 	}{
 		{map[string]any{"task": 5}, "task", "wrong_type"},
-		{map[string]any{"task": "ERG-1", "view": "full"}, "view", "unknown_field"},
+		{map[string]any{"task": "ERG-1", "colour": "full"}, "colour", "unknown_field"},
 	} {
 		te, fields := fieldsOf(t, call(t, cs, "task_get", c.args))
 		if te.Code != "validation_failed" || fields[c.field]["code"] != c.code {

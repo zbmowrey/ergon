@@ -902,6 +902,13 @@ paths:
           schema:
             type: string
             description: 'Lists to add to the task, comma separated: attachments, links (the first 50 of each).'
+        - name: view
+          in: query
+          required: false
+          schema:
+            type: string
+            description: 'full (the default): every field. summary: the key fields, the last 3 notes and the link, within 1,500 characters; no include.'
+            enum: [full, summary]
       responses:
         "200":
           description: Success
@@ -2490,6 +2497,11 @@ components:
           type: integer
         retry_after_seconds:
           type: integer
+        closest:
+          type: array
+          items:
+            type: string
+          description: 'A task key not found: the keys of the live tasks nearest it (P-20).'
       description: An RFC 9457 problem document (04-api.md section 10), with the members its code carries.
       required: [type, title, status, code, request_id]
     Setting:
@@ -3570,28 +3582,33 @@ components:
             description: 'A link between two tasks (02#7): from depends on, duplicates, supersedes, follows up or relates to to.'
             required: [id, from_task, to_task, from_task_id, to_task_id, kind, note, created_by, created_at]
           description: 'The task''s links from either end, first 50: only with include=links.'
-      description: 'A task: every field of the domain model''s section 4 by name, and the lists asked for with include.'
-      required:
-        - id
-        - number
-        - key
-        - title
-        - type
-        - created_by
-        - tags
-        - status
-        - priority
-        - ordinal
-        - version
-        - requires_approval
-        - review_required
-        - attempt_count
-        - last_event_seq
-        - created_at
-        - updated_at
-        - last_activity_at
-        - status_changed_at
-        - custom
+        notes:
+          type: array
+          items:
+            type: object
+            properties:
+              kind:
+                type: string
+                enum: [note, decision, tried, failed, worked, learned, next]
+              author:
+                type: string
+                format: uuid
+              created_at:
+                type: string
+                format: date-time
+              body:
+                type: string
+            description: A comment, its body cut to 200 characters.
+            required: [kind, author, created_at, body]
+          description: 'The last 3 comments, oldest first: only with view=summary.'
+        url:
+          type: string
+          description: 'The link to the task''s detail pane: only with view=summary.'
+        truncated:
+          type: boolean
+          description: 'A text was cut and ends with …: only with view=summary.'
+      description: 'A task: every field and include''s lists (view=full, the default), or the summary view (view=summary).'
+      required: [id, key, title, type, status, priority, version, last_event_seq]
     TaskMove:
       type: object
       properties:

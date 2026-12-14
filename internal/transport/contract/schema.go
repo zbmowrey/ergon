@@ -180,10 +180,16 @@ func TaskRow() *Schema {
 // TaskGot is task.get's answer: the task, and the lists asked for with include beside its fields.
 func TaskGot() *Schema {
 	s := Task().CloneSchemas()
-	s.Description = "A task: every field of the domain model's section 4 by name, and the lists asked for with include."
+	s.Description = "A task: every field and include's lists (view=full, the default), or the summary view (view=summary)."
+	view := domain.SummaryViewFields()
+	s.Required = slices.DeleteFunc(s.Required, func(name string) bool { return !slices.Contains(view, name) })
+	note := object("A comment, its body cut to 200 characters.", req("kind", enumOf("comment_kind")), req("author", id()), req("created_at", when()), req("body", str()))
+	s.Properties["notes"] = described(listOf(note), "The last 3 comments, oldest first: only with view=summary.")
+	s.Properties["url"] = described(str(), "The link to the task's detail pane: only with view=summary.")
+	s.Properties["truncated"] = described(boolean(), "A text was cut and ends with …: only with view=summary.")
 	s.Properties["attachments"] = described(listOf(Attachment()), "The task's attachments, first 50: only with include=attachments.")
 	s.Properties["links"] = described(listOf(Link()), "The task's links from either end, first 50: only with include=links.")
-	s.PropertyOrder = append(s.PropertyOrder, "attachments", "links")
+	s.PropertyOrder = append(s.PropertyOrder, "attachments", "links", "notes", "url", "truncated")
 	return s
 }
 
