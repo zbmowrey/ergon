@@ -20,7 +20,7 @@ import (
 // may first show in another way, such as a retry answered differently). The breaks are ports that misbehave, so the
 // core under test is the one that ships.
 func TestPropertyModelCatchesPlantedBreaks(t *testing.T) {
-	setRapidFlags(t, map[string]string{"rapid.nofailfile": "true", "rapid.shrinktime": "1s", "rapid.seed": "41", "rapid.checks": "300"})
+	setRapidFlags(t, map[string]string{"rapid.nofailfile": "true", "rapid.shrinktime": "1s", "rapid.seed": "42", "rapid.checks": "300"})
 	cases := map[string]struct {
 		change func(*ops.Ports)
 		caught string
@@ -55,6 +55,7 @@ func TestPropertyModelCatchesPlantedBreaks(t *testing.T) {
 // canary needs the failure, not the smallest case. A fixed seed (and 300 checks, three times the
 // default, as margin for a change of the model) makes the run the same every time: with rapid's
 // random seed a short run sometimes never replayed a task.create and missed the planted break.
+// A new action changes what a seed draws: seed 41 stopped replaying one once task.search joined (W3-06).
 func setRapidFlags(t *testing.T, values map[string]string) {
 	t.Helper()
 	for name, v := range values {

@@ -874,6 +874,192 @@ paths:
         "429": {$ref: '#/components/responses/TooManyRequests'}
         "503": {$ref: '#/components/responses/Unavailable'}
         default: {$ref: '#/components/responses/Internal'}
+  /tasks/search:
+    get:
+      operationId: task.search
+      summary: Find tasks whose words hold a phrase, best first, before filing one; a miss is an empty list
+      tags: [task]
+      x-ergon-capability: [read]
+      parameters:
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            description: 'The words to look for, 2 to 200 characters: all in the task''s own text, or all in one comment.'
+            minLength: 2
+            maxLength: 200
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            description: 'These statuses. Any of: repeat it or separate values with commas.'
+            enum: [inbox, ready, claimed, in_progress, needs_owner, blocked, in_review, done, dropped]
+        - name: status_group
+          in: query
+          required: false
+          schema:
+            type: string
+            description: The statuses of these groups; open (the default) unless status names closed ones.
+            enum: [backlog, queued, active, waiting, closed, open]
+        - name: include_closed
+          in: query
+          required: false
+          schema:
+            type: boolean
+            description: List closed tasks too; they are left out unless this or status names them.
+        - name: type
+          in: query
+          required: false
+          schema:
+            type: string
+            description: 'These types. Any of: repeat it or separate values with commas.'
+            enum: [task, bug, research, chore, decision, group]
+        - name: priority
+          in: query
+          required: false
+          schema:
+            type: string
+            description: 'These priorities. Any of: repeat it or separate values with commas.'
+            enum: [urgent, high, normal, low]
+        - name: reasoning_effort
+          in: query
+          required: false
+          schema:
+            type: string
+            description: 'With these reasoning efforts. Any of: repeat it or separate values with commas.'
+            enum: [low, medium, high, xhigh, max]
+        - name: lane
+          in: query
+          required: false
+          schema:
+            type: string
+            description: 'In these lanes, by key. Any of: repeat it or separate values with commas.'
+        - name: project
+          in: query
+          required: false
+          schema:
+            type: string
+            description: 'Of these projects. Any of: repeat it or separate values with commas.'
+        - name: repo
+          in: query
+          required: false
+          schema:
+            type: string
+            description: 'Of these repositories. Any of: repeat it or separate values with commas.'
+        - name: area
+          in: query
+          required: false
+          schema:
+            type: string
+            description: 'Of these areas. Any of: repeat it or separate values with commas.'
+        - name: agent_kind
+          in: query
+          required: false
+          schema:
+            type: string
+            description: 'For these agent kinds. Any of: repeat it or separate values with commas.'
+        - name: risk
+          in: query
+          required: false
+          schema:
+            type: string
+            description: 'Of these risks. Any of: repeat it or separate values with commas.'
+            enum: [low, medium, high]
+        - name: resolution
+          in: query
+          required: false
+          schema:
+            type: string
+            description: 'Closed with these resolutions. Any of: repeat it or separate values with commas.'
+            enum: [completed, wont_do, duplicate, superseded, obsolete]
+        - name: tag
+          in: query
+          required: false
+          schema:
+            type: string
+            description: 'Holds every tag named: repeat it for more.'
+        - name: any_tag
+          in: query
+          required: false
+          schema:
+            type: string
+            description: 'Holds at least one of these tags. Any of: repeat it or separate values with commas.'
+        - name: parent
+          in: query
+          required: false
+          schema:
+            type: string
+            description: Children of this task, by id or key; none for tasks with no parent.
+        - name: created_by
+          in: query
+          required: false
+          schema:
+            type: string
+            description: Filed by this actor, by handle.
+        - name: external_ref
+          in: query
+          required: false
+          schema:
+            type: string
+            description: This external reference, exactly.
+        - name: created_after
+          in: query
+          required: false
+          schema:
+            type: string
+            description: Created later than this.
+            format: date-time
+        - name: created_before
+          in: query
+          required: false
+          schema:
+            type: string
+            description: Created earlier than this.
+            format: date-time
+        - name: updated_after
+          in: query
+          required: false
+          schema:
+            type: string
+            description: Changed later than this.
+            format: date-time
+        - name: closed_after
+          in: query
+          required: false
+          schema:
+            type: string
+            description: Closed later than this.
+            format: date-time
+        - name: due_before
+          in: query
+          required: false
+          schema:
+            type: string
+            description: Due earlier than this.
+            format: date-time
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            description: How many hits, 1 to 25; 10 unless asked. Without it the hits stay under 4,000 characters.
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SearchHits'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
   /tasks/{task}:
     patch:
       operationId: task.update
@@ -2535,6 +2721,45 @@ components:
           description: 'A task key not found: the keys of the live tasks nearest it (P-20).'
       description: An RFC 9457 problem document (04-api.md section 10), with the members its code carries.
       required: [type, title, status, code, request_id]
+    SearchHits:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              key:
+                type: string
+              title:
+                type: string
+              status:
+                type: string
+                enum: [inbox, ready, claimed, in_progress, needs_owner, blocked, in_review, done, dropped]
+              project:
+                type: string
+              lane:
+                type: string
+              updated_at:
+                type: string
+                format: date-time
+              score:
+                type: number
+                description: 'Relevance: higher is better.'
+              matched_field:
+                type: string
+                description: The first place holding a word of q.
+                enum: [title, owner_words, description, contract, comments]
+              snippet:
+                type: string
+                description: Up to 200 characters of that place, on one line.
+            description: 'One hit as one line: best first.'
+            required: [key, title, status, updated_at, score, matched_field, snippet]
+        truncated:
+          type: boolean
+          description: 'Hits were left out to stay under 4,000 characters: name a limit for more.'
+      description: The hits, best first; an empty list when none match.
+      required: [items, truncated]
     Setting:
       type: object
       properties:

@@ -114,6 +114,7 @@ func (m *model) actions() map[string]func(*rapid.T) {
 		ops.OpTaskGet:            m.get,
 		ops.OpTaskHistory:        m.history,
 		ops.OpTaskList:           m.taskList,
+		ops.OpTaskSearch:         m.search,
 		ops.OpEventList:          m.list,
 		ops.OpTaskCount:          m.count,
 		ops.OpLinkAdd:            m.linkAdd,
