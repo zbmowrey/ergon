@@ -59,6 +59,7 @@ func leakBodies() map[string]map[string]any {
 		ops.OpLinkAdd:            {"from": "{task}", "to": "{other}", "kind": "follow_up_of", "note": ownersWords},
 		ops.OpTaskDrop:           {"resolution": "duplicate", "other_task": "{other}"},
 		ops.OpTaskMove:           {"after": "{other}", "expected_version": "{version}"},
+		ops.OpCommentAdd:         {"kind": "learned", "body": ownersWords},
 	}
 }
 

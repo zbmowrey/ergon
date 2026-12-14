@@ -68,6 +68,14 @@ func Attachment() *Schema {
 		req("created_at", when()), maybe("removed_at", when()), maybe("removed_by", id()))
 }
 
+// Comment is a comment (02#8). attempt_id and edited_at are null until attempts and comment.edit.
+func Comment() *Schema {
+	return object("A comment (domain model section 8).",
+		req("id", id()), req("task_id", id()), maybe("attempt_id", id()), req("author", id()), maybe("on_behalf_of", id()),
+		req("kind", enumOf("comment_kind")), req("body", str()), maybe("reply_to", id()), req("created_at", when()),
+		maybe("edited_at", when()), req("version", integer()))
+}
+
 // Tag is a tag (02#6); a read adds uses, how many tasks hold it.
 func Tag() *Schema {
 	return object("A tag (domain model section 6).",

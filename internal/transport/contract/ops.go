@@ -196,8 +196,8 @@ func operations() []Operation {
 			opt("action", described(str(), "Only events of this operation, such as task.create.")),
 			opt("entity", enumOf("entity")),
 		}, page()...), Result: EventPage(), Status: ok},
-		{Name: ops.OpAttachmentAdd, args: attachmentAddMembers(), Result: Attachment(), Tool: object("The attachment and the task it is on.",
-			req("attachment", Attachment()), req("task", TaskRef())), Status: created},
+		attachmentAddOp(),
+		commentAddOp(),
 		{Name: ops.OpLinkAdd, args: []member{
 			req("from", described(str(), "The task that depends on, duplicates, supersedes, follows up or relates to the other: its id or key.")),
 			req("to", described(str(), "The other task: its id or key.")), req("kind", enumOf("link_kind")),
@@ -325,4 +325,21 @@ func taskListMembers() []member {
 
 func afterSeq() member {
 	return opt("after_seq", described(integer(), "Return the events after this seq."))
+}
+
+// commentAddOp is comment.add's contract (02#8, P-10): the kind (note when left out), the body,
+// the comment it answers or corrects, and on_behalf_of for the owner's own words (relay).
+func commentAddOp() Operation {
+	return Operation{Name: ops.OpCommentAdd, args: []member{
+		taskArg(), opt("kind", enumOf("comment_kind")),
+		req("body", described(str(), "The words, never empty; at most 64 KB of Markdown.")),
+		opt("reply_to", described(nullable(id()), "The comment this one answers or corrects: a comment on the same task.")),
+		opt("on_behalf_of", nullable(described(str(), "The owner's handle, when the words are the owner's (relay, A-3)."))), reason(),
+	}, Result: Comment(), Tool: object("The comment and the task it is on.", req("comment", Comment()), req("task", TaskRef())), Status: http.StatusCreated}
+}
+
+// attachmentAddOp is attachment.add's contract (02#9).
+func attachmentAddOp() Operation {
+	return Operation{Name: ops.OpAttachmentAdd, args: attachmentAddMembers(), Result: Attachment(), Tool: object("The attachment and the task it is on.",
+		req("attachment", Attachment()), req("task", TaskRef())), Status: http.StatusCreated}
 }
