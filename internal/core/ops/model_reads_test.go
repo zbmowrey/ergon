@@ -1,9 +1,11 @@
 package ops_test
 
 import (
+	"cmp"
 	"context"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/google/uuid"
@@ -26,22 +28,97 @@ func (m *model) ref(rt *rapid.T) (string, *domain.Task) {
 	return rapid.SampledFrom([]string{t.ID.String(), t.Key, strings.ToLower(t.Key)}).Draw(rt, "ref"), &t
 }
 
+// get reads a task as REST and MCP do (W2-37): the full view with the lists asked for, the
+// summary view with its last notes, or the bare read; an unknown key names the closest keys.
 func (m *model) get(rt *rapid.T) {
 	c := caller(rt)
 	ref, want := m.ref(rt)
+	view := rapid.SampledFrom([]string{"full", "summary", "bare"}).Draw(rt, "view")
 	before := m.written()
-	got, err := m.h.GetTask(context.Background(), c, ref)
+	got, err := m.getAs(rt, c, ref, view, want)
 	m.nothingWritten(rt, before, "task.get")
 	switch {
 	case c.ActorID == uuid.Nil:
 		refusedWith(rt, "task.get", err, domain.CodeForbidden)
 	case want == nil:
 		refusedWith(rt, "task.get "+ref, err, domain.CodeNotFound)
+		if r, _ := domain.RefusalOf(err); view != "bare" && !slices.Equal(r.Closest, m.closestKeys(ref)) {
+			rt.Fatalf("task.get %s named the closest keys %v; want %v", ref, r.Closest, m.closestKeys(ref))
+		}
 	default:
 		if err != nil || !reflect.DeepEqual(got, *want) {
 			rt.Fatalf("task.get %s answered %+v (error %v); want %+v", ref, got, err, *want)
 		}
 	}
+}
+
+// getAs reads ref in view and, when the read is answered, holds the summary's notes and the full
+// view's links to the model's.
+func (m *model) getAs(rt *rapid.T, c domain.Caller, ref, view string, want *domain.Task) (domain.Task, error) {
+	ctx := context.Background()
+	switch view {
+	case "summary":
+		s, err := m.h.SummarizeTask(ctx, c, ref)
+		if notes := m.lastNotes(want); err == nil && (len(s.Notes) != len(notes) || len(notes) > 0 && !reflect.DeepEqual(s.Notes, notes)) {
+			rt.Fatalf("task.get %s, summary, answered the notes %+v; want %+v", ref, s.Notes, notes)
+		}
+		return s.Task, err
+	case "full":
+		include := rapid.SampledFrom([][]string{nil, {ops.IncludeAttachments}, {ops.IncludeLinks}}).Draw(rt, "include")
+		w, err := m.h.GetTaskWith(ctx, c, ref, include)
+		if err == nil && want != nil && slices.Contains(include, ops.IncludeLinks) && len(w.Links) != m.linksOf(want.ID) {
+			rt.Fatalf("task.get %s with links answered %d links; the model holds %d", ref, len(w.Links), m.linksOf(want.ID))
+		}
+		return w.Task, err
+	}
+	return m.h.GetTask(ctx, c, ref)
+}
+
+// lastNotes are the last ops.SummaryNotes comments of task, oldest first.
+func (m *model) lastNotes(task *domain.Task) []domain.Comment {
+	if task == nil {
+		return nil
+	}
+	var out []domain.Comment
+	for _, cm := range m.comments {
+		if cm.TaskID == task.ID {
+			out = append(out, cm)
+		}
+	}
+	return out[max(0, len(out)-ops.SummaryNotes):]
+}
+
+// linksOf counts the model's links at either end of task, at most ops.IncludeMax.
+func (m *model) linksOf(task uuid.UUID) int {
+	n := 0
+	for _, l := range m.links {
+		if l.From == task || l.To == task {
+			n++
+		}
+	}
+	return min(n, ops.IncludeMax)
+}
+
+// closestKeys is P-20 criterion 2 over the model's tasks: for a reference that is not an id and
+// ends in digits, the keys of the ops.ClosestMax tasks whose numbers are nearest, nearest first
+// and the lower number on a tie.
+func (m *model) closestKeys(ref string) []string {
+	digits := ref[strings.LastIndexFunc(ref, func(r rune) bool { return r < '0' || r > '9' })+1:]
+	n, err := strconv.ParseInt(digits, 10, 64)
+	if _, isID := uuid.Parse(ref); isID == nil || err != nil {
+		return nil
+	}
+	numbers := make([]int64, 0, len(m.tasks))
+	for _, t := range m.tasks {
+		numbers = append(numbers, t.Number)
+	}
+	distance := func(k int64) int64 { return max(k-n, n-k) }
+	slices.SortFunc(numbers, func(a, b int64) int { return cmp.Or(cmp.Compare(distance(a), distance(b)), cmp.Compare(a, b)) })
+	var keys []string
+	for _, k := range numbers[:min(len(numbers), ops.ClosestMax)] {
+		keys = append(keys, domain.TaskKey(domain.DefaultKeyPrefix, k))
+	}
+	return keys
 }
 
 func page(rt *rapid.T, events int) ops.Page {
@@ -71,7 +148,7 @@ func (m *model) list(rt *rapid.T) {
 		ref, w := m.ref(rt)
 		f.Task, want = &ref, w
 	}
-	if a := rapid.SampledFrom([]string{"", ops.OpTaskCreate, ops.OpTaskGet}).Draw(rt, "action"); a != "" {
+	if a := rapid.SampledFrom(eventActions()).Draw(rt, "action"); a != "" {
 		f.Action = &a
 	}
 	if e := domain.Entity(rapid.SampledFrom([]string{"", "task", "comment", "nope"}).Draw(rt, "entity")); e != "" {
@@ -81,6 +158,17 @@ func (m *model) list(rt *rapid.T) {
 	got, err := m.h.ListEvents(context.Background(), c, f)
 	m.nothingWritten(rt, before, "event.list")
 	m.samePage(rt, pageQuery{what: "event.list", c: c, f: f, unknown: f.Task != nil && want == nil}, got, err)
+}
+
+// eventActions are none, every write of the catalogue and a read, which never has an event.
+func eventActions() []string {
+	out := []string{"", ops.OpTaskGet}
+	for _, e := range ops.Catalogue() {
+		if e.Kind == ops.KindWrite {
+			out = append(out, e.Name)
+		}
+	}
+	return out
 }
 
 func badPage(p ops.Page) bool { return p.After < 0 || p.Limit < 0 || p.Limit > ops.PageMax }
