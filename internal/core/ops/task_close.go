@@ -80,6 +80,8 @@ type mover[In any] struct {
 	validate func(In) error
 	move     func(context.Context, *domain.Task) (domain.Move, error)
 	check    func(context.Context, uuid.UUID) error
+	// apply sets what the move changes beside the status fields, such as an approval (AP-2).
+	apply func(*domain.Task, time.Time)
 }
 
 // transit runs a mover: the task locked, the move decided by domain.Transit, one event with the
@@ -105,6 +107,9 @@ func transit[In any](ctx context.Context, c *Core, caller domain.Caller, mv move
 			}
 			t := before
 			domain.ApplyStep(&t, step, now)
+			if mv.apply != nil {
+				mv.apply(&t, now)
+			}
 			t.Version, t.UpdatedAt, t.LastActivityAt = before.Version+1, now, now
 			if err = c.ports.Tasks.UpdateTask(ctx, t); err != nil {
 				return nil, nil, err

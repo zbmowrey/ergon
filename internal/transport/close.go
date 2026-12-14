@@ -46,7 +46,7 @@ func decodeMove(takes string, body map[string]any, reason *(*string), ready *boo
 		}
 	}
 	if len(bad) > 0 {
-		return &domain.RefusalError{Code: domain.CodeValidationFailed, Detail: "the call is not valid", Fields: bad}
+		return &domain.RefusalError{Code: domain.CodeValidationFailed, Detail: callNotValid, Fields: bad}
 	}
 	return nil
 }
