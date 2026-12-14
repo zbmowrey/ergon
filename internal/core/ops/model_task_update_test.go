@@ -2,6 +2,7 @@ package ops_test
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"strings"
 
@@ -21,6 +22,7 @@ func (m *model) update(rt *rapid.T) {
 		c.ActorID = domain.OwnerActorID()
 	}
 	in, i := m.updateInput(rt)
+	m.actorsKnown(rt)
 	want := m.expectUpdate(c, in, i)
 	before := m.written()
 	got, err := m.h.UpdateTask(context.Background(), c, in)
@@ -51,6 +53,12 @@ func (m *model) updateInput(rt *rapid.T) (ops.TaskUpdate, int) {
 	}
 	if sometimes(rt, 6, "clearing owner_words") {
 		in.Fields["owner_words"] = nil
+	}
+	if sometimes(rt, 4, "with a lane") {
+		in.Fields["lane"] = rapid.SampledFrom(append(slices.Sorted(maps.Keys(m.lanes)), "nope")).Draw(rt, "lane")
+	}
+	if sometimes(rt, 4, "with an agent kind") {
+		in.Fields["agent_kind"] = rapid.SampledFrom([]string{"test", "claude-code", "codex", "nope"}).Draw(rt, "agent kind")
 	}
 	if sometimes(rt, 8, "without the version") {
 		return in, i
@@ -84,7 +92,37 @@ func (m *model) expectUpdate(c domain.Caller, in ops.TaskUpdate, i int) domain.C
 	if r, ok := domain.RefusalOf(domain.CheckOwnerWords(&t, in.Fields, c.ActorID == domain.OwnerActorID())); ok {
 		return r.Code
 	}
+	return m.expectRouting(c, t, in.Fields)
+}
+
+// expectRouting is what a changed agent_kind and lane must meet: an enabled agent has the kind
+// (W2-34a), the lane takes tasks, and a guarded lane needs the owner's consent (LN-3); the owner
+// holds admin.
+func (m *model) expectRouting(c domain.Caller, t domain.Task, in domain.Input) domain.Code {
+	if kind, ok := in["agent_kind"].(string); ok && (t.AgentKind == nil || *t.AgentKind != kind) && !m.kindKnown(kind) {
+		return domain.CodeValidationFailed
+	}
+	lane, ok := in["lane"].(string)
+	if !ok || (t.Lane != nil && *t.Lane == lane) {
+		return ""
+	}
+	switch l, known := m.lanes[lane]; {
+	case !known || l.ArchivedAt != nil:
+		return domain.CodeValidationFailed
+	case l.Guarded && c.ActorID != domain.OwnerActorID():
+		return domain.CodeForbidden
+	}
 	return ""
+}
+
+// kindKnown says whether an enabled actor of the model has the agent kind.
+func (m *model) kindKnown(kind string) bool {
+	for _, a := range m.actors {
+		if a.AgentKind != nil && *a.AgentKind == kind && a.DisabledAt == nil {
+			return true
+		}
+	}
+	return false
 }
 
 // updated holds an accepted change to one event and the next version, and the model takes it.
