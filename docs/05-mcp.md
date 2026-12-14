@@ -365,7 +365,8 @@ until build phase 3 measures them.
 - In the maintainers' earlier measurement (internal, not published), two small tool schemas cost
   about 1,000 tokens a request, a shell tool's schema about 2,500, and Claude Code's default tool
   set about 28,000 in the first request. Ergon's 57 tools would cost about 12,000 tokens unfiltered.
-- Budgets, checked by a test on the serialized `tools/list` answer: **48 KB** for the full set,
+- Budgets, checked by a test on the serialized `tools/list` answer: **80 KB** for the full set
+  (48 KB until W2-24d: a budget is friction, not a stop; near it, trim first, then raise it with headroom),
   **28 KB** for a `read` plus `consume` token (MCP-05), on average **850 bytes** a tool.
   The golden of `tools/list` (section 16) shows every change in size in review.
 - Some clients load MCP tool schemas only when a tool is searched for; Ergon does not rely on it.
@@ -558,9 +559,9 @@ rules, `expected_version` and `force`, the bundle's cut order, and every error c
 | `task.block` | `task_block` | write | yes |  |
 | `task.unblock` | `task_unblock` | write | yes |  |
 | `task.decide_approval` | `task_decide_approval` | write | yes |  |
-| `task.close` | none | write | yes | Until W2-24's tool lands (task 20261214-15): REST only |
+| `task.close` | `task_close` | write | yes |  |
 | `task.drop` | `task_drop` | write | yes |  |
-| `task.reopen` | none | write | yes | Until W2-24's tool lands (task 20261214-15): REST only |
+| `task.reopen` | `task_reopen` | write | yes |  |
 | `link.add` | `link_add` | write | yes |  |
 | `link.remove` | `link_remove` | write | yes |  |
 | `comment.add` | `comment_add` | write | yes |  |

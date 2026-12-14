@@ -37,6 +37,9 @@ type call struct {
 type row struct {
 	accepted call
 	refused  *call
+	// before is made over both surfaces first, as its own operation (op): what the accepted call
+	// needs, such as a closed task to reopen.
+	before *call
 }
 
 // rows is TS-6's table, by operation (05#14: each operation on both surfaces has one).
@@ -117,6 +120,7 @@ func rows() map[string]row {
 		ops.OpMetaDescribe: {accepted: get("/meta", map[string]any{})},
 	}
 	maps.Copy(r, tagRows())
+	maps.Copy(r, moveRows())
 	return r
 }
 
@@ -143,6 +147,25 @@ func tagRows() map[string]row {
 				method: http.MethodPost, path: "/tasks/ERG-404/untag", body: `{"names":["ui"]}`,
 				args: map[string]any{"task": "ERG-404", "tags": []any{"ui"}}, key: "parity-tag-4",
 			},
+		},
+	}
+}
+
+// moveRows are task.close's and task.reopen's rows (T-23, T-24): ERG-1 is closed, then reopened;
+// a close needs a reason, and an open task is not reopened.
+func moveRows() map[string]row {
+	closed := call{method: http.MethodPost, path: "/tasks/ERG-1/close", body: `{"reason":"TS-6"}`, args: map[string]any{"task": "ERG-1", "reason": "TS-6"}, key: "parity-close-1"}
+	before := closed
+	before.op, before.key = ops.OpTaskClose, "parity-close-0"
+	return map[string]row{
+		ops.OpTaskClose: {
+			accepted: closed,
+			refused:  &call{method: http.MethodPost, path: "/tasks/ERG-1/close", body: `{}`, args: map[string]any{"task": "ERG-1"}, key: "parity-close-2"},
+		},
+		ops.OpTaskReopen: {
+			before:   &before,
+			accepted: call{method: http.MethodPost, path: "/tasks/ERG-1/reopen", body: `{"ready":true,"reason":"TS-6"}`, args: map[string]any{"task": "ERG-1", "ready": true, "reason": "TS-6"}, key: "parity-reopen-1"},
+			refused:  &call{method: http.MethodPost, path: "/tasks/ERG-2/reopen", body: `{}`, args: map[string]any{"task": "ERG-2"}, key: "parity-reopen-2"},
 		},
 	}
 }
@@ -214,6 +237,7 @@ func compare(t *testing.T, e ops.Entry, r row) {
 		replay = &r.accepted
 	}
 	for _, st := range []step{
+		{"before", cfg.Token, r.before, true, false},
 		{"accepted", cfg.Token, &r.accepted, true, false},
 		{"replayed", cfg.Token, replay, true, true},
 		{"refused", cfg.Token, r.refused, false, true},
@@ -230,7 +254,9 @@ func (st step) run(t *testing.T, op string, pair [2]surface) {
 	t.Helper()
 	before := [2]snapshot{snap(t, pair[0].h), snap(t, pair[1].h)}
 	c := *st.c
-	c.op = op
+	if c.op == "" {
+		c.op = op
+	}
 	got := [2]outcome{pair[0].do(t, st.token, c), pair[1].do(t, st.token, c)}
 	after := [2]snapshot{snap(t, pair[0].h), snap(t, pair[1].h)}
 	if got[0].Accepted != st.want {
@@ -368,7 +394,7 @@ func (r row) naming(link string) row {
 		}
 		return &out
 	}
-	return row{accepted: *fill(&r.accepted), refused: fill(r.refused)}
+	return row{accepted: *fill(&r.accepted), refused: fill(r.refused), before: fill(r.before)}
 }
 
 // configFor is the surfaces' config over h: the environment token, and tokens h issued.

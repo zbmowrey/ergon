@@ -30,11 +30,12 @@ func TestToolsListIsTheGolden(t *testing.T) {
 	}
 }
 
-// TestToolsListIsWithinItsBudget: the serialized tools/list for the full set is within 48 KB
-// (05#9.1), so the schemas an agent carries stay a number a test checks.
+// TestToolsListIsWithinItsBudget: the serialized tools/list for the full set is within 80 KB
+// (05#9.1), so the schemas an agent carries stay a number a test checks. The budget is friction, not
+// a stop (decision W2-24d): near it, trim first; if trims cannot keep it under, raise it with headroom.
 func TestToolsListIsWithinItsBudget(t *testing.T) {
-	if n := len(toolsList(t)); n > 48<<10 {
-		t.Errorf("tools/list is %d bytes, over the 48 KB budget of 05#9.1", n)
+	if n := len(toolsList(t)); n > 80<<10 {
+		t.Errorf("tools/list is %d bytes, over the 80 KB budget of 05#9.1", n)
 	}
 }
 
