@@ -16,3 +16,9 @@ func (a *api) taskUnready(w http.ResponseWriter, r *http.Request) {
 func (a *api) taskBlock(w http.ResponseWriter, r *http.Request) {
 	move(w, r, transport.DecodeTaskBlock, a.core.BlockTask)
 }
+
+// taskUnblock is POST /tasks/{task}/unblock: {reason}. It answers 200 with the task as ready, or in
+// inbox when it came from there or the ready rule fails.
+func (a *api) taskUnblock(w http.ResponseWriter, r *http.Request) {
+	move(w, r, transport.DecodeTaskUnblock, a.core.UnblockTask)
+}

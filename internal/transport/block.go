@@ -11,6 +11,12 @@ func DecodeTaskUnready(task string, body map[string]any) (ops.TaskUnready, error
 	return in, decodeMove(ops.OpTaskUnready+" takes reason", body, &in.Reason, nil)
 }
 
+// DecodeTaskUnblock reads task.unblock's argument beside the task: the reason.
+func DecodeTaskUnblock(task string, body map[string]any) (ops.TaskUnblock, error) {
+	in := ops.TaskUnblock{Task: task}
+	return in, decodeMove(ops.OpTaskUnblock+" takes reason", body, &in.Reason, nil)
+}
+
 // DecodeTaskBlock reads task.block's arguments beside the task: reason, reason_code and
 // blocked_on, each text.
 func DecodeTaskBlock(task string, body map[string]any) (ops.TaskBlock, error) {

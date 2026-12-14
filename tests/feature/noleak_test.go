@@ -68,6 +68,7 @@ func leakToolArgs() map[string]map[string]string {
 	return map[string]map[string]string{
 		ops.OpLinkAdd: {"to": "task", "from": "other"}, ops.OpLinkRemove: {"link": "link2"}, ops.OpTaskDrop: {"task": "other", "other_task": "task"},
 		ops.OpTaskClose: {"task": "other"}, ops.OpTaskReopen: {"task": "other"}, ops.OpTaskReady: {"task": "other"}, ops.OpTaskDecideApproval: {"task": "other"},
+		ops.OpTaskUnready: {"task": "other"}, ops.OpTaskBlock: {"task": "other"}, ops.OpTaskUnblock: {"task": "other"},
 	}
 }
 

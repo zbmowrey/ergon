@@ -131,6 +131,7 @@ func rows() map[string]row {
 	maps.Copy(r, tagRows())
 	maps.Copy(r, moveRows())
 	maps.Copy(r, readyRows())
+	maps.Copy(r, holdRows())
 	return r
 }
 
@@ -394,7 +395,7 @@ func snap(t *testing.T, h harness.Core) snapshot {
 	return s
 }
 
-// seed files ERG-1 and ERG-2 over REST, the same on both cores, and makes ERG-2 depend on ERG-1;
+// seed files ERG-1, ERG-2 and ERG-3 over REST, the same on both cores, and makes ERG-2 depend on ERG-1;
 // it returns that link's id.
 func seed(t *testing.T, h harness.Core) string {
 	t.Helper()
@@ -405,6 +406,7 @@ func seed(t *testing.T, h harness.Core) string {
 	for _, c := range []call{
 		{method: http.MethodPost, path: "/tasks", body: `{"title":"Seed"}`, key: "seed-erg-1"},
 		{method: http.MethodPost, path: "/tasks", body: `{"title":"Seed two","goal":"g","lane":"any","requires_approval":true}`, key: "seed-erg-2"},
+		{method: http.MethodPost, path: "/tasks", body: `{"title":"Seed three","goal":"g","lane":"any"}`, key: "seed-erg-3"},
 		{method: http.MethodPost, path: "/links", body: `{"from":"ERG-2","to":"ERG-1","kind":"depends_on"}`, key: "seed-link"},
 	} {
 		res := restDo(t, api, cfg.Token, c)

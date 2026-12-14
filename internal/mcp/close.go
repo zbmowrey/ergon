@@ -16,8 +16,9 @@ type TaskMoved struct {
 	Task TaskRef `json:"task"`
 }
 
-// moveTools are the status moves: task_close and task_reopen (T-23, T-24), task_ready (T-02, T-03)
-// and task_decide_approval (AP-2), which takes on_behalf_of.
+// moveTools are the status moves: task_close and task_reopen (T-23, T-24), task_ready (T-02, T-03),
+// task_unready, task_block and task_unblock (T-04, T-20, T-21) and task_decide_approval (AP-2), which
+// takes on_behalf_of.
 func moveTools(core *ops.Core) map[string]func(*sdk.Server, ops.Entry) {
 	moved := &sdk.ToolAnnotations{DestructiveHint: new(true), OpenWorldHint: closedWorld}
 	return map[string]func(*sdk.Server, ops.Entry){
@@ -29,6 +30,15 @@ func moveTools(core *ops.Core) map[string]func(*sdk.Server, ops.Entry) {
 		},
 		ops.OpTaskReady: func(s *sdk.Server, e ops.Entry) {
 			addTool(s, e, moved, moveTool(transport.DecodeTaskReady, core.ReadyTask))
+		},
+		ops.OpTaskUnready: func(s *sdk.Server, e ops.Entry) {
+			addTool(s, e, moved, moveTool(transport.DecodeTaskUnready, core.UnreadyTask))
+		},
+		ops.OpTaskBlock: func(s *sdk.Server, e ops.Entry) {
+			addTool(s, e, moved, moveTool(transport.DecodeTaskBlock, core.BlockTask))
+		},
+		ops.OpTaskUnblock: func(s *sdk.Server, e ops.Entry) {
+			addTool(s, e, moved, moveTool(transport.DecodeTaskUnblock, core.UnblockTask))
 		},
 		ops.OpTaskDecideApproval: func(s *sdk.Server, e ops.Entry) {
 			addTool(s, e, moved, relayedMoveTool(transport.DecodeTaskDecideApproval, core.DecideApproval))

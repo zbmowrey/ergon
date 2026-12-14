@@ -11,8 +11,9 @@ import (
 	"github.com/zbmowrey/ergon/internal/core/ops"
 )
 
-// The model's task.unready and task.block (TS-2, W2-38): a ready task goes back to inbox (T-04); an
-// inbox or ready task is blocked with a reason, resuming where it came from (T-20).
+// The model's task.unready, task.block and task.unblock (TS-2, W2-38): a ready task goes back to
+// inbox (T-04); an inbox or ready task is blocked with a reason, resuming where it came from (T-20);
+// a blocked one goes to its resume status, ready only while the ready rule holds (T-21).
 
 func (m *model) reasonDraw(rt *rapid.T) *string {
 	return rapid.SampledFrom([]*string{nil, new("the reason"), new(" ")}).Draw(rt, "reason")
@@ -92,4 +93,25 @@ func (m *model) expectBlock(rt *rapid.T, c domain.Caller, in ops.TaskBlock, i in
 		return domain.CodeValidationFailed
 	}
 	return code
+}
+
+func (m *model) unblock(rt *rapid.T) {
+	c := caller(rt)
+	i, ref := m.drawTask(rt)
+	in := ops.TaskUnblock{Task: ref, Reason: m.reasonDraw(rt)}
+	code := m.moveCode(rt, c, in.Reason, i, domain.StatusBlocked)
+	before := m.written()
+	got, err := m.h.UnblockTask(context.Background(), c, in)
+	if m.refusedMove(rt, ops.OpTaskUnblock, before, code, err) {
+		return
+	}
+	t := m.tasks[i]
+	want := *t.ResumeStatus
+	if want == domain.StatusReady && (domain.ApprovalPending(&t) || len(domain.ReadyMissing(&t, m.readyFacts(t))) > 0) {
+		want = domain.StatusInbox
+	}
+	if got.Status != want || *got.StatusReason != domain.ReasonUnblocked || got.ResumeStatus != nil || got.BlockedOn != nil {
+		rt.Fatalf("task.unblock of %+v answered %+v; want %s", t, got, want)
+	}
+	m.moved(rt, before, ops.OpTaskUnblock, i, got)
 }

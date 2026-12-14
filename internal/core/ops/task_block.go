@@ -7,10 +7,11 @@ import (
 )
 
 // task.unready sends a ready task back to inbox (T-04); task.block stops a task with a reason
-// (T-20).
+// (T-20); task.unblock lets it go on (T-21).
 const (
 	OpTaskUnready = domain.OpTaskUnready
 	OpTaskBlock   = domain.OpTaskBlock
+	OpTaskUnblock = domain.OpTaskUnblock
 )
 
 // argReason is the argument that carries a write's reason (OP-7).
@@ -30,6 +31,12 @@ type TaskBlock struct {
 	Reason     *string `json:"reason,omitempty"`
 	ReasonCode *string `json:"reason_code,omitempty"`
 	BlockedOn  *string `json:"blocked_on,omitempty"`
+}
+
+// TaskUnblock is what task.unblock takes: the task and the event's reason, which is optional.
+type TaskUnblock struct {
+	Task   string  `json:"task"`
+	Reason *string `json:"reason,omitempty"`
 }
 
 // UnreadyTask moves a ready task back to inbox, reason unreadied (T-04).
@@ -55,6 +62,24 @@ func (c *Core) BlockTask(ctx context.Context, caller domain.Caller, in TaskBlock
 				m.Code = domain.StatusReason(*in.ReasonCode)
 			}
 			return m, nil
+		},
+	})
+}
+
+// UnblockTask moves a blocked task to its resume status, reason unblocked: to ready only while the
+// ready rule holds, else inbox (T-21).
+func (c *Core) UnblockTask(ctx context.Context, caller domain.Caller, in TaskUnblock) (domain.Task, error) {
+	return transit(ctx, c, caller, mover[TaskUnblock]{
+		op: OpTaskUnblock, in: in, task: in.Task, reason: in.Reason,
+		validate: func(in TaskUnblock) error { return domain.CheckReason(in.Reason) },
+		move: func(ctx context.Context, t *domain.Task) (domain.Move, error) {
+			m := domain.Move{Op: OpTaskUnblock, Note: in.Reason}
+			if t.Status != domain.StatusBlocked {
+				return m, nil // the table refuses it before the rule is read
+			}
+			var err error
+			m.Facts, err = c.readyFacts(ctx, t)
+			return m, err
 		},
 	})
 }

@@ -27,9 +27,10 @@ func TestT04_UnreadySendsAReadyTaskBackToInbox(t *testing.T) {
 	}
 }
 
-// T-20: a block needs a reason and a known code; a blocked inbox task will resume to inbox, and
-// keeps what it waits for.
-func TestT20_ABlockNeedsAReasonAndAKnownCode(t *testing.T) {
+// T-20 and T-21: a block needs a reason and a known code; a blocked inbox task resumes to inbox, a
+// blocked ready task to ready while the ready rule holds, else inbox. blocked_on is kept while
+// blocked and cleared on unblock (F-4).
+func TestT20_T21_BlockAndUnblock(t *testing.T) {
 	fail := ""
 	h, agent := closing(t, &fail)
 	ctx := context.Background()
@@ -50,10 +51,14 @@ func TestT20_ABlockNeedsAReasonAndAKnownCode(t *testing.T) {
 	if _, err = h.BlockTask(ctx, agent, ops.TaskBlock{Task: bare.Key, Reason: new("again")}); codeOf(err) != domain.CodeInvalidTransition {
 		t.Errorf("blocking a blocked task: %v", err)
 	}
+	got, err = h.UnblockTask(ctx, agent, ops.TaskUnblock{Task: bare.Key})
+	if err != nil || got.Status != domain.StatusInbox || *got.StatusReason != domain.ReasonUnblocked || got.BlockedOn != nil || got.ResumeStatus != nil {
+		t.Fatalf("unblocking to inbox: %+v %v", got, err)
+	}
 }
 
-// T-20 from ready: the block is manual by default and will resume to ready.
-func TestT20_ABlockedReadyTaskResumesToReady(t *testing.T) {
+// T-20 and T-21 from ready: the block is manual by default and resumes to ready.
+func TestT20_T21_ABlockedReadyTaskResumesToReady(t *testing.T) {
 	fail := ""
 	h, agent := closing(t, &fail)
 	ctx := context.Background()
@@ -64,5 +69,8 @@ func TestT20_ABlockedReadyTaskResumesToReady(t *testing.T) {
 	got, err := h.BlockTask(ctx, agent, ops.TaskBlock{Task: ready.Key, Reason: new("stop")})
 	if err != nil || *got.StatusReason != domain.ReasonManual || *got.ResumeStatus != domain.StatusReady {
 		t.Fatalf("blocking a ready task: %+v %v", got, err)
+	}
+	if got, err = h.UnblockTask(ctx, agent, ops.TaskUnblock{Task: ready.Key, Reason: new("go")}); err != nil || got.Status != domain.StatusReady {
+		t.Errorf("unblocking to ready: %+v %v", got, err)
 	}
 }
