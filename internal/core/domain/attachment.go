@@ -174,6 +174,18 @@ func (p *problems) has(field string) bool {
 
 func roleValid(s string) bool { return s == RoleContext || s == RoleEvidence || s == RoleOther }
 
+// AttachmentRoleValid reports whether s is an attachment role (02#5).
+func AttachmentRoleValid(s string) bool { return roleValid(s) }
+
+// AttachmentKindValid reports whether s is an attachment kind (02#5).
+func AttachmentKindValid(s string) bool {
+	switch s {
+	case AttachmentFile, AttachmentLink, AttachmentPath, AttachmentCommit, AttachmentPullRequest, AttachmentKnowledge:
+		return true
+	}
+	return false
+}
+
 // urlProblem checks that a given web address has a scheme (http or https) and a host and holds
 // no space; it is one line of at most LineMax characters.
 func urlProblem(s *string) issue {
@@ -219,11 +231,15 @@ func NewAttachment(id, task, by uuid.UUID, in AttachmentInput, now time.Time) At
 // value in, with before null.
 func AttachmentChanges(a Attachment) []Change {
 	return rowChanges(nil, row{
-		names: []string{fieldKind, fieldRole, fieldTitle, "description", fieldURL, fieldRepo, fieldPath, fieldRef, fieldLocator, fieldExternalSystem, fieldExternalID},
+		names: []string{
+			fieldKind, fieldRole, fieldTitle, "description", fieldURL, fieldRepo, fieldPath, fieldRef, fieldLocator, fieldExternalSystem, fieldExternalID,
+			"file_name", "media_type", "size_bytes", "sha256",
+		},
 		values: map[string]any{
 			fieldKind: a.Kind, fieldRole: a.Role, fieldTitle: optional(a.Title), "description": optional(a.Description),
 			fieldURL: optional(a.URL), fieldRepo: optional(a.Repo), fieldPath: optional(a.Path), fieldRef: optional(a.Ref),
 			fieldLocator: optional(a.Locator), fieldExternalSystem: optional(a.ExternalSystem), fieldExternalID: optional(a.ExternalID),
+			"file_name": optional(a.FileName), "media_type": optional(a.MediaType), "size_bytes": optional(a.SizeBytes), "sha256": optional(a.SHA256),
 		},
 	})
 }

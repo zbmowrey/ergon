@@ -50,15 +50,8 @@ func (c *Core) addAttachment(by uuid.UUID) func(context.Context, AttachmentAdd, 
 		if err != nil {
 			return nil, nil, err
 		}
-		held, err := c.ports.Attachments.TaskAttachments(ctx, t.ID)
-		if err != nil {
+		if err = c.roomOnTask(ctx, t.ID); err != nil {
 			return nil, nil, err
-		}
-		if len(held) >= domain.AttachmentsMax {
-			return nil, nil, &domain.RefusalError{
-				Code: domain.CodeLimitExceeded, Detail: "the task holds the most attachments it may",
-				Limit: "attachments_per_task", Max: domain.AttachmentsMax,
-			}
 		}
 		a := domain.NewAttachment(c.ports.IDs.New(), t.ID, by, in.Attachment, now)
 		if err = c.ports.Attachments.InsertAttachment(ctx, a); err != nil {
@@ -74,5 +67,17 @@ func (c *Core) addAttachment(by uuid.UUID) func(context.Context, AttachmentAdd, 
 		}
 		out := &AttachmentAdded{Attachment: a, Task: t}
 		return out, []effect{{event: e, task: &out.Task}}, nil
+	}
+}
+
+// roomOnTask refuses a new attachment on a task that holds AT-1's most; removed ones do not count.
+func (c *Core) roomOnTask(ctx context.Context, task uuid.UUID) error {
+	held, err := c.ports.Attachments.ListAttachments(ctx, AttachmentQuery{Task: task, Limit: domain.AttachmentsMax})
+	if err != nil || len(held) < domain.AttachmentsMax {
+		return err
+	}
+	return &domain.RefusalError{
+		Code: domain.CodeLimitExceeded, Detail: "the task holds the most attachments it may",
+		Limit: "attachments_per_task", Max: domain.AttachmentsMax,
 	}
 }

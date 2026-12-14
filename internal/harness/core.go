@@ -3,6 +3,7 @@ package harness
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"sync"
 	"testing"
 	"time"
@@ -13,6 +14,9 @@ import (
 	"github.com/zbmowrey/ergon/internal/core/ops"
 	"github.com/zbmowrey/ergon/internal/store/memory"
 )
+
+// MediaTypes is the production media sniffer, the standard library's (01#4), for a test's core.
+func MediaTypes() ops.MediaTypes { return ops.MediaTypeFunc(http.DetectContentType) }
 
 // Clock is a clock the test moves (01#11). Lease, heartbeat and age tests never sleep.
 type Clock struct {
@@ -131,7 +135,7 @@ func NewCore(t testing.TB, change ...func(*ops.Ports)) Core {
 	ports := ops.Ports{
 		Clock: h.Clock, IDs: h.IDs, Unit: h.Store, Signals: h.Signals,
 		Tasks: h.Store, Actors: h.Store, Lanes: h.Store, Tags: h.Store, Attachments: h.Store, Links: h.Store, Comments: h.Store, Events: h.Store, Idempotency: h.Store,
-		Settings: h.Store, Credentials: h.Store, Secrets: h.Secrets,
+		Settings: h.Store, Credentials: h.Store, Secrets: h.Secrets, Blobs: h.Store, Media: MediaTypes(),
 	}
 	for n := range uint64(agents) {
 		if err := h.Store.PutActor(context.Background(), Agent(n)); err != nil {
