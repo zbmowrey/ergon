@@ -376,6 +376,20 @@ and where they run; this doc only guarantees that CI runs whatever T05 names ins
 | `scorecard.yml` | push to main, weekly, `branch_protection_rule` | `scorecard` (publish, SARIF) | `security-events: write`, `id-token: write` on the job |
 | `scheduled.yml` | daily and weekly | full-history E3, E8 on the latest release, fuzzing, outside links, Scorecard floor, OSPS report, settings drift, the long property run (daily, E2.3) | `contents: read` |
 
+**Release-please's pull request runs `just release-check`, not `just check` (decision RO-a).** The
+`check` job first runs `tools/releaseonly/releaseonly.sh`. It answers `true` only when the event is
+a pull request, its author is the release App, its branch is release-please's in this repository,
+and every changed path is `CHANGELOG.md` or `.release-please-manifest.json`, modified in place as an
+ordinary file. The job then runs `just release-check`: the checks of `just check` that read those
+two files (S-24's test of the manifest against the changelog, typos, hygiene). That takes about a
+minute where `just check` takes 8 to 13. Any other answer runs `just check`, and a script that
+cannot judge fails the job. The choice sits inside the job, because a required check that never
+reports (a `paths` filter on the workflow) would block the merge. `commit-format`, `security`,
+`image` and `codeql` still run on that pull request, and the push to `main` after the merge runs
+every job in full. The rest of the code needs no second run because the `main` ruleset holds every
+pull request to the required checks on an up-to-date branch, with no bypass: loosening either rule
+takes this shortcut away with it. The script's canaries are in `tools/selftest/releaseonly.sh`.
+
 Every workflow: `permissions: contents: read` at the top, actions pinned by full SHA with the
 version in a comment, no `pull_request_target`, untrusted values through `env:`, runners
 GitHub-hosted (no self-hosted runner on a public repo).

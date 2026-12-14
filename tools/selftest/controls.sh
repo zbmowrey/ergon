@@ -342,5 +342,10 @@ expect D19-private-noreply-name bad 1 '/identity:1: private string' -- psjust sc
 # shellcheck disable=SC1091 # contract.sh is a script of its own; shell-lint checks it there
 . "$here/tools/selftest/contract.sh"
 
+# The release-only answer that lets ci.yml's check job skip `just check` (decision RO-a).
+# shellcheck source=tools/selftest/releaseonly.sh
+# shellcheck disable=SC1091 # releaseonly.sh is a script of its own; shell-lint checks it there
+. "$here/tools/selftest/releaseonly.sh"
+
 if [ "$fail" -eq 0 ]; then echo "gates-selftest-controls: every canary behaved"; else echo "gates-selftest-controls: a gate did not behave as its canary says"; fi
 exit $fail
