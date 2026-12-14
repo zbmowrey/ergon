@@ -941,6 +941,44 @@ paths:
         "429": {$ref: '#/components/responses/TooManyRequests'}
         "503": {$ref: '#/components/responses/Unavailable'}
         default: {$ref: '#/components/responses/Internal'}
+  /tasks/{task}/drop:
+    post:
+      operationId: task.drop
+      summary: Close a task that will not be worked, with a resolution and a reason; duplicate and superseded name the other task and link it
+      tags: [task]
+      x-ergon-capability: [produce]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+        - name: task
+          in: path
+          required: true
+          schema:
+            type: string
+            description: The task's id or key, such as ERG-12.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TaskDrop'}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Task'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "404": {$ref: '#/components/responses/NotFound'}
+        "409": {$ref: '#/components/responses/Conflict'}
+        "413": {$ref: '#/components/responses/ContentTooLarge'}
+        "415": {$ref: '#/components/responses/UnsupportedMediaType'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
   /tasks/{task}/history:
     get:
       operationId: task.history
@@ -2654,6 +2692,21 @@ components:
         - status_changed_at
         - custom
         - url
+    TaskDrop:
+      type: object
+      properties:
+        resolution:
+          type: string
+          description: How the task ends without being done.
+          enum: [wont_do, duplicate, superseded, obsolete]
+        other_task:
+          type: string
+          description: 'Required for duplicate and superseded: the other task''s id or key, which the drop links.'
+        reason:
+          type: string
+          description: Why the task will not be worked.
+      required: [resolution, reason]
+      additionalProperties: false
     TaskGot:
       type: object
       properties:

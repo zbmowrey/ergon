@@ -112,6 +112,7 @@ func (m *model) actions() map[string]func(*rapid.T) {
 		ops.OpTaskCount:          m.count,
 		ops.OpLinkAdd:            m.linkAdd,
 		ops.OpLinkRemove:         m.linkRemove,
+		ops.OpTaskDrop:           m.drop,
 		ops.OpActorSave:          m.actorSave,
 		ops.OpActorDisable:       m.actorDisable,
 		ops.OpActorList:          m.actorReads,
