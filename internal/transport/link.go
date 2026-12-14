@@ -25,7 +25,7 @@ func DecodeLinkAdd(body map[string]any) (domain.LinkInput, *string, error) {
 	text := func(name string, v any) *string {
 		s, ok := v.(string)
 		if !ok && v != nil {
-			bad = append(bad, domain.FieldProblem{Field: name, Code: domain.FieldWrongType, Problem: "must be a string"})
+			bad = append(bad, domain.FieldProblem{Field: name, Code: domain.FieldWrongType, Problem: mustBeString})
 		}
 		if !ok {
 			return nil

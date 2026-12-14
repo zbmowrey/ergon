@@ -1,0 +1,93 @@
+package ops
+
+import (
+	"context"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/zbmowrey/ergon/internal/core/domain"
+)
+
+// OpTaskClose marks a task done by hand, without an attempt's result (T-23).
+const OpTaskClose = domain.OpTaskClose
+
+// TaskClose is what task.close takes: the task by id or key and the reason, which a close requires
+// (E-4). force comes with the tasks that build claims: no task is held before then (decision W2-24a).
+type TaskClose struct {
+	Task   string  `json:"task"`
+	Reason *string `json:"reason,omitempty"`
+}
+
+// CloseTask moves a task from any open status but in_review to done, with resolution completed and
+// no result attempt (T-23). A parent with an open child is refused with open_children (PC-4).
+func (c *Core) CloseTask(ctx context.Context, caller domain.Caller, in TaskClose) (domain.Task, error) {
+	return transit(ctx, c, caller, mover[TaskClose]{
+		op: OpTaskClose, in: in, task: in.Task, reason: in.Reason,
+		validate: func(in TaskClose) error {
+			if in.Reason == nil {
+				return &domain.RefusalError{Code: domain.CodeValidationFailed, Detail: "the close is not valid", Fields: []domain.FieldProblem{
+					{Field: "reason", Code: domain.FieldRequired, Problem: "is required: why the task is done without an attempt's result"},
+				}}
+			}
+			return domain.CheckReason(in.Reason)
+		},
+		move: func(_ context.Context, _ *domain.Task) (domain.Move, error) {
+			return domain.Move{Op: OpTaskClose, Note: in.Reason}, nil
+		},
+		check: c.childrenClosed,
+	})
+}
+
+// mover is one write that moves a task by the transition table: its input, the move it asks for,
+// and a check that runs once the table allows the move.
+type mover[In any] struct {
+	op       string
+	in       In
+	task     string
+	reason   *string
+	validate func(In) error
+	move     func(context.Context, *domain.Task) (domain.Move, error)
+	check    func(context.Context, uuid.UUID) error
+}
+
+// transit runs a mover: the task locked, the move decided by domain.Transit, one event with the
+// status before and after, and the version up by one.
+func transit[In any](ctx context.Context, c *Core, caller domain.Caller, mv mover[In]) (domain.Task, error) {
+	out, err := write(ctx, c, caller, writeOp[In, *domain.Task]{
+		op: mv.op, in: mv.in, validate: mv.validate,
+		body: func(ctx context.Context, _ In, now time.Time) (*domain.Task, []effect, error) {
+			before, err := c.taskForUpdate(ctx, mv.task)
+			if err != nil {
+				return nil, nil, err
+			}
+			m, err := mv.move(ctx, &before)
+			var step domain.Step
+			if err == nil {
+				step, err = domain.Transit(&before, m)
+			}
+			if err == nil && mv.check != nil {
+				err = mv.check(ctx, before.ID)
+			}
+			if err != nil {
+				return nil, nil, err
+			}
+			t := before
+			domain.ApplyStep(&t, step, now)
+			t.Version, t.UpdatedAt, t.LastActivityAt = before.Version+1, now, now
+			if err = c.ports.Tasks.UpdateTask(ctx, t); err != nil {
+				return nil, nil, err
+			}
+			from, to := before.Status, t.Status
+			e := &domain.Event{
+				Action: mv.op, Entity: domain.EntityTask, EntityID: t.ID, Changes: domain.TaskChanges(&before, &t),
+				FromStatus: &from, ToStatus: &to, Reason: mv.reason,
+			}
+			return &t, []effect{{event: e, task: &t}}, nil
+		},
+	})
+	if err != nil {
+		return domain.Task{}, err
+	}
+	return *out, nil
+}

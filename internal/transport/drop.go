@@ -23,7 +23,7 @@ func DecodeTaskDrop(task string, body map[string]any) (ops.TaskDrop, error) {
 		case name != argResolution && name != argOtherTask && name != fieldReason:
 			bad = append(bad, domain.FieldProblem{Field: name, Code: domain.FieldUnknown, Problem: "task.drop takes resolution, other_task and reason"})
 		case !ok && v != nil:
-			bad = append(bad, domain.FieldProblem{Field: name, Code: domain.FieldWrongType, Problem: "must be a string"})
+			bad = append(bad, domain.FieldProblem{Field: name, Code: domain.FieldWrongType, Problem: mustBeString})
 		case !ok:
 		case name == argResolution:
 			in.Drop.Resolution = domain.Resolution(s)
