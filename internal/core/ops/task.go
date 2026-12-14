@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -78,7 +79,10 @@ func (c *Core) fileable(ctx context.Context, t domain.Task, now time.Time) error
 	if err := c.refFree(ctx, t.ExternalRef); err != nil {
 		return err
 	}
-	if err := c.routable(ctx, t.Lane); err != nil {
+	if _, err := c.routable(ctx, t.Lane); err != nil {
+		return err
+	}
+	if err := c.knownAgentKind(ctx, t.AgentKind); err != nil {
 		return err
 	}
 	return c.addTags(ctx, t.Tags, now)
@@ -104,26 +108,60 @@ func (c *Core) refFree(ctx context.Context, ref *string) error {
 
 // routable refuses a lane that is not there or is archived: an archived lane takes no new tasks
 // (S-32 criterion 2). A task with no lane is filed to none (the ready rule asks for one, 13.2).
-func (c *Core) routable(ctx context.Context, key *string) error {
+// The refusal lists the lanes that take tasks (P-16 criterion 2). It answers the lane found.
+func (c *Core) routable(ctx context.Context, key *string) (domain.Lane, error) {
 	if key == nil {
-		return nil
+		return domain.Lane{}, nil
 	}
 	lanes, err := c.ports.Lanes.Lanes(ctx)
 	if err != nil {
+		return domain.Lane{}, err
+	}
+	problem, open := "names no lane", make([]string, 0, len(lanes))
+	for _, l := range lanes {
+		switch {
+		case l.Key == *key && l.ArchivedAt == nil:
+			return l, nil
+		case l.Key == *key:
+			problem = "names an archived lane, which takes no new tasks"
+		case l.ArchivedAt == nil:
+			open = append(open, l.Key)
+		}
+	}
+	return domain.Lane{}, &domain.RefusalError{
+		Code: domain.CodeValidationFailed, Detail: "the task is not valid",
+		Fields: []domain.FieldProblem{{Field: "lane", Code: domain.FieldNoSuchRow, Problem: problem + ": one of " + strings.Join(open, ", ")}},
+	}
+}
+
+// knownAgentKind refuses an agent_kind no enabled actor has (W2-34a): only an actor of that kind
+// may claim the task (02#4.6), so a kind nobody has would never be claimed. The refusal lists the
+// kinds there are (P-16 criterion 2).
+func (c *Core) knownAgentKind(ctx context.Context, kind *string) error {
+	if kind == nil {
+		return nil
+	}
+	actors, err := c.ports.Actors.Actors(ctx)
+	if err != nil {
 		return err
 	}
-	problem := "names no lane"
-	for _, l := range lanes {
-		if l.Key == *key {
-			if l.ArchivedAt == nil {
-				return nil
-			}
-			problem = "names an archived lane, which takes no new tasks"
+	var kinds []string
+	for _, a := range actors {
+		if a.AgentKind != nil && a.DisabledAt == nil && !slices.Contains(kinds, *a.AgentKind) {
+			kinds = append(kinds, *a.AgentKind)
 		}
+	}
+	if slices.Contains(kinds, *kind) {
+		return nil
+	}
+	slices.Sort(kinds)
+	problem := "is no agent's kind: one of " + strings.Join(kinds, ", ")
+	if len(kinds) == 0 {
+		problem = "is no agent's kind: no enabled agent has a kind yet"
 	}
 	return &domain.RefusalError{
 		Code: domain.CodeValidationFailed, Detail: "the task is not valid",
-		Fields: []domain.FieldProblem{{Field: "lane", Code: domain.FieldNoSuchRow, Problem: problem}},
+		Fields: []domain.FieldProblem{{Field: "agent_kind", Code: domain.FieldNotAllowed, Problem: problem}},
 	}
 }
 

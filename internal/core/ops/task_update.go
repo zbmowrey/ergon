@@ -3,6 +3,7 @@ package ops
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -67,7 +68,7 @@ func (c *Core) updateTask(caller domain.Caller) func(context.Context, TaskUpdate
 		if err != nil || len(changed) == 0 {
 			return &TaskUpdated{Task: before, Changed: []string{}}, nil, err
 		}
-		if err = c.updatable(ctx, before, t, now); err != nil {
+		if err = c.updatable(ctx, caller, before, t, now); err != nil {
 			return nil, nil, err
 		}
 		t.Version, t.UpdatedAt, t.LastActivityAt = before.Version+1, now, now
@@ -133,19 +134,51 @@ func markChanged(changed map[string]bool, e domain.Event, since int64) {
 	}
 }
 
-// updatable is fileable for a changed task: a new external_ref is free, a new lane takes tasks.
-func (c *Core) updatable(ctx context.Context, before, after domain.Task, now time.Time) error {
-	if after.ExternalRef != nil && (before.ExternalRef == nil || *before.ExternalRef != *after.ExternalRef) {
+// updatable is fileable for a changed task: a new external_ref is free, a new agent_kind is an
+// agent's, a new lane takes tasks and, when guarded, the owner consents (LN-3).
+func (c *Core) updatable(ctx context.Context, caller domain.Caller, before, after domain.Task, now time.Time) error {
+	if newValue(before.ExternalRef, after.ExternalRef) {
 		if err := c.refFree(ctx, after.ExternalRef); err != nil {
 			return err
 		}
 	}
-	if after.Lane != nil && (before.Lane == nil || *before.Lane != *after.Lane) {
-		if err := c.routable(ctx, after.Lane); err != nil {
+	if newValue(before.AgentKind, after.AgentKind) {
+		if err := c.knownAgentKind(ctx, after.AgentKind); err != nil {
+			return err
+		}
+	}
+	if newValue(before.Lane, after.Lane) {
+		l, err := c.routable(ctx, after.Lane)
+		if err != nil {
+			return err
+		}
+		if err = c.guardedMove(ctx, caller, l); err != nil {
 			return err
 		}
 	}
 	return c.addTags(ctx, after.Tags, now)
+}
+
+// newValue says whether after holds a value that before did not.
+func newValue(before, after *string) bool {
+	return after != nil && (before == nil || *before != *after)
+}
+
+// guardedMove is rule LN-3 for an existing task moved into lane l: a guarded lane needs admin, or
+// relay on_behalf_of the owner (the pipeline has checked the relay, A-3); the event records the
+// consent. Filing a new task into a guarded lane is allowed (task.create does not ask).
+func (c *Core) guardedMove(ctx context.Context, caller domain.Caller, l domain.Lane) error {
+	if !l.Guarded || caller.OnBehalfOf != "" {
+		return nil
+	}
+	caps, err := c.Capabilities(ctx, caller)
+	if err != nil || slices.Contains(caps, domain.CapAdmin) {
+		return err
+	}
+	return &domain.RefusalError{
+		Code: domain.CodeForbidden, Capability: domain.CapRelay,
+		Detail: "lane " + l.Key + " is guarded: moving a task into it needs the owner's consent, admin or relay on_behalf_of the owner (LN-3)",
+	}
 }
 
 // taskForUpdate reads the task ref names under its row lock, with its key.
