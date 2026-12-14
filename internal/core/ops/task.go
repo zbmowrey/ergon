@@ -212,7 +212,7 @@ type TaskWith struct {
 // GetTaskWith is GetTask with the lists named in include (04#7.4).
 func (c *Core) GetTaskWith(ctx context.Context, caller domain.Caller, ref string, include []string) (TaskWith, error) {
 	return read(ctx, c, caller, OpTaskGet, func(ctx context.Context) (TaskWith, error) {
-		t, err := c.task(ctx, ref)
+		t, err := c.taskOrClosest(ctx, ref)
 		out := TaskWith{Task: t}
 		if err == nil && slices.Contains(include, IncludeAttachments) {
 			all, aerr := c.ports.Attachments.TaskAttachments(ctx, t.ID)
