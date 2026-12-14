@@ -63,7 +63,7 @@ func leakBodies() map[string]map[string]any {
 // leakToolArgs are tool arguments, by the l.paths row they name, where REST's accepted call used up
 // the row the body names: the link REST added, or removed.
 func leakToolArgs() map[string]map[string]string {
-	return map[string]map[string]string{ops.OpLinkAdd: {"to": "task", "from": "other"}, ops.OpLinkRemove: {"link": "link2"}}
+	return map[string]map[string]string{ops.OpLinkAdd: {"to": "task", "from": "other"}, ops.OpLinkRemove: {"link": "link2"}, ops.OpTaskDrop: {"task": "other", "other_task": "task"}}
 }
 
 // leakToolNames are body members a tool names otherwise, by operation: REST's names is MCP's

@@ -559,7 +559,7 @@ rules, `expected_version` and `force`, the bundle's cut order, and every error c
 | `task.unblock` | `task_unblock` | write | yes |  |
 | `task.decide_approval` | `task_decide_approval` | write | yes |  |
 | `task.close` | `task_close` | write | yes |  |
-| `task.drop` | none | write | yes | Until W2-36's tool lands (task 20261214-10): REST only |
+| `task.drop` | `task_drop` | write | yes |  |
 | `task.reopen` | `task_reopen` | write | yes |  |
 | `link.add` | `link_add` | write | yes |  |
 | `link.remove` | `link_remove` | write | yes |  |
