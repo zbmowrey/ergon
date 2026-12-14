@@ -248,7 +248,7 @@ finishes.
 | `first_claimed_at` | time | null | S | O | |
 | `first_started_at` | time | null | S | O | The first time any attempt started |
 | `closed_at` | time | null* | S | P O | When it became `done` or `dropped`. Cleared by a reopen; the history keeps it |
-| `due_at` | time | null | P | P C O | When the owner wants it done. Never stops a claim |
+| `due_at` | time | null | P | P C O | When the owner wants it done. Never stops a claim. Never before `not_before` (P-21, W2-39b) |
 | `not_before` | time | null | P | P C O | The task is not handed out before this time |
 | `deleted_at` | time | null | S | O | Set by `task.delete`, cleared by `task.restore` (section 13.7). Null on every live task. Storage keeps a partial index on live rows (`deleted_at` null) so lists and the board stay fast (owner, PQ-2; FX-01) |
 

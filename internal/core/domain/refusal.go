@@ -54,7 +54,7 @@ const (
 	FieldWrongType FieldCode = "wrong_type"
 	// FieldTooLong: over a size limit, in characters, bytes or members; Max names the limit.
 	FieldTooLong FieldCode = "too_long"
-	// FieldOutOfRange: a number outside its range.
+	// FieldOutOfRange: a number outside its range, or a time before the one it may not precede.
 	FieldOutOfRange FieldCode = "out_of_range"
 	// FieldNotAllowed: a value outside the field's enum or the values allowed here.
 	FieldNotAllowed FieldCode = "not_allowed"

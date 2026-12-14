@@ -92,6 +92,10 @@ func DecodeTaskInput(raw map[string]json.RawMessage) (domain.Input, error) {
 			continue
 		}
 		v, err := decodeValue(f, raw[name])
+		if errors.Is(err, errNoZone) {
+			problems = append(problems, domain.FieldProblem{Field: name, Code: domain.FieldMalformed, Problem: noZoneProblem})
+			continue
+		}
 		if err != nil {
 			problems = append(problems, domain.FieldProblem{Field: name, Code: domain.FieldWrongType, Problem: "must be of type " + string(f.Kind)})
 			continue
@@ -105,6 +109,28 @@ func DecodeTaskInput(raw map[string]json.RawMessage) (domain.Input, error) {
 }
 
 var errNotJSONObject = errors.New("transport: not a JSON object")
+
+// errNoZone is a time written without its zone (P-21 criterion 3): Ergon will not guess one.
+var errNoZone = errors.New("transport: a time with no zone")
+
+// noZoneProblem is what the refusal of a time with no zone asks for.
+const noZoneProblem = "has no time zone: add one, as in 2026-12-20T09:00:00-05:00 or 2026-12-20T14:00:00Z"
+
+// parseTime reads an RFC 3339 time. A time that would parse but for its missing zone is errNoZone,
+// so the refusal can ask for the zone rather than call the value the wrong type.
+func parseTime(s string) (time.Time, error) {
+	t, err := time.Parse(time.RFC3339Nano, s)
+	if err == nil {
+		return t, nil
+	}
+	// The forms of a time that lacks only its zone.
+	for _, layout := range []string{"2006-01-02T15:04:05.999999999", "2006-01-02 15:04:05.999999999", "2006-01-02T15:04", "2006-01-02"} {
+		if _, e := time.Parse(layout, s); e == nil {
+			return time.Time{}, errNoZone
+		}
+	}
+	return time.Time{}, err
+}
 
 func decodeValue(f domain.Field, raw json.RawMessage) (any, error) {
 	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
@@ -122,7 +148,7 @@ func decodeValue(f domain.Field, raw json.RawMessage) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		return time.Parse(time.RFC3339Nano, s)
+		return parseTime(s)
 	case f.Kind == domain.KindUUID, f.Kind == domain.KindRef && f.Of != "lane":
 		s, err := decodeAs[string](raw)
 		if err != nil {

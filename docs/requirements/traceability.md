@@ -33,7 +33,7 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | P-18 | Close a task that will not be worked | must | S | 02#5, 02#13.3, 02#13.7 | answered 2026-12-11 | 4 (from 2) |  |
 | P-19 | Record the owner's answer to a question | must | S | 02#11, 08#8 |  | 4 |  |
 | P-20 | Confirm to the owner what was filed | must | S | 02#16.3, 05#8, 07#8, 01#10 |  | 2 |  |
-| P-21 | Set when work may start and when it is due | could | S | 02#4.9, 02#14 |  | 2 |  |
+| P-21 | Set when work may start and when it is due | could | S | 02#4.9, 02#14 |  | 2 | done |
 | P-22 | Store a field Ergon has no name for | could | S | 02#4.10, 02#18 |  | 2 |  |
 | C-01 | Pull the next ready task for my lane | must | M | 02#6, 02#14, 04#6.1, 05#7.4, 08#5 |  | 4 |  |
 | C-02 | Never be handed a task that cannot start yet | must | M | 02#7, 02#14 |  | 4 |  |

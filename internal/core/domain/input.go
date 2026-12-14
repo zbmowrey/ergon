@@ -56,7 +56,21 @@ func SetFields(t *Task, in Input, w Writer) ([]string, error) {
 			f.store(t, v)
 		}
 	}
+	if timesGiven(in) {
+		if err := CheckTimes(t); err != nil {
+			*t = before
+			return nil, err
+		}
+	}
 	return Changed(&before, t), nil
+}
+
+// timesGiven says whether in sets due_at or not_before, the only writes CheckTimes judges: a write
+// that leaves both alone is not refused for the times the task already holds.
+func timesGiven(in Input) bool {
+	_, due := in[FieldDueAt]
+	_, notBefore := in[FieldNotBefore]
+	return due || notBefore
 }
 
 // Changed lists the fields whose values differ between before and after, in table order,

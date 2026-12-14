@@ -2,6 +2,7 @@ package transport_test
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -85,6 +86,24 @@ func TestDecodeTaskInputNamesEveryValueOfTheWrongType(t *testing.T) {
 	}
 	if ref.Fields[0].Field != "custom" || ref.Fields[0].Problem != "must be of type json" {
 		t.Errorf("first problem %+v (sorted by name)", ref.Fields[0])
+	}
+}
+
+func TestDecodeTaskInputAsksForTheZoneOfATimeWithout(t *testing.T) {
+	for _, v := range []string{"2026-12-20T09:00:00", "2026-12-20T09:00:00.5", "2026-12-20 09:00:00", "2026-12-20T09:00", "2026-12-20"} {
+		_, err := transport.DecodeTaskInput(map[string]json.RawMessage{"due_at": json.RawMessage(`"` + v + `"`)})
+		ref, ok := domain.RefusalOf(err)
+		if !ok || ref.Code != domain.CodeValidationFailed || len(ref.Fields) != 1 {
+			t.Fatalf("%s: %v", v, err)
+		}
+		if p := ref.Fields[0]; p.Field != "due_at" || p.Code != domain.FieldMalformed || !strings.Contains(p.Problem, "time zone") {
+			t.Errorf("%s: %+v, want malformed asking for a time zone", v, p)
+		}
+	}
+	for _, v := range []string{"2026-12-20T09:00:00Z", "2026-12-20T09:00:00-05:00", "2026-12-20T09:00:00.123+09:00"} {
+		if _, err := transport.DecodeTaskInput(map[string]json.RawMessage{"not_before": json.RawMessage(`"` + v + `"`)}); err != nil {
+			t.Errorf("%s refused: %v", v, err)
+		}
 	}
 }
 
