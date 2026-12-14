@@ -119,6 +119,9 @@ func operations() []Operation {
 			req("task", TaskRef()), req("changed", described(listOf(str()), "The fields that changed, in table order; none when nothing did."))), Status: ok},
 		{Name: ops.OpTaskTag, args: tagNamesMembers("The names to add, 1 to 30: case and the spaces around a name do not matter."), Result: Task(), Tool: taggedTool(), Status: ok},
 		{Name: ops.OpTaskUntag, args: tagNamesMembers("The names to take away, 1 to 30; a name the task does not hold changes nothing."), Result: Task(), Tool: taggedTool(), Status: ok},
+		{Name: ops.OpTaskClose, args: []member{
+			taskArg(), req("reason", described(str(), "Why the task is done without an attempt's result: a parent, or work finished outside Ergon.")),
+		}, Result: Task(), Tool: object("The task as closed.", req("task", TaskRef())), Status: ok},
 		{Name: ops.OpTaskDrop, args: []member{
 			taskArg(), req("resolution", described(oneOfWords("wont_do", "duplicate", "superseded", "obsolete"), "How the task ends without being done.")),
 			opt("other_task", described(str(), "Required for duplicate and superseded: the other task's id or key, which the drop links.")),
