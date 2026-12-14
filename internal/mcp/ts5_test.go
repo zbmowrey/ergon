@@ -38,6 +38,8 @@ func ts5Walk(t *testing.T, version string) {
 	ts5Call(t, cs, ops.OpLinkRemove, map[string]any{"link": added["id"], "reason": "walk"})
 	for op, args := range map[string]map[string]any{
 		ops.OpTaskGet:       {"task": task["key"]},
+		ops.OpCommentAdd:    {"task": task["key"], "kind": "next", "body": "walk", "reason": "walk"},
+		ops.OpCommentList:   {"task": task["key"], "kinds": []string{"next"}, "limit": 1},
 		ops.OpAttachmentAdd: {"task": task["key"], "kind": "link", "url": "https://example.com/walk", "title": "walk"}, ops.OpTaskHistory: {"task": task["id"], "limit": 1},
 		ops.OpTaskList:   {"tags": []string{"ts5"}, "order": "age_in_status", "fields": []string{"owner_words", "tags"}, "limit": 1},
 		ops.OpTaskUpdate: {"task": task["key"], "priority": "high", "owner_words": nil, "expected_version": 1}, ops.OpEventList: {"after_seq": 0, "limit": 2}, ops.OpActorList: {}, ops.OpActorMe: {},
