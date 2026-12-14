@@ -52,6 +52,10 @@ var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is
 		Summary: "File one task (T-01) and return it with its id, key and status",
 	},
 	{
+		Name: OpTaskCreateBatch, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP,
+		Summary: "File up to 50 tasks in one call, all or none; parents and links may name another item as @name",
+	},
+	{
 		Name: OpTaskUpdate, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP, Relay: true,
 		Summary: "Change the named fields of a task, null to clear; once set, owner_words changes only for the owner",
 	},

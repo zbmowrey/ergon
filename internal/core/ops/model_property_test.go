@@ -103,6 +103,7 @@ func (m *model) actions() map[string]func(*rapid.T) {
 	return map[string]func(*rapid.T){
 		"":                       m.check,
 		ops.OpTaskCreate:         m.create,
+		ops.OpTaskCreateBatch:    m.createBatch,
 		ops.OpTaskUpdate:         m.update,
 		ops.OpTaskTag:            m.tag,
 		ops.OpTaskUntag:          m.untag,

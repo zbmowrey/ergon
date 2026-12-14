@@ -60,6 +60,7 @@ func leakBodies() map[string]map[string]any {
 		ops.OpTaskDrop:           {"resolution": "duplicate", "other_task": "{other}"},
 		ops.OpTaskMove:           {"after": "{other}", "expected_version": "{version}"},
 		ops.OpCommentAdd:         {"kind": "learned", "body": ownersWords},
+		ops.OpTaskCreateBatch:    {"items": []any{map[string]any{"local_name": "leak", "title": ownersWords, "description": ownersWords}}},
 	}
 }
 
