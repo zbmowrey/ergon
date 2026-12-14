@@ -7,7 +7,9 @@ import (
 	"log/slog"
 	"net/http"
 	"path"
+	"slices"
 	"strconv"
+	"sync"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
@@ -85,12 +87,19 @@ const ContractPath = Prefix + "/openapi.yaml"
 // Contract is openapi.yaml: the REST contract generated from the catalogue's contract and this
 // table of routes (04#12, PL-7). The committed docs/openapi.yaml is this, byte for byte (G8).
 func Contract() ([]byte, error) {
+	spec, err := built()
+	return slices.Clone(spec), err
+}
+
+// built is the contract, generated once per process: the routes and the catalogue are fixed at
+// build time, and New (each test server) would otherwise generate it again.
+var built = sync.OnceValues(func() ([]byte, error) { //nolint:gochecknoglobals // generated once per process and only read; callers get a copy
 	rs := make([]contract.Route, 0, len(routes))
 	for _, rt := range routes {
 		rs = append(rs, contract.Route{Op: rt.Op, Method: rt.Method, Path: rt.Path})
 	}
 	return contract.OpenAPI(rs)
-}
+})
 
 type api struct {
 	core   *ops.Core

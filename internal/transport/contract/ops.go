@@ -3,6 +3,7 @@ package contract
 import (
 	"net/http"
 	"slices"
+	"sync"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
@@ -62,12 +63,12 @@ func (o Operation) ToolResult() *Schema {
 // Operations is the contract of every catalogue operation offered on REST or MCP, in the
 // catalogue's order. A test fails when one has no row here, or a row no operation.
 func Operations() []Operation {
-	rows := operations()
+	rows := built()
 	out := make([]Operation, 0, len(rows))
 	for _, e := range ops.Catalogue() {
 		for _, o := range rows {
 			if o.Name == e.Name {
-				out = append(out, o)
+				out = append(out, o.clone())
 			}
 		}
 	}
@@ -76,11 +77,29 @@ func Operations() []Operation {
 
 // OperationNamed is one operation's contract.
 func OperationNamed(name string) (Operation, bool) {
-	i := slices.IndexFunc(operations(), func(o Operation) bool { return o.Name == name })
+	rows := built()
+	i := slices.IndexFunc(rows, func(o Operation) bool { return o.Name == name })
 	if i < 0 {
 		return Operation{}, false
 	}
-	return operations()[i], true
+	return rows[i].clone(), true
+}
+
+// built is every operation's contract, built once per process. Building it costs about 1.5 ms
+// (tens of ms under -race), and each REST route and MCP tool looks one up, so every rest.New
+// and mcp.New used to build it about a hundred times; the test suites start hundreds of
+// servers, which pushed tests/feature and internal/harness past go test's 5 minutes on CI.
+var built = sync.OnceValue(operations) //nolint:gochecknoglobals // built once per process and only read; callers get clones
+
+// clone is a copy whose schemas the caller may change without touching built's.
+func (o Operation) clone() Operation {
+	o.args = slices.Clone(o.args)
+	for i := range o.args {
+		o.args[i].schema = o.args[i].schema.CloneSchemas()
+	}
+	o.Result = o.Result.CloneSchemas()
+	o.Tool = o.Tool.CloneSchemas()
+	return o
 }
 
 func page() []member {
