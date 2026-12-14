@@ -1208,6 +1208,64 @@ paths:
         "429": {$ref: '#/components/responses/TooManyRequests'}
         "503": {$ref: '#/components/responses/Unavailable'}
         default: {$ref: '#/components/responses/Internal'}
+    get:
+      operationId: attachment.list
+      summary: Read a page of one task's attachments, oldest first, of a kind or role; removed ones only when asked
+      tags: [attachment]
+      x-ergon-capability: [read]
+      parameters:
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+        - name: task
+          in: path
+          required: true
+          schema:
+            type: string
+            description: The task's id or key, such as ERG-12.
+        - name: kind
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [file, link, path, commit, pull_request, knowledge]
+        - name: role
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [context, evidence, other]
+        - name: include_removed
+          in: query
+          required: false
+          schema:
+            type: boolean
+            description: Removed attachments too; false unless asked.
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            description: How many, 1 to 200; 50 unless asked.
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            description: next_cursor of the page before.
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AttachmentPage'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "404": {$ref: '#/components/responses/NotFound'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
   /tasks/{task}/block:
     post:
       operationId: task.block
@@ -2182,6 +2240,76 @@ components:
           description: 'Why: recorded on the event (OP-7).'
       required: [kind]
       additionalProperties: false
+    AttachmentPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              task_id:
+                type: string
+                format: uuid
+              comment_id:
+                type: [string, "null"]
+                format: uuid
+              attempt_id:
+                type: [string, "null"]
+                format: uuid
+              kind:
+                type: string
+                enum: [file, link, path, commit, pull_request, knowledge]
+              role:
+                type: string
+                enum: [context, evidence, other]
+              title:
+                type: [string, "null"]
+              description:
+                type: [string, "null"]
+              url:
+                type: [string, "null"]
+              repo:
+                type: [string, "null"]
+              path:
+                type: [string, "null"]
+              ref:
+                type: [string, "null"]
+              locator:
+                type: [string, "null"]
+              external_system:
+                type: [string, "null"]
+              external_id:
+                type: [string, "null"]
+              file_name:
+                type: [string, "null"]
+              media_type:
+                type: [string, "null"]
+              size_bytes:
+                type: [integer, "null"]
+              sha256:
+                type: [string, "null"]
+              added_by:
+                type: string
+                format: uuid
+              created_at:
+                type: string
+                format: date-time
+              removed_at:
+                type: [string, "null"]
+                format: date-time
+              removed_by:
+                type: [string, "null"]
+                format: uuid
+            description: An attachment (domain model section 9); never its storage key.
+            required: [id, task_id, kind, role, added_by, created_at]
+        next_cursor:
+          type: [string, "null"]
+      description: A list or a page of it.
+      required: [items]
     Bundle:
       type: object
       properties:

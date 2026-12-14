@@ -99,6 +99,7 @@ var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is
 		Name: OpAttachmentAdd, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP,
 		Summary: "Point a task at something outside Ergon: a web address, a path, a commit, a pull request or a knowledge-base id; nothing is fetched",
 	},
+	{Name: OpAttachmentList, Kind: KindRead, Needs: domain.CapRead, Surfaces: apiMCP, Summary: "Read a page of one task's attachments, oldest first, of a kind or role; removed ones only when asked"},
 	{Name: OpAttachmentGet, Kind: KindRead, Needs: domain.CapRead, Surfaces: apiMCP, Summary: "Read one attachment's fields by its id; never its bytes"},
 	{Name: OpTaskReady, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP, Summary: "Move an inbox task to ready when the ready rule holds, or to needs_owner while its approval is pending (T-02, T-03)"},
 	{
