@@ -40,7 +40,7 @@ func (c *Core) CloseTask(ctx context.Context, caller domain.Caller, in TaskClose
 		validate: func(in TaskClose) error {
 			if in.Reason == nil {
 				return &domain.RefusalError{Code: domain.CodeValidationFailed, Detail: "the close is not valid", Fields: []domain.FieldProblem{
-					{Field: "reason", Code: domain.FieldRequired, Problem: "is required: why the task is done without an attempt's result"},
+					{Field: argReason, Code: domain.FieldRequired, Problem: "is required: why the task is done without an attempt's result"},
 				}}
 			}
 			return domain.CheckReason(in.Reason)

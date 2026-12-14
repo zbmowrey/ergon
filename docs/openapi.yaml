@@ -954,6 +954,44 @@ paths:
         "429": {$ref: '#/components/responses/TooManyRequests'}
         "503": {$ref: '#/components/responses/Unavailable'}
         default: {$ref: '#/components/responses/Internal'}
+  /tasks/{task}/block:
+    post:
+      operationId: task.block
+      summary: Stop an inbox or ready task with a reason and what it waits for (T-20)
+      tags: [task]
+      x-ergon-capability: [produce]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+        - name: task
+          in: path
+          required: true
+          schema:
+            type: string
+            description: The task's id or key, such as ERG-12.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TaskBlock'}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Task'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "404": {$ref: '#/components/responses/NotFound'}
+        "409": {$ref: '#/components/responses/Conflict'}
+        "413": {$ref: '#/components/responses/ContentTooLarge'}
+        "415": {$ref: '#/components/responses/UnsupportedMediaType'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
   /tasks/{task}/close:
     post:
       operationId: task.close
@@ -1251,6 +1289,44 @@ paths:
         content:
           application/json:
             schema: {$ref: '#/components/schemas/TaskTag'}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Task'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "404": {$ref: '#/components/responses/NotFound'}
+        "409": {$ref: '#/components/responses/Conflict'}
+        "413": {$ref: '#/components/responses/ContentTooLarge'}
+        "415": {$ref: '#/components/responses/UnsupportedMediaType'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
+  /tasks/{task}/unready:
+    post:
+      operationId: task.unready
+      summary: Send a ready task back to inbox (T-04)
+      tags: [task]
+      x-ergon-capability: [produce]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+        - name: task
+          in: path
+          required: true
+          schema:
+            type: string
+            description: The task's id or key, such as ERG-12.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TaskUnready'}
       responses:
         "200":
           description: Success
@@ -2518,6 +2594,21 @@ components:
         - last_activity_at
         - status_changed_at
         - custom
+    TaskBlock:
+      type: object
+      properties:
+        reason:
+          type: string
+          description: Why the task is stopped.
+        reason_code:
+          type: string
+          description: manual (the default), or no_response for a silent worker.
+          enum: [manual, no_response]
+        blocked_on:
+          type: string
+          description: What the task waits for, at most 500 characters.
+      required: [reason]
+      additionalProperties: false
     TaskClose:
       type: object
       properties:
@@ -3574,6 +3665,13 @@ components:
           type: [string, "null"]
           description: 'Why: recorded on the event (OP-7).'
       required: [names]
+      additionalProperties: false
+    TaskUnready:
+      type: object
+      properties:
+        reason:
+          type: string
+          description: Why the task is not ready after all.
       additionalProperties: false
     TaskUntag:
       type: object

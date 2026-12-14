@@ -555,8 +555,8 @@ rules, `expected_version` and `force`, the bundle's cut order, and every error c
 | `task.untag` | `task_untag` | write | yes |  |
 | `task.move` | `task_move` | write | yes |  |
 | `task.ready` | `task_ready` | write | yes |  |
-| `task.unready` | `task_unready` | write | yes |  |
-| `task.block` | `task_block` | write | yes |  |
+| `task.unready` | none | write | yes | Until W2-38's tool lands (task 20261214-53): REST only |
+| `task.block` | none | write | yes | Until W2-38's tool lands (task 20261214-53): REST only |
 | `task.unblock` | `task_unblock` | write | yes |  |
 | `task.decide_approval` | `task_decide_approval` | write | yes |  |
 | `task.close` | `task_close` | write | yes |  |

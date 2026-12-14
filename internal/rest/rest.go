@@ -35,6 +35,8 @@ var routes = []Route{ //nolint:gochecknoglobals // a read-only route and status 
 	{Op: ops.OpTaskUpdate, Method: http.MethodPatch, Path: "/tasks/{task}", Limit: transport.LimitJSON, handle: (*api).taskUpdate},
 	{Op: ops.OpTaskReady, Method: http.MethodPost, Path: "/tasks/{task}/ready", Limit: transport.LimitJSON, handle: (*api).taskReady},
 	{Op: ops.OpTaskDecideApproval, Method: http.MethodPost, Path: "/tasks/{task}/decide_approval", Limit: transport.LimitJSON, handle: (*api).taskDecideApproval},
+	{Op: ops.OpTaskUnready, Method: http.MethodPost, Path: "/tasks/{task}/unready", Limit: transport.LimitJSON, handle: (*api).taskUnready},
+	{Op: ops.OpTaskBlock, Method: http.MethodPost, Path: "/tasks/{task}/block", Limit: transport.LimitJSON, handle: (*api).taskBlock},
 	{Op: ops.OpTaskClose, Method: http.MethodPost, Path: "/tasks/{task}/close", Limit: transport.LimitJSON, handle: (*api).taskClose},
 	{Op: ops.OpTaskReopen, Method: http.MethodPost, Path: "/tasks/{task}/reopen", Limit: transport.LimitJSON, handle: (*api).taskReopen},
 	{Op: ops.OpTaskDrop, Method: http.MethodPost, Path: "/tasks/{task}/drop", Limit: transport.LimitJSON, handle: (*api).taskDrop},

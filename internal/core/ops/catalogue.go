@@ -92,6 +92,8 @@ var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is
 		Name: OpTaskDecideApproval, Kind: KindWrite, Needs: domain.CapAdmin, Surfaces: apiMCP, Relay: true,
 		Summary: "The owner approves or declines a task waiting in needs_owner: approved goes on to ready, declined to inbox (AP-2)",
 	},
+	{Name: OpTaskUnready, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: api, Summary: "Send a ready task back to inbox (T-04)"},
+	{Name: OpTaskBlock, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: api, Summary: "Stop an inbox or ready task with a reason and what it waits for (T-20)"},
 	{Name: OpTaskClose, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP, Summary: "Mark a task done by hand, without an attempt's result, with a reason (T-23)"},
 	{Name: OpTaskReopen, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP, Summary: "Bring a done or dropped task back to inbox, or to ready when asked and the ready rule holds (T-24)"},
 	{Name: OpTaskDrop, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP, Summary: "Close a task that will not be worked, with a resolution and a reason; duplicate and superseded name the other task and link it"},

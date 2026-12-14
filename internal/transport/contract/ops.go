@@ -142,11 +142,26 @@ func decideApprovalMembers() []member {
 	}
 }
 
+// holdOperations are task.unready and task.block (T-04, T-20). force comes with
+// claims (W2-38a).
+func holdOperations() []Operation {
+	task := func(about string) *Schema { return object(about, req("task", TaskRef())) }
+	why := func(about string) member { return opt("reason", described(str(), about)) }
+	return []Operation{
+		{Name: ops.OpTaskUnready, args: []member{taskArg(), why("Why the task is not ready after all.")}, Result: Task(), Tool: task("The task, back in inbox."), Status: http.StatusOK},
+		{Name: ops.OpTaskBlock, args: []member{
+			taskArg(), req("reason", described(str(), "Why the task is stopped.")),
+			opt("reason_code", described(oneOfWords(string(domain.ReasonManual), string(domain.ReasonNoResponse)), "manual (the default), or no_response for a silent worker.")),
+			opt("blocked_on", described(str(), "What the task waits for, at most 500 characters.")),
+		}, Result: Task(), Tool: task("The task as blocked."), Status: http.StatusOK},
+	}
+}
+
 func taskArg() member { return req("task", described(str(), "The task's id or key, such as ERG-12.")) }
 
 func operations() []Operation {
 	ok, created := http.StatusOK, http.StatusCreated
-	return []Operation{
+	return append([]Operation{
 		{Name: ops.OpTaskCreate, args: taskCreateMembers(), Result: TaskCreated(), Tool: object("The new task.", req("task", TaskRef()), taskURL()), Status: created},
 		{Name: ops.OpTaskUpdate, args: taskUpdateMembers(), Result: Task(), Tool: object("The task as changed.",
 			req("task", TaskRef()), req("changed", described(listOf(str()), "The fields that changed, in table order; none when nothing did.")),
@@ -224,7 +239,7 @@ func operations() []Operation {
 		}, Result: Credential(), Status: created},
 		{Name: ops.OpCredentialList, Result: Items(Credential()), Status: ok},
 		{Name: ops.OpCredentialRevoke, args: []member{req("credential", id()), reason()}, Result: Credential(), Status: ok},
-	}
+	}, holdOperations()...)
 }
 
 // attachmentAddMembers are attachment.add's arguments: the kind, the fields a kind needs and the
