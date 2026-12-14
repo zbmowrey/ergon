@@ -12,13 +12,22 @@ import (
 // S-12: read the events after a sequence number, with no gaps (docs/requirements/system.md).
 // Writers file through REST and MCP at once; readers read through both.
 
+var (
+	writerOnce   sync.Once
+	writerSecret string
+)
+
 // writeConcurrently files n tasks on each of the writers given, at once, and returns, per
-// writer, the seqs of its tasks' events in the order it filed them.
+// writer, the seqs of its tasks' events in the order it filed them. The writers are an agent of
+// their own: 6n tasks as the owner would crowd its write rate (W2-34e).
 func writeConcurrently(t *testing.T, n int) [][]float64 {
 	t.Helper()
+	writerOnce.Do(func() {
+		_, writerSecret = agent(t, slug("s12-writer"), []string{"read", "produce"}, []string{"read", "produce"})
+	})
 	var writers []surface
 	for range 3 {
-		writers = append(writers, surfaces(t)...)
+		writers = append(writers, surfacesAs(t, writerSecret)...)
 	}
 	out := make([][]float64, len(writers))
 	var wg sync.WaitGroup

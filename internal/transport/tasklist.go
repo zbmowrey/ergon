@@ -39,7 +39,7 @@ type TaskListArgs struct {
 // build (holder, flag, attention, eligible, waiting_on_owner, linked_to) come with them.
 var taskListParams = []string{ //nolint:gochecknoglobals // a read-only list of names
 	"status", "status_group", "include_closed", "type", "priority", "lane", "project", "repo", "area", "risk",
-	"resolution", "tag", "any_tag", "parent", "deleted", "created_by", "external_ref", "created_after",
+	"resolution", "reasoning_effort", "agent_kind", "tag", "any_tag", "parent", "deleted", "created_by", "external_ref", "created_after",
 	"created_before", "updated_after", "closed_after", "due_before", "view", "sort", argLimit, argCursor,
 }
 
@@ -85,6 +85,7 @@ func (p *listParser) filter(a *TaskListArgs) {
 	f.Types, f.Priorities = enumWords[domain.TaskType](p, "type", "task_type"), enumWords[domain.Priority](p, "priority", "priority")
 	f.Risks, f.Resolutions = enumWords[domain.Risk](p, "risk", "risk"), enumWords[domain.Resolution](p, "resolution", "resolution")
 	f.Lanes, f.Projects, f.Repos, f.Areas = p.words("lane"), p.words("project"), p.words("repo"), p.words("area")
+	f.Efforts, f.AgentKinds = enumWords[domain.ReasoningEffort](p, "reasoning_effort", "reasoning_effort"), p.words("agent_kind")
 	f.Tags, f.AnyTags = tagNames(p.words("tag")), tagNames(p.words("any_tag"))
 	if a.Parent = p.one("parent"); a.Parent != nil && *a.Parent == "none" {
 		a.Parent, f.TopLevel = nil, true

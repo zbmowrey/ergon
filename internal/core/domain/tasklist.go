@@ -35,6 +35,9 @@ type TaskFilter struct {
 	Areas         []string     `json:"areas,omitempty"`
 	Risks         []Risk       `json:"risks,omitempty"`
 	Resolutions   []Resolution `json:"resolutions,omitempty"`
+	// Efforts and AgentKinds route a task to a worker (P-16, W2-34b).
+	Efforts    []ReasoningEffort `json:"reasoning_efforts,omitempty"`
+	AgentKinds []string          `json:"agent_kinds,omitempty"`
 	// Tags must all be held; AnyTags at least one of them.
 	Tags    []string `json:"tags,omitempty"`
 	AnyTags []string `json:"any_tags,omitempty"`
@@ -62,6 +65,7 @@ func (f TaskFilter) valuesMatch(t Task) bool {
 	return anyOf(f.Types, t.Type) && anyOf(f.Priorities, t.Priority) &&
 		anyOfP(f.Lanes, t.Lane) && anyOfP(f.Projects, t.Project) && anyOfP(f.Repos, t.Repo) && anyOfP(f.Areas, t.Area) &&
 		anyOfP(f.Risks, t.Risk) && anyOfP(f.Resolutions, t.Resolution) &&
+		anyOfP(f.Efforts, t.ReasoningEffort) && anyOfP(f.AgentKinds, t.AgentKind) &&
 		(f.CreatedBy == nil || *f.CreatedBy == t.CreatedBy) && (f.ExternalRef == nil || anyOfP([]string{*f.ExternalRef}, t.ExternalRef))
 }
 

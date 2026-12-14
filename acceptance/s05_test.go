@@ -28,11 +28,24 @@ type surface struct {
 
 func surfaces(t *testing.T) []surface {
 	t.Helper()
-	cs := mcpSession(t)
+	return surfacesAs(t, token)
+}
+
+// surfacesAs are the surfaces as the holder of secret: a test that writes a lot files as an agent
+// of its own, since the owner's writes are near their rate (shard ergon-acceptance-shares-owner-rate).
+func surfacesAs(t *testing.T, secret string) []surface {
+	t.Helper()
+	cs := mcpSessionAs(t, secret)
+	if cs == nil {
+		t.Fatal("could not connect to /mcp")
+	}
 	return []surface{
 		{"rest", func(t *testing.T, fields map[string]any, key string) filed {
 			t.Helper()
-			status, body := api(t, http.MethodPost, "/tasks", fields, key)
+			status, body, err := send(secret, http.MethodPost, "/tasks", fields, key)
+			if err != nil {
+				t.Fatalf("POST /tasks: %v", err)
+			}
 			if status != http.StatusCreated {
 				return filed{code: str(body["code"])}
 			}
