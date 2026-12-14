@@ -111,6 +111,16 @@ type TaskStore interface {
 	// it is set, each with its tags; the key is left empty. The PostgreSQL store reads the page in
 	// one statement, whatever its size (04#7, 01#7.5).
 	ListTasks(ctx context.Context, q TaskListQuery) ([]domain.Task, error)
+	// SearchTasks reads at most q.Limit tasks that q.Filter keeps and whose words hold q.Phrase,
+	// best first, then in the one order, each with its tags; the key is left empty (04#7.6).
+	SearchTasks(ctx context.Context, q TaskSearchQuery) ([]domain.SearchHit, error)
+}
+
+// TaskSearchQuery is a search: the phrase, the filters and how many hits at most.
+type TaskSearchQuery struct {
+	Phrase string
+	Filter domain.TaskFilter
+	Limit  int
 }
 
 // TaskFinder finds tasks by number or reference without reading them.

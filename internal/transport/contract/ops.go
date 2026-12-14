@@ -240,7 +240,7 @@ func operations() []Operation {
 		}, Result: Credential(), Status: created},
 		{Name: ops.OpCredentialList, Result: Items(Credential()), Status: ok},
 		{Name: ops.OpCredentialRevoke, args: []member{req("credential", id()), reason()}, Result: Credential(), Status: ok},
-	}, append(holdOperations(), batchOperation())...)
+	}, append(holdOperations(), batchOperation(), taskSearchOp())...)
 }
 
 // attachmentAddMembers are attachment.add's arguments: the kind, the fields a kind needs and the
@@ -354,6 +354,33 @@ func commentListOp() Operation {
 	}, page()...), Result: Items(Comment()), Status: http.StatusOK, Tool: object("A page of comments, oldest first.",
 		req("items", listOf(Comment())), opt("next_cursor", described(str(), "Present when more follow: pass it as cursor.")),
 		opt("truncated", described(boolean(), "The page ended early to stay within 32 KB.")))}
+}
+
+// taskSearchOp is task.search's contract (04#7.6, P-04): q and task.list's filters but deleted, no
+// order or page; hits as one-line rows (decision W3-06c).
+func taskSearchOp() Operation {
+	args := []member{req("q", described(&Schema{Type: typeString, MinLength: new(domain.SearchPhraseMin), MaxLength: new(domain.SearchPhraseMax)},
+		"The words to look for, 2 to 200 characters: all in the task's own text, or all in one comment."))}
+	tool := []string{"status", "status_group", fieldLane, "project", keyTags, "created_after"} // P-04 criterion 3; the tool list stays small
+	for _, m := range taskListMembers() {
+		switch {
+		case slices.Contains([]string{"deleted", "view", "sort", "order", "direction", "fields", "cursor", "limit"}, m.name):
+		case m.only != domain.SurfaceAPI && slices.Contains(tool, m.name):
+			args = append(args, m)
+		case m.only != domain.SurfaceMCP:
+			m.only = domain.SurfaceAPI
+			args = append(args, m)
+		}
+	}
+	args = append(args, opt("limit", described(integer(), "How many hits, 1 to 25; 10 unless asked. Without it the hits stay under 4,000 characters.")))
+	row := object("One hit as one line: best first.",
+		req("key", str()), req("title", str()), req("status", enumOf("status")), opt("project", str()), opt(fieldLane, str()),
+		req("updated_at", when()), req("score", described(number(), "Relevance: higher is better.")),
+		req("matched_field", described(oneOfWords(domain.MatchTitle, domain.MatchOwnerWords, domain.MatchDescription, domain.MatchContract, domain.MatchComments),
+			"The first place holding a word of q.")),
+		req("snippet", described(str(), "Up to 200 characters of that place, on one line.")))
+	return Operation{Name: ops.OpTaskSearch, args: args, Status: http.StatusOK, Result: object("The hits, best first; an empty list when none match.",
+		req("items", listOf(row)), req("truncated", described(boolean(), "Hits were left out to stay under 4,000 characters: name a limit for more.")))}
 }
 
 // linkRemoveOp is link.remove's contract: the link and the reason (LK-4).
