@@ -59,25 +59,37 @@ var (
 // refusal field_not_writable), or one whose operation is built later.
 func DecodeAttachmentAdd(task string, raw map[string]json.RawMessage) (ops.AttachmentAdd, error) {
 	in := ops.AttachmentAdd{Task: task}
-	dest := attachmentFields(&in)
+	return in, decodeNamed(raw, attachmentFields(&in), named{ergon: attachmentSetByErgon, later: attachmentLater, op: "attachment.add", row: "an attachment", what: "attachment"})
+}
+
+// named is what decodeNamed knows of an operation's members: those Ergon sets, those whose
+// operation is built later, and the names it says them with.
+type named struct {
+	ergon, later  []string
+	op, row, what string
+}
+
+// decodeNamed reads raw into dest by name, each a string or null. Every member it cannot take is
+// named: set by Ergon (the refusal field_not_writable), built later, unknown, or of the wrong type.
+func decodeNamed(raw map[string]json.RawMessage, dest map[string]any, n named) error {
 	var p []domain.FieldProblem
 	code := domain.CodeValidationFailed
 	for _, name := range slices.Sorted(maps.Keys(raw)) {
 		into, known := dest[name]
 		switch {
-		case slices.Contains(attachmentSetByErgon, name):
+		case slices.Contains(n.ergon, name):
 			code = domain.CodeFieldNotWritable
 			p = append(p, domain.FieldProblem{Field: name, Code: domain.FieldNotWritable, Problem: "is not writable"})
-		case slices.Contains(attachmentLater, name):
-			p = append(p, domain.FieldProblem{Field: name, Code: domain.FieldNotAllowed, Problem: "is not taken by attachment.add yet"})
+		case slices.Contains(n.later, name):
+			p = append(p, domain.FieldProblem{Field: name, Code: domain.FieldNotAllowed, Problem: "is not taken by " + n.op + " yet"})
 		case !known:
-			p = append(p, domain.FieldProblem{Field: name, Code: domain.FieldUnknown, Problem: "is not a field of an attachment"})
+			p = append(p, domain.FieldProblem{Field: name, Code: domain.FieldUnknown, Problem: "is not a field of " + n.row})
 		case json.Unmarshal(raw[name], into) != nil:
 			p = append(p, domain.FieldProblem{Field: name, Code: domain.FieldWrongType, Problem: "must be a string or null"})
 		}
 	}
 	if len(p) == 0 {
-		return in, nil
+		return nil
 	}
-	return in, &domain.RefusalError{Code: code, Detail: "the attachment is not valid", Fields: p}
+	return &domain.RefusalError{Code: code, Detail: "the " + n.what + " is not valid", Fields: p}
 }
