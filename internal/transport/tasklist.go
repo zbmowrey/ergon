@@ -85,7 +85,7 @@ func (p *listParser) filter(a *TaskListArgs) {
 	f.Types, f.Priorities = enumWords[domain.TaskType](p, "type", "task_type"), enumWords[domain.Priority](p, "priority", "priority")
 	f.Risks, f.Resolutions = enumWords[domain.Risk](p, "risk", "risk"), enumWords[domain.Resolution](p, "resolution", "resolution")
 	f.Lanes, f.Projects, f.Repos, f.Areas = p.words("lane"), p.words("project"), p.words("repo"), p.words("area")
-	f.Tags, f.AnyTags = p.words("tag"), p.words("any_tag")
+	f.Tags, f.AnyTags = tagNames(p.words("tag")), tagNames(p.words("any_tag"))
 	if a.Parent = p.one("parent"); a.Parent != nil && *a.Parent == "none" {
 		a.Parent, f.TopLevel = nil, true
 	}
@@ -170,6 +170,14 @@ func (p *listParser) words(name string) []string {
 		}
 	}
 	return out
+}
+
+// tagNames reads tag filters as a task's tags are stored (02#6, P-06 criterion 2).
+func tagNames(words []string) []string {
+	for i, w := range words {
+		words[i] = domain.TagName(w)
+	}
+	return words
 }
 
 // one is the name's one value, nil when it is not sent.
