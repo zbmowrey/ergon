@@ -46,23 +46,10 @@ func (a *api) taskCreate(w http.ResponseWriter, r *http.Request) {
 // taskUpdate changes the named fields of a task (04#6.1): the body is the fields by name, null to
 // clear, with expected_version, reason and on_behalf_of beside them. It answers 200 with the task.
 func (a *api) taskUpdate(w http.ResponseWriter, r *http.Request) {
-	var body map[string]json.RawMessage
-	if !readJSON(w, r, &body) {
-		return
-	}
-	in, onBehalfOf, err := transport.DecodeTaskUpdate(r.PathValue("task"), body)
-	if err != nil {
-		fail(w, r, err)
-		return
-	}
-	c := transport.Caller(r, domain.SurfaceAPI)
-	c.OnBehalfOf = onBehalfOf
-	got, err := a.core.UpdateTask(r.Context(), c, in)
-	if err != nil {
-		fail(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, transport.TaskJSON(got.Task))
+	relayed[ops.TaskUpdate, ops.TaskUpdated]{
+		decode: transport.DecodeTaskUpdate, call: a.core.UpdateTask, status: http.StatusOK,
+		answer: func(got ops.TaskUpdated) map[string]any { return transport.TaskJSON(got.Task) },
+	}.serve(w, r)
 }
 
 // taskGet reads one task by its id or its key (OP-2), with the lists of include (04#7.4).
