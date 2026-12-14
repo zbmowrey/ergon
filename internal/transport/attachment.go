@@ -20,17 +20,26 @@ const (
 	fieldRepo        = "repo"
 )
 
-// AttachmentJSON is a as the fields of 02#9 but storage_key, which no answer carries. The fields
-// of a file, of a comment or attempt and of removal are null until the operations that set them
-// (attachment.upload, comment.add, attachment.remove) exist.
+// AttachmentJSON is a as the fields of 02#9 but storage_key, which no answer carries. comment_id
+// and attempt_id are null until an attachment can belong to a comment or an attempt.
 func AttachmentJSON(a domain.Attachment) map[string]any {
-	return map[string]any{
+	out := map[string]any{
 		"id": a.ID.String(), fieldTaskID: a.TaskID.String(), "comment_id": nil, fieldAttemptID: nil, fieldKind: a.Kind, "role": a.Role,
 		fieldTitle: orNil(a.Title), fieldDescription: orNil(a.Description), "url": orNil(a.URL), fieldRepo: orNil(a.Repo),
 		"path": orNil(a.Path), "ref": orNil(a.Ref), "locator": orNil(a.Locator), "external_system": orNil(a.ExternalSystem),
-		"external_id": orNil(a.ExternalID), "file_name": nil, "media_type": nil, "size_bytes": nil, "sha256": nil,
-		"added_by": a.AddedBy.String(), fieldCreatedAt: wire(a.CreatedAt), "removed_at": nil, "removed_by": nil,
+		"external_id": orNil(a.ExternalID), "file_name": orNil(a.FileName), "media_type": orNil(a.MediaType), "size_bytes": nil,
+		"sha256": orNil(a.SHA256), "added_by": a.AddedBy.String(), fieldCreatedAt: wire(a.CreatedAt), "removed_at": nil, "removed_by": nil,
 	}
+	if a.SizeBytes != nil {
+		out["size_bytes"] = *a.SizeBytes
+	}
+	if a.RemovedAt != nil {
+		out["removed_at"] = wire(*a.RemovedAt)
+	}
+	if a.RemovedBy != nil {
+		out["removed_by"] = a.RemovedBy.String()
+	}
+	return out
 }
 
 // attachmentFields are the members attachment.add reads by name, with where each goes.

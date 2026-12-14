@@ -89,6 +89,7 @@ func NewServer(core *ops.Core, appURL string) *sdk.Server {
 	maps.Copy(adders, metaTools(core))
 	maps.Copy(adders, tagTools(core))
 	maps.Copy(adders, attachmentTools(core))
+	maps.Copy(adders, attachmentReadTools(core))
 	maps.Copy(adders, taskListTools(core))
 	maps.Copy(adders, searchTools(core))
 	maps.Copy(adders, bundleTools(core))

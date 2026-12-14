@@ -36,19 +36,22 @@ func ts5Walk(t *testing.T, version string) {
 	other, _ := ts5Call(t, cs, ops.OpTaskCreate, map[string]any{"title": "TS-5 other"})["task"].(map[string]any)
 	added, _ := ts5Call(t, cs, ops.OpLinkAdd, map[string]any{"from": task["key"], "to": other["key"], "kind": "depends_on", "note": "walk"})["link"].(map[string]any)
 	ts5Call(t, cs, ops.OpLinkRemove, map[string]any{"link": added["id"], "reason": "walk"})
+	pointer, _ := ts5Call(t, cs, ops.OpAttachmentAdd, map[string]any{"task": task["key"], "kind": "link", "url": "https://example.com/walk", "title": "walk"})["attachment"].(map[string]any)
+	ts5Call(t, cs, ops.OpAttachmentGet, map[string]any{"attachment": pointer["id"]})
+	called[ops.OpAttachmentAdd], called[ops.OpAttachmentGet] = true, true
 	for op, args := range map[string]map[string]any{
 		ops.OpTaskGet: {"task": task["key"]},
 		ops.OpTaskCreateBatch: {"items": []any{
 			map[string]any{"local_name": "a", "title": "TS-5 plan"},
 			map[string]any{"local_name": "b", "title": "TS-5 step", "parent": "@a", "links": []any{map[string]any{"kind": "depends_on", "to": "@a"}}},
 		}},
-		ops.OpCommentAdd:    {"task": task["key"], "kind": "next", "body": "walk", "reason": "walk"},
-		ops.OpCommentList:   {"task": task["key"], "kinds": []string{"next"}, "limit": 1},
-		ops.OpAttachmentAdd: {"task": task["key"], "kind": "link", "url": "https://example.com/walk", "title": "walk"}, ops.OpTaskHistory: {"task": task["id"], "limit": 1},
-		ops.OpTaskSearch: {"q": "walk", "tags": []string{"ts5"}, "limit": 1},
-		ops.OpTaskBundle: {"task": task["key"], "max_bytes": 16384},
-		ops.OpTaskList:   {"tags": []string{"ts5"}, "order": "age_in_status", "fields": []string{"owner_words", "tags"}, "limit": 1},
-		ops.OpTaskUpdate: {"task": task["key"], "priority": "high", "owner_words": nil, "expected_version": 1}, ops.OpEventList: {"after_seq": 0, "limit": 2}, ops.OpActorList: {}, ops.OpActorMe: {},
+		ops.OpCommentAdd:  {"task": task["key"], "kind": "next", "body": "walk", "reason": "walk"},
+		ops.OpCommentList: {"task": task["key"], "kinds": []string{"next"}, "limit": 1},
+		ops.OpTaskHistory: {"task": task["id"], "limit": 1},
+		ops.OpTaskSearch:  {"q": "walk", "tags": []string{"ts5"}, "limit": 1},
+		ops.OpTaskBundle:  {"task": task["key"], "max_bytes": 16384},
+		ops.OpTaskList:    {"tags": []string{"ts5"}, "order": "age_in_status", "fields": []string{"owner_words", "tags"}, "limit": 1},
+		ops.OpTaskUpdate:  {"task": task["key"], "priority": "high", "owner_words": nil, "expected_version": 1}, ops.OpEventList: {"after_seq": 0, "limit": 2}, ops.OpActorList: {}, ops.OpActorMe: {},
 		ops.OpLaneList: {"include_archived": true}, ops.OpTagList: {"limit": 1}, ops.OpMetaDescribe: {},
 	} {
 		ts5Call(t, cs, op, args)

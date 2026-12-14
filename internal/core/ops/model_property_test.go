@@ -69,6 +69,8 @@ type model struct {
 	links  []domain.Link           // as stored; see model_link_test.go
 	// comments are those added, in order; see model_comment_test.go.
 	comments []domain.Comment
+	// attachments are those added, in order; see model_attachment_read_test.go.
+	attachments []domain.Attachment
 	// settings is each setting set, as its JSON value, by key; see model_meta_test.go.
 	settings map[string]string
 }
@@ -109,6 +111,7 @@ func (m *model) actions() map[string]func(*rapid.T) {
 		ops.OpTaskUntag:          m.untag,
 		"task.create sent again": m.resend,
 		ops.OpAttachmentAdd:      m.attachmentAdd,
+		ops.OpAttachmentGet:      m.attachmentGet,
 		ops.OpCommentAdd:         m.commentAdd,
 		ops.OpCommentList:        m.commentList,
 		ops.OpTaskGet:            m.get,
