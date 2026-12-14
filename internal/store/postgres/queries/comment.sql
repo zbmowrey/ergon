@@ -5,6 +5,14 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9);
 -- name: GetComment :one
 SELECT * FROM comments WHERE id = $1;
 
+-- name: LastTaskComments :many
+-- One task's last comments, oldest first.
+SELECT * FROM comments
+WHERE id IN (
+SELECT c.id FROM comments c WHERE c.task_id = sqlc.arg(task_id) ORDER BY c.created_at DESC, c.id DESC LIMIT sqlc.arg(row_limit)
+)
+ORDER BY created_at, id;
+
 -- name: ListTaskComments :many
 -- A page of one task's comments, oldest first: of the kinds named (comma separated; every kind
 -- when null), after the position (created_at, id) when it is set.

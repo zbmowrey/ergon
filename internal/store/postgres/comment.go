@@ -56,6 +56,19 @@ func (s *Store) TaskComments(ctx context.Context, q ops.CommentQuery) ([]domain.
 	return out, nil
 }
 
+// LastComments reads one task's last n comments, oldest first, in one statement.
+func (s *Store) LastComments(ctx context.Context, task uuid.UUID, n int) ([]domain.Comment, error) {
+	rows, err := s.q(ctx).LastTaskComments(ctx, sqlcdb.LastTaskCommentsParams{TaskID: task, RowLimit: int32(min(n, domain.PageMax))}) //nolint:gosec // at most PageMax
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.Comment, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, commentOf(r))
+	}
+	return out, nil
+}
+
 func commentOf(r sqlcdb.Comment) domain.Comment {
 	return domain.Comment{
 		ID: r.ID, TaskID: r.TaskID, Author: r.Author, OnBehalfOf: puuid(r.OnBehalfOf), Kind: r.Kind, Body: r.Body,

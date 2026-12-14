@@ -104,15 +104,23 @@ type TaskStore interface {
 	// UpdateTask writes t, its tags included, over the stored task with its id (ErrNotFound when
 	// there is none). The core never changes a task's number, filer or creation time.
 	UpdateTask(ctx context.Context, t domain.Task) error
-	// TaskIDByNumber and TaskIDByExternalRef find a task's id, or return ErrNotFound.
-	TaskIDByNumber(ctx context.Context, number int64) (uuid.UUID, error)
-	TaskIDByExternalRef(ctx context.Context, ref string) (uuid.UUID, error)
+	TaskFinder
 	// CountTasks is the number of tasks not deleted.
 	CountTasks(ctx context.Context) (int, error)
 	// ListTasks reads at most q.Limit tasks that q.Query matches, in its order, after q.After when
 	// it is set, each with its tags; the key is left empty. The PostgreSQL store reads the page in
 	// one statement, whatever its size (04#7, 01#7.5).
 	ListTasks(ctx context.Context, q TaskListQuery) ([]domain.Task, error)
+}
+
+// TaskFinder finds tasks by number or reference without reading them.
+type TaskFinder interface {
+	// TaskIDByNumber and TaskIDByExternalRef find a task's id, or return ErrNotFound.
+	TaskIDByNumber(ctx context.Context, number int64) (uuid.UUID, error)
+	TaskIDByExternalRef(ctx context.Context, ref string) (uuid.UUID, error)
+	// NearestTaskNumbers reads the numbers of at most limit tasks not deleted, nearest to n first
+	// (a tie: the lower number first), for the closest keys of a not_found (P-20 criterion 2).
+	NearestTaskNumbers(ctx context.Context, n int64, limit int) ([]int64, error)
 }
 
 // TaskListQuery selects a page of tasks: domain.ListTasks is its rule.
@@ -193,6 +201,9 @@ type CommentStore interface {
 	// TaskComments reads at most q.Limit of one task's comments that q matches, oldest first
 	// (created_at, then id), after q.After when it is set, in one statement.
 	TaskComments(ctx context.Context, q CommentQuery) ([]domain.Comment, error)
+	// LastComments reads one task's last n comments (at most PageMax), oldest first (created_at,
+	// then id): the summary view's notes (P-20).
+	LastComments(ctx context.Context, task uuid.UUID, n int) ([]domain.Comment, error)
 }
 
 // CommentQuery selects a page of one task's comments: of the kinds named (every kind when none),
