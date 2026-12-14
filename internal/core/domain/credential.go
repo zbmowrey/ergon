@@ -164,8 +164,8 @@ func RevokeCredential(c Credential, by uuid.UUID, reason string, now time.Time) 
 	return c, true
 }
 
-// Identity is who a bearer token speaks as: its actor, and the credential with its scopes (the
-// environment's smoke token has none: Credential is uuid.Nil and Scopes nil; P2-h).
+// Identity is who a bearer token speaks as: its actor, and the credential with its scopes (a
+// Verify result always carries its credential and scopes).
 type Identity struct {
 	Actor      uuid.UUID
 	Credential uuid.UUID

@@ -19,11 +19,9 @@ import (
 // Risk checks B1, B2 and B3 and A3 (in process) of docs/01-architecture.md section 13 (task
 // W1-08): the REST and MCP handlers mounted on bare routes, through the framework's test client.
 
-const probeToken = "test-probe-token"
-
 func surfaces(t *testing.T) *laraveltest.Client {
 	t.Helper()
-	return tests.New(t, laraveltest.Env(map[string]string{services.ProbeTokenEnv: probeToken}))
+	return tests.New(t)
 }
 
 // seen is what the echo handler saw of one request.

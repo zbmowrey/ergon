@@ -104,7 +104,6 @@ func TestS19_AC1TheAnswerAndTheLogLinesShareOneRequestID(t *testing.T) {
 		laraveltest.Env(map[string]string{
 			"APP_ENV": "testing", "BROADCAST_CONNECTION": "discard", "CACHE_STORE": "memory",
 			"QUEUE_CONNECTION": "sync", "SESSION_DRIVER": "memory", "OTEL_SDK_DISABLED": "true",
-			services.ProbeTokenEnv: probeToken,
 		}),
 		laraveltest.RefreshDatabase)
 
@@ -124,9 +123,6 @@ func TestS19_AC1TheAnswerAndTheLogLinesShareOneRequestID(t *testing.T) {
 	}
 	if !found {
 		t.Error("no request line was logged")
-	}
-	if strings.Contains(sink.buf.String(), probeToken) {
-		t.Error("a log line carries the token")
 	}
 }
 

@@ -406,14 +406,14 @@ def error_kinds(log: str) -> set[str]:
 
 
 @dataclass
-class Probe:
+class Smoke:
     """The app as a client sees it, through its TLS proxy."""
 
     url: str
     token: str = ""
     get: Callable[..., Response] = field(default=http)
 
-    def smoke(self) -> list[str]:
+    def run(self) -> list[str]:
         """TS-15, skeleton form: health, the Observer's page (the skeleton page until phase 5,
         PH-04) and one MCP call."""
         problems = []
@@ -422,7 +422,7 @@ class Probe:
             if r.status != 200:
                 problems.append(f"GET {path}: HTTP {r.status}")
         if not self.token:
-            problems.append("MCP: no probe token given")
+            problems.append("MCP: no smoke credential given")
             return problems
         call = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
             "protocolVersion": "2025-11-25", "capabilities": {},
@@ -439,7 +439,7 @@ class Probe:
         return problems
 
 
-def window(cluster: Cluster, probe: Probe, seconds: int, interval: int, known_kinds: set[str],
+def window(cluster: Cluster, smoke: Smoke, seconds: int, interval: int, known_kinds: set[str],
            sleep: Callable[[float], None] = time.sleep, clock: Callable[[], float] = time.monotonic) -> tuple[list[str], set[str]]:
     """The stability window (10#9). Returns (problems, error kinds seen). Checked: /up green and
     no pod restart or replacement for the whole window; no error kind outside known_kinds; the
@@ -447,10 +447,10 @@ def window(cluster: Cluster, probe: Probe, seconds: int, interval: int, known_ki
     reaching the Observer's list live (no list before phase 5); both are reported as such."""
     start = clock()
     before = restarts(cluster.pods())
-    problems = probe.smoke()
+    problems = smoke.run()
     while not problems and clock() - start < seconds:
         sleep(interval)
-        r = probe.get("GET", probe.url + "/up")
+        r = smoke.get("GET", smoke.url + "/up")
         if r.status != 200:
             problems.append(f"/up answered HTTP {r.status} during the window")
         now = restarts(cluster.pods())
@@ -545,7 +545,7 @@ class Deployer:
     cfg: Config
     store: PinStore
     cluster: Cluster
-    probe: Probe
+    smoke: Smoke
     state_store: State
     report: Callable[[str], None]
     sleep: Callable[[float], None] = time.sleep
@@ -590,7 +590,7 @@ class Deployer:
         problems = self.wait_for(new.digest)
         seen: set[str] = set()
         if not problems:
-            problems, seen = window(self.cluster, self.probe, self.cfg.window_seconds, self.cfg.window_interval,
+            problems, seen = window(self.cluster, self.smoke, self.cfg.window_seconds, self.cfg.window_interval,
                                     set(state.get("known_error_kinds", [])), self.sleep, self.clock)
         if not problems:
             state["known_error_kinds"] = sorted(set(state.get("known_error_kinds", [])) | seen)
@@ -637,10 +637,10 @@ def _cluster() -> Cluster:
     return KubeCluster(env["NAMESPACE"], env.get("SELECTOR", "app=ergon"))
 
 
-def _probe() -> Probe:
+def _smoke() -> Smoke:
     env = os.environ
-    token = Path(env["PROBE_TOKEN_FILE"]).read_text().strip() if env.get("PROBE_TOKEN_FILE") else env.get("PROBE_TOKEN", "")
-    return Probe(env["APP_URL"].rstrip("/"), token)
+    token = Path(env["SMOKE_TOKEN_FILE"]).read_text().strip() if env.get("SMOKE_TOKEN_FILE") else ""
+    return Smoke(env["APP_URL"].rstrip("/"), token)
 
 
 def main(argv: list[str]) -> int:
@@ -656,15 +656,15 @@ def main(argv: list[str]) -> int:
             print("running-image: " + ("ok, every container of the image runs " + digest if not problems else "; ".join(problems)))
             return 1 if problems else 0
         if cmd == "smoke":
-            problems = _probe().smoke()
+            problems = _smoke().run()
             print("smoke: " + ("ok" if not problems else "; ".join(problems)))
             return 1 if problems else 0
         cfg = Config.from_env()
         if cmd == "check":
             return step_check(cfg, _store(), _state(), report)
-        deployer = Deployer(cfg, _store(), _cluster(), _probe(), _state(), report)
+        deployer = Deployer(cfg, _store(), _cluster(), _smoke(), _state(), report)
         if cmd == "window":
-            problems, _ = window(deployer.cluster, deployer.probe, cfg.window_seconds, cfg.window_interval, set())
+            problems, _ = window(deployer.cluster, deployer.smoke, cfg.window_seconds, cfg.window_interval, set())
             print("window: " + ("passed" if not problems else "; ".join(problems)))
             return 1 if problems else 0
         return deployer.apply()

@@ -48,9 +48,8 @@ const (
 	ownerID      = "00000000-0000-4000-8000-000000000002"
 )
 
-// The smoke actor (P2-h): the skeleton's environment token speaks as it, reading only, for the one
-// release that has credentials beside that token; W2-20 removes both. A migration writes it, and
-// the memory store starts with it.
+// The smoke actor (P2-h): the deploy smoke's credential speaks as it, reading only (W2-19b). A
+// migration writes it, and the memory store starts with it.
 const (
 	SmokeHandle = "smoke"
 	smokeID     = "00000000-0000-4000-8000-000000000003"
