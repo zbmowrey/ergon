@@ -390,6 +390,14 @@ every job in full. The rest of the code needs no second run because the `main` r
 pull request to the required checks on an up-to-date branch, with no bypass: loosening either rule
 takes this shortcut away with it. The script's canaries are in `tools/selftest/releaseonly.sh`.
 
+**The `image` job takes the same answer (decision RO-b).** On release-please's pull request the
+job asks the same script and, on `true`, skips `just image` with a notice. The required check
+still reports, and it passes. Neither of the two files reaches the image: the final stage copies
+only the binary, `public/` and `storage/`, and no `go:embed` reads them. The push to `main`
+after the merge runs `just image` in full, and the release builds the image it ships from that
+commit. `security` keeps running in full: its secret and private-string scans read the new
+changelog text, and the dependency and licence scans it could skip take about 9 seconds of its 70.
+
 Every workflow: `permissions: contents: read` at the top, actions pinned by full SHA with the
 version in a comment, no `pull_request_target`, untrusted values through `env:`, runners
 GitHub-hosted (no self-hosted runner on a public repo).

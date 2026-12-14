@@ -425,6 +425,8 @@ others what they share; the rest run in parallel, three at a time. Each task mar
 job; the `labeled` and `unlabeled` triggers that W2-04's label needs (until then a pull request is
 opened with the label already on it). Batch 2 (W2-45), only if needed: a longer time limit or a
 split for the mutation job once the core has grown (W2-44), and whatever tasks add to this list.
+At W2-45 the mutation job needed no change (18.8 of its 60 minutes on run 49239381616). Batch 2
+holds the release-only shortcut for the `image` job (decision RO-b, the owner's choice).
 No other task changes a workflow file.
 
 **The exit test, mapped.**
