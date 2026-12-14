@@ -1,0 +1,26 @@
+package rest_test
+
+import (
+	"fmt"
+	"net/http"
+	"strings"
+	"testing"
+)
+
+func TestTaskReadyRoute(t *testing.T) {
+	a := asOwner(t)
+	post := func(key, op, body string) *reply {
+		return a.do(http.MethodPost, "/api/v1/tasks/"+key+"/"+op, "application/json", strings.NewReader(body))
+	}
+	bare := fmt.Sprint(decode(t, a.create(`{"title":"no goal"}`))["key"])
+	if res := post(bare, "ready", `{"force":true}`); res.StatusCode != http.StatusUnprocessableEntity {
+		t.Errorf("ready with a member it does not take: %d %s", res.StatusCode, res.Body)
+	}
+	if res := post(bare, "ready", `{}`); res.StatusCode != http.StatusConflict || !strings.Contains(string(res.Body), `"goal"`) {
+		t.Errorf("ready without a goal or lane: %d %s", res.StatusCode, res.Body)
+	}
+	key := fmt.Sprint(decode(t, a.create(`{"title":"approve me","goal":"g","lane":"any","requires_approval":true}`))["key"])
+	if got := decode(t, post(key, "ready", `{"reason":"filed"}`)); got["status"] != "needs_owner" || got["status_reason"] != "approval" {
+		t.Errorf("ready of a task needing approval: %v", got)
+	}
+}

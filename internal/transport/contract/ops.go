@@ -109,6 +109,11 @@ func taggedTool() *Schema {
 		req("task", TaskRef()), req(keyTags, described(listOf(str()), "The task's whole tag set after the call, lower case and sorted.")))
 }
 
+// readyMembers are task.ready's arguments (T-02, T-03).
+func readyMembers() []member {
+	return []member{taskArg(), opt("reason", described(str(), "Why the task is ready now."))}
+}
+
 func taskArg() member { return req("task", described(str(), "The task's id or key, such as ERG-12.")) }
 
 func operations() []Operation {
@@ -119,6 +124,7 @@ func operations() []Operation {
 			req("task", TaskRef()), req("changed", described(listOf(str()), "The fields that changed, in table order; none when nothing did."))), Status: ok},
 		{Name: ops.OpTaskTag, args: tagNamesMembers("The names to add, 1 to 30: case and the spaces around a name do not matter."), Result: Task(), Tool: taggedTool(), Status: ok},
 		{Name: ops.OpTaskUntag, args: tagNamesMembers("The names to take away, 1 to 30; a name the task does not hold changes nothing."), Result: Task(), Tool: taggedTool(), Status: ok},
+		{Name: ops.OpTaskReady, args: readyMembers(), Result: Task(), Tool: object("The task as ready, or as needs_owner while its approval is pending.", req("task", TaskRef())), Status: ok},
 		{Name: ops.OpTaskClose, args: []member{
 			taskArg(), req("reason", described(str(), "Why the task is done without an attempt's result: a parent, or work finished outside Ergon.")),
 		}, Result: Task(), Tool: object("The task as closed.", req("task", TaskRef())), Status: ok},

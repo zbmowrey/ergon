@@ -45,7 +45,7 @@ const (
 func leakBodies() map[string]map[string]any {
 	return map[string]map[string]any{
 		ops.OpTaskCreate:      {"title": ownersWords, "description": ownersWords, "tags": []string{"leak-tag"}},
-		ops.OpTaskUpdate:      {"description": ownersWords, "owner_words": ownersWords, "expected_version": 1},
+		ops.OpTaskUpdate:      {"description": ownersWords, "owner_words": ownersWords, "goal": ownersWords, "lane": "any", "expected_version": 1},
 		ops.OpActorSave:       {"display_name": ownersWords, "kind": "agent", "agent_kind": "test", "capabilities": []string{"read"}},
 		ops.OpLaneSave:        {"name": ownersWords, "description": ownersWords},
 		ops.OpAttachmentAdd:   {"kind": "link", "url": "https://example.com/leak", "title": ownersWords, "description": ownersWords},

@@ -112,6 +112,7 @@ func (m *model) actions() map[string]func(*rapid.T) {
 		ops.OpTaskCount:          m.count,
 		ops.OpLinkAdd:            m.linkAdd,
 		ops.OpLinkRemove:         m.linkRemove,
+		ops.OpTaskReady:          m.ready,
 		ops.OpTaskClose:          m.close,
 		ops.OpTaskReopen:         m.reopen,
 		ops.OpTaskDrop:           m.drop,
@@ -168,6 +169,12 @@ func taskInput(rt *rapid.T) ops.TaskInput {
 	}
 	if sometimes(rt, 3, "with a lane") {
 		in.Fields["lane"] = rapid.SampledFrom([]string{domain.LaneAny, "opus", "nope"}).Draw(rt, "lane")
+	}
+	if sometimes(rt, 2, "with a goal") {
+		in.Fields["goal"] = "the goal"
+	}
+	if sometimes(rt, 3, "needing approval") {
+		in.Fields["requires_approval"] = true
 	}
 	if sometimes(rt, 3, "with tags") {
 		in.Fields["tags"] = rapid.SliceOfN(rapid.SampledFrom([]string{"bug", "ci", "Bug"}), 1, 2).Draw(rt, "tags")
