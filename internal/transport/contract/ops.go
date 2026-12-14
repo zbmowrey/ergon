@@ -349,7 +349,9 @@ func commentListOp() Operation {
 		taskArg(),
 		{name: "kind", only: domain.SurfaceAPI, schema: described(str(), "Only comments of these kinds: any of note, decision, tried, failed, worked, learned, next; repeat it or separate values with commas.")},
 		{name: "kinds", only: domain.SurfaceMCP, schema: described(listOf(enumOf("comment_kind")), "Only comments of these kinds.")},
-	}, page()...), Result: Items(Comment()), Status: http.StatusOK}
+	}, page()...), Result: Items(Comment()), Status: http.StatusOK, Tool: object("A page of comments, oldest first.",
+		req("items", listOf(Comment())), opt("next_cursor", described(str(), "Present when more follow: pass it as cursor.")),
+		opt("truncated", described(boolean(), "The page ended early to stay within 32 KB.")))}
 }
 
 // linkRemoveOp is link.remove's contract: the link and the reason (LK-4).
