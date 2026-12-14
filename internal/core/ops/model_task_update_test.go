@@ -57,6 +57,9 @@ func (m *model) updateInput(rt *rapid.T) (ops.TaskUpdate, int) {
 	if sometimes(rt, 4, "with a lane") {
 		in.Fields["lane"] = rapid.SampledFrom(append(slices.Sorted(maps.Keys(m.lanes)), "nope")).Draw(rt, "lane")
 	}
+	if sometimes(rt, 4, "with a goal") {
+		in.Fields["goal"] = rapid.SampledFrom([]string{"the goal", "another goal"}).Draw(rt, "goal")
+	}
 	if sometimes(rt, 4, "with an agent kind") {
 		in.Fields["agent_kind"] = rapid.SampledFrom([]string{"test", "claude-code", "codex", "nope"}).Draw(rt, "agent kind")
 	}
@@ -130,6 +133,19 @@ func (m *model) lastOfBand(t domain.Task) bool {
 	return !slices.ContainsFunc(m.tasks, func(k domain.Task) bool { return k.ID != t.ID && k.Priority == t.Priority && k.Ordinal >= t.Ordinal })
 }
 
+// lapsed holds rule AP-3: a change to an approved contract clears the approval, and a ready task goes
+// back to needs_owner (T-25); any other change keeps both.
+func lapsed(rt *rapid.T, was domain.Task, got ops.TaskUpdated) {
+	want := domain.ApprovalLapses(&was, got.Changed)
+	status := was.Status
+	if want && was.Status == domain.StatusReady {
+		status = domain.StatusNeedsOwner
+	}
+	if want != got.ApprovalCleared || (want && got.Task.ApprovedAt != nil) || got.Task.Status != status {
+		rt.Fatalf("task.update of %+v answered %+v, approval cleared %v; AP-3 says %v", was, got.Task, got.ApprovalCleared, want)
+	}
+}
+
 // updated holds an accepted change to one event and the next version, and the model takes it.
 func (m *model) updated(rt *rapid.T, before written, i int, got ops.TaskUpdated) {
 	after := m.written()
@@ -142,6 +158,7 @@ func (m *model) updated(rt *rapid.T, before written, i int, got ops.TaskUpdated)
 		rt.Fatalf("task.update answered version %d, last_event_seq %d, changed %v; want %d, %d, %v",
 			got.Task.Version, got.Task.LastEventSeq, got.Changed, was.Version+1, after.events, changed)
 	}
+	lapsed(rt, was, got)
 	if got.Task.Priority != was.Priority && !m.lastOfBand(got.Task) {
 		rt.Fatalf("task.update to %s left ordinal %q, not after the band's last (OR-3)", got.Task.Priority, got.Task.Ordinal)
 	}

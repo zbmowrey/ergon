@@ -130,7 +130,8 @@ func operations() []Operation {
 	return []Operation{
 		{Name: ops.OpTaskCreate, args: taskCreateMembers(), Result: TaskCreated(), Tool: object("The new task.", req("task", TaskRef()), taskURL()), Status: created},
 		{Name: ops.OpTaskUpdate, args: taskUpdateMembers(), Result: Task(), Tool: object("The task as changed.",
-			req("task", TaskRef()), req("changed", described(listOf(str()), "The fields that changed, in table order; none when nothing did."))), Status: ok},
+			req("task", TaskRef()), req("changed", described(listOf(str()), "The fields that changed, in table order; none when nothing did.")),
+			req("approval_cleared", described(boolean(), "The change lapsed the task's approval; a ready task waits for the owner again (AP-3)."))), Status: ok},
 		{Name: ops.OpTaskTag, args: tagNamesMembers("The names to add, 1 to 30: case and the spaces around a name do not matter."), Result: Task(), Tool: taggedTool(), Status: ok},
 		{Name: ops.OpTaskUntag, args: tagNamesMembers("The names to take away, 1 to 30; a name the task does not hold changes nothing."), Result: Task(), Tool: taggedTool(), Status: ok},
 		{Name: ops.OpTaskReady, args: readyMembers(), Result: Task(), Tool: object("The task as ready, or as needs_owner while its approval is pending.", req("task", TaskRef())), Status: ok},

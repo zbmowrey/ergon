@@ -25,6 +25,8 @@ type TaskUpdate struct {
 type TaskUpdated struct {
 	Task    domain.Task `json:"task"`
 	Changed []string    `json:"changed"`
+	// ApprovalCleared says the change lapsed the task's approval (AP-3).
+	ApprovalCleared bool `json:"approval_cleared"`
 }
 
 // UpdateTask changes the named fields of one task over the field table (P2-j): one event with each
@@ -68,21 +70,48 @@ func (c *Core) updateTask(caller domain.Caller) func(context.Context, TaskUpdate
 		if err != nil || len(changed) == 0 {
 			return &TaskUpdated{Task: before, Changed: []string{}}, nil, err
 		}
-		if err = c.settle(ctx, caller, before, &t, now); err != nil {
+		cleared, err := c.settle(ctx, caller, before, &t, now)
+		if err != nil {
 			return nil, nil, err
 		}
-		changed = domain.Changed(&before, &t) // the ordinal too when OR-3 moved it
+		changed = domain.Changed(&before, &t) // the ordinal too when OR-3 moved it, the approval when AP-3 cleared it
 		t.Version, t.UpdatedAt, t.LastActivityAt = before.Version+1, now, now
 		if err = c.ports.Tasks.UpdateTask(ctx, t); err != nil {
 			return nil, nil, err
 		}
-		e := &domain.Event{
-			Action: OpTaskUpdate, Entity: domain.EntityTask, EntityID: t.ID,
-			Changes: domain.TaskChanges(&before, &t), Reason: in.Reason,
-		}
-		out := &TaskUpdated{Task: t, Changed: changed}
-		return out, []effect{{event: e, task: &out.Task}}, nil
+		out := &TaskUpdated{Task: t, Changed: changed, ApprovalCleared: cleared}
+		return out, []effect{{event: updateEvent(&before, &t, in.Reason), task: &out.Task}}, nil
 	}
+}
+
+// updateEvent is task.update's one event: each changed field, and the status move when AP-3 made one.
+func updateEvent(before, t *domain.Task, reason *string) *domain.Event {
+	e := &domain.Event{
+		Action: OpTaskUpdate, Entity: domain.EntityTask, EntityID: t.ID,
+		Changes: domain.TaskChanges(before, t), Reason: reason,
+	}
+	if t.Status != before.Status {
+		e.FromStatus, e.ToStatus = &before.Status, &t.Status
+	}
+	return e
+}
+
+// lapse is rule AP-3 on a changed task: an approved, never claimed task whose goal, scope, allowed
+// changes or lane changed loses its approval, and a ready one goes back to needs_owner to wait for
+// the owner again (T-25). It reports whether the approval was cleared.
+func lapse(t *domain.Task, changed []string, now time.Time) (bool, error) {
+	if !domain.ApprovalLapses(t, changed) {
+		return false, nil
+	}
+	t.ApprovedAt, t.ApprovedBy = nil, nil
+	if t.Status != domain.StatusReady {
+		return true, nil
+	}
+	step, err := domain.Transit(t, domain.Move{Op: domain.OpTaskUpdate})
+	if err == nil {
+		domain.ApplyStep(t, step, now)
+	}
+	return true, err
 }
 
 // conflict adds to OP-5's refusal the task's fields changed since the version the caller sent
@@ -135,15 +164,17 @@ func markChanged(changed map[string]bool, e domain.Event, since int64) {
 	}
 }
 
-// settle checks the changed task (updatable) and, when its priority changed, puts it at the end
-// of its new band (OR-3).
-func (c *Core) settle(ctx context.Context, caller domain.Caller, before domain.Task, t *domain.Task, now time.Time) error {
+// settle checks the changed task (updatable), when its priority changed puts it at the end of its
+// new band (OR-3), and applies AP-3, reporting whether the approval was cleared.
+func (c *Core) settle(ctx context.Context, caller domain.Caller, before domain.Task, t *domain.Task, now time.Time) (bool, error) {
 	err := c.updatable(ctx, caller, before, *t, now)
-	if err != nil || t.Priority == before.Priority {
-		return err
+	if err == nil && t.Priority != before.Priority {
+		t.Ordinal, err = c.bandEnd(ctx, t.Priority)
 	}
-	t.Ordinal, err = c.bandEnd(ctx, t.Priority)
-	return err
+	if err != nil {
+		return false, err
+	}
+	return lapse(t, domain.Changed(&before, t), now)
 }
 
 // updatable is fileable for a changed task: a new external_ref is free, a new agent_kind is an

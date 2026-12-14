@@ -28,8 +28,9 @@ type TaskCreated struct {
 
 // TaskUpdated is task_update's result (05#7.1).
 type TaskUpdated struct {
-	Task    TaskRef  `json:"task"`
-	Changed []string `json:"changed"`
+	Task            TaskRef  `json:"task"`
+	Changed         []string `json:"changed"`
+	ApprovalCleared bool     `json:"approval_cleared"`
 }
 
 // TaskGetInput is task_get's arguments.
@@ -113,7 +114,7 @@ func taskUpdate(core *ops.Core) handler[map[string]any, TaskUpdated] {
 		if err != nil {
 			return toolError(ctx, c, err), TaskUpdated{}, nil
 		}
-		return nil, TaskUpdated{Task: refOf(got.Task), Changed: got.Changed}, nil
+		return nil, TaskUpdated{Task: refOf(got.Task), Changed: got.Changed, ApprovalCleared: got.ApprovalCleared}, nil
 	}
 }
 
