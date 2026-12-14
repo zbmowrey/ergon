@@ -1,0 +1,81 @@
+package storetest
+
+import (
+	"context"
+	"errors"
+	"reflect"
+	"testing"
+
+	"github.com/google/uuid"
+
+	"github.com/zbmowrey/ergon/internal/core/domain"
+	"github.com/zbmowrey/ergon/internal/core/ops"
+)
+
+var commentCases = []struct { //nolint:gochecknoglobals // a read-only table of the suite's cases
+	name string
+	fn   func(t *testing.T, s Subject)
+}{
+	{"CommentsAreKeptByTaskOldestFirstInPages", commentsByTask},
+}
+
+func commentsByTask(t *testing.T, s Subject) {
+	ctx := context.Background()
+	one, two := newTask(t, 1, domain.Input{}), newTask(t, 2, domain.Input{})
+	owner := domain.OwnerActorID()
+	note := domain.Comment{
+		ID: uuid.Must(uuid.NewV7()), TaskID: one.ID, Author: owner, Kind: domain.CommentNote, Body: "First", CreatedAt: at, Version: 1,
+	}
+	tried := domain.Comment{
+		ID: uuid.Must(uuid.NewV7()), TaskID: one.ID, Author: owner, Kind: domain.CommentTried, Body: "Tried it", CreatedAt: at.Add(1000), Version: 1,
+	}
+	fix := domain.Comment{
+		ID: uuid.Must(uuid.NewV7()), TaskID: one.ID, Author: owner, OnBehalfOf: &owner, Kind: domain.CommentNote, Body: "First, corrected",
+		ReplyTo: &note.ID, CreatedAt: at.Add(2000), Version: 1,
+	}
+	elsewhere := domain.Comment{
+		ID: uuid.Must(uuid.NewV7()), TaskID: two.ID, Author: owner, Kind: domain.CommentNext, Body: "Then", CreatedAt: at, Version: 1,
+	}
+	insertComments(t, s, []domain.Task{one, two}, []domain.Comment{note, tried, fix, elsewhere})
+	pages := []struct {
+		q    ops.CommentQuery
+		want []domain.Comment
+	}{
+		{ops.CommentQuery{Task: one.ID, Limit: 50}, []domain.Comment{note, tried, fix}},
+		{ops.CommentQuery{Task: one.ID, Limit: 2}, []domain.Comment{note, tried}},
+		{ops.CommentQuery{Task: one.ID, After: &tried, Limit: 2}, []domain.Comment{fix}},
+		{ops.CommentQuery{Task: one.ID, Kinds: []string{domain.CommentNote, domain.CommentNext}, Limit: 50}, []domain.Comment{note, fix}},
+		{ops.CommentQuery{Task: uuid.Must(uuid.NewV7()), Limit: 50}, []domain.Comment{}},
+	}
+	for i, p := range pages {
+		got, err := s.Comments.TaskComments(ctx, p.q)
+		if err != nil || !reflect.DeepEqual(got, p.want) {
+			t.Errorf("TaskComments %d:\n got %+v %v\nwant %+v", i, got, err, p.want)
+		}
+	}
+	if got, err := s.Comments.Comment(ctx, fix.ID); err != nil || !reflect.DeepEqual(got, fix) {
+		t.Errorf("Comment: %+v %v", got, err)
+	}
+	if _, err := s.Comments.Comment(ctx, uuid.Must(uuid.NewV7())); !errors.Is(err, ops.ErrNotFound) {
+		t.Errorf("Comment of an unknown id: %v", err)
+	}
+}
+
+func insertComments(t *testing.T, s Subject, tasks []domain.Task, comments []domain.Comment) {
+	t.Helper()
+	if err := unit(t, s, func(ctx context.Context) error {
+		for _, tk := range tasks {
+			if err := s.Tasks.InsertTask(ctx, tk); err != nil {
+				return err
+			}
+		}
+		for _, c := range comments {
+			if err := s.Comments.InsertComment(ctx, c); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatalf("InsertComment: %v", err)
+	}
+}

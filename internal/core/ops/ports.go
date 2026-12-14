@@ -184,6 +184,26 @@ type AttachmentStore interface {
 	TaskAttachments(ctx context.Context, task uuid.UUID) ([]domain.Attachment, error)
 }
 
+// CommentStore keeps the comments (02#8). A comment is never deleted (CM-3).
+type CommentStore interface {
+	// InsertComment stores a new comment.
+	InsertComment(ctx context.Context, c domain.Comment) error
+	// Comment reads one comment by its id, or returns ErrNotFound.
+	Comment(ctx context.Context, id uuid.UUID) (domain.Comment, error)
+	// TaskComments reads at most q.Limit of one task's comments that q matches, oldest first
+	// (created_at, then id), after q.After when it is set, in one statement.
+	TaskComments(ctx context.Context, q CommentQuery) ([]domain.Comment, error)
+}
+
+// CommentQuery selects a page of one task's comments: of the kinds named (every kind when none),
+// after the comment the page before ended with.
+type CommentQuery struct {
+	Task  uuid.UUID
+	Kinds []string
+	After *domain.Comment
+	Limit int
+}
+
 // TagQuery selects a page of tags by name.
 type TagQuery struct {
 	After string

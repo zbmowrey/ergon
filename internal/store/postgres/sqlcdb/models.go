@@ -44,6 +44,18 @@ type Attachment struct {
 	CreatedAt      time.Time
 }
 
+type Comment struct {
+	ID         uuid.UUID
+	TaskID     uuid.UUID
+	Author     uuid.UUID
+	OnBehalfOf uuid.NullUUID
+	Kind       string
+	Body       string
+	ReplyTo    uuid.NullUUID
+	CreatedAt  time.Time
+	Version    int64
+}
+
 type Credential struct {
 	ID           uuid.UUID
 	Actor        uuid.UUID

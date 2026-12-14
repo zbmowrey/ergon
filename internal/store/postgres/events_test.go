@@ -28,7 +28,7 @@ func newCore(t *testing.T, pool *sql.DB, change ...func(*ops.Ports)) *ops.Core {
 	store := postgres.New(unit.Handle)
 	ports := ops.Ports{
 		Clock: harness.NewClock(harness.Epoch), IDs: &harness.CountingIDs{}, Unit: unit, Signals: &harness.Recorder{},
-		Tasks: store, Actors: store, Lanes: store, Tags: store, Attachments: store, Links: store, Events: store, Idempotency: store, Settings: store,
+		Tasks: store, Actors: store, Lanes: store, Tags: store, Attachments: store, Links: store, Comments: store, Events: store, Idempotency: store, Settings: store,
 		Credentials: store, Secrets: &harness.CountingSecrets{},
 	}
 	for _, c := range change {

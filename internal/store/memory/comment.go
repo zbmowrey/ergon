@@ -1,0 +1,57 @@
+package memory
+
+import (
+	"bytes"
+	"cmp"
+	"context"
+	"slices"
+
+	"github.com/google/uuid"
+
+	"github.com/zbmowrey/ergon/internal/core/domain"
+	"github.com/zbmowrey/ergon/internal/core/ops"
+)
+
+var _ ops.CommentStore = (*Store)(nil)
+
+// InsertComment keeps c; a second comment with its id is ErrDuplicate.
+func (s *Store) InsertComment(_ context.Context, c domain.Comment) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if slices.ContainsFunc(s.rows.comments, func(k domain.Comment) bool { return k.ID == c.ID }) {
+		return ErrDuplicate
+	}
+	c.CreatedAt = domain.StorageTime(c.CreatedAt)
+	s.rows.comments = append(s.rows.comments, c)
+	return nil
+}
+
+// Comment returns the comment with id, or ops.ErrNotFound.
+func (s *Store) Comment(_ context.Context, id uuid.UUID) (domain.Comment, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, c := range s.rows.comments {
+		if c.ID == id {
+			return c, nil
+		}
+	}
+	return domain.Comment{}, ops.ErrNotFound
+}
+
+// TaskComments returns a page of one task's comments, oldest first, as the database orders them.
+func (s *Store) TaskComments(_ context.Context, q ops.CommentQuery) ([]domain.Comment, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := []domain.Comment{}
+	for _, c := range s.rows.comments {
+		if c.TaskID == q.Task && (len(q.Kinds) == 0 || slices.Contains(q.Kinds, c.Kind)) && (q.After == nil || commentOrder(*q.After, c) < 0) {
+			out = append(out, c)
+		}
+	}
+	slices.SortFunc(out, commentOrder)
+	return out[:min(len(out), q.Limit, domain.PageMax)], nil
+}
+
+func commentOrder(a, b domain.Comment) int {
+	return cmp.Or(a.CreatedAt.Compare(b.CreatedAt), bytes.Compare(a.ID[:], b.ID[:]))
+}
