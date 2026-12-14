@@ -130,7 +130,7 @@ func jsonInto(s string, v any) error { return json.Unmarshal([]byte(s), v) }
 // refused ("" when it did not).
 func tool(t *testing.T, cs *sdk.ClientSession, name string, args map[string]any) (map[string]any, string) {
 	t.Helper()
-	if _, sent := args["idempotency_key"]; !sent && takesKey(t, cs, name) {
+	if _, sent := args["idempotency_key"]; !sent && takesKey(t, name) {
 		args = maps.Clone(args)
 		args["idempotency_key"] = freshKey() // a fresh key for each new call (IK-1)
 	}
@@ -164,11 +164,13 @@ var (
 	keyed     = map[string]bool{}
 )
 
-// takesKey reads tools/list once and answers whether the tool is a write.
-func takesKey(t *testing.T, cs *sdk.ClientSession, name string) bool {
+// takesKey reads tools/list once and answers whether the tool is a write. It lists with the
+// suite's owner token, which sees every tool: a narrower caller's list leaves out the tools it may
+// not call (MCP-05), and a refusal test calling one of those first would leave it keyless for the run.
+func takesKey(t *testing.T, name string) bool {
 	t.Helper()
 	keyedOnce.Do(func() {
-		list, err := cs.ListTools(context.Background(), nil)
+		list, err := mcpSession(t).ListTools(context.Background(), nil)
 		if err != nil {
 			t.Fatalf("tools/list: %v", err)
 		}
