@@ -88,6 +88,7 @@ var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is
 		Summary: "Point a task at something outside Ergon: a web address, a path, a commit, a pull request or a knowledge-base id; nothing is fetched",
 	},
 	{Name: OpTaskClose, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: api, Summary: "Mark a task done by hand, without an attempt's result, with a reason (T-23)"},
+	{Name: OpTaskReopen, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: api, Summary: "Bring a done or dropped task back to inbox, or to ready when asked and the ready rule holds (T-24)"},
 	{Name: OpTaskDrop, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP, Summary: "Close a task that will not be worked, with a resolution and a reason; duplicate and superseded name the other task and link it"},
 	{Name: OpLinkAdd, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP, Summary: "Relate two tasks: depends_on, duplicate_of, supersedes, follow_up_of or related_to"},
 	{Name: OpLinkRemove, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP, Summary: "Remove a link: both tasks lose it, and its event keeps what it was"},

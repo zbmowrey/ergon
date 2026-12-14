@@ -122,6 +122,9 @@ func operations() []Operation {
 		{Name: ops.OpTaskClose, args: []member{
 			taskArg(), req("reason", described(str(), "Why the task is done without an attempt's result: a parent, or work finished outside Ergon.")),
 		}, Result: Task(), Tool: object("The task as closed.", req("task", TaskRef())), Status: ok},
+		{Name: ops.OpTaskReopen, args: []member{
+			taskArg(), opt("ready", described(boolean(), "Go on to ready if the ready rule holds; inbox otherwise, and by default.")), opt("reason", described(str(), "Why the task is reopened.")),
+		}, Result: Task(), Tool: object("The task as reopened.", req("task", TaskRef())), Status: ok},
 		{Name: ops.OpTaskDrop, args: []member{
 			taskArg(), req("resolution", described(oneOfWords("wont_do", "duplicate", "superseded", "obsolete"), "How the task ends without being done.")),
 			opt("other_task", described(str(), "Required for duplicate and superseded: the other task's id or key, which the drop links.")),

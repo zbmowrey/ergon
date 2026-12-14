@@ -560,7 +560,7 @@ rules, `expected_version` and `force`, the bundle's cut order, and every error c
 | `task.decide_approval` | `task_decide_approval` | write | yes |  |
 | `task.close` | none | write | yes | Until W2-24's tool lands (task 20261214-15): REST only |
 | `task.drop` | `task_drop` | write | yes |  |
-| `task.reopen` | `task_reopen` | write | yes |  |
+| `task.reopen` | none | write | yes | Until W2-24's tool lands (task 20261214-15): REST only |
 | `link.add` | `link_add` | write | yes |  |
 | `link.remove` | `link_remove` | write | yes |  |
 | `comment.add` | `comment_add` | write | yes |  |
