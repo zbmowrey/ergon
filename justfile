@@ -102,13 +102,25 @@ test-frontend:
     LARAVEL_BYPASS_ENV_CHECK=1 pnpm exec vp test run
 
 # T3 (03#6): mutation testing with gremlins, from its own module. Floors (test efficacy): 70% on
-# the core, 50% on the adapters; generated code is not mutated. Scheduled (scheduled.yml), not
-# in check: a surviving mutant is listed as LIVED with its file and line.
+# every core package, 50% on every adapter package (W2-44: each package on its own, so a weak
+# package cannot hide in a strong run's total); generated code is not mutated. Scheduled
+# (scheduled.yml), not in check: the job fails when a package is under its floor, and a
+# surviving mutant is listed as LIVED with its file and line. Both runs finish before the check,
+# so one red run still reports the other. `out` keeps gremlins' reports (default: a temporary folder).
 gremlins := "go tool -modfile=tools/gremlins/go.mod gremlins unleash --exclude-files sqlcdb/"
 
-mutation:
-    {{gremlins}} --threshold-efficacy 70 ./internal/core/...
-    {{gremlins}} --threshold-efficacy 50 ./internal/store/... ./internal/transport ./internal/rest ./internal/mcp
+mutation out="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    out="{{out}}"
+    if [ -z "$out" ]; then out="$(mktemp -d)"; trap 'rm -rf "$out"' EXIT; fi
+    mkdir -p "$out"
+    {{gremlins}} -o "$out/core.json" ./internal/core/...
+    {{gremlins}} -o "$out/adapters.json" ./internal/store/... ./internal/transport ./internal/rest ./internal/mcp
+    status=0
+    go run ./tools/testframe mutation --threshold-efficacy 70 "$out/core.json" || status=1
+    go run ./tools/testframe mutation --threshold-efficacy 50 "$out/adapters.json" || status=1
+    exit "$status"
 
 # E9 and TS-13: run every fuzz target for fuzz_time each. The seed corpora already run in test.
 # A failure leaves the failing input under the package's testdata/fuzz and prints it.
