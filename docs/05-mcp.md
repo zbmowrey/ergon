@@ -229,7 +229,7 @@ section is what they must say.
 | **TaskRef** | `id`, `key`, `status`, `version`, `last_event_seq` |
 | **TaskRow** | TaskRef + `title`, `type`, `priority`, `lane`, `attention`, `age_in_status`, `holder` (handle, if claimed), `parent` (key), `due_at`, `open_questions`. About 250 bytes |
 | **TaskSummary** | TaskRow + `status_reason`, `status_note`, `blocked_on`, the last 3 comments (each `kind`, `author`, `created_at`, the first 200 characters of `body`), `url` (the detail pane). At most 1,500 characters (P-20). As built in phase 2: W2-37a |
-| **TaskFull** | Every field of the domain model's section 4 that is set, the derived values of its section 15 (`flags`, `eligible`, `not_eligible_because`, `waiting_on`, `blocks`, `children`, `closable`, `waiting_on_owner`, `usage_total`), `available_operations`, and the parts asked for with `include` |
+| **TaskFull** | Every field of the domain model's section 4 that is set, the derived values of its section 15 (`flags`, `eligible`, `not_eligible_because`, `waiting_on`, `blocks`, `child_counts` (W3-08a), `closable`, `waiting_on_owner`, `usage_total`), `available_operations`, and the parts asked for with `include` |
 | **AttemptView** | `id`, `number`, `state`, `outcome`, `holder`, `claimed_by`, `lane`, `worker_label`, `session_ref`, `model`, `claimed_at`, `started_at`, `lease_expires_at`, `lease_state`, `heartbeat_seconds`, `last_heartbeat_at`, `progress_note`, `nudge_count`; once ended: `ended_at`, `ended_by`, `end_note`, the result fields (domain model 10.2) and usage (10.3) |
 | **Comment** | The fields of the domain model's section 8 |
 | **Attachment** | The fields of section 9 except `storage_key` |

@@ -15,10 +15,12 @@ import (
 )
 
 // TaskInput is what task.create takes: the task's fields by name and the reason stored on the
-// event (OP-7). ready, inherit, links and attachments come with the tasks that build them.
+// event (OP-7), and inherit, the groups of the parent's fields to copy (PC-6). ready, links and
+// attachments come with the tasks that build them.
 type TaskInput struct {
-	Fields domain.Input `json:"fields"`
-	Reason *string      `json:"reason,omitempty"`
+	Fields  domain.Input `json:"fields"`
+	Inherit []string     `json:"inherit,omitempty"`
+	Reason  *string      `json:"reason,omitempty"`
 }
 
 // CreateTask files one task (T-01) and returns it as stored, with its key, version 1 and the
@@ -37,6 +39,9 @@ func checkTaskInput(in TaskInput) error {
 	if err := domain.CheckNewTask(in.Fields, domain.WriterProducer); err != nil {
 		return err
 	}
+	if err := checkInherit(in); err != nil {
+		return err
+	}
 	return domain.CheckReason(in.Reason)
 }
 
@@ -46,7 +51,11 @@ func (c *Core) createTask(by uuid.UUID) func(context.Context, TaskInput, time.Ti
 		if err != nil {
 			return nil, nil, err
 		}
-		t, err := domain.NewTask(domain.Filing{ID: c.ports.IDs.New(), Number: number, By: by}, in.Fields, domain.WriterProducer, now)
+		fields, err := c.childFields(ctx, in)
+		if err != nil {
+			return nil, nil, err
+		}
+		t, err := domain.NewTask(domain.Filing{ID: c.ports.IDs.New(), Number: number, By: by}, fields, domain.WriterProducer, now)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -70,6 +79,26 @@ func (c *Core) createTask(by uuid.UUID) func(context.Context, TaskInput, time.Ti
 		return &t, []effect{{event: e, task: &t}}, nil
 	}
 }
+
+// childFields is a new task's fields: as given, and for a child the groups of its parent's fields
+// inherit asks for (PC-6), once the parent is found able to take a child (PC-1, PC-3).
+func (c *Core) childFields(ctx context.Context, in TaskInput) (domain.Input, error) {
+	id, ok := in.Fields[fieldParentID].(uuid.UUID)
+	if !ok {
+		return in.Fields, nil
+	}
+	parent, err := c.parentOf(ctx, id)
+	if err == nil {
+		err = c.placeUnder(ctx, uuid.Nil, parent, 0)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return inherit(in.Fields, &parent, in.Inherit), nil
+}
+
+// taskInvalid is the detail of a validation_failed that names the task's fields.
+const taskInvalid = "the task is not valid"
 
 // bandEnd is the ordinal at the end of band p, under the order's lock (OR-1, OR-3): one past
 // the band's last, so a task filed or moved there by another write in the meantime never shares it.
@@ -137,7 +166,7 @@ func (c *Core) routable(ctx context.Context, key *string) (domain.Lane, error) {
 		}
 	}
 	return domain.Lane{}, &domain.RefusalError{
-		Code: domain.CodeValidationFailed, Detail: "the task is not valid",
+		Code: domain.CodeValidationFailed, Detail: taskInvalid,
 		Fields: []domain.FieldProblem{{Field: "lane", Code: domain.FieldNoSuchRow, Problem: problem + ": one of " + strings.Join(open, ", ")}},
 	}
 }
@@ -168,7 +197,7 @@ func (c *Core) knownAgentKind(ctx context.Context, kind *string) error {
 		problem = "is no agent's kind: no enabled agent has a kind yet"
 	}
 	return &domain.RefusalError{
-		Code: domain.CodeValidationFailed, Detail: "the task is not valid",
+		Code: domain.CodeValidationFailed, Detail: taskInvalid,
 		Fields: []domain.FieldProblem{{Field: "agent_kind", Code: domain.FieldNotAllowed, Problem: problem}},
 	}
 }
@@ -203,10 +232,14 @@ const (
 
 // TaskWith is task.get's answer: the task and, for each list asked for, its first IncludeMax rows
 // (nil for a list not asked for). Links are the task's from either end, each with both its tasks.
+// Children are a parent's derived counts (nil for a task that is no parent); ChildList is
+// include=children's list.
 type TaskWith struct {
 	Task        domain.Task
 	Attachments []domain.Attachment
 	Links       []LinkAnswer
+	Children    *ChildCounts
+	ChildList   []domain.Task
 }
 
 // GetTaskWith is GetTask with the lists named in include (04#7.4).
@@ -220,6 +253,9 @@ func (c *Core) GetTaskWith(ctx context.Context, caller domain.Caller, ref string
 		}
 		if err == nil && slices.Contains(include, IncludeLinks) {
 			out.Links, err = c.taskLinks(ctx, t)
+		}
+		if err == nil {
+			err = c.withChildren(ctx, &out, include)
 		}
 		return out, err
 	})

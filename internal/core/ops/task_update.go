@@ -180,6 +180,9 @@ func (c *Core) settle(ctx context.Context, caller domain.Caller, before domain.T
 // updatable is fileable for a changed task: a new external_ref is free, a new agent_kind is an
 // agent's, a new lane takes tasks and, when guarded, the owner consents (LN-3).
 func (c *Core) updatable(ctx context.Context, caller domain.Caller, before, after domain.Task, now time.Time) error {
+	if err := c.reparent(ctx, before, after); err != nil {
+		return err
+	}
 	if newValue(before.ExternalRef, after.ExternalRef) {
 		if err := c.refFree(ctx, after.ExternalRef); err != nil {
 			return err
