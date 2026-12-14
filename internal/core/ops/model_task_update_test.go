@@ -125,6 +125,11 @@ func (m *model) kindKnown(kind string) bool {
 	return false
 }
 
+// lastOfBand says whether t sorts after every other task of its priority the model holds (OR-1, OR-3).
+func (m *model) lastOfBand(t domain.Task) bool {
+	return !slices.ContainsFunc(m.tasks, func(k domain.Task) bool { return k.ID != t.ID && k.Priority == t.Priority && k.Ordinal >= t.Ordinal })
+}
+
 // updated holds an accepted change to one event and the next version, and the model takes it.
 func (m *model) updated(rt *rapid.T, before written, i int, got ops.TaskUpdated) {
 	after := m.written()
@@ -136,6 +141,9 @@ func (m *model) updated(rt *rapid.T, before written, i int, got ops.TaskUpdated)
 	if changed := domain.Changed(&was, &got.Task); got.Task.Version != was.Version+1 || got.Task.LastEventSeq != after.events || !slices.Equal(changed, got.Changed) {
 		rt.Fatalf("task.update answered version %d, last_event_seq %d, changed %v; want %d, %d, %v",
 			got.Task.Version, got.Task.LastEventSeq, got.Changed, was.Version+1, after.events, changed)
+	}
+	if got.Task.Priority != was.Priority && !m.lastOfBand(got.Task) {
+		rt.Fatalf("task.update to %s left ordinal %q, not after the band's last (OR-3)", got.Task.Priority, got.Task.Ordinal)
 	}
 	m.tasks[i] = got.Task
 	m.events = append(m.events, modelEvent{task: was.ID, action: ops.OpTaskUpdate, entity: domain.EntityTask})

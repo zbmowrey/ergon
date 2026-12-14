@@ -26,6 +26,19 @@ func (s *Store) LastOrdinal(ctx context.Context, p domain.Priority) (string, err
 	return s.q(ctx).LastOrdinal(ctx, string(p))
 }
 
+// OrdinalNext reads a task's neighbour in its band, one lookup on the (priority, ordinal) index.
+func (s *Store) OrdinalNext(ctx context.Context, p domain.Priority, of string, above bool, except uuid.UUID) (string, error) {
+	if above {
+		return s.q(ctx).OrdinalAbove(ctx, sqlcdb.OrdinalAboveParams{Priority: string(p), Of: of, Mover: except})
+	}
+	return s.q(ctx).OrdinalBelow(ctx, sqlcdb.OrdinalBelowParams{Priority: string(p), Of: of, Mover: except})
+}
+
+// LockOrder takes the order's advisory lock until the transaction ends.
+func (s *Store) LockOrder(ctx context.Context) error {
+	return s.q(ctx).LockOrder(ctx)
+}
+
 // InsertTask stores the task row and one task_tags row per tag.
 func (s *Store) InsertTask(ctx context.Context, t domain.Task) error {
 	q := s.q(ctx)

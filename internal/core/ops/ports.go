@@ -71,15 +71,29 @@ type Signals interface {
 // ErrNotFound is what a store returns when no row matches.
 var ErrNotFound = errors.New("store: no such row")
 
-// TaskStore keeps task rows (01#7.2). A task's tags travel with its row; its key is not stored
-// (the core derives it from the prefix setting and the number).
-type TaskStore interface {
-	// NextTaskNumber takes the next number of the instance's one sequence. A number is never
-	// handed out twice, even when the unit that took it rolls back (gaps are allowed).
-	NextTaskNumber(ctx context.Context) (int64, error)
+// TaskOrder reads and holds the one order of tasks (13.5) for the writes that place a task in it.
+type TaskOrder interface {
 	// LastOrdinal is the greatest ordinal, byte by byte, of the tasks with priority p, "" when
 	// there are none (OR-1).
 	LastOrdinal(ctx context.Context, p domain.Priority) (string, error)
+	// OrdinalNext is the ordinal beside of in band p, leaving task except out: the least above of
+	// when above, else the greatest below it; "" when there is none. of "" is the band's edge, so
+	// it reads the band's first ordinal (above) or its last (below). task.move reads a task's
+	// neighbours with it (OR-2).
+	OrdinalNext(ctx context.Context, p domain.Priority, of string, above bool, except uuid.UUID) (string, error)
+	// LockOrder holds the order for the unit of work of ctx. Every write that gives a task an
+	// ordinal takes it before it reads one, so two writes never pick the same place (P-07
+	// criterion 3).
+	LockOrder(ctx context.Context) error
+}
+
+// TaskStore keeps task rows (01#7.2). A task's tags travel with its row; its key is not stored
+// (the core derives it from the prefix setting and the number).
+type TaskStore interface {
+	TaskOrder
+	// NextTaskNumber takes the next number of the instance's one sequence. A number is never
+	// handed out twice, even when the unit that took it rolls back (gaps are allowed).
+	NextTaskNumber(ctx context.Context) (int64, error)
 	// InsertTask stores a new task with its tags.
 	InsertTask(ctx context.Context, t domain.Task) error
 	// Task reads one task with its tags, or returns ErrNotFound. Key is left empty.

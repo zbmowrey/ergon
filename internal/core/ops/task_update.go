@@ -68,9 +68,10 @@ func (c *Core) updateTask(caller domain.Caller) func(context.Context, TaskUpdate
 		if err != nil || len(changed) == 0 {
 			return &TaskUpdated{Task: before, Changed: []string{}}, nil, err
 		}
-		if err = c.updatable(ctx, caller, before, t, now); err != nil {
+		if err = c.settle(ctx, caller, before, &t, now); err != nil {
 			return nil, nil, err
 		}
+		changed = domain.Changed(&before, &t) // the ordinal too when OR-3 moved it
 		t.Version, t.UpdatedAt, t.LastActivityAt = before.Version+1, now, now
 		if err = c.ports.Tasks.UpdateTask(ctx, t); err != nil {
 			return nil, nil, err
@@ -132,6 +133,17 @@ func markChanged(changed map[string]bool, e domain.Event, since int64) {
 	for _, ch := range e.Changes {
 		changed[ch.Field] = true
 	}
+}
+
+// settle checks the changed task (updatable) and, when its priority changed, puts it at the end
+// of its new band (OR-3).
+func (c *Core) settle(ctx context.Context, caller domain.Caller, before domain.Task, t *domain.Task, now time.Time) error {
+	err := c.updatable(ctx, caller, before, *t, now)
+	if err != nil || t.Priority == before.Priority {
+		return err
+	}
+	t.Ordinal, err = c.bandEnd(ctx, t.Priority)
+	return err
 }
 
 // updatable is fileable for a changed task: a new external_ref is free, a new agent_kind is an

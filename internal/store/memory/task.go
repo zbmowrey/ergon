@@ -36,6 +36,27 @@ func (s *Store) LastOrdinal(_ context.Context, p domain.Priority) (string, error
 	return last, nil
 }
 
+// OrdinalNext is the neighbour of of in band p, but for task except; "" when there is none.
+func (s *Store) OrdinalNext(_ context.Context, p domain.Priority, of string, above bool, except uuid.UUID) (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	next := ""
+	for _, t := range s.rows.tasks {
+		o := t.Ordinal
+		switch {
+		case t.Priority != p || t.ID == except:
+		case above && o > of && (next == "" || o < next):
+			next = o
+		case !above && (of == "" || o < of) && o > next:
+			next = o
+		}
+	}
+	return next, nil
+}
+
+// LockOrder does nothing: units of this store run one at a time.
+func (s *Store) LockOrder(context.Context) error { return nil }
+
 // InsertTask stores a copy of t. Like the database it refuses a second id, number or
 // external_ref, and a parent that does not exist; the key is not kept.
 func (s *Store) InsertTask(_ context.Context, t domain.Task) error {

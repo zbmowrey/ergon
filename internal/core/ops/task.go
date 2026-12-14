@@ -53,11 +53,9 @@ func (c *Core) createTask(by uuid.UUID) func(context.Context, TaskInput, time.Ti
 		if err = c.fileable(ctx, t, now); err != nil {
 			return nil, nil, err
 		}
-		last, err := c.ports.Tasks.LastOrdinal(ctx, t.Priority)
-		if err != nil {
+		if t.Ordinal, err = c.bandEnd(ctx, t.Priority); err != nil {
 			return nil, nil, err
 		}
-		t.Ordinal = domain.OrdinalAfter(last)
 		if t.Key, err = c.taskKey(ctx, t.Number); err != nil {
 			return nil, nil, err
 		}
@@ -71,6 +69,16 @@ func (c *Core) createTask(by uuid.UUID) func(context.Context, TaskInput, time.Ti
 		}
 		return &t, []effect{{event: e, task: &t}}, nil
 	}
+}
+
+// bandEnd is the ordinal at the end of band p, under the order's lock (OR-1, OR-3): one past
+// the band's last, so a task filed or moved there by another write in the meantime never shares it.
+func (c *Core) bandEnd(ctx context.Context, p domain.Priority) (string, error) {
+	if err := c.ports.Tasks.LockOrder(ctx); err != nil {
+		return "", err
+	}
+	last, err := c.ports.Tasks.LastOrdinal(ctx, p)
+	return domain.OrdinalAfter(last), err
 }
 
 // fileable checks and writes what a new task needs besides its own row: its external_ref is

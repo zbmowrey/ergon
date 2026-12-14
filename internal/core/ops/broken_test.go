@@ -44,6 +44,10 @@ func (b broken) LastOrdinal(ctx context.Context, p domain.Priority) (string, err
 	return b.Store.LastOrdinal(ctx, p)
 }
 
+func (b broken) LockOrder(ctx context.Context) error {
+	return errors.Join(b.err("LockOrder"), b.Store.LockOrder(ctx))
+}
+
 func (b broken) InsertTask(ctx context.Context, t domain.Task) error {
 	if err := b.err("InsertTask"); err != nil {
 		return err
@@ -122,7 +126,7 @@ func (b broken) Setting(ctx context.Context, key string) (json.RawMessage, error
 // returns that error (not a refusal, PL-5), and a failed write leaves no task and no event.
 func TestAStoreFailureIsAnInternalErrorAndLeavesNothing(t *testing.T) {
 	for _, method := range []string{
-		"NextTaskNumber", "LastOrdinal", "InsertTask", "Task", "TaskIDByNumber", "TaskIDByExternalRef",
+		"NextTaskNumber", "LockOrder", "LastOrdinal", "InsertTask", "Task", "TaskIDByNumber", "TaskIDByExternalRef",
 		"Events", "HighWaterSeq", "TryLockIdempotencyKey", "IdempotencyRecord", "PutIdempotencyRecord", "Setting",
 	} {
 		t.Run(method, func(t *testing.T) {
