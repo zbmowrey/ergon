@@ -86,6 +86,17 @@ WHERE id = $1;
 -- name: TaskIDByNumber :one
 SELECT id FROM tasks WHERE number = $1;
 
+-- name: NearestTaskNumbers :many
+-- The numbers of live tasks nearest to a number, nearest first (a tie: the lower first). Each side
+-- reads the number index from the target outwards.
+SELECT near.number FROM (
+(SELECT lo.number FROM tasks lo WHERE lo.deleted_at IS NULL AND lo.number <= sqlc.arg(target)::bigint ORDER BY lo.number DESC LIMIT sqlc.arg(row_limit))
+UNION ALL
+(SELECT hi.number FROM tasks hi WHERE hi.deleted_at IS NULL AND hi.number > sqlc.arg(target)::bigint ORDER BY hi.number LIMIT sqlc.arg(row_limit))
+) near
+ORDER BY abs(near.number - sqlc.arg(target)::bigint), near.number
+LIMIT sqlc.arg(row_limit);
+
 -- name: TaskIDByExternalRef :one
 SELECT id FROM tasks WHERE external_ref = $1;
 

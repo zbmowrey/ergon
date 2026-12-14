@@ -66,6 +66,53 @@ func (q *Queries) InsertComment(ctx context.Context, arg InsertCommentParams) er
 	return err
 }
 
+const lastTaskComments = `-- name: LastTaskComments :many
+SELECT id, task_id, author, on_behalf_of, kind, body, reply_to, created_at, version FROM comments
+WHERE id IN (
+SELECT c.id FROM comments c WHERE c.task_id = $1 ORDER BY c.created_at DESC, c.id DESC LIMIT $2
+)
+ORDER BY created_at, id
+`
+
+type LastTaskCommentsParams struct {
+	TaskID   uuid.UUID
+	RowLimit int32
+}
+
+// One task's last comments, oldest first.
+func (q *Queries) LastTaskComments(ctx context.Context, arg LastTaskCommentsParams) ([]Comment, error) {
+	rows, err := q.db.QueryContext(ctx, lastTaskComments, arg.TaskID, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Comment
+	for rows.Next() {
+		var i Comment
+		if err := rows.Scan(
+			&i.ID,
+			&i.TaskID,
+			&i.Author,
+			&i.OnBehalfOf,
+			&i.Kind,
+			&i.Body,
+			&i.ReplyTo,
+			&i.CreatedAt,
+			&i.Version,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTaskComments = `-- name: ListTaskComments :many
 SELECT id, task_id, author, on_behalf_of, kind, body, reply_to, created_at, version FROM comments
 WHERE task_id = $1

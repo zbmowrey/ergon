@@ -52,6 +52,20 @@ func (s *Store) TaskComments(_ context.Context, q ops.CommentQuery) ([]domain.Co
 	return out[:min(len(out), q.Limit, domain.PageMax)], nil
 }
 
+// LastComments returns one task's last n comments, oldest first.
+func (s *Store) LastComments(_ context.Context, task uuid.UUID, n int) ([]domain.Comment, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := []domain.Comment{}
+	for _, c := range s.rows.comments {
+		if c.TaskID == task {
+			out = append(out, c)
+		}
+	}
+	slices.SortFunc(out, commentOrder)
+	return out[max(0, len(out)-min(n, domain.PageMax)):], nil
+}
+
 func commentOrder(a, b domain.Comment) int {
 	return cmp.Or(a.CreatedAt.Compare(b.CreatedAt), bytes.Compare(a.ID[:], b.ID[:]))
 }

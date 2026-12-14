@@ -103,6 +103,11 @@ func (s *Store) TaskIDByExternalRef(ctx context.Context, ref string) (uuid.UUID,
 	return found(s.q(ctx).TaskIDByExternalRef(ctx, sql.NullString{String: ref, Valid: true}))
 }
 
+// NearestTaskNumbers reads the numbers of the live tasks nearest to n, nearest first.
+func (s *Store) NearestTaskNumbers(ctx context.Context, n int64, limit int) ([]int64, error) {
+	return s.q(ctx).NearestTaskNumbers(ctx, sqlcdb.NearestTaskNumbersParams{Target: n, RowLimit: int32(min(limit, domain.PageMax))}) //nolint:gosec // at most PageMax
+}
+
 // CountTasks counts the tasks not deleted.
 func (s *Store) CountTasks(ctx context.Context) (int, error) {
 	n, err := s.q(ctx).CountTasks(ctx)

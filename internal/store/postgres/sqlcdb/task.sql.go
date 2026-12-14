@@ -332,6 +332,46 @@ func (q *Queries) LockTask(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	return id_2, err
 }
 
+const nearestTaskNumbers = `-- name: NearestTaskNumbers :many
+SELECT near.number FROM (
+(SELECT lo.number FROM tasks lo WHERE lo.deleted_at IS NULL AND lo.number <= $1::bigint ORDER BY lo.number DESC LIMIT $2)
+UNION ALL
+(SELECT hi.number FROM tasks hi WHERE hi.deleted_at IS NULL AND hi.number > $1::bigint ORDER BY hi.number LIMIT $2)
+) near
+ORDER BY abs(near.number - $1::bigint), near.number
+LIMIT $2
+`
+
+type NearestTaskNumbersParams struct {
+	Target   int64
+	RowLimit int32
+}
+
+// The numbers of live tasks nearest to a number, nearest first (a tie: the lower first). Each side
+// reads the number index from the target outwards.
+func (q *Queries) NearestTaskNumbers(ctx context.Context, arg NearestTaskNumbersParams) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, nearestTaskNumbers, arg.Target, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var number int64
+		if err := rows.Scan(&number); err != nil {
+			return nil, err
+		}
+		items = append(items, number)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const nextTaskNumber = `-- name: NextTaskNumber :one
 SELECT nextval('task_number')::bigint
 `

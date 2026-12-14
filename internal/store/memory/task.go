@@ -2,6 +2,7 @@ package memory
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -145,6 +146,22 @@ func (s *Store) TaskIDByNumber(_ context.Context, n int64) (uuid.UUID, error) {
 // TaskIDByExternalRef finds a task by its external_ref.
 func (s *Store) TaskIDByExternalRef(_ context.Context, ref string) (uuid.UUID, error) {
 	return s.findTask(func(t domain.Task) bool { return t.ExternalRef != nil && *t.ExternalRef == ref })
+}
+
+// NearestTaskNumbers returns the numbers of the live tasks nearest to n, nearest first (a tie:
+// the lower number first), as the database orders them.
+func (s *Store) NearestTaskNumbers(_ context.Context, n int64, limit int) ([]int64, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := []int64{}
+	for _, t := range s.rows.tasks {
+		if t.DeletedAt == nil {
+			out = append(out, t.Number)
+		}
+	}
+	distance := func(m int64) int64 { return max(m-n, n-m) }
+	slices.SortFunc(out, func(a, b int64) int { return cmp.Or(cmp.Compare(distance(a), distance(b)), cmp.Compare(a, b)) })
+	return out[:min(len(out), limit, domain.PageMax)], nil
 }
 
 func (s *Store) findTask(match func(domain.Task) bool) (uuid.UUID, error) {
