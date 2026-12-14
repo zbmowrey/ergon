@@ -86,6 +86,10 @@ func rows() map[string]row {
 			accepted: call{method: http.MethodDelete, path: "/links/{link}?reason=TS-6", args: map[string]any{"link": "{link}", "reason": "TS-6"}, key: "parity-link-3"},
 			refused:  &call{method: http.MethodDelete, path: "/links/ERG-1", args: map[string]any{"link": "ERG-1"}, key: "parity-link-4"},
 		},
+		ops.OpTaskDrop: {
+			accepted: call{method: http.MethodPost, path: "/tasks/ERG-1/drop", body: `{"resolution":"duplicate","other_task":"ERG-2","reason":"TS-6"}`, args: map[string]any{"task": "ERG-1", "resolution": "duplicate", "other_task": "ERG-2", "reason": "TS-6"}, key: "parity-drop-1"},
+			refused:  &call{method: http.MethodPost, path: "/tasks/ERG-1/drop", body: `{"resolution":"superseded","reason":"TS-6"}`, args: map[string]any{"task": "ERG-1", "resolution": "superseded", "reason": "TS-6"}, key: "parity-drop-2"},
+		},
 		ops.OpTaskGet: {
 			accepted: get("/tasks/ERG-1", map[string]any{"task": "ERG-1"}),
 			refused:  new(get("/tasks/ERG-404", map[string]any{"task": "ERG-404"})),
