@@ -29,7 +29,7 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | P-14 | Relate tasks to each other | must | M | 02#7 |  | 2 | done |
 | P-15 | Split a task into smaller ones | should | M | 02#13.6 |  | 3 |  |
 | P-16 | Route a task to the right worker | must | S | 02#4.6, 02#6, 02#11, 08#4.3 |  | 2 | done |
-| P-17 | Mark a task ready to be pulled | must | S | 02#13.2 | answered 2026-12-11 | 2 |  |
+| P-17 | Mark a task ready to be pulled | must | S | 02#13.2 | answered 2026-12-11 | 2 | done |
 | P-18 | Close a task that will not be worked | must | S | 02#5, 02#13.3, 02#13.7 | answered 2026-12-11 | 4 (from 2) |  |
 | P-19 | Record the owner's answer to a question | must | S | 02#11, 08#8 |  | 4 |  |
 | P-20 | Confirm to the owner what was filed | must | S | 02#16.3, 05#8, 07#8, 01#10 |  | 2 |  |

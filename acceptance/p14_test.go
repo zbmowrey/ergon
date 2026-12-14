@@ -21,7 +21,8 @@ var (
 func producerFor(t *testing.T) string {
 	t.Helper()
 	producerOnce.Do(func() {
-		_, producerSecret = agent(t, slug("p14-producer"), []string{"read", "produce"}, []string{"read", "produce"})
+		// relay too: P-17 relays the owner's approval as this agent, which spends none of the owner's writes (W2-35c).
+		_, producerSecret = agent(t, slug("p14-producer"), []string{"read", "produce", "relay"}, []string{"read", "produce", "relay"})
 	})
 	return producerSecret
 }
