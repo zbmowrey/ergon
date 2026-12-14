@@ -57,6 +57,7 @@ func leakBodies() map[string]map[string]any {
 		ops.OpSettingSet:      {"value": 45},
 		ops.OpLinkAdd:         {"from": "{task}", "to": "{other}", "kind": "follow_up_of", "note": ownersWords},
 		ops.OpTaskDrop:        {"resolution": "duplicate", "other_task": "{other}"},
+		ops.OpTaskMove:        {"after": "{other}", "expected_version": "{version}"},
 	}
 }
 
@@ -179,6 +180,10 @@ func (l *leakRun) operation(e ops.Entry) {
 	body := map[string]any{}
 	maps.Copy(body, leakBodies()[e.Name])
 	for name, v := range body { // "{task}" names a row setUp made, as a path does
+		if v == "{version}" { // the version task holds now, for a write that must send it (04#5)
+			body[name] = l.must(http.MethodGet, "/api/v1/tasks/"+l.paths["task"], nil)["version"]
+			continue
+		}
 		if s, ok := v.(string); ok && pathParam.MatchString(s) {
 			body[name] = l.paths[strings.Trim(s, "{}")]
 		}
