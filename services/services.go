@@ -72,6 +72,7 @@ func Ports() ops.Ports {
 		Tags:        store,
 		Attachments: store,
 		Links:       store,
+		Comments:    store,
 		Events:      store,
 		Idempotency: store,
 		Settings:    store,

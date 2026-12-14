@@ -1,0 +1,16 @@
+-- name: InsertComment :exec
+INSERT INTO comments (id, task_id, author, on_behalf_of, kind, body, reply_to, created_at, version)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9);
+
+-- name: GetComment :one
+SELECT * FROM comments WHERE id = $1;
+
+-- name: ListTaskComments :many
+-- A page of one task's comments, oldest first: of the kinds named (comma separated; every kind
+-- when null), after the position (created_at, id) when it is set.
+SELECT * FROM comments
+WHERE task_id = sqlc.arg(task_id)
+AND (sqlc.narg(kinds)::text IS NULL OR kind = ANY(string_to_array(sqlc.narg(kinds)::text, ',')))
+AND (sqlc.narg(after_at)::timestamptz IS NULL OR (created_at, id) > (sqlc.narg(after_at)::timestamptz, sqlc.narg(after_id)::uuid))
+ORDER BY created_at, id
+LIMIT sqlc.arg(row_limit);
