@@ -1,5 +1,41 @@
 # Changelog
 
+## [0.8.0](https://github.com/zbmowrey/ergon/compare/v0.7.0...v0.8.0) (2026-12-14)
+
+
+### ⚠ BREAKING CHANGES
+
+* **api:** every write requires an idempotency key (IK-1) ([#216](https://github.com/zbmowrey/ergon/issues/216))
+* **api:** task.update requires expected_version (W2-22) ([#199](https://github.com/zbmowrey/ergon/issues/199))
+
+### Features
+
+* **api:** attachment.add over REST (W2-32) ([#209](https://github.com/zbmowrey/ergon/issues/209)) ([d794f64](https://github.com/zbmowrey/ergon/commit/d794f64bdf0f8b7c1d5d9445f3b3f1bf072aeead))
+* **api:** detail-pane link on task.create, P01 tests (W2-21) ([#197](https://github.com/zbmowrey/ergon/issues/197)) ([175f757](https://github.com/zbmowrey/ergon/commit/175f7572d79053553a17d696bccd8a19787bbdae))
+* **api:** every write requires an idempotency key (IK-1) ([#216](https://github.com/zbmowrey/ergon/issues/216)) ([f45d381](https://github.com/zbmowrey/ergon/commit/f45d381e60f53768c47f16ed4219bad031ca0f69))
+* **api:** link.add on REST (W2-33) ([#217](https://github.com/zbmowrey/ergon/issues/217)) ([23b8d35](https://github.com/zbmowrey/ergon/commit/23b8d35d5098d0f2626974534c4f2fc6ecf27f99))
+* **api:** link.remove on REST (W2-33) ([#218](https://github.com/zbmowrey/ergon/issues/218)) ([f36bcd1](https://github.com/zbmowrey/ergon/commit/f36bcd16fdc12a90c1da75b8f96da2b031e48648))
+* **api:** read task.list's arguments (W2-23) ([#205](https://github.com/zbmowrey/ergon/issues/205)) ([5dfe6a7](https://github.com/zbmowrey/ergon/commit/5dfe6a7dc7f8bdff419119629630f69176130c87))
+* **api:** replayed answers say so; P-02 tests (W2-25) ([#206](https://github.com/zbmowrey/ergon/issues/206)) ([25a12b7](https://github.com/zbmowrey/ergon/commit/25a12b7b0e6f82a1e421a26c2205e5e2ff5f8cc8))
+* **api:** task.get include=links; P-14 tests (W2-33) ([#220](https://github.com/zbmowrey/ergon/issues/220)) ([2e68618](https://github.com/zbmowrey/ergon/commit/2e68618a806febc59277d957bd9f0d4cef0d3c4f))
+* **api:** task.get lists attachments; P-12 tests (W2-32) ([#214](https://github.com/zbmowrey/ergon/issues/214)) ([1a3e9fb](https://github.com/zbmowrey/ergon/commit/1a3e9fbab1baefdac49869edeedeeecb13fa67be))
+* **api:** task.list on REST (W2-23) ([#208](https://github.com/zbmowrey/ergon/issues/208)) ([84709a4](https://github.com/zbmowrey/ergon/commit/84709a4d0039056d5ea78efcb7831380bc31e4f1))
+* **api:** task.update over the field table on REST (W2-21) ([#194](https://github.com/zbmowrey/ergon/issues/194)) ([938192c](https://github.com/zbmowrey/ergon/commit/938192cb9744b4e835b2555d0db82ddc8a07d766))
+* **api:** task.update requires expected_version (W2-22) ([#199](https://github.com/zbmowrey/ergon/issues/199)) ([d779a07](https://github.com/zbmowrey/ergon/commit/d779a070f764866b530362f0531f8e0abddde654))
+* **core:** link rules, cycle and duplicate members (W2-33) ([#211](https://github.com/zbmowrey/ergon/issues/211)) ([5d39f0a](https://github.com/zbmowrey/ergon/commit/5d39f0a3a634c7c1dfceb51cace164b443a31968))
+* **core:** task list cursors and status groups (W2-23) ([#202](https://github.com/zbmowrey/ergon/issues/202)) ([71dfb73](https://github.com/zbmowrey/ergon/commit/71dfb736ac1294729c7737ab63639d5d545a24ca))
+* **core:** the depends_on walk, the link wire form (W2-33) ([#215](https://github.com/zbmowrey/ergon/issues/215)) ([bc92fa6](https://github.com/zbmowrey/ergon/commit/bc92fa640b9244359b2231960db41f5dd5fca44b))
+* **core:** the form of each attachment reference (W2-32) ([#203](https://github.com/zbmowrey/ergon/issues/203)) ([e3bf313](https://github.com/zbmowrey/ergon/commit/e3bf3135d7e67a73968d1a5fb1fa19b1822d161c))
+* **core:** the task list's filters and one order (W2-23) ([#200](https://github.com/zbmowrey/ergon/issues/200)) ([5468087](https://github.com/zbmowrey/ergon/commit/5468087f365a93f2466c514d67df2870aa26b264))
+* **mcp:** the attachment_add tool (W2-32) ([#212](https://github.com/zbmowrey/ergon/issues/212)) ([d90503d](https://github.com/zbmowrey/ergon/commit/d90503de9f9861952403536b97daaeb6e720c109))
+* **mcp:** the link_add and link_remove tools (W2-33) ([#219](https://github.com/zbmowrey/ergon/issues/219)) ([3a0aa9c](https://github.com/zbmowrey/ergon/commit/3a0aa9c79fb086ddaee99bd382f1273047be0940))
+* **mcp:** the task_list tool (W2-23) ([#210](https://github.com/zbmowrey/ergon/issues/210)) ([09b4391](https://github.com/zbmowrey/ergon/commit/09b4391e78476fa2698fe08e5584c79104055a9f))
+* **mcp:** the task_update tool (W2-21) ([#196](https://github.com/zbmowrey/ergon/issues/196)) ([459d0f9](https://github.com/zbmowrey/ergon/commit/459d0f9026b8cfba9be13e8be9bba1d74232e2be))
+* **store:** list tasks with hand-built SQL (W2-23) ([#204](https://github.com/zbmowrey/ergon/issues/204)) ([fcca895](https://github.com/zbmowrey/ergon/commit/fcca8958198eafedfa398dace46e2c40417619ae))
+* **store:** lock and rewrite a stored task (W2-21) ([#192](https://github.com/zbmowrey/ergon/issues/192)) ([09bcf90](https://github.com/zbmowrey/ergon/commit/09bcf903bc70015578d8a25a7b287a5ff6bd2131))
+* **store:** the attachments table and its store (W2-32) ([#207](https://github.com/zbmowrey/ergon/issues/207)) ([03264cc](https://github.com/zbmowrey/ergon/commit/03264cc98eda7b0d56f982caf8fe2c20fda79f33))
+* **store:** the links table, its stores, the graph lock (W2-33) ([#213](https://github.com/zbmowrey/ergon/issues/213)) ([39633cc](https://github.com/zbmowrey/ergon/commit/39633cc81eea71f09ec30dac2e75e4a6d33594a8))
+
 ## [0.7.0](https://github.com/zbmowrey/ergon/compare/v0.6.1...v0.7.0) (2026-12-13)
 
 
