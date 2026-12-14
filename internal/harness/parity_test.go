@@ -121,6 +121,7 @@ func rows() map[string]row {
 	}
 	maps.Copy(r, tagRows())
 	maps.Copy(r, moveRows())
+	maps.Copy(r, readyRows())
 	return r
 }
 
@@ -166,6 +167,25 @@ func moveRows() map[string]row {
 			before:   &before,
 			accepted: call{method: http.MethodPost, path: "/tasks/ERG-1/reopen", body: `{"ready":true,"reason":"TS-6"}`, args: map[string]any{"task": "ERG-1", "ready": true, "reason": "TS-6"}, key: "parity-reopen-1"},
 			refused:  &call{method: http.MethodPost, path: "/tasks/ERG-2/reopen", body: `{}`, args: map[string]any{"task": "ERG-2"}, key: "parity-reopen-2"},
+		},
+	}
+}
+
+// readyRows are task.ready's and task.decide_approval's rows (T-03, T-13): ERG-2 needs approval, so
+// it waits in needs_owner, and the owner's approval makes it ready; ERG-1 has no goal or lane.
+func readyRows() map[string]row {
+	readied := call{method: http.MethodPost, path: "/tasks/ERG-2/ready", body: `{"reason":"TS-6"}`, args: map[string]any{"task": "ERG-2", "reason": "TS-6"}, key: "parity-ready-1"}
+	before := readied
+	before.op, before.key = ops.OpTaskReady, "parity-ready-0"
+	return map[string]row{
+		ops.OpTaskReady: {
+			accepted: readied,
+			refused:  &call{method: http.MethodPost, path: "/tasks/ERG-1/ready", body: `{}`, args: map[string]any{"task": "ERG-1"}, key: "parity-ready-2"},
+		},
+		ops.OpTaskDecideApproval: {
+			before:   &before,
+			accepted: call{method: http.MethodPost, path: "/tasks/ERG-2/decide_approval", body: `{"decision":"approved","note":"TS-6"}`, args: map[string]any{"task": "ERG-2", "decision": "approved", "note": "TS-6"}, key: "parity-decide-1"},
+			refused:  &call{method: http.MethodPost, path: "/tasks/ERG-1/decide_approval", body: `{"decision":"declined"}`, args: map[string]any{"task": "ERG-1", "decision": "declined"}, key: "parity-decide-2"},
 		},
 	}
 }
@@ -221,12 +241,19 @@ type step struct {
 func compare(t *testing.T, e ops.Entry, r row) {
 	t.Helper()
 	pair := [2]surface{restSurface(t), mcpSurface(t)}
-	tokens, links := [2]string{}, [2]string{}
+	tokens, links, admins := [2]string{}, [2]string{}, [2]string{}
 	for i, s := range pair {
 		links[i] = seed(t, s.h)
 		tokens[i] = harness.Token(t, s.h, "parity-lacks", domain.AllCapabilities(), harness.Without(e.Needs))
+		if e.Needs == domain.CapAdmin { // the owner's operations: the environment token's actor may produce, not decide
+			admins[i] = harness.Token(t, s.h, domain.OwnerHandle, nil, domain.AllCapabilities())
+		}
 	}
-	if tokens[0] != tokens[1] || links[0] != links[1] {
+	token := cfg.Token
+	if e.Needs == domain.CapAdmin {
+		token = admins[0]
+	}
+	if tokens[0] != tokens[1] || links[0] != links[1] || admins[0] != admins[1] {
 		t.Fatal("TS-6: the two cores issued different tokens or links; they no longer start equal")
 	}
 	r = r.naming(links[0])
@@ -237,10 +264,10 @@ func compare(t *testing.T, e ops.Entry, r row) {
 		replay = &r.accepted
 	}
 	for _, st := range []step{
-		{"before", cfg.Token, r.before, true, false},
-		{"accepted", cfg.Token, &r.accepted, true, false},
-		{"replayed", cfg.Token, replay, true, true},
-		{"refused", cfg.Token, r.refused, false, true},
+		{"before", token, r.before, true, false},
+		{"accepted", token, &r.accepted, true, false},
+		{"replayed", token, replay, true, true},
+		{"refused", token, r.refused, false, true},
 		{"forbidden", tokens[0], &r.accepted, false, true},
 	} {
 		if st.c != nil {
@@ -368,7 +395,7 @@ func seed(t *testing.T, h harness.Core) string {
 	}
 	for _, c := range []call{
 		{method: http.MethodPost, path: "/tasks", body: `{"title":"Seed"}`, key: "seed-erg-1"},
-		{method: http.MethodPost, path: "/tasks", body: `{"title":"Seed two"}`, key: "seed-erg-2"},
+		{method: http.MethodPost, path: "/tasks", body: `{"title":"Seed two","goal":"g","lane":"any","requires_approval":true}`, key: "seed-erg-2"},
 		{method: http.MethodPost, path: "/links", body: `{"from":"ERG-2","to":"ERG-1","kind":"depends_on"}`, key: "seed-link"},
 	} {
 		res := restDo(t, api, cfg.Token, c)

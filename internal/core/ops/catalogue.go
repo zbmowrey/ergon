@@ -87,9 +87,9 @@ var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is
 		Name: OpAttachmentAdd, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP,
 		Summary: "Point a task at something outside Ergon: a web address, a path, a commit, a pull request or a knowledge-base id; nothing is fetched",
 	},
-	{Name: OpTaskReady, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: api, Summary: "Move an inbox task to ready when the ready rule holds, or to needs_owner while its approval is pending (T-02, T-03)"},
+	{Name: OpTaskReady, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP, Summary: "Move an inbox task to ready when the ready rule holds, or to needs_owner while its approval is pending (T-02, T-03)"},
 	{
-		Name: OpTaskDecideApproval, Kind: KindWrite, Needs: domain.CapAdmin, Surfaces: api, Relay: true,
+		Name: OpTaskDecideApproval, Kind: KindWrite, Needs: domain.CapAdmin, Surfaces: apiMCP, Relay: true,
 		Summary: "The owner approves or declines a task waiting in needs_owner: approved goes on to ready, declined to inbox (AP-2)",
 	},
 	{Name: OpTaskClose, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP, Summary: "Mark a task done by hand, without an attempt's result, with a reason (T-23)"},

@@ -67,7 +67,7 @@ func leakBodies() map[string]map[string]any {
 func leakToolArgs() map[string]map[string]string {
 	return map[string]map[string]string{
 		ops.OpLinkAdd: {"to": "task", "from": "other"}, ops.OpLinkRemove: {"link": "link2"}, ops.OpTaskDrop: {"task": "other", "other_task": "task"},
-		ops.OpTaskClose: {"task": "other"}, ops.OpTaskReopen: {"task": "other"},
+		ops.OpTaskClose: {"task": "other"}, ops.OpTaskReopen: {"task": "other"}, ops.OpTaskReady: {"task": "other"}, ops.OpTaskDecideApproval: {"task": "other"},
 	}
 }
 
@@ -160,7 +160,7 @@ func (l *leakRun) setUp() {
 	}
 	spare := l.must(http.MethodPost, "/api/v1/credentials", map[string]any{"actor": domain.OwnerHandle, "name": "leak-spare", "scopes": []string{"read"}})
 	task := l.must(http.MethodPost, "/api/v1/tasks", map[string]any{"title": ownersWords, "tags": []string{"leak-tag"}})
-	other := l.must(http.MethodPost, "/api/v1/tasks", map[string]any{"title": ownersWords})
+	other := l.must(http.MethodPost, "/api/v1/tasks", map[string]any{"title": ownersWords, "goal": ownersWords, "lane": "any", "requires_approval": true})
 	link := l.must(http.MethodPost, "/api/v1/links", map[string]any{"from": task["key"], "to": other["key"], "kind": "depends_on", "note": ownersWords})
 	link2 := l.must(http.MethodPost, "/api/v1/links", map[string]any{"from": task["key"], "to": other["key"], "kind": "supersedes"})
 	l.paths = map[string]string{"task": task["key"].(string), "other": other["key"].(string), "link": link["id"].(string), "link2": link2["id"].(string), "actor": "leak-agent", "lane": "leak-lane", "tag": "leak-tag", "credential": spare["id"].(string), "key": "dashboard.refresh_seconds"} //nolint:forcetypeassert // as above
