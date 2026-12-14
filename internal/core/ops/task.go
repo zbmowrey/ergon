@@ -227,10 +227,14 @@ const (
 
 // TaskWith is task.get's answer: the task and, for each list asked for, its first IncludeMax rows
 // (nil for a list not asked for). Links are the task's from either end, each with both its tasks.
+// Children are a parent's derived counts (nil for a task that is no parent); ChildList is
+// include=children's list.
 type TaskWith struct {
 	Task        domain.Task
 	Attachments []domain.Attachment
 	Links       []LinkAnswer
+	Children    *ChildCounts
+	ChildList   []domain.Task
 }
 
 // GetTaskWith is GetTask with the lists named in include (04#7.4).
@@ -244,6 +248,9 @@ func (c *Core) GetTaskWith(ctx context.Context, caller domain.Caller, ref string
 		}
 		if err == nil && slices.Contains(include, IncludeLinks) {
 			out.Links, err = c.taskLinks(ctx, t)
+		}
+		if err == nil {
+			err = c.withChildren(ctx, &out, include)
 		}
 		return out, err
 	})
