@@ -43,9 +43,8 @@ const (
 	fieldExternalID     = "external_id"
 )
 
-// Attachment is a pointer to something outside Ergon, kept on a task (02#9, P-12). Nothing it
-// names is fetched or checked. The fields of a file (bytes, checksum, size) and of removal come
-// with attachment.upload and attachment.remove. A nullable field is a pointer.
+// Attachment is kept on a task (02#9): a pointer to something outside Ergon (P-12), which is
+// never fetched, or a file whose bytes Ergon stores (P-11). A nullable field is a pointer.
 type Attachment struct {
 	ID             uuid.UUID
 	TaskID         uuid.UUID
@@ -62,6 +61,14 @@ type Attachment struct {
 	ExternalID     *string
 	AddedBy        uuid.UUID
 	CreatedAt      time.Time
+	// The fields of a file, set by Ergon from the bytes (02#9); nil for the other kinds.
+	FileName  *string
+	MediaType *string
+	SizeBytes *int64
+	SHA256    *string // lower-case hex
+	// RemovedAt and RemovedBy are set by attachment.remove; the row and the bytes stay.
+	RemovedAt *time.Time
+	RemovedBy *uuid.UUID
 }
 
 // AttachmentInput is what attachment.add takes: the kind, the fields that kind needs and the
