@@ -42,6 +42,12 @@ type Attachment struct {
 	ExternalID     sql.NullString
 	AddedBy        uuid.UUID
 	CreatedAt      time.Time
+	FileName       sql.NullString
+	MediaType      sql.NullString
+	SizeBytes      sql.NullInt64
+	Sha256         sql.NullString
+	RemovedAt      sql.NullTime
+	RemovedBy      uuid.NullUUID
 }
 
 type Comment struct {

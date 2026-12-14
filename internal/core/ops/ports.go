@@ -183,13 +183,36 @@ type TagStore interface {
 	AddTags(ctx context.Context, tags []domain.Tag) error
 }
 
-// AttachmentStore keeps the attachments (02#9). Phase 2 stores the references; files and removal
-// come with their operations.
+// AttachmentStore keeps the attachments (02#9). An attachment is never deleted: removal sets
+// removed_at, and the row and its bytes stay.
 type AttachmentStore interface {
 	// InsertAttachment stores a new attachment.
 	InsertAttachment(ctx context.Context, a domain.Attachment) error
-	// TaskAttachments reads one task's attachments, oldest first.
+	// Attachment reads one attachment by its id, or returns ErrNotFound.
+	Attachment(ctx context.Context, id uuid.UUID) (domain.Attachment, error)
+	// UpdateAttachment writes a's role, title, description and removal over the stored attachment
+	// with its id (ErrNotFound when there is none); nothing else of an attachment changes.
+	UpdateAttachment(ctx context.Context, a domain.Attachment) error
+	// TaskAttachments reads one task's attachments, removed ones too, oldest first.
 	TaskAttachments(ctx context.Context, task uuid.UUID) ([]domain.Attachment, error)
+	// ListAttachments reads at most q.Limit of one task's attachments that q matches, oldest first
+	// (created_at, then id), after q.After when it is set, in one statement.
+	ListAttachments(ctx context.Context, q AttachmentQuery) ([]domain.Attachment, error)
+	// TaskFile reads the task's file whose checksum is sha256, or returns ErrNotFound (AT-2).
+	TaskFile(ctx context.Context, task uuid.UUID, sha256 string) (domain.Attachment, error)
+	// FileBytes is the size of every stored file added up, removed ones included, since their
+	// bytes stay (attachments.max_total_bytes).
+	FileBytes(ctx context.Context) (int64, error)
+}
+
+// AttachmentQuery selects a page of one task's attachments: of the kind and role when set, the
+// removed ones only when Removed, after the attachment the page before ended with.
+type AttachmentQuery struct {
+	Task       uuid.UUID
+	Kind, Role *string
+	Removed    bool
+	After      *domain.Attachment
+	Limit      int
 }
 
 // CommentStore keeps the comments (02#8). A comment is never deleted (CM-3).
