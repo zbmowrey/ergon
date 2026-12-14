@@ -37,7 +37,11 @@ func ts5Walk(t *testing.T, version string) {
 	added, _ := ts5Call(t, cs, ops.OpLinkAdd, map[string]any{"from": task["key"], "to": other["key"], "kind": "depends_on", "note": "walk"})["link"].(map[string]any)
 	ts5Call(t, cs, ops.OpLinkRemove, map[string]any{"link": added["id"], "reason": "walk"})
 	for op, args := range map[string]map[string]any{
-		ops.OpTaskGet:       {"task": task["key"]},
+		ops.OpTaskGet: {"task": task["key"]},
+		ops.OpTaskCreateBatch: {"items": []any{
+			map[string]any{"local_name": "a", "title": "TS-5 plan"},
+			map[string]any{"local_name": "b", "title": "TS-5 step", "parent": "@a", "links": []any{map[string]any{"kind": "depends_on", "to": "@a"}}},
+		}},
 		ops.OpCommentAdd:    {"task": task["key"], "kind": "next", "body": "walk", "reason": "walk"},
 		ops.OpCommentList:   {"task": task["key"], "kinds": []string{"next"}, "limit": 1},
 		ops.OpAttachmentAdd: {"task": task["key"], "kind": "link", "url": "https://example.com/walk", "title": "walk"}, ops.OpTaskHistory: {"task": task["id"], "limit": 1},

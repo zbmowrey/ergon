@@ -843,6 +843,37 @@ paths:
         "429": {$ref: '#/components/responses/TooManyRequests'}
         "503": {$ref: '#/components/responses/Unavailable'}
         default: {$ref: '#/components/responses/Internal'}
+  /tasks/create_batch:
+    post:
+      operationId: task.create_batch
+      summary: File up to 50 tasks in one call, all or none; parents and links may name another item as @name
+      tags: [task]
+      x-ergon-capability: [produce]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TaskCreateBatch'}
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TaskBatchCreated'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "409": {$ref: '#/components/responses/Conflict'}
+        "413": {$ref: '#/components/responses/ContentTooLarge'}
+        "415": {$ref: '#/components/responses/UnsupportedMediaType'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
   /tasks/{task}:
     patch:
       operationId: task.update
@@ -2830,6 +2861,28 @@ components:
         - last_activity_at
         - status_changed_at
         - custom
+    TaskBatchCreated:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              local_name:
+                type: string
+              id:
+                type: string
+                format: uuid
+              key:
+                type: string
+              status:
+                type: string
+                enum: [inbox, ready, claimed, in_progress, needs_owner, blocked, in_review, done, dropped]
+            description: One filed item.
+            required: [local_name, id, key, status]
+      description: The tasks filed, in input order.
+      required: [items]
     TaskBlock:
       type: object
       properties:
@@ -2986,6 +3039,173 @@ components:
           type: [string, "null"]
           description: 'Why: recorded on the event (OP-7).'
       required: [title]
+      additionalProperties: false
+    TaskCreateBatch:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              local_name:
+                type: string
+                description: The item's name in this call, which other items use as @name.
+              parent:
+                type: string
+                description: 'The parent: a task''s id or key, or @name for another item.'
+              links:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    kind:
+                      type: string
+                      enum: [depends_on, duplicate_of, supersedes, follow_up_of, related_to]
+                    to:
+                      type: string
+                      description: A task's id or key, or @name for another item.
+                    note:
+                      type: string
+                      description: Why the link exists.
+                  description: A link from this item's task.
+                  required: [kind, to]
+                description: Links from this item's task, made after every task is filed.
+              title:
+                type: string
+                maxLength: 200
+              description:
+                type: [string, "null"]
+                description: At most 65536 bytes.
+              type:
+                type: string
+                default: task
+                enum: [task, bug, research, chore, decision, group]
+              external_ref:
+                type: [string, "null"]
+                maxLength: 500
+              source_kind:
+                type: [string, "null"]
+                enum: [conversation, agent_session, schedule, dashboard, import, api, null]
+              source_ref:
+                type: [string, "null"]
+                maxLength: 500
+              source_url:
+                type: [string, "null"]
+                maxLength: 500
+              owner_words:
+                type: [string, "null"]
+                description: At most 65536 bytes.
+              tags:
+                type: array
+                items:
+                  type: string
+                  maxLength: 50
+                default: []
+                maxItems: 30
+                uniqueItems: true
+              project:
+                type: [string, "null"]
+                maxLength: 500
+              repo:
+                type: [string, "null"]
+                maxLength: 500
+              area:
+                type: [string, "null"]
+                maxLength: 500
+              status_note:
+                type: [string, "null"]
+                maxLength: 500
+              blocked_on:
+                type: [string, "null"]
+                maxLength: 500
+              priority:
+                type: string
+                default: normal
+                enum: [urgent, high, normal, low]
+              effort:
+                type: [integer, "null"]
+                minimum: 1
+                maximum: 5
+              impact:
+                type: [integer, "null"]
+                minimum: 1
+                maximum: 5
+              confidence:
+                type: [integer, "null"]
+                minimum: 1
+                maximum: 5
+              risk:
+                type: [string, "null"]
+                enum: [low, medium, high, null]
+              reversible:
+                type: [boolean, "null"]
+              expected_minutes:
+                type: [integer, "null"]
+                minimum: 1
+              lane:
+                type: [string, "null"]
+              reasoning_effort:
+                type: [string, "null"]
+                enum: [low, medium, high, xhigh, max, null]
+              agent_kind:
+                type: [string, "null"]
+                maxLength: 500
+              requires_approval:
+                type: boolean
+                default: false
+              review_required:
+                type: boolean
+                default: false
+              goal:
+                type: [string, "null"]
+                description: At most 65536 bytes.
+              scope:
+                type: [string, "null"]
+                description: At most 65536 bytes.
+              allowed_changes:
+                type: [string, "null"]
+                description: At most 65536 bytes.
+              verification:
+                type: [string, "null"]
+                description: At most 65536 bytes.
+              prohibited:
+                type: [string, "null"]
+                description: At most 65536 bytes.
+              data_handling:
+                type: [string, "null"]
+                description: At most 65536 bytes.
+              known_context:
+                type: [string, "null"]
+                description: At most 65536 bytes.
+              deliverable:
+                type: [string, "null"]
+                description: At most 65536 bytes.
+              escalation:
+                type: [string, "null"]
+                description: At most 65536 bytes.
+              parent_id:
+                type: [string, "null"]
+                format: uuid
+              due_at:
+                type: [string, "null"]
+                format: date-time
+              not_before:
+                type: [string, "null"]
+                format: date-time
+              custom:
+                type: object
+                description: At most 16384 bytes.
+                default: {}
+            description: 'One task: task.create''s fields, its local_name, and its parent and links, which may name another item as @name.'
+            required: [local_name, title]
+          description: The tasks to file, all or none.
+          minItems: 1
+          maxItems: 50
+        reason:
+          type: [string, "null"]
+          description: 'Why: recorded on the event (OP-7).'
+      required: [items]
       additionalProperties: false
     TaskCreated:
       type: object
