@@ -1,0 +1,44 @@
+# ERG-142 · Render the brief
+Attempt 2 · Lane: opus · Effort: high · Project: ergon · Repo: zbmowrey/ergon · Priority: high · Due: 2026-12-20T17:30:00Z
+
+## Owner's words
+Make the brief come from Ergon.
+Not from a script.
+
+## Goal
+A task renders as Conductor's brief, word for word.
+
+## Scope
+- internal/core/domain/brief
+- docs/decisions.md
+
+## Allowed changes
+New files under internal/core/domain/brief.
+
+## Verification
+just check
+
+\## Goal
+\\## Scope
+
+## Prohibited
+No route or tool calls it yet.
+
+## Data handling
+Made-up tasks only.
+
+## Known context
+08#6 rules B-1 to B-6.
+## Notes
+A heading that is not a label stays as written.
+
+## Output
+A pull request, green.
+
+## Escalation
+Ask the owner.
+\## Description
+
+## Description
+The brief is a representation of task.bundle (F-01).
+\## Goal
