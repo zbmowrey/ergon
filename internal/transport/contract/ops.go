@@ -125,6 +125,8 @@ func operations() []Operation {
 		{Name: ops.OpTaskReopen, args: []member{
 			taskArg(), opt("ready", described(boolean(), "Go on to ready if the ready rule holds; inbox otherwise, and by default.")), opt("reason", described(str(), "Why the task is reopened.")),
 		}, Result: Task(), Tool: object("The task as reopened.", req("task", TaskRef())), Status: ok},
+		{Name: ops.OpTaskMove, args: taskMoveMembers(), Result: Task(), Tool: object("The task as placed.", req("task", TaskRef()),
+			req("priority", described(enumOf("priority"), "The task's priority, which a move next to a task of another priority changes (OR-2)."))), Status: ok},
 		{Name: ops.OpTaskDrop, args: []member{
 			taskArg(), req("resolution", described(oneOfWords("wont_do", "duplicate", "superseded", "obsolete"), "How the task ends without being done.")),
 			opt("other_task", described(str(), "Required for duplicate and superseded: the other task's id or key, which the drop links.")),
@@ -191,6 +193,20 @@ func operations() []Operation {
 
 // attachmentAddMembers are attachment.add's arguments: the kind, the fields a kind needs and the
 // optional ones (02#9). A form that does not fit its kind is refused with the form it expects.
+// taskMoveMembers are task.move's arguments (04#6.1): exactly one of before, after, top and bottom,
+// and the version read (OP-5).
+func taskMoveMembers() []member {
+	return []member{
+		taskArg(),
+		opt("before", described(str(), "Place the task just before this task (its id or key), taking its priority.")),
+		opt("after", described(str(), "Place the task just after this task (its id or key), taking its priority.")),
+		opt("top", described(enumOf("priority"), "Place the task first in this priority.")),
+		opt("bottom", described(enumOf("priority"), "Place the task last in this priority.")),
+		req(domain.FieldExpectedVersion, described(integer(), "The task's version as read; when it has moved on, nothing is written (OP-5, 04#5).")),
+		reason(),
+	}
+}
+
 func attachmentAddMembers() []member {
 	line := func(doc string) *Schema { return nullable(described(str(), doc)) }
 	return []member{
