@@ -52,6 +52,13 @@ func (b brokenLinks) DeleteLink(ctx context.Context, id uuid.UUID) error {
 	return b.Store.DeleteLink(ctx, id)
 }
 
+func (b brokenLinks) TaskLinks(ctx context.Context, task uuid.UUID) ([]domain.Link, error) {
+	if err := b.err("TaskLinks"); err != nil {
+		return nil, err
+	}
+	return b.Store.TaskLinks(ctx, task)
+}
+
 func (b brokenLinks) TaskForUpdate(ctx context.Context, id uuid.UUID) (domain.Task, error) {
 	if err := b.err("TaskForUpdate"); err != nil {
 		return domain.Task{}, err
@@ -126,5 +133,20 @@ func TestALinkRemoveStoreFailureLeavesTheLink(t *testing.T) {
 				t.Errorf("the link is gone: %v", err)
 			}
 		})
+	}
+}
+
+// A store failure reading a task's links is task.get's error (PL-5).
+func TestIncludeLinksStoreFailure(t *testing.T) {
+	fail := ""
+	h := harness.NewCore(t, func(p *ops.Ports) {
+		store, _ := p.Tasks.(*memory.Store)
+		p.Links = brokenLinks{Store: store, fail: &fail}
+	})
+	ctx, agent := context.Background(), domain.Caller{ActorID: harness.Agent(0).ID}
+	k := file(t, h, agent, 1)
+	fail = "TaskLinks"
+	if _, err := h.GetTaskWith(ctx, agent, k[0], []string{ops.IncludeLinks}); !errors.Is(err, errBroken) {
+		t.Errorf("task.get include=links: %v; want the store's failure", err)
 	}
 }

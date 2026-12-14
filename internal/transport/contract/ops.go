@@ -100,8 +100,8 @@ func operations() []Operation {
 			req("task", TaskRef()), req("changed", described(listOf(str()), "The fields that changed, in table order; none when nothing did."))), Status: ok},
 		{Name: ops.OpTaskGet, args: []member{
 			taskArg(),
-			{name: "include", only: domain.SurfaceAPI, schema: described(str(), "Lists to add to the task, comma separated: attachments (the first 50).")},
-			{name: "include", only: domain.SurfaceMCP, schema: described(listOf(oneOfWords("attachments")), "Lists to add to the task: attachments (the first 50).")},
+			{name: "include", only: domain.SurfaceAPI, schema: described(str(), "Lists to add to the task, comma separated: attachments, links (the first 50 of each).")},
+			{name: "include", only: domain.SurfaceMCP, schema: described(listOf(oneOfWords("attachments", "links")), "Lists to add to the task: attachments, links (the first 50 of each).")},
 		}, Result: TaskGot(), Status: ok},
 		{Name: ops.OpTaskList, args: taskListMembers(), Result: Items(TaskRow()), Tool: TaskListPage(), Status: ok},
 		{Name: ops.OpTaskHistory, args: append([]member{taskArg(), afterSeq()}, page()...), Result: EventPage(), Status: ok},

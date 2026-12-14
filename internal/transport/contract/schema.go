@@ -182,7 +182,8 @@ func TaskGot() *Schema {
 	s := Task().CloneSchemas()
 	s.Description = "A task: every field of the domain model's section 4 by name, and the lists asked for with include."
 	s.Properties["attachments"] = described(listOf(Attachment()), "The task's attachments, first 50: only with include=attachments.")
-	s.PropertyOrder = append(s.PropertyOrder, "attachments")
+	s.Properties["links"] = described(listOf(Link()), "The task's links from either end, first 50: only with include=links.")
+	s.PropertyOrder = append(s.PropertyOrder, "attachments", "links")
 	return s
 }
 
