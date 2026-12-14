@@ -41,6 +41,7 @@ func Run(t *testing.T, newSubject func(t *testing.T) Subject) {
 	}
 	cases = append(cases, taskCases...)
 	cases = append(cases, taskListCases...)
+	cases = append(cases, searchCases...)
 	cases = append(cases, actorCases...)
 	cases = append(cases, laneCases...)
 	cases = append(cases, tagCases...)

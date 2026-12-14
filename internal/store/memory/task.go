@@ -138,6 +138,22 @@ func (s *Store) ListTasks(_ context.Context, q ops.TaskListQuery) ([]domain.Task
 	return domain.ListTasks(tasks, q.Query, q.After, q.Limit), nil
 }
 
+// SearchTasks runs the domain's rule over copies of the tasks and their comments
+// (domain.SearchTasks).
+func (s *Store) SearchTasks(_ context.Context, q ops.TaskSearchQuery) ([]domain.SearchHit, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	tasks := make([]domain.Task, 0, len(s.rows.tasks))
+	for _, t := range s.rows.tasks {
+		tasks = append(tasks, cloneTask(t))
+	}
+	comments := map[[16]byte][]string{}
+	for _, c := range s.rows.comments {
+		comments[c.TaskID] = append(comments[c.TaskID], c.Body)
+	}
+	return domain.SearchTasks(tasks, comments, q.Phrase, q.Filter, q.Limit), nil
+}
+
 // TaskIDByNumber finds a task by its number.
 func (s *Store) TaskIDByNumber(_ context.Context, n int64) (uuid.UUID, error) {
 	return s.findTask(func(t domain.Task) bool { return t.Number == n })
