@@ -4,6 +4,22 @@ SELECT nextval('task_number')::bigint;
 -- name: LastOrdinal :one
 SELECT coalesce(max(ordinal), '')::text FROM tasks WHERE priority = $1;
 
+-- name: OrdinalAbove :one
+-- OR-2: the least ordinal above one in a band, but for the task that moves.
+SELECT coalesce(min(ordinal), '')::text FROM tasks
+WHERE priority = sqlc.arg(priority) AND ordinal > sqlc.arg(of)::text COLLATE "C" AND id <> sqlc.arg(mover)::uuid;
+
+-- name: OrdinalBelow :one
+-- OR-2: the greatest ordinal below one in a band (of '': in the band), but for the task that moves.
+SELECT coalesce(max(ordinal), '')::text FROM tasks
+WHERE priority = sqlc.arg(priority) AND (sqlc.arg(of)::text = '' OR ordinal < sqlc.arg(of)::text COLLATE "C")
+AND id <> sqlc.arg(mover)::uuid;
+
+-- name: LockOrder :exec
+-- OR-1 to OR-3: writes that give a task an ordinal take this lock for their transaction, so two
+-- of them never read the same neighbours and pick one place. The key is a constant of its own.
+SELECT pg_advisory_xact_lock(7210469003);
+
 -- name: InsertTask :exec
 INSERT INTO tasks (
 id, number, title, description, type, external_ref,

@@ -37,6 +37,7 @@ var taskCases = []struct { //nolint:gochecknoglobals // a read-only table of the
 	{"TaskDuplicateNumberOrExternalRefIsRefused", taskDuplicates},
 	{"TaskNumberIsNeverHandedOutTwice", taskNumbers},
 	{"TaskLastOrdinalIsTheGreatestOfTheBandByteByByte", taskLastOrdinal},
+	{"TaskOrdinalNextIsTheNeighbourInTheBand", taskOrdinalNext},
 	{"TaskRollsBackWithItsUnit", taskRollsBack},
 	{"TaskUpdateWritesEveryFieldAndReplacesTheTags", taskUpdate},
 	{"TaskUpdateOfAMissingTaskIsNotFound", taskUpdateMissing},
@@ -316,6 +317,43 @@ func taskLastOrdinal(t *testing.T, s Subject) {
 	insertTask(t, s, urgent)
 	if last, err := s.Tasks.LastOrdinal(ctx, domain.PriorityNormal); err != nil || last != "aa" {
 		t.Errorf("LastOrdinal = %q, %v; want aa (byte order: Z and _ sort before a)", last, err)
+	}
+}
+
+func taskOrdinalNext(t *testing.T, s Subject) {
+	ctx := context.Background()
+	ids := map[string]uuid.UUID{}
+	for i, o := range []string{"a_", "aX", "aV", "aZ"} { // byte order: aV, aX, aZ, a_
+		task := newTask(t, int64(i+1), domain.Input{})
+		task.Ordinal, ids[o] = o, task.ID
+		insertTask(t, s, task)
+	}
+	urgent := newTask(t, 9, domain.Input{fPriority: string(domain.PriorityUrgent)})
+	urgent.Ordinal = "aW"
+	insertTask(t, s, urgent)
+	none := uuid.Nil
+	cases := []struct {
+		of     string
+		above  bool
+		except uuid.UUID
+		want   string
+	}{
+		{"", true, none, "aV"},
+		{"aV", true, none, "aX"},
+		{"a_", true, none, ""},
+		{"aV", true, ids["aX"], "aZ"},
+		{"", false, none, "a_"},
+		{"aX", false, none, "aV"},
+		{"aV", false, none, ""},
+		{"", false, ids["a_"], "aZ"},
+	}
+	for _, c := range cases {
+		if got, err := s.Tasks.OrdinalNext(ctx, domain.PriorityNormal, c.of, c.above, c.except); err != nil || got != c.want {
+			t.Errorf("OrdinalNext(%q, above %v) = %q, %v; want %q", c.of, c.above, got, err, c.want)
+		}
+	}
+	if err := s.Unit.Do(ctx, s.Tasks.LockOrder); err != nil {
+		t.Errorf("LockOrder: %v", err)
 	}
 }
 

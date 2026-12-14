@@ -309,6 +309,17 @@ func (q *Queries) LastOrdinal(ctx context.Context, priority string) (string, err
 	return column_1, err
 }
 
+const lockOrder = `-- name: LockOrder :exec
+SELECT pg_advisory_xact_lock(7210469003)
+`
+
+// OR-1 to OR-3: writes that give a task an ordinal take this lock for their transaction, so two
+// of them never read the same neighbours and pick one place. The key is a constant of its own.
+func (q *Queries) LockOrder(ctx context.Context) error {
+	_, err := q.db.ExecContext(ctx, lockOrder)
+	return err
+}
+
 const lockTask = `-- name: LockTask :one
 SELECT id FROM tasks WHERE id = $1 FOR UPDATE
 `
@@ -328,6 +339,45 @@ SELECT nextval('task_number')::bigint
 func (q *Queries) NextTaskNumber(ctx context.Context) (int64, error) {
 	row := q.db.QueryRowContext(ctx, nextTaskNumber)
 	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const ordinalAbove = `-- name: OrdinalAbove :one
+SELECT coalesce(min(ordinal), '')::text FROM tasks
+WHERE priority = $1 AND ordinal > $2::text COLLATE "C" AND id <> $3::uuid
+`
+
+type OrdinalAboveParams struct {
+	Priority string
+	Of       string
+	Mover    uuid.UUID
+}
+
+// OR-2: the least ordinal above one in a band, but for the task that moves.
+func (q *Queries) OrdinalAbove(ctx context.Context, arg OrdinalAboveParams) (string, error) {
+	row := q.db.QueryRowContext(ctx, ordinalAbove, arg.Priority, arg.Of, arg.Mover)
+	var column_1 string
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const ordinalBelow = `-- name: OrdinalBelow :one
+SELECT coalesce(max(ordinal), '')::text FROM tasks
+WHERE priority = $1 AND ($2::text = '' OR ordinal < $2::text COLLATE "C")
+AND id <> $3::uuid
+`
+
+type OrdinalBelowParams struct {
+	Priority string
+	Of       string
+	Mover    uuid.UUID
+}
+
+// OR-2: the greatest ordinal below one in a band (of ”: in the band), but for the task that moves.
+func (q *Queries) OrdinalBelow(ctx context.Context, arg OrdinalBelowParams) (string, error) {
+	row := q.db.QueryRowContext(ctx, ordinalBelow, arg.Priority, arg.Of, arg.Mover)
+	var column_1 string
 	err := row.Scan(&column_1)
 	return column_1, err
 }
