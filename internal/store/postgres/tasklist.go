@@ -129,6 +129,8 @@ func (b *listSQL) filter(f domain.TaskFilter) {
 	anyOf(b, "area", f.Areas)
 	anyOf(b, "risk", f.Risks)
 	anyOf(b, "resolution", f.Resolutions)
+	anyOf(b, "reasoning_effort", f.Efforts)
+	anyOf(b, "agent_kind", f.AgentKinds)
 	b.relations(f)
 	b.time("created_at", ">", f.CreatedAfter)
 	b.time("created_at", "<", f.CreatedBefore)

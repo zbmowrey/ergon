@@ -407,7 +407,7 @@ naming them: a filter that is silently ignored returns the wrong tasks
 |---|---|
 | `status`, `status_group` | Any of the statuses or groups (`backlog`, `queued`, `active`, `waiting`, `closed`) |
 | `include_closed` | Default false: closed tasks are left out unless `status` or `status_group` names them |
-| `type`, `priority`, `lane`, `project`, `repo`, `area`, `risk`, `resolution` | Any of the values |
+| `type`, `priority`, `lane`, `project`, `repo`, `area`, `risk`, `resolution`, `reasoning_effort`, `agent_kind` | Any of the values (`reasoning_effort` and `agent_kind`: W2-34b) |
 | `tag` | Has every tag named (`tag=a&tag=b`); `any_tag` has at least one |
 | `parent` | Children of that task; `parent=none` for top-level tasks |
 | `holder` | The open attempt's holder (actor handle) |

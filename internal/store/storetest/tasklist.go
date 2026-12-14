@@ -56,6 +56,7 @@ func generatedTasks(t *testing.T, r *rand.Rand, n int) ([]domain.Task, []time.Ti
 		task.Ordinal = []string{"aV", "aW", "aV0", "Z", "b10"}[r.IntN(5)]
 		task.Lane, task.Project = pick(r, "a", "b"), pick(r, "x", "y")
 		task.Repo, task.Area = pick(r, "r"), pick(r, "s", "t")
+		task.ReasoningEffort, task.AgentKind = pick[domain.ReasoningEffort](r, "low", "max"), pick(r, "k")
 		task.Risk, task.Resolution = pick[domain.Risk](r, "low", "high"), pick[domain.Resolution](r, "completed", "duplicate")
 		task.Tags = some(r, "p", "q", "s")
 		if task.Tags == nil {
@@ -86,6 +87,9 @@ func generatedQuery(r *rand.Rand, tasks []domain.Task, times []time.Time) domain
 		func(f *domain.TaskFilter) { f.Priorities = some[domain.Priority](r, "urgent", "low", "high") },
 		func(f *domain.TaskFilter) { f.Lanes, f.Projects = some(r, "a"), some(r, "x", "y") },
 		func(f *domain.TaskFilter) { f.Repos, f.Areas = some(r, "r"), some(r, "s") },
+		func(f *domain.TaskFilter) {
+			f.Efforts, f.AgentKinds = some[domain.ReasoningEffort](r, "max", "high"), some(r, "k")
+		},
 		func(f *domain.TaskFilter) {
 			f.Risks, f.Resolutions = some[domain.Risk](r, "low"), some[domain.Resolution](r, "duplicate")
 		},

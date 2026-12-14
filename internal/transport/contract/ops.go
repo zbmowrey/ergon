@@ -247,7 +247,8 @@ func taskListMembers() []member {
 		rest(opt("include_closed", described(boolean(), "List closed tasks too; they are left out unless this or status names them."))))
 	members = append(members, both("type", enumOf("task_type"), "These types.")...)
 	members = append(members, both("priority", enumOf("priority"), "These priorities.")...)
-	for _, m := range [][2]string{{fieldLane, "In these lanes, by key."}, {"project", "Of these projects."}, {"repo", "Of these repositories."}, {"area", "Of these areas."}} {
+	members = append(members, both("reasoning_effort", enumOf("reasoning_effort"), "With these reasoning efforts.")...)
+	for _, m := range [][2]string{{fieldLane, "In these lanes, by key."}, {"project", "Of these projects."}, {"repo", "Of these repositories."}, {"area", "Of these areas."}, {"agent_kind", "For these agent kinds."}} {
 		members = append(members, both(m[0], str(), m[1])...)
 	}
 	members = append(members,

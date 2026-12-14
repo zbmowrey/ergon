@@ -26,6 +26,8 @@ type TaskListInput struct {
 	Project       []string `json:"project,omitempty"`
 	Repo          []string `json:"repo,omitempty"`
 	Area          []string `json:"area,omitempty"`
+	Effort        []string `json:"reasoning_effort,omitempty"`
+	AgentKind     []string `json:"agent_kind,omitempty"`
 	Tags          []string `json:"tags,omitempty"`
 	Parent        string   `json:"parent,omitempty"`
 	CreatedAfter  string   `json:"created_after,omitempty"`
@@ -95,7 +97,7 @@ func listArgs(in TaskListInput) (transport.TaskListArgs, error) {
 	v := url.Values{"limit": {strconv.Itoa(in.Limit)}}
 	for name, values := range map[string][]string{
 		"status": in.Status, "status_group": {in.StatusGroup}, "type": in.Type, "priority": in.Priority, "lane": in.Lane,
-		"project": in.Project, "repo": in.Repo, "area": in.Area, "tag": in.Tags, "parent": {in.Parent},
+		"project": in.Project, "repo": in.Repo, "area": in.Area, "reasoning_effort": in.Effort, "agent_kind": in.AgentKind, "tag": in.Tags, "parent": {in.Parent},
 		"created_after": {in.CreatedAfter}, "created_before": {in.CreatedBefore}, "updated_after": {in.UpdatedAfter},
 		"due_before": {in.DueBefore}, "sort": {sort}, "cursor": {in.Cursor},
 	} {

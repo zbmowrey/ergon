@@ -682,6 +682,13 @@ paths:
             type: string
             description: 'These priorities. Any of: repeat it or separate values with commas.'
             enum: [urgent, high, normal, low]
+        - name: reasoning_effort
+          in: query
+          required: false
+          schema:
+            type: string
+            description: 'With these reasoning efforts. Any of: repeat it or separate values with commas.'
+            enum: [low, medium, high, xhigh, max]
         - name: lane
           in: query
           required: false
@@ -706,6 +713,12 @@ paths:
           schema:
             type: string
             description: 'Of these areas. Any of: repeat it or separate values with commas.'
+        - name: agent_kind
+          in: query
+          required: false
+          schema:
+            type: string
+            description: 'For these agent kinds. Any of: repeat it or separate values with commas.'
         - name: risk
           in: query
           required: false
