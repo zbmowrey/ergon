@@ -13,7 +13,7 @@ import (
 // characters with the answer's own members (P-04 criterion 2). A limit asks for more.
 const SearchBudget = 3900
 
-const keyStatus = "status"
+const fieldKey = "key"
 
 // ParseTaskSearch reads task.search's query on REST (04#7.6): q, and task.list's filters and limit
 // but deleted (FX-26); a search has no sort, cursor or view.
@@ -37,7 +37,7 @@ func ParseTaskSearch(values url.Values) (string, TaskListArgs, error) {
 func SearchRow(h domain.SearchHit) map[string]any {
 	t, lane := TaskJSON(h.Task), string(domain.EntityLane)
 	return Compact(map[string]any{
-		"key": t["key"], fieldTitle: t[fieldTitle], keyStatus: t[keyStatus], "project": t["project"], lane: t[lane],
+		fieldKey: t[fieldKey], fieldTitle: t[fieldTitle], fieldStatus: t[fieldStatus], "project": t["project"], lane: t[lane],
 		"updated_at": t["updated_at"], "score": math.Round(h.Score*1000) / 1000, "matched_field": h.Field, "snippet": h.Snippet,
 	})
 }

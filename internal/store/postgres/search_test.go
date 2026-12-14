@@ -42,8 +42,10 @@ func TestSearchFindsATaskAmongFiveThousand(t *testing.T) {
 	if _, err = pool.ExecContext(ctx, "ANALYZE tasks"); err != nil {
 		t.Fatal(err)
 	}
+	// ast-grep-ignore: pl2-clock-port -- P04_AC1 measures the search's wall time, not core time
 	start := time.Now()
 	hits, err := store.SearchTasks(ctx, ops.TaskSearchQuery{Phrase: "cobalt pipeline", Limit: 10})
+	// ast-grep-ignore: pl2-clock-port -- the wall time of the search above
 	took := time.Since(start)
 	if err != nil {
 		t.Fatal(err)
