@@ -10,14 +10,15 @@ import (
 	"github.com/zbmowrey/ergon/internal/transport"
 )
 
-// TaskMoved is task_close's and task_reopen's result (05#7.2): the task. cancelled_attempt comes
+// TaskMoved is a status move's result (05#7.2): the task. cancelled_attempt comes
 // with claims (decision W2-24a).
 type TaskMoved struct {
 	Task TaskRef `json:"task"`
 }
 
-// closeTools are task_close and task_reopen.
-func closeTools(core *ops.Core) map[string]func(*sdk.Server, ops.Entry) {
+// moveTools are the status moves: task_close and task_reopen (T-23, T-24), task_ready (T-02, T-03)
+// and task_decide_approval (AP-2), which takes on_behalf_of.
+func moveTools(core *ops.Core) map[string]func(*sdk.Server, ops.Entry) {
 	moved := &sdk.ToolAnnotations{DestructiveHint: new(true), OpenWorldHint: closedWorld}
 	return map[string]func(*sdk.Server, ops.Entry){
 		ops.OpTaskClose: func(s *sdk.Server, e ops.Entry) {
@@ -26,12 +27,28 @@ func closeTools(core *ops.Core) map[string]func(*sdk.Server, ops.Entry) {
 		ops.OpTaskReopen: func(s *sdk.Server, e ops.Entry) {
 			addTool(s, e, moved, moveTool(transport.DecodeTaskReopen, core.ReopenTask))
 		},
+		ops.OpTaskReady: func(s *sdk.Server, e ops.Entry) {
+			addTool(s, e, moved, moveTool(transport.DecodeTaskReady, core.ReadyTask))
+		},
+		ops.OpTaskDecideApproval: func(s *sdk.Server, e ops.Entry) {
+			addTool(s, e, moved, relayedMoveTool(transport.DecodeTaskDecideApproval, core.DecideApproval))
+		},
 	}
 }
 
 // moveTool is the handler of a status move: the task, then the move's arguments as REST reads them.
 func moveTool[In any](
 	decode func(string, map[string]any) (In, error), do func(context.Context, domain.Caller, In) (domain.Task, error),
+) handler[map[string]any, TaskMoved] {
+	return relayedMoveTool(func(task string, args map[string]any) (In, string, error) {
+		in, err := decode(task, args)
+		return in, "", err
+	}, do)
+}
+
+// relayedMoveTool is moveTool for a move that takes on_behalf_of, which the decoder returns (A-3).
+func relayedMoveTool[In any](
+	decode func(string, map[string]any) (In, string, error), do func(context.Context, domain.Caller, In) (domain.Task, error),
 ) handler[map[string]any, TaskMoved] {
 	return func(ctx context.Context, req *sdk.CallToolRequest, args map[string]any) (*sdk.CallToolResult, TaskMoved, error) {
 		c := caller(req)
@@ -45,7 +62,7 @@ func moveTool[In any](
 		}
 		var in In
 		if err == nil {
-			in, err = decode(task, args)
+			in, c.OnBehalfOf, err = decode(task, args)
 		}
 		if err == nil {
 			var got domain.Task

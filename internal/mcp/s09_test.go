@@ -20,11 +20,7 @@ func TestS09_AC1_TheCatalogueTheContractFileAndTheToolListAgree(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cs, _, err := connect(t, "t")
-	if err != nil {
-		t.Fatal(err)
-	}
-	list, err := cs.ListTools(context.Background(), nil)
+	list, err := ownerSession(t).ListTools(context.Background(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

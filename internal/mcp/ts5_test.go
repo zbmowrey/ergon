@@ -53,6 +53,10 @@ func ts5Walk(t *testing.T, version string) {
 	ts5Call(t, cs, ops.OpTaskClose, map[string]any{"task": task["key"], "reason": "walk"})
 	ts5Call(t, cs, ops.OpTaskReopen, map[string]any{"task": task["key"], "ready": true})
 	called[ops.OpTaskClose], called[ops.OpTaskReopen] = true, true
+	waiting, _ := ts5Call(t, cs, ops.OpTaskCreate, map[string]any{"title": "TS-5 approval", "goal": "walk", "lane": "any", "requires_approval": true})["task"].(map[string]any)
+	ts5Call(t, cs, ops.OpTaskReady, map[string]any{"task": waiting["key"], "reason": "walk"})
+	ts5Call(t, cs, ops.OpTaskDecideApproval, map[string]any{"task": waiting["key"], "decision": "approved", "note": "walk"})
+	called[ops.OpTaskReady], called[ops.OpTaskDecideApproval] = true, true
 	ts5Call(t, cs, ops.OpTaskDrop, map[string]any{"task": other["key"], "resolution": "duplicate", "other_task": task["key"], "reason": "walk"})
 	called[ops.OpTaskDrop] = true
 	for _, part := range []string{"enums", "fields", "limits", "settings", "rules", "tools"} {
@@ -109,11 +113,15 @@ func mcpOffers(e ops.Entry) bool { return slices.Contains(e.Surfaces, domain.Sur
 // connectAt is a client session at one protocol version.
 func connectAt(t *testing.T, version string) *sdk.ClientSession {
 	t.Helper()
-	srv := httptest.NewServer(mcp.New(harness.NewCore(t).Core, cfg))
+	h := harness.NewCore(t)
+	c := cfg
+	c.Verify = h.Authenticate
+	srv := httptest.NewServer(mcp.New(h.Core, c))
 	t.Cleanup(srv.Close)
 	client := sdk.NewClient(&sdk.Implementation{Name: "ts5", Version: "1"}, nil)
+	owner := harness.Token(t, h, domain.OwnerHandle, nil, domain.AllCapabilities()) // decide_approval needs admin
 	cs, err := client.Connect(context.Background(), &sdk.StreamableClientTransport{
-		Endpoint: srv.URL, HTTPClient: &http.Client{Transport: bearer{token: "t"}}, DisableStandaloneSSE: true, MaxRetries: -1,
+		Endpoint: srv.URL, HTTPClient: &http.Client{Transport: bearer{token: owner}}, DisableStandaloneSSE: true, MaxRetries: -1,
 	}, &sdk.ClientSessionOptions{ProtocolVersion: version})
 	if err != nil {
 		t.Fatal(err)
