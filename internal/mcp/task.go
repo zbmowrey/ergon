@@ -71,6 +71,9 @@ func taskTools(core *ops.Core, appURL string) map[string]func(*sdk.Server, ops.E
 				return nil, TaskCreated{Task: refOf(t), URL: transport.TaskURL(appURL, t.Key)}, nil
 			})
 		},
+		ops.OpTaskCreateBatch: func(s *sdk.Server, e ops.Entry) {
+			addTool(s, e, &sdk.ToolAnnotations{DestructiveHint: new(bool), OpenWorldHint: closedWorld}, taskCreateBatch(core))
+		},
 		ops.OpTaskUpdate: func(s *sdk.Server, e ops.Entry) {
 			addTool(s, e, &sdk.ToolAnnotations{DestructiveHint: new(true), IdempotentHint: true, OpenWorldHint: closedWorld}, taskUpdate(core))
 		},
