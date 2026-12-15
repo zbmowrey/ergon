@@ -6,6 +6,8 @@ export interface BoardColumn {
     status: string;
     items: TaskRow[];
     more: boolean;
+    /** The matching cards when the Board is filtered (O-07 criterion 5); a floor when more is set. */
+    count?: number;
 }
 
 /** The cards of one swimlane in each status, in the server's order. */
@@ -41,7 +43,12 @@ export function swimlanes(columns: BoardColumn[], lanes: string[], by: 'none' | 
         name: k === '' ? NO_LANE : k,
         columns: STATUSES.map(({ status }) => {
             const col = columns.find((c) => c.status === status);
-            return { status, more: col?.more ?? false, items: (col?.items ?? []).filter((t) => (t.lane ?? '') === k) };
+            return {
+                status,
+                more: col?.more ?? false,
+                count: col?.count,
+                items: (col?.items ?? []).filter((t) => (t.lane ?? '') === k),
+            };
         }),
     }));
 }

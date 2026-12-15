@@ -30,10 +30,17 @@ describe('withFilter', () => {
 describe('chips', () => {
     it('O02_AC1 names each active filter in words, in the bar order', () => {
         expect(chips({ q: 'x', status: 'ready', sort: '-updated_at', include_closed: 'true' })).toEqual([
-            { name: 'status', text: 'Status: ready' },
-            { name: 'include_closed', text: 'Closed too' },
-            { name: 'sort', text: 'Sort: Last change' },
-            { name: 'q', text: 'Search: x' },
+            { name: 'status', text: 'Status: ready', unknown: false },
+            { name: 'include_closed', text: 'Closed too', unknown: false },
+            { name: 'sort', text: 'Sort: Last change', unknown: false },
+            { name: 'q', text: 'Search: x', unknown: false },
+        ]);
+    });
+
+    it('O02_AC4 a filter value that no longer exists is shown as unknown and stays removable', () => {
+        expect(chips({ tag: 'gone', lane: 'opus' }, { tag: ['ui'], lane: ['opus'] })).toEqual([
+            { name: 'lane', text: 'Lane: opus', unknown: false },
+            { name: 'tag', text: 'Tag: gone (unknown)', unknown: true },
         ]);
     });
 });
