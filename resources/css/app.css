@@ -213,6 +213,21 @@
         @apply transition-colors hover:bg-bg;
     }
 
+    /* A row a live refresh changed: a wash that fades (off under reduced motion). */
+    .rows tbody tr.flash td {
+        animation: flash 3s ease-out;
+    }
+
+    @keyframes flash {
+        from {
+            background-color: var(--color-accent-soft);
+        }
+
+        to {
+            background-color: transparent;
+        }
+    }
+
     .rows tbody tr:last-child td {
         @apply border-b-0;
     }
