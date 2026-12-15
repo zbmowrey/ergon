@@ -247,8 +247,9 @@ func TestS24_AC2_TheRulesetRefusesAnythingButALinearSquash(t *testing.T) {
 	if !ok || !slices.Equal(pr.Parameters.AllowedMergeMethods, []string{"squash"}) {
 		t.Errorf("%s: pull requests may merge by %v, want squash only", rulesetPath, pr.Parameters.AllowedMergeMethods)
 	}
-	if checks, _ := rs.rule("required_status_checks"); !checks.Parameters.Strict {
-		t.Errorf("%s: a branch behind main may merge (strict_required_status_checks_policy is off)", rulesetPath)
+	// P3-f: not strict, so parallel pull requests do not go stale on each other's merges.
+	if checks, _ := rs.rule("required_status_checks"); checks.Parameters.Strict {
+		t.Errorf("%s: strict_required_status_checks_policy is on, want off (decision P3-f)", rulesetPath)
 	}
 	var settings struct {
 		Repo map[string]any `json:"repo"`
