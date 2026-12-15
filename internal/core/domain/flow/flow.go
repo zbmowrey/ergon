@@ -92,6 +92,20 @@ func Stays(t Task) []Stay {
 	return out
 }
 
+// TimeIn is the task's time in status s up to now: the sum of its stays there, the open one too.
+func TimeIn(t Task, s domain.Status, now time.Time) time.Duration {
+	var sum time.Duration
+	for _, st := range Stays(t) {
+		if st.Status == s {
+			sum += st.To.Sub(st.From)
+		}
+	}
+	if n := len(t.Moves); n > 0 && t.Moves[n-1].To == s {
+		sum += now.Sub(t.Moves[n-1].At)
+	}
+	return sum
+}
+
 // Summarize works the numbers of 07#10 for the period, now and flow.min_samples.
 func Summarize(tasks []Task, p Period, now time.Time, minSamples int) Summary {
 	start, end := p.day(0), p.day(p.Days)
