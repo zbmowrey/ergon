@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -21,6 +22,11 @@ func (s *Store) InsertComment(ctx context.Context, c domain.Comment) error {
 		ID: c.ID, TaskID: c.TaskID, Author: c.Author, OnBehalfOf: nuuid(c.OnBehalfOf), Kind: c.Kind, Body: c.Body,
 		ReplyTo: nuuid(c.ReplyTo), CreatedAt: c.CreatedAt, Version: c.Version,
 	})
+}
+
+// UpdateComment stores an edited comment's body, edited_at and version.
+func (s *Store) UpdateComment(ctx context.Context, c domain.Comment) error {
+	return s.q(ctx).UpdateComment(ctx, sqlcdb.UpdateCommentParams{ID: c.ID, Body: c.Body, EditedAt: sql.NullTime{Time: c.EditedAt.UTC(), Valid: c.EditedAt != nil}, Version: c.Version})
 }
 
 // Comment reads one comment by its id, or returns ops.ErrNotFound.
@@ -72,6 +78,14 @@ func (s *Store) LastComments(ctx context.Context, task uuid.UUID, n int) ([]doma
 func commentOf(r sqlcdb.Comment) domain.Comment {
 	return domain.Comment{
 		ID: r.ID, TaskID: r.TaskID, Author: r.Author, OnBehalfOf: puuid(r.OnBehalfOf), Kind: r.Kind, Body: r.Body,
-		ReplyTo: puuid(r.ReplyTo), CreatedAt: r.CreatedAt.UTC(), Version: r.Version,
+		ReplyTo: puuid(r.ReplyTo), CreatedAt: r.CreatedAt.UTC(), EditedAt: editedAt(r.EditedAt), Version: r.Version,
 	}
+}
+
+func editedAt(t sql.NullTime) *time.Time {
+	if !t.Valid {
+		return nil
+	}
+	u := t.Time.UTC()
+	return &u
 }

@@ -15,3 +15,12 @@ func (a *api) commentAdd(w http.ResponseWriter, r *http.Request) {
 		answer: func(got ops.CommentAdded) map[string]any { return transport.CommentJSON(got.Comment) },
 	}.serve(w, r)
 }
+
+// commentEdit is PATCH /comments/{comment} (04#6.1): body, expected_version, reason and
+// on_behalf_of. It answers 200 with the comment as edited.
+func (a *api) commentEdit(w http.ResponseWriter, r *http.Request) {
+	relayed[ops.CommentEdit, ops.CommentEdited]{
+		param: "comment", decode: transport.DecodeCommentEdit, call: a.core.EditComment, status: http.StatusOK,
+		answer: func(got ops.CommentEdited) map[string]any { return transport.CommentJSON(got.Comment) },
+	}.serve(w, r)
+}

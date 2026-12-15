@@ -39,6 +39,9 @@ func commentTools(core *ops.Core) map[string]func(*sdk.Server, ops.Entry) {
 		ops.OpCommentAdd: func(s *sdk.Server, e ops.Entry) {
 			addTool(s, e, &sdk.ToolAnnotations{DestructiveHint: new(bool), OpenWorldHint: closedWorld}, commentAdd(core))
 		},
+		ops.OpCommentEdit: func(s *sdk.Server, e ops.Entry) {
+			addTool(s, e, &sdk.ToolAnnotations{DestructiveHint: new(true), IdempotentHint: true, OpenWorldHint: closedWorld}, commentEdit(core))
+		},
 		ops.OpCommentList: func(s *sdk.Server, e ops.Entry) {
 			addTool(s, e, readOnly(), func(ctx context.Context, req *sdk.CallToolRequest, in CommentListInput) (*sdk.CallToolResult, CommentPage, error) {
 				c := caller(req)
@@ -59,7 +62,7 @@ func commentTools(core *ops.Core) map[string]func(*sdk.Server, ops.Entry) {
 }
 
 // commentAdd is comment_add's handler: the task, kind, body, reply_to, reason and on_behalf_of.
-func commentAdd(core *ops.Core) handler[map[string]any, CommentAdded] {
+func commentAdd(core *ops.Core) handler[map[string]any, CommentAdded] { //nolint:dupl // comment_edit's shape over the add's types
 	return func(ctx context.Context, req *sdk.CallToolRequest, args map[string]any) (*sdk.CallToolResult, CommentAdded, error) {
 		c := caller(req)
 		raw, key, err := rawArgs(args)
@@ -76,6 +79,33 @@ func commentAdd(core *ops.Core) handler[map[string]any, CommentAdded] {
 		var got ops.CommentAdded
 		if err == nil {
 			got, err = core.AddComment(ctx, c, in)
+		}
+		if err != nil {
+			return toolError(ctx, c, err), CommentAdded{}, nil
+		}
+		return nil, CommentAdded{Comment: transport.Compact(transport.CommentJSON(got.Comment)), Task: refOf(got.Task)}, nil
+	}
+}
+
+// commentEdit is comment_edit's handler: the comment, body, expected_version, reason and
+// on_behalf_of as REST reads them.
+func commentEdit(core *ops.Core) handler[map[string]any, CommentAdded] { //nolint:dupl // comment_add's shape over the edit's types
+	return func(ctx context.Context, req *sdk.CallToolRequest, args map[string]any) (*sdk.CallToolResult, CommentAdded, error) {
+		c := caller(req)
+		raw, key, err := rawArgs(args)
+		c.IdempotencyKey = key
+		comment, ok := args["comment"].(string)
+		delete(raw, "comment")
+		if err == nil && !ok {
+			err = invalid("comment", domain.FieldRequired, "is required: the comment's id")
+		}
+		var in ops.CommentEdit
+		if err == nil {
+			in, c.OnBehalfOf, err = transport.DecodeCommentEdit(comment, raw)
+		}
+		var got ops.CommentEdited
+		if err == nil {
+			got, err = core.EditComment(ctx, c, in)
 		}
 		if err != nil {
 			return toolError(ctx, c, err), CommentAdded{}, nil

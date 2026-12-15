@@ -119,6 +119,7 @@ type Comment struct {
 	ReplyTo    uuid.NullUUID
 	CreatedAt  time.Time
 	Version    int64
+	EditedAt   sql.NullTime
 }
 
 type Credential struct {
