@@ -49,8 +49,8 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | C-12 | Run a task in a different lane, inside the routing rules | should | S | 02#6, 08#4.3 |  | 4 | done |
 | C-13 | See stuck claims as data | must | M | 02#14, 02#15, 07#7.2, 08#9.2 |  | 4 | done |
 | C-14 | Learn at once when the task changed under me | must | M | 02#14, 04#5, 08#10 |  | 4 | done |
-| C-15 | Retry safely after a lost connection | must | S | 04#4, 05#5.5, 08#11 |  | 4 | done |
-| C-16 | Act under my own identity | must | S | 02#3, 04#3, 08#2.1 |  | 4 (from 2) | done |
+| C-15 | Retry safely after a lost connection | must | S | 04#4, 05#5.5, 08#11 |  | 4 |  |
+| C-16 | Act under my own identity | must | S | 02#3, 04#3, 08#2.1 |  | 4 (from 2) |  |
 | C-17 | See the queue for each lane | should | S | 02#16.3, 08#5 |  | 4 | done |
 | C-18 | Pause handing work to a borrowed worker | could | S | 02#14, 05#7.5, 08#9.3 |  | 4 |  |
 | C-19 | Record what an attempt cost | could | S | 02#10.3 |  | 4 |  |
@@ -97,7 +97,7 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | S-17 | Clock-driven markers refresh with no event | should | S | 06#6.4, 07#6 |  | 6 |  |
 | S-18 | Back up continuously and prove a restore | must | M | 10#8, 01#8 |  | 4 (from 1) |  |
 | S-19 | Logs, metrics and alerts for the service | must | M | 10#7, 01#12 |  | 4 (from 1) |  |
-| S-20 | No secret or owner content in logs, fixtures or diffs | must | S | 03#2, 10#7, 04#3.1 |  | 4 (from 1) | done |
+| S-20 | No secret or owner content in logs, fixtures or diffs | must | S | 03#2, 10#7, 04#3.1 |  | 4 (from 1) |  |
 | S-22 | A deploy proves itself in a stability window, or rolls back | must | S | 10#9 |  | 5 (from 1) |  |
 | S-23 | Only a signed release reaches the cluster | must | M | 10#6 |  | 1 | done |
 | S-25 | The dispatcher reconciles before it pulls | must | S | 08#11.4 |  | 4 |  |
