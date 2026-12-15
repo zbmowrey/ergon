@@ -6,6 +6,7 @@ import CommentEdit from './CommentEdit';
 import FlagMarks from './FlagMarks';
 import type { Flag } from '../lib/flags';
 import TaskActions, { CommentBox } from './TaskActions';
+import TakeBack from './TakeBack';
 import TaskEdits from './TaskEdits';
 import TopBar from './TopBar';
 
@@ -99,6 +100,7 @@ function Body(props: TaskPageProps & { task: TaskFields }) {
         <>
             <Header task={task} attempts={props.attempts ?? []} />
             <TaskActions task={task} menu={props.menu ?? []} />
+            <TakeBack taskKey={task.key} status={task.status} attempts={props.attempts ?? []} />
             {props.review && (
                 <section aria-label="Review" className="panel flex flex-col gap-1 border-wait-line p-4">
                     <h2 className="heading">Review</h2>
