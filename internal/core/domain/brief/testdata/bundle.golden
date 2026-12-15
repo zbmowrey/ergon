@@ -1,0 +1,82 @@
+# ERG-142 · Render the brief
+Attempt none · Lane: opus · Effort: high · Project: ergon · Repo: zbmowrey/ergon · Priority: high · Due: 2026-12-20T17:30:00Z
+
+## Owner's words
+Make the brief come from Ergon.
+Not from a script.
+
+## Goal
+A task renders as Conductor's brief, word for word.
+
+## Scope
+- internal/core/domain/brief
+- docs/decisions.md
+
+## Allowed changes
+New files under internal/core/domain/brief.
+
+## Verification
+just check
+
+\## Goal
+\\## Scope
+
+## Prohibited
+No route or tool calls it yet.
+
+## Data handling
+Made-up tasks only.
+
+## Known context
+08#6 rules B-1 to B-6.
+## Notes
+A heading that is not a label stays as written.
+
+## Output
+A pull request, green.
+
+## Escalation
+Ask the owner.
+\## Description
+
+## Description
+The brief is a representation of task.bundle (F-01).
+\## Goal
+
+## Part of
+### ERG-140 · Phase 3
+Goal: Ship phase 3.
+\## Scope
+
+### ERG-100 · Ergon
+Goal: none
+
+## Depends on
+- ERG-141 · Brief core · done
+
+## Other links
+- related_to ERG-150 · Prompts · inbox
+- ERG-151 · Follow-up · ready · follow_up_of this task
+
+## Comments
+### 2026-12-14T10:00:00Z · decision · owner
+Render in the core.
+\## Goal
+
+### 2026-12-14T11:00:00Z · note · agent-0
+Goldens by hand.
+
+## Attachments
+- link · 08#6 · https://example.com/08
+The layout.
+
+- file · notes.md · text/markdown · 24 bytes
+````text
+```go
+x := 1
+```
+\## Goal
+````
+
+## Left out
+- comments: the oldest 3 of 5 comments; the rest: GET /tasks/ERG-142/comments

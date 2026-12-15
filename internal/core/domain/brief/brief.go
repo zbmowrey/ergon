@@ -58,7 +58,7 @@ func contractLabels() []string {
 func laterLabels() []string {
 	return []string{
 		"Description", "Part of", "Depends on", "Other links", "Earlier attempts",
-		"Questions and answers", "Comments", "Attachments", "Changed since you last read",
+		"Questions and answers", "Comments", "Attachments", "Changed since you last read", LeftOut,
 	}
 }
 

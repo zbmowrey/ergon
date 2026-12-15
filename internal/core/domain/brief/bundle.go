@@ -1,0 +1,117 @@
+package brief
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/zbmowrey/ergon/internal/core/domain"
+)
+
+// LeftOut is the last heading of a cut brief (04#8.1, FX-21): one line per cut.
+const LeftOut = "Left out"
+
+// Fetch is where the rest of a cut can be read, on the surface the brief is sent over.
+type Fetch func(key string, c domain.Cut) string
+
+// RenderBundle is the brief of a context bundle (F-01, 04#8.1): Render's header and sections,
+// then the sections after Description that have content (B-3), each text escaped (B-4), and the
+// cuts under "## Left out", with fetch naming where to read the rest. No cut, no heading.
+func RenderBundle(b domain.Bundle, fetch Fetch) string {
+	var s strings.Builder
+	s.WriteString(Render(Input{Task: &b.Task}))
+	for _, sec := range []struct {
+		label string
+		text  string
+	}{
+		{"Part of", parents(b.Parents)},
+		{"Depends on", lines(b.Dependencies, func(d domain.BundleTask) string { return "- " + related(d) })},
+		{"Other links", lines(b.Links, link)},
+		{"Comments", blocks(b.Comments, comment)},
+		{"Attachments", blocks(b.Attachments, attachment)},
+		{LeftOut, lines(b.Cuts, func(c domain.Cut) string { return "- " + Omitted(c) + "; the rest: " + fetch(b.Task.Key, c) })},
+	} {
+		if sec.text != "" {
+			section(&s, sec.label, sec.text)
+		}
+	}
+	return s.String()
+}
+
+// Omitted says in words what a cut left out.
+func Omitted(c domain.Cut) string {
+	switch c.Section {
+	case domain.SectionAttachments:
+		return fmt.Sprintf("attachments: the text of %d of %d attachments", c.Omitted, c.Of)
+	case domain.SectionComments:
+		return fmt.Sprintf("comments: the oldest %d of %d comments", c.Omitted, c.Of)
+	}
+	return fmt.Sprintf("%s: all %d", c.Section, c.Of)
+}
+
+func parents(ps []domain.BundleTask) string {
+	return blocks(ps, func(p domain.BundleTask) string { return "### " + p.Key + " · " + p.Title + "\nGoal: " + or(p.Goal) })
+}
+
+func related(t domain.BundleTask) string { return t.Key + " · " + t.Title + " · " + string(t.Status) }
+
+func link(l domain.BundleLink) string {
+	if l.Inbound {
+		return "- " + related(l.Other) + " · " + l.Kind + " this task"
+	}
+	return "- " + l.Kind + " " + related(l.Other)
+}
+
+func comment(c domain.BundleComment) string {
+	return "### " + c.Comment.CreatedAt.UTC().Format(time.RFC3339) + " · " + c.Comment.Kind + " · " + c.Author + "\n" + c.Comment.Body
+}
+
+func attachment(a domain.BundleAttachment) string {
+	at := a.Attachment
+	parts := []string{at.Kind}
+	for _, p := range []*string{at.Title, at.FileName, at.MediaType, at.URL, at.Repo, at.Path, at.Ref, at.Locator, at.ExternalSystem, at.ExternalID} {
+		if p != nil {
+			parts = append(parts, *p)
+		}
+	}
+	if at.SizeBytes != nil {
+		parts = append(parts, strconv.FormatInt(*at.SizeBytes, 10)+" bytes")
+	}
+	out := "- " + strings.Join(parts, " · ")
+	if at.Description != nil {
+		out += "\n" + *at.Description
+	}
+	if a.Text != nil {
+		fence := strings.Repeat("`", max(3, longestRun(*a.Text, '`')+1))
+		out += "\n" + fence + "text\n" + *a.Text + "\n" + fence
+	}
+	return out
+}
+
+// longestRun is the longest run of r in s, so a fence around s is longer than any inside it.
+func longestRun(s string, r rune) int {
+	best, run := 0, 0
+	for _, c := range s {
+		if c == r {
+			run++
+			best = max(best, run)
+		} else {
+			run = 0
+		}
+	}
+	return best
+}
+
+// lines is one line per item; blocks the items with a blank line between them.
+func lines[T any](items []T, line func(T) string) string { return join(items, line, "\n") }
+
+func blocks[T any](items []T, block func(T) string) string { return join(items, block, "\n\n") }
+
+func join[T any](items []T, each func(T) string, sep string) string {
+	out := make([]string, 0, len(items))
+	for _, it := range items {
+		out = append(out, each(it))
+	}
+	return strings.Join(out, sep)
+}

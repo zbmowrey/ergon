@@ -15,6 +15,7 @@ const (
 	CodeNotFound             = "not_found"
 	CodeMethodNotAllowed     = "method_not_allowed"
 	CodeUnsupportedMediaType = "unsupported_media_type"
+	CodeNotAcceptable        = "not_acceptable"
 	CodeInvalidParameter     = "invalid_parameter"
 	CodeInternal             = "internal"
 	CodeUnavailable          = "unavailable"

@@ -22,6 +22,8 @@ type Operation struct {
 	// Status is the REST answer's status; Upsert says a new row answers 201 and an existing one 200.
 	Status int
 	Upsert bool
+	// Markdown says the REST answer may also be text/markdown, chosen by a parameter (04#8.1).
+	Markdown bool
 }
 
 // versioned says the operation must carry expected_version (04#5): REST answers 428 without it.
@@ -240,7 +242,7 @@ func operations() []Operation {
 		}, Result: Credential(), Status: created},
 		{Name: ops.OpCredentialList, Result: Items(Credential()), Status: ok},
 		{Name: ops.OpCredentialRevoke, args: []member{req("credential", id()), reason()}, Result: Credential(), Status: ok},
-	}, append(holdOperations(), batchOperation(), taskSearchOp())...)
+	}, append(holdOperations(), batchOperation(), taskSearchOp(), taskBundleOp())...)
 }
 
 // attachmentAddMembers are attachment.add's arguments: the kind, the fields a kind needs and the
