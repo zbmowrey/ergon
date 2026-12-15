@@ -4,8 +4,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { browserTimers, REFETCH_EVERY_MS, Settler } from './settle';
 
-// How long the socket may be down before the page says it is not live (06#6.5, provisional).
-export const NOT_LIVE_AFTER_MS = 3000;
+// How long the socket may be down before the page says it is not live (06#6.5, provisional). E5.4
+// asks for the words within 3 s of the page opening; the timer starts at mount, after the page has
+// loaded, so 2.5 s leaves room for the load (W5-10a: 3,000 ms measured 3,03 to 3,07 s).
+export const NOT_LIVE_AFTER_MS = 2500;
 
 export interface LiveState {
     /** Echo's connection state: connected, connecting, reconnecting, disconnected or failed. */
