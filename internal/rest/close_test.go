@@ -13,7 +13,7 @@ func TestTaskCloseRoute(t *testing.T) {
 	post := func(body string) *reply {
 		return a.do(http.MethodPost, "/api/v1/tasks/"+key+"/close", "application/json", strings.NewReader(body))
 	}
-	for _, body := range []string{`{"reason":7}`, `{}`, `{"force":true,"reason":"x"}`} {
+	for _, body := range []string{`{"reason":7}`, `{}`, `{"hurry":true,"reason":"x"}`} {
 		if res := post(body); res.StatusCode != http.StatusUnprocessableEntity {
 			t.Errorf("close %s: %d %s", body, res.StatusCode, res.Body)
 		}

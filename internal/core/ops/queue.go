@@ -313,7 +313,7 @@ func (c *Core) newAttempt(caller domain.Caller, in QueueClaim, t *domain.Task, h
 		ClaimedBy: caller.ActorID, Holder: holder.ID, WorkerLabel: session(in.WorkerLabel, caller.WorkerLabel),
 		SessionRef: session(in.SessionRef, caller.SessionRef), AgentKind: holder.AgentKind, Model: in.Model,
 		Lane: deref(t.Lane), TaskLane: deref(t.Lane), TaskVersionAtClaim: t.Version, ContractSnapshot: contractSnapshot(t),
-		ClaimedAt: domain.StorageTime(now),
+		ClaimedAt: domain.StorageTime(now), NotifiedSeq: t.LastEventSeq,
 	}
 }
 

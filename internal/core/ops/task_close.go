@@ -17,11 +17,12 @@ const (
 	OpTaskReopen = domain.OpTaskReopen
 )
 
-// TaskClose is what task.close takes: the task by id or key and the reason, which a close requires
-// (E-4). force comes with the tasks that build claims: no task is held before then (decision W2-24a).
+// TaskClose is what task.close takes: the task by id or key, the reason, which a close requires
+// (E-4), and force, which takes a held task from its holder (F-1).
 type TaskClose struct {
 	Task   string  `json:"task"`
 	Reason *string `json:"reason,omitempty"`
+	Force  bool    `json:"force,omitempty"`
 }
 
 // TaskReopen is what task.reopen takes: the task, whether to go on to ready, and a reason, which
@@ -48,7 +49,7 @@ func (c *Core) CloseTask(ctx context.Context, caller domain.Caller, in TaskClose
 		move: func(_ context.Context, _ *domain.Task) (domain.Move, error) {
 			return domain.Move{Op: OpTaskClose, Note: in.Reason}, nil
 		},
-		check: c.childrenClosed,
+		check: c.childrenClosed, takes: true, force: in.Force,
 	})
 }
 
@@ -84,6 +85,10 @@ type mover[In any] struct {
 	apply func(*domain.Task, time.Time)
 	// after adds the effects that follow the task's own event, such as a comment (W4-07a).
 	after func(ctx context.Context, t *domain.Task, now time.Time) ([]effect, error)
+	// takes marks a move that may take a held task from its holder: with force, or by the holder
+	// itself, it ends the open attempt as cancelled (F-1, W4-08).
+	takes bool
+	force bool
 }
 
 // transit runs a mover: the task locked, the move decided by domain.Transit, one event with the
@@ -96,7 +101,7 @@ func transit[In any](ctx context.Context, c *Core, caller domain.Caller, mv move
 			if err != nil {
 				return nil, nil, err
 			}
-			m, err := mv.move(ctx, &before)
+			m, err := moveOf(ctx, c, caller, mv, &before)
 			var step domain.Step
 			if err == nil {
 				step, err = domain.Transit(&before, m)
@@ -112,14 +117,9 @@ func transit[In any](ctx context.Context, c *Core, caller domain.Caller, mv move
 			if mv.apply != nil {
 				mv.apply(&t, now)
 			}
-			t.Version, t.UpdatedAt, t.LastActivityAt = before.Version+1, now, now
-			if err = c.ports.Tasks.UpdateTask(ctx, t); err != nil {
+			e, err := c.finishMove(ctx, caller.ActorID, moveDone{op: mv.op, before: &before, after: &t, reason: mv.reason, takes: mv.takes}, now)
+			if err != nil {
 				return nil, nil, err
-			}
-			from, to := before.Status, t.Status
-			e := &domain.Event{
-				Action: mv.op, Entity: domain.EntityTask, EntityID: t.ID, Changes: domain.TaskChanges(&before, &t),
-				FromStatus: &from, ToStatus: &to, Reason: mv.reason,
 			}
 			return &t, []effect{{event: e, task: &t}}, nil
 		}),
@@ -147,6 +147,15 @@ func withAfter[In any](
 		more, err := after(ctx, t, now)
 		return t, append(effects, more...), err
 	}
+}
+
+// moveOf is the move mv asks for on t, with what F-1 reads when the move may take a held task.
+func moveOf[In any](ctx context.Context, c *Core, caller domain.Caller, mv mover[In], t *domain.Task) (domain.Move, error) {
+	m, err := mv.move(ctx, t)
+	if err != nil || !mv.takes {
+		return m, err
+	}
+	return m, c.forced(ctx, caller, t, &m, mv.force)
 }
 
 // readyFacts is what the ready rule needs beyond the task's row (13.2): whether its lane is

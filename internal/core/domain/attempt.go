@@ -183,6 +183,19 @@ func TaskHeldError(detail, holder string, a *Attempt) error {
 	}
 }
 
+// StaleCallChanges is what the attempt.stale_call event records (CL-9): the count of refused calls
+// and when the first came.
+func StaleCallChanges(before, after *Attempt) []Change {
+	values := func(a *Attempt) row {
+		return row{
+			names:  []string{"stale_call_count", "stale_call_at"},
+			values: map[string]any{"stale_call_count": a.StaleCallCount, "stale_call_at": optional(a.StaleCallAt)},
+		}
+	}
+	was := values(before)
+	return rowChanges(&was, values(after))
+}
+
 // AttemptChanges is what an event about an attempt alone records (E-5: a heartbeat with a progress
 // note): the progress note and when it came.
 func AttemptChanges(before, after *Attempt) []Change {

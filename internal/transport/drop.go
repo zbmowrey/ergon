@@ -11,7 +11,7 @@ const (
 	argOtherTask  = "other_task"
 )
 
-// DecodeTaskDrop reads task.drop's arguments beside the task: resolution, other_task and reason, as
+// DecodeTaskDrop reads task.drop's arguments beside the task: resolution, other_task, reason and force, as
 // REST's body and MCP's arguments carry them. A member of the wrong type, or one task.drop does not
 // take, is the refusal validation_failed naming it.
 func DecodeTaskDrop(task string, body map[string]any) (ops.TaskDrop, error) {
@@ -20,8 +20,10 @@ func DecodeTaskDrop(task string, body map[string]any) (ops.TaskDrop, error) {
 	for name, v := range body {
 		s, ok := v.(string)
 		switch {
+		case name == argForce:
+			bad = append(bad, decodeForce(v, &in.Force)...)
 		case name != argResolution && name != argOtherTask && name != fieldReason:
-			bad = append(bad, domain.FieldProblem{Field: name, Code: domain.FieldUnknown, Problem: "task.drop takes resolution, other_task and reason"})
+			bad = append(bad, domain.FieldProblem{Field: name, Code: domain.FieldUnknown, Problem: "task.drop takes resolution, other_task, reason and force"})
 		case !ok && v != nil:
 			bad = append(bad, domain.FieldProblem{Field: name, Code: domain.FieldWrongType, Problem: mustBeString})
 		case !ok:

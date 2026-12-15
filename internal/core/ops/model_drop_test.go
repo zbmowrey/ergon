@@ -31,6 +31,7 @@ func (m *model) drop(rt *rapid.T) {
 		in.Drop.OtherTask = new(rapid.SampledFrom(refs).Draw(rt, "other"))
 	}
 	in.Reason = rapid.SampledFrom([]*string{new("filed twice"), nil, new(" ")}).Draw(rt, "reason")
+	in.Force = rapid.Bool().Draw(rt, "force")
 	code := m.expectDrop(rt, c, in, i)
 	before := m.written()
 	got, err := m.h.DropTask(context.Background(), c, in)
@@ -64,7 +65,7 @@ func (m *model) expectDrop(rt *rapid.T, c domain.Caller, in ops.TaskDrop, i int)
 	switch {
 	case !t.Status.Open():
 		return domain.CodeInvalidTransition
-	case t.CurrentAttemptID != nil:
+	case m.takenFrom(c, i, in.Force):
 		return domain.CodeTaskHeld
 	case slices.ContainsFunc(m.tasks, func(k domain.Task) bool { return k.ParentID != nil && *k.ParentID == t.ID && k.Status.Open() }):
 		return domain.CodeOpenChildren

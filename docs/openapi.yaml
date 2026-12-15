@@ -5413,6 +5413,9 @@ components:
         blocked_on:
           type: string
           description: What the task waits for, at most 500 characters.
+        force:
+          type: boolean
+          description: 'Take the task from the worker that holds it: its attempt ends as cancelled and its next call is refused attempt_ended (F-1).'
       required: [reason]
       additionalProperties: false
     TaskClose:
@@ -5421,6 +5424,9 @@ components:
         reason:
           type: string
           description: 'Why the task is done without an attempt''s result: a parent, or work finished outside Ergon.'
+        force:
+          type: boolean
+          description: 'Take the task from the worker that holds it: its attempt ends as cancelled and its next call is refused attempt_ended (F-1).'
       required: [reason]
       additionalProperties: false
     TaskCreate:
@@ -6011,6 +6017,9 @@ components:
         reason:
           type: string
           description: Why the task will not be worked.
+        force:
+          type: boolean
+          description: 'Take the task from the worker that holds it: its attempt ends as cancelled and its next call is refused attempt_ended (F-1).'
       required: [resolution, reason]
       additionalProperties: false
     TaskGot:
@@ -6920,6 +6929,9 @@ components:
         reason:
           type: string
           description: Why the task is not ready after all.
+        force:
+          type: boolean
+          description: 'Take the task from the worker that holds it: its attempt ends as cancelled and its next call is refused attempt_ended (F-1).'
       additionalProperties: false
     TaskUntag:
       type: object

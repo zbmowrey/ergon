@@ -30,7 +30,7 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | P-15 | Split a task into smaller ones | should | M | 02#13.6 |  | 3 | done |
 | P-16 | Route a task to the right worker | must | S | 02#4.6, 02#6, 02#11, 08#4.3 |  | 2 | done |
 | P-17 | Mark a task ready to be pulled | must | S | 02#13.2 | answered 2026-12-11 | 2 | done |
-| P-18 | Close a task that will not be worked | must | S | 02#5, 02#13.3, 02#13.7 | answered 2026-12-11 | 4 (from 2) |  |
+| P-18 | Close a task that will not be worked | must | S | 02#5, 02#13.3, 02#13.7 | answered 2026-12-11 | 4 (from 2) | done |
 | P-19 | Record the owner's answer to a question | must | S | 02#11, 08#8 |  | 4 |  |
 | P-20 | Confirm to the owner what was filed | must | S | 02#16.3, 05#8, 07#8, 01#10 |  | 2 | done |
 | P-21 | Set when work may start and when it is due | could | S | 02#4.9, 02#14 |  | 2 | done |
@@ -48,7 +48,7 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | C-11 | Pick up the owner's answer and carry on | must | M | 02#11, 08#8 | answered 2026-12-11 | 4 |  |
 | C-12 | Run a task in a different lane, inside the routing rules | should | S | 02#6, 08#4.3 |  | 4 | done |
 | C-13 | See stuck claims as data | must | M | 02#14, 02#15, 07#7.2, 08#9.2 |  | 4 |  |
-| C-14 | Learn at once when the task changed under me | must | M | 02#14, 04#5, 08#10 |  | 4 |  |
+| C-14 | Learn at once when the task changed under me | must | M | 02#14, 04#5, 08#10 |  | 4 | done |
 | C-15 | Retry safely after a lost connection | must | S | 04#4, 05#5.5, 08#11 |  | 4 |  |
 | C-16 | Act under my own identity | must | S | 02#3, 04#3, 08#2.1 |  | 4 (from 2) |  |
 | C-17 | See the queue for each lane | should | S | 02#16.3, 08#5 |  | 4 | done |
@@ -88,7 +88,7 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | S-09 | One contract, two surfaces, kept in step | must | M | 01#6, 04#12, 05#14, 05#16, 03#5 |  | 2 | done |
 | S-10 | MCP shows each caller only its tools and keeps answers small | must | M | 05#4, 05#9 |  | 3 | done |
 | S-11 | Expired leases end on their own, but not because Ergon restarted | must | S | 02#14, 01#3 |  | 4 | done |
-| S-28 | A forced stop reaches the holder within one heartbeat interval | must | S | 02#14, 08#10 |  | 4 |  |
+| S-28 | A forced stop reaches the holder within one heartbeat interval | must | S | 02#14, 08#10 |  | 4 | done |
 | S-12 | Read the events after a sequence number, with no gaps | must | S | 04#7.5, 01#7.4, 06#6.3 |  | 2 | done |
 | S-13 | Realtime signals carry no content | must | S | 06#4 |  | 4 (from 2) |  |
 | S-14 | Only the owner's session may listen | must | S | 06#5 |  | 2 | done |

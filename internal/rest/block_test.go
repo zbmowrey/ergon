@@ -13,8 +13,11 @@ func TestTaskBlockRoutes(t *testing.T) {
 		return a.do(http.MethodPost, "/api/v1/tasks/"+key+"/"+op, "application/json", strings.NewReader(body))
 	}
 	key := fmt.Sprint(decode(t, a.create(`{"title":"block me"}`))["key"])
-	if res := post(key, "block", `{"reason":"why","force":true}`); res.StatusCode != http.StatusUnprocessableEntity {
+	if res := post(key, "block", `{"reason":"why","hurry":true}`); res.StatusCode != http.StatusUnprocessableEntity {
 		t.Errorf("block with a member it does not take: %d %s", res.StatusCode, res.Body)
+	}
+	if res := post(key, "block", `{"reason":"why","force":"yes"}`); res.StatusCode != http.StatusUnprocessableEntity {
+		t.Errorf("block with text for force: %d %s", res.StatusCode, res.Body)
 	}
 	if res := post(key, "block", `{"reason":1}`); res.StatusCode != http.StatusUnprocessableEntity {
 		t.Errorf("block with a number for reason: %d %s", res.StatusCode, res.Body)

@@ -15,12 +15,13 @@ import (
 const OpTaskDrop = domain.OpTaskDrop
 
 // TaskDrop is what task.drop takes: the task by id or key, the resolution with the other task for
-// duplicate and superseded, and the reason, which a drop requires (E-4). cascade and force come
-// with the tasks that build parents' cascades and claims (decision W2-36a).
+// duplicate and superseded, the reason, which a drop requires (E-4), and force, which takes a held
+// task from its holder (F-1). cascade comes with parents' cascades (decision W2-36a).
 type TaskDrop struct {
 	Task   string           `json:"task"`
 	Drop   domain.DropInput `json:"drop"`
 	Reason *string          `json:"reason,omitempty"`
+	Force  bool             `json:"force,omitempty"`
 }
 
 // DropTask moves a task from any open status to dropped with its resolution (T-22); nothing is
@@ -30,7 +31,7 @@ func (c *Core) DropTask(ctx context.Context, caller domain.Caller, in TaskDrop) 
 	t, err := write(ctx, c, caller, writeOp[TaskDrop, *domain.Task]{
 		op: OpTaskDrop, in: in,
 		validate: func(in TaskDrop) error { return domain.CheckDrop(in.Drop, in.Reason) },
-		body:     c.dropTask(caller.ActorID),
+		body:     c.dropTask(caller),
 	})
 	if err != nil {
 		return domain.Task{}, err
@@ -38,13 +39,18 @@ func (c *Core) DropTask(ctx context.Context, caller domain.Caller, in TaskDrop) 
 	return *t, nil
 }
 
-func (c *Core) dropTask(by uuid.UUID) func(context.Context, TaskDrop, time.Time) (*domain.Task, []effect, error) {
+func (c *Core) dropTask(caller domain.Caller) func(context.Context, TaskDrop, time.Time) (*domain.Task, []effect, error) {
+	by := caller.ActorID
 	return func(ctx context.Context, in TaskDrop, now time.Time) (*domain.Task, []effect, error) {
 		before, err := c.taskForUpdate(ctx, in.Task)
 		if err != nil {
 			return nil, nil, err
 		}
-		step, err := domain.Transit(&before, domain.Move{Op: OpTaskDrop, Note: in.Reason, Resolution: in.Drop.Resolution})
+		m := domain.Move{Op: OpTaskDrop, Note: in.Reason, Resolution: in.Drop.Resolution}
+		var step domain.Step
+		if err = c.forced(ctx, caller, &before, &m, in.Force); err == nil {
+			step, err = domain.Transit(&before, m)
+		}
 		if err == nil {
 			err = c.childrenClosed(ctx, before.ID)
 		}
@@ -57,14 +63,9 @@ func (c *Core) dropTask(by uuid.UUID) func(context.Context, TaskDrop, time.Time)
 		}
 		t := before
 		domain.ApplyStep(&t, step, now)
-		t.Version, t.UpdatedAt, t.LastActivityAt = before.Version+1, now, now
-		if err = c.ports.Tasks.UpdateTask(ctx, t); err != nil {
+		e, err := c.finishMove(ctx, by, moveDone{op: OpTaskDrop, before: &before, after: &t, reason: in.Reason, takes: true}, now)
+		if err != nil {
 			return nil, nil, err
-		}
-		from, to := before.Status, t.Status
-		e := &domain.Event{
-			Action: OpTaskDrop, Entity: domain.EntityTask, EntityID: t.ID, Changes: domain.TaskChanges(&before, &t),
-			FromStatus: &from, ToStatus: &to, Reason: in.Reason,
 		}
 		effects := []effect{{event: e, task: &t}}
 		if link != nil {

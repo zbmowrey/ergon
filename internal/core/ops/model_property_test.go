@@ -437,7 +437,7 @@ func checkEvent(e domain.Event, seq int64, versions map[uuid.UUID]int64) string 
 	if e.Seq != seq {
 		return fmt.Sprintf("has seq %d at place %d: seq has a gap", e.Seq, seq)
 	}
-	if entry, ok := opEntry(e.Action); !ok || entry.Kind != ops.KindWrite {
+	if !byWrite(e.Action) {
 		return "is not by a write operation of the catalogue"
 	}
 	if e.ToStatus != nil {
@@ -462,6 +462,13 @@ func checkEvent(e domain.Event, seq int64, versions map[uuid.UUID]int64) string 
 		versions[*e.TaskID] = *e.TaskVersion
 	}
 	return ""
+}
+
+// byWrite reports whether action is a write operation of the catalogue, or attempt.stale_call, the
+// one action that is not an operation (02#12, CL-9).
+func byWrite(action string) bool {
+	entry, ok := opEntry(action)
+	return (ok && entry.Kind == ops.KindWrite) || action == ops.OpAttemptStaleCall
 }
 
 func opEntry(name string) (ops.Entry, bool) {
