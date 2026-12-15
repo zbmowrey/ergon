@@ -65,8 +65,16 @@ func (s *Store) OpenAttempts(ctx context.Context, lanes []string) ([]domain.Atte
 // ExpiredAttempts reads the open leases that ran out by now, soonest first.
 func (s *Store) ExpiredAttempts(ctx context.Context, now time.Time, limit int) ([]domain.Attempt, error) {
 	return attempts(s.q(ctx).ListExpiredAttempts(ctx, sqlcdb.ListExpiredAttemptsParams{
-		Now: now, RowLimit: int32(min(limit, domain.PageMax)), //nolint:gosec // at most PageMax
+		Now: now, RowLimit: rowLimit(limit),
 	}))
+}
+
+// rowLimit is a page size as the statements take it: at most PageMax.
+func rowLimit(n int) int32 {
+	if n < 0 || n > domain.PageMax {
+		n = domain.PageMax
+	}
+	return int32(n)
 }
 
 // ClaimNext is the claim statement of 01#7.3: one SELECT ... FOR UPDATE SKIP LOCKED.
@@ -78,7 +86,7 @@ func (s *Store) ClaimNext(ctx context.Context, q ops.ClaimQuery) (uuid.UUID, err
 func (s *Store) EligibleTasks(ctx context.Context, q ops.ClaimQuery, limit int) ([]uuid.UUID, int, error) {
 	p := claimParams(q)
 	ids, err := s.q(ctx).EligibleTasks(ctx, sqlcdb.EligibleTasksParams{
-		Lanes: p.Lanes, AnyKind: p.AnyKind, AgentKind: p.AgentKind, Now: p.Now, RowLimit: int32(min(limit, domain.PageMax)), //nolint:gosec // at most PageMax
+		Lanes: p.Lanes, AnyKind: p.AnyKind, AgentKind: p.AgentKind, Now: p.Now, RowLimit: rowLimit(limit),
 	})
 	if err != nil {
 		return nil, 0, err

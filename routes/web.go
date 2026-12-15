@@ -5,6 +5,7 @@ import (
 	"go.laravel.com/config"
 	"go.laravel.com/routing"
 
+	"github.com/zbmowrey/ergon/handlers/board"
 	"github.com/zbmowrey/ergon/handlers/live"
 	"github.com/zbmowrey/ergon/handlers/sessions"
 	"github.com/zbmowrey/ergon/handlers/taskpage"
@@ -24,6 +25,7 @@ func Web(route *routing.Router, _ *config.Config) {
 
 	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
 		route.Get("/tasks", tasks.Index).Name("dashboard")
+		route.Get("/board", board.Show).Name("board")
 		route.Get("/live", live.Show)
 		route.Get("/t/{key}", taskpage.Show).Name("task")
 		route.Get("/new", taskpage.New)

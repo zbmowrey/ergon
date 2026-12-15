@@ -1,0 +1,101 @@
+package contract
+
+import (
+	"net/http"
+
+	"github.com/zbmowrey/ergon/internal/core/domain"
+	"github.com/zbmowrey/ergon/internal/core/ops"
+)
+
+// queueOperations are the contracts of the queue and an attempt (04#6.1, 05#7.4, W4-01): the same
+// answer on REST and MCP.
+func queueOperations() []Operation {
+	ok := http.StatusOK
+	attempt := func() member { return req("attempt", described(id(), "The attempt's id, as the claim answered it.")) }
+	text := func(name, about string) member { return opt(name, described(str(), about)) }
+	why := func(about string) member { return text("reason", about) }
+	session := []member{
+		text("worker_label", "Where the work runs, such as a tab's name (A-2)."), text("session_ref", "The agent session doing the work."),
+		text("model", "The model that does the work."),
+	}
+	claimArgs := append([]member{
+		opt("lane", described(str(), "The lane to pull from; required unless task is named (CL-3).")),
+		opt("include_accepted", described(boolean(), "Also take work from the lanes this lane accepts from, when its own has none (LN-2).")),
+		opt("task", described(str(), "Claim this task by id or key instead of the next one (CL-3).")),
+		opt("holder", described(str(), "The worker's actor handle, when a dispatcher claims for it (CL-5).")),
+		opt("max_bytes", described(integer(), "The bundle's byte budget, as task.bundle's.")),
+		opt("format", described(oneOfWords(transportJSON, transportBrief), "json (the default) or brief: the Markdown brief in place of the bundle.")),
+		why("Why it is claimed (OP-7)."),
+	}, session...)
+	return []Operation{
+		{Name: ops.OpQueueClaim, args: claimArgs, Result: Claim(), Status: http.StatusCreated},
+		{Name: ops.OpQueuePeek, args: []member{
+			opt("lane", described(str(), "The lane; every lane that gives claims when left out.")),
+			opt("include_accepted", described(boolean(), "Count the lanes this lane accepts from too (LN-2).")),
+			opt("limit", described(integer(), "Next tasks per lane: 5 by default, at most 20.")),
+		}, Result: Peek(), Status: ok},
+		{Name: ops.OpAttemptStart, args: append(append([]member{attempt()}, session...), why("Why the work starts (OP-7).")), Result: AttemptAnswer(), Status: ok},
+		{Name: ops.OpAttemptHeartbeat, args: []member{
+			attempt(), text("progress_note", "How it is going, one line of at most 500 characters."), why("The event's reason, when the call writes one (OP-7)."),
+		}, Result: AttemptAnswer(), Status: ok},
+		{Name: ops.OpAttemptRelease, args: []member{
+			attempt(), req("reason", described(str(), "Why the task goes back (T-07).")),
+			opt("force", described(boolean(), "Take back a task another holds (F-1); needs produce.")),
+		}, Result: AttemptAnswer(), Status: ok},
+	}
+}
+
+// The two forms of a claim's bundle (FX-22).
+const (
+	transportJSON  = "json"
+	transportBrief = "brief"
+)
+
+// AttemptView is an attempt as 05#6 shows it, without the result fields that come with attempt.finish.
+func AttemptView() *Schema {
+	s, t := func(name string) member { return maybe(name, str()) }, func(name string) member { return maybe(name, when()) }
+	return object("An attempt: one consumer's try at a task (02#10.1).",
+		req("id", id()), req("task_id", id()), req("number", integer()), req("state", enumOf("attempt_state")),
+		maybe("outcome", enumOf("attempt_outcome")), req("holder", str()), req("claimed_by", str()), req("lane", str()),
+		req("task_lane", str()), s("worker_label"), s("session_ref"), s("agent_kind"), s("model"), req("claimed_at", when()),
+		t("started_at"), t("lease_expires_at"), req("lease_state", oneOfWords(string(domain.LeaseLive), string(domain.LeaseLate),
+			string(domain.LeaseExpired), string(domain.LeaseStopped), string(domain.LeaseNone))),
+		req("heartbeat_seconds", integer()), t("last_heartbeat_at"), req("heartbeat_count", integer()), s("progress_note"),
+		t("progress_at"), req("nudge_count", integer()), t("ended_at"), s("ended_by"), s("end_note"))
+}
+
+func lease() *Schema {
+	return nullable(object("The lease to keep (CL-4), null once the attempt has none.",
+		req("expires_at", when()), req("heartbeat_seconds", integer()), req("late_after_seconds", integer())))
+}
+
+func taskStanding() *Schema {
+	return object("The task's identity and where it stands.",
+		req("id", id()), req("key", str()), req("status", enumOf("status")), maybe("status_reason", enumOf("status_reason")),
+		req("version", integer()), req("last_event_seq", integer()))
+}
+
+// Claim is queue.claim's answer: claimed false with what waits, or the attempt, task, lease and bundle.
+func Claim() *Schema {
+	return object("The claim, or claimed false when nothing can be claimed (not an error).",
+		req("claimed", boolean()), opt("eligible_count", integer()),
+		opt("waiting", described(&Schema{Type: typeObject, AdditionalProperties: integer()}, "Ready tasks that cannot be claimed yet, by why.")),
+		opt("accepted", boolean()), opt("attempt", AttemptView()), opt("task", taskStanding()), opt("lease", lease()),
+		opt("notices", listOf(&Schema{Type: typeObject})), opt("bundle", described(&Schema{Type: typeObject}, "The context bundle (task.bundle).")),
+		opt("brief", described(str(), "The Markdown brief, with format brief.")))
+}
+
+// AttemptAnswer is an attempt operation's answer (04#6.1).
+func AttemptAnswer() *Schema {
+	return object("The attempt, its task and the lease.",
+		req("attempt", AttemptView()), req("task", taskStanding()), req("lease", lease()),
+		req("notices", listOf(&Schema{Type: typeObject})), req("revived", described(boolean(), "The call revived an expired attempt (CL-10).")))
+}
+
+// Peek is queue.peek's answer: one entry a lane.
+func Peek() *Schema {
+	row := object("A task a claim would take.", req("id", id()), req("key", str()), req("title", str()),
+		req("priority", enumOf("priority")), maybe("lane", str()))
+	return object("Each lane's queue.", req("lanes", listOf(object("One lane's queue.",
+		req("lane", str()), req("eligible_count", integer()), req("next", listOf(row)), req("open_attempts", listOf(AttemptView()))))))
+}

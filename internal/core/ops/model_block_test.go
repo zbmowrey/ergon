@@ -32,6 +32,8 @@ func (m *model) moveCode(rt *rapid.T, c domain.Caller, reason *string, i int, fr
 		return domain.CodeNotFound
 	case !slices.Contains(from, m.tasks[i].Status):
 		return domain.CodeInvalidTransition
+	case m.tasks[i].CurrentAttemptID != nil: // F-1: no force on these calls yet
+		return domain.CodeTaskHeld
 	}
 	return ""
 }

@@ -64,6 +64,9 @@ func leakBodies() map[string]map[string]any {
 		ops.OpTaskSearch:         {"q": ownersWords},
 		ops.OpAttachmentUpload:   {"file_name": "leak.txt", "text": ownersWords},
 		ops.OpAttachmentUpdate:   {"title": ownersWords, "description": ownersWords},
+		ops.OpQueueClaim:         {"task": "{ready}", "worker_label": ownersWords},
+		ops.OpAttemptStart:       {"worker_label": ownersWords, "model": "leak"},
+		ops.OpAttemptHeartbeat:   {"progress_note": ownersWords},
 	}
 }
 
@@ -74,6 +77,7 @@ func leakToolArgs() map[string]map[string]string {
 		ops.OpLinkAdd: {"to": "task", "from": "other"}, ops.OpLinkRemove: {"link": "link2"}, ops.OpTaskDrop: {"task": "other", "other_task": "task"},
 		ops.OpTaskClose: {"task": "other"}, ops.OpTaskReopen: {"task": "other"}, ops.OpTaskReady: {"task": "other"}, ops.OpTaskDecideApproval: {"task": "other"},
 		ops.OpTaskUnready: {"task": "other"}, ops.OpTaskBlock: {"task": "other"}, ops.OpTaskUnblock: {"task": "other"},
+		ops.OpQueueClaim: {"task": "ready2"}, ops.OpAttemptRelease: {"attempt": "attempt2"},
 	}
 }
 
@@ -170,7 +174,8 @@ func (l *leakRun) setUp() {
 	link := l.must(http.MethodPost, "/api/v1/links", map[string]any{"from": task["key"], "to": other["key"], "kind": "depends_on", "note": ownersWords})
 	link2 := l.must(http.MethodPost, "/api/v1/links", map[string]any{"from": task["key"], "to": other["key"], "kind": "supersedes"})
 	stored := l.file(task["key"])
-	l.paths = map[string]string{"task": task["key"].(string), "other": other["key"].(string), "link": link["id"].(string), "link2": link2["id"].(string), "attachment": stored["id"].(string), "actor": "leak-agent", "lane": "leak-lane", "tag": "leak-tag", "credential": spare["id"].(string), "key": "dashboard.refresh_seconds"} //nolint:forcetypeassert // as above
+	ready, ready2, held, held2 := l.readyTask(), l.readyTask(), l.heldAttempt(), l.heldAttempt()
+	l.paths = map[string]string{"ready": ready, "ready2": ready2, "attempt": held, "attempt2": held2, "task": task["key"].(string), "other": other["key"].(string), "link": link["id"].(string), "link2": link2["id"].(string), "attachment": stored["id"].(string), "actor": "leak-agent", "lane": "leak-lane", "tag": "leak-tag", "credential": spare["id"].(string), "key": "dashboard.refresh_seconds"} //nolint:forcetypeassert // as above
 	l.tools = map[string][]string{}
 	_, list := l.mcp(l.owner, "tools/list", map[string]any{})
 	for _, tool := range list["result"].(map[string]any)["tools"].([]any) { //nolint:forcetypeassert // as above
@@ -239,7 +244,7 @@ func (l *leakRun) restCalls(e ops.Entry, rt rest.Route, body map[string]any) {
 	for _, b := range refusals {
 		l.count(e.Name, l.send(rt.Method, path, l.owner, b), b)
 	}
-	if missing := l.path(rt.Path, map[string]string{"task": "ERG-99999", "actor": "leak-none", "lane": "leak-none", "tag": "leak-none", "credential": domain.OwnerActorID().String(), "key": "leak.none", "link": domain.OwnerActorID().String(), "attachment": domain.OwnerActorID().String()}); missing != path {
+	if missing := l.path(rt.Path, map[string]string{"task": "ERG-99999", "actor": "leak-none", "lane": "leak-none", "tag": "leak-none", "credential": domain.OwnerActorID().String(), "key": "leak.none", "link": domain.OwnerActorID().String(), "attachment": domain.OwnerActorID().String(), "attempt": domain.OwnerActorID().String()}); missing != path {
 		l.count(e.Name, l.send(rt.Method, missing, l.owner, raw), raw)
 	}
 }
@@ -354,6 +359,20 @@ func (l *leakRun) must(method, path string, body map[string]any) map[string]any 
 		l.t.Fatalf("set-up %s %s: %d %.300s", method, path, res.Status, res.Body)
 	}
 	return decode(l.t, res)
+}
+
+// readyTask is the key of a new ready task, for a claim to take (W4-01).
+func (l *leakRun) readyTask() string {
+	made := l.must(http.MethodPost, "/api/v1/tasks", map[string]any{"title": ownersWords, "goal": ownersWords, "lane": "any"})
+	key := fmt.Sprint(made["key"])
+	l.must(http.MethodPost, "/api/v1/tasks/"+key+"/ready", map[string]any{"reason": ownersWords})
+	return key
+}
+
+// heldAttempt is the id of the owner's attempt on a new ready task, for the attempt operations.
+func (l *leakRun) heldAttempt() string {
+	held, _ := l.must(http.MethodPost, "/api/v1/queue/claim", map[string]any{"task": l.readyTask()})["attempt"].(map[string]any)
+	return fmt.Sprint(held["id"])
 }
 
 // file stores the owner's words as a file on task, so the attachment operations have bytes to read.

@@ -73,6 +73,8 @@ type model struct {
 	attachments []domain.Attachment
 	// settings is each setting set, as its JSON value, by key; see model_meta_test.go.
 	settings map[string]string
+	// attempts are the attempts claims made, in order; see model_queue_test.go.
+	attempts []uuid.UUID
 }
 
 // sent is a write call made, which the model may send again: a retry with the same key.
@@ -151,6 +153,12 @@ func (m *model) actions() map[string]func(*rapid.T) {
 		ops.OpCredentialRevoke:   m.credentialRevoke,
 		ops.OpMetaDescribe:       m.metaDescribe,
 		ops.OpSettingSet:         m.settingSet,
+		ops.OpQueueClaim:         m.claim,
+		"a claimable task":       m.claimableTask,
+		ops.OpQueuePeek:          m.peek,
+		ops.OpAttemptStart:       m.attemptStart,
+		ops.OpAttemptHeartbeat:   m.heartbeat,
+		ops.OpAttemptRelease:     m.release,
 		"clock": func(rt *rapid.T) {
 			m.h.Clock.Advance(rapid.SampledFrom([]time.Duration{time.Hour, 25 * time.Hour, time.Second, 23 * time.Hour}).Draw(rt, "advance"))
 		},

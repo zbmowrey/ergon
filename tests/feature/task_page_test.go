@@ -90,6 +90,27 @@ func TestTheTaskPageShowsEverySection(t *testing.T) {
 	relatedPagesShowTheTask(t, client, parent, task, other)
 }
 
+// The task page is live on its own channel only (W5-04): a signal there refetches the page.
+func TestTheTaskPageListensOnItsTaskChannel(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	client = client.ActingAs(&user)
+	_, task, _ := fileRelatedTasks(t, client)
+
+	page := pageObject(t, client.Get("/t/"+task.Key).AssertOK().Body)
+	if v := page.Props["version"]; v == nil || v != at(t, page.Props, "task", "version") {
+		t.Errorf("version %v; want the task's, %v", v, at(t, page.Props, "task", "version"))
+	}
+	listeners := page.LiveProps["version"].Listeners
+	if len(page.LiveProps) != 1 || len(listeners) != 1 || listeners[0].Channel.Name != "ergon.task."+task.ID.String() ||
+		listeners[0].Channel.Type != "private" || listeners[0].Events[0] != "signal" {
+		t.Errorf("live props %+v; want version alone on private ergon.task.%s", page.LiveProps, task.ID)
+	}
+	if missing := pageObject(t, client.Get("/t/ERG-99999").AssertOK().Body); len(missing.LiveProps) != 0 {
+		t.Errorf("a missing task's page is live: %+v", missing.LiveProps)
+	}
+}
+
 // relatedPagesShowTheTask: the linked task's page shows the link inbound, the parent's its child.
 func relatedPagesShowTheTask(t *testing.T, client *laraveltest.Client, parent, task, other domain.Task) {
 	t.Helper()

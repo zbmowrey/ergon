@@ -1,0 +1,46 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vite-plus/test';
+
+import { STATUSES } from '../lib/statuses';
+import BoardView from './BoardView';
+
+const empty = STATUSES.map((s) => ({ status: s.status, items: [], more: false }));
+const row = {
+    id: 'x',
+    key: 'E-1',
+    title: 'First',
+    status: 'inbox',
+    priority: 'high',
+    lane: 'opus',
+    status_changed_at: '2026-01-01T00:00:00Z',
+};
+const props = {
+    counts: { inbox: 12, done: 40 },
+    lanes: ['opus', 'sonnet'],
+    closedWindowDays: 7,
+    now: new Date('2026-01-01T01:00:00Z'),
+};
+
+describe('BoardView', () => {
+    it('heads each status column with the server count, not the cards drawn', () => {
+        const columns = [{ ...empty[0], items: [row] }, ...empty.slice(1)];
+        const html = renderToStaticMarkup(<BoardView {...props} columns={columns} by="none" />);
+        expect(html).toContain('<span data-testid="column-count">12</span>');
+        expect(html.match(/data-testid="card"/g)).toHaveLength(1);
+        expect(html).toContain('last 7 days shown');
+        expect(html).toContain('none');
+    });
+
+    it('draws a swimlane per lane, empty ones too', () => {
+        const columns = [{ ...empty[0], items: [row] }, ...empty.slice(1)];
+        const html = renderToStaticMarkup(<BoardView {...props} columns={columns} by="lane" />);
+        expect(html.match(/data-testid="swimlane"/g)).toHaveLength(2);
+        expect(html).toContain('>sonnet<');
+    });
+
+    it('says the problem instead of columns', () => {
+        const html = renderToStaticMarkup(<BoardView {...props} columns={[]} by="none" problem="bad" />);
+        expect(html).toContain('role="alert"');
+        expect(html).not.toContain('data-testid="column"');
+    });
+});

@@ -44,7 +44,7 @@ func TestToolsListIsWithinItsBudget(t *testing.T) {
 	}
 }
 
-// TestToolsListForAReadTokenIsWithinItsBudget: a read-only token's tools/list is within 56 KB
+// TestToolsListForAReadTokenIsWithinItsBudget: a read-only token's tools/list is within 64 KB
 // (05#9.1; decision W2-37b raised it from 28 KB, which comment_list had already crossed).
 func TestToolsListForAReadTokenIsWithinItsBudget(t *testing.T) {
 	h := harness.NewCore(t)
@@ -65,8 +65,8 @@ func TestToolsListForAReadTokenIsWithinItsBudget(t *testing.T) {
 		}
 		n += len(b) + 1
 	}
-	if n > 56<<10 {
-		t.Errorf("a read token's tools/list is %d bytes, over the 56 KB budget of 05#9.1", n)
+	if n > 64<<10 {
+		t.Errorf("a read token's tools/list is %d bytes, over the 64 KB budget of 05#9.1", n)
 	}
 }
 

@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.15.0](https://github.com/zbmowrey/ergon/compare/v0.14.0...v0.15.0) (2026-12-15)
+
+
+### Features
+
+* **api:** claim, peek and attempt ops on REST and MCP (W4-01) ([#322](https://github.com/zbmowrey/ergon/issues/322)) ([b1f7319](https://github.com/zbmowrey/ergon/commit/b1f7319ff7a32755a1266de6f7ed292656ca29aa))
+* **core:** a short text file's text in the bundle (W3-05) ([#326](https://github.com/zbmowrey/ergon/issues/326)) ([438eed8](https://github.com/zbmowrey/ergon/commit/438eed8bfe7fa86c424124bfeee61b3e1116adf5))
+* **ui:** live views, 30 s refetch, not-live banner (W5-04) ([#324](https://github.com/zbmowrey/ergon/issues/324)) ([065abbd](https://github.com/zbmowrey/ergon/commit/065abbd0b685b010f4ee945ed4d93123c16346fe))
+
+## [0.14.0](https://github.com/zbmowrey/ergon/compare/v0.13.0...v0.14.0) (2026-12-15)
+
+
+### Features
+
+* **ui:** the Board at /board (W5-03) ([#323](https://github.com/zbmowrey/ergon/issues/323)) ([ad7c50b](https://github.com/zbmowrey/ergon/commit/ad7c50b40e020ceaea9e164db2c25271c4b93ef5))
+
+## [0.13.0](https://github.com/zbmowrey/ergon/compare/v0.12.0...v0.13.0) (2026-12-15)
+
+
+### Features
+
+* **api:** attachment.remove on REST and MCP (W3-05) ([#320](https://github.com/zbmowrey/ergon/issues/320)) ([81548e9](https://github.com/zbmowrey/ergon/commit/81548e99aa199033af0528af5632a4d250b3200e))
+* **api:** attachment.update on REST and MCP (W3-05) ([#318](https://github.com/zbmowrey/ergon/issues/318)) ([c4bcd71](https://github.com/zbmowrey/ergon/commit/c4bcd71518179844748c5fed4b2ddb176f1a87e6))
+* **api:** task and attachment series, two alerts (W4-03) ([#317](https://github.com/zbmowrey/ergon/issues/317)) ([28e4ac8](https://github.com/zbmowrey/ergon/commit/28e4ac87f48b9029a64462ab7bbbb34451b4d8b7))
+* **store:** attempts table and the claim query (W4-01 part 1) ([#312](https://github.com/zbmowrey/ergon/issues/312)) ([f7d6ad0](https://github.com/zbmowrey/ergon/commit/f7d6ad08e375898502beed46168bda822733d7c5))
+* **ui:** the task page route /t/{key} (W5-02, part 2) ([#316](https://github.com/zbmowrey/ergon/issues/316)) ([07739aa](https://github.com/zbmowrey/ergon/commit/07739aaf82f87fb487bdce2178bb770c410f57b7))
+
 ## [0.12.0](https://github.com/zbmowrey/ergon/compare/v0.11.0...v0.12.0) (2026-12-15)
 
 

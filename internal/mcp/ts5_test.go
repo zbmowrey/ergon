@@ -81,6 +81,7 @@ func ts5Walk(t *testing.T, version string) {
 	called[ops.OpTaskUnready], called[ops.OpTaskBlock], called[ops.OpTaskUnblock] = true, true, true
 	ts5Call(t, cs, ops.OpTaskDrop, map[string]any{"task": other["key"], "resolution": "duplicate", "other_task": task["key"], "reason": "walk"})
 	called[ops.OpTaskDrop] = true
+	ts5Queue(t, cs, called)
 	for _, part := range []string{"enums", "fields", "limits", "settings", "rules", "tools"} {
 		ts5Call(t, cs, ops.OpMetaDescribe, map[string]any{"part": part})
 	}
@@ -94,6 +95,22 @@ func ts5Walk(t *testing.T, version string) {
 		t.Fatal("task_get of no task is not an error")
 	}
 	holdToolTo(t, "a refusal", contract.ToolError(), res.StructuredContent)
+}
+
+// ts5Queue readies a task, peeks, claims it and starts, heartbeats and releases its attempt (W4-01).
+func ts5Queue(t *testing.T, cs *sdk.ClientSession, called map[string]bool) {
+	t.Helper()
+	claimable, _ := ts5Call(t, cs, ops.OpTaskCreate, map[string]any{"title": "TS-5 claim", "goal": "walk", "lane": "any"})["task"].(map[string]any)
+	ts5Call(t, cs, ops.OpTaskReady, map[string]any{"task": claimable["key"], "reason": "walk"})
+	ts5Call(t, cs, ops.OpQueuePeek, map[string]any{"lane": "any", "include_accepted": true, "limit": 1})
+	claim := map[string]any{"task": claimable["key"], "worker_label": "walk", "model": "walk", "reason": "walk"}
+	held, _ := ts5Call(t, cs, ops.OpQueueClaim, claim)["attempt"].(map[string]any)
+	ts5Call(t, cs, ops.OpAttemptStart, map[string]any{"attempt": held["id"], "session_ref": "walk", "reason": "walk"})
+	ts5Call(t, cs, ops.OpAttemptHeartbeat, map[string]any{"attempt": held["id"], "progress_note": "walk"})
+	ts5Call(t, cs, ops.OpAttemptRelease, map[string]any{"attempt": held["id"], "reason": "walk"})
+	for _, op := range []string{ops.OpQueuePeek, ops.OpQueueClaim, ops.OpAttemptStart, ops.OpAttemptHeartbeat, ops.OpAttemptRelease} {
+		called[op] = true
+	}
 }
 
 // ts5Call calls an operation's tool and holds its result to the tool's output schema.

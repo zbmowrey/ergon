@@ -1,0 +1,62 @@
+import { Head, router, usePage } from '@inertiajs/react';
+import { useEffect, useState } from 'react';
+
+import BoardView from '../components/BoardView';
+import Frame from '../components/Frame';
+import type { BoardColumn } from '../lib/board';
+import { useLive } from '../lib/live';
+import type { Counts } from '../lib/statuses';
+
+interface Props {
+    counts: Counts;
+    board: { columns: BoardColumn[]; problem: string; closed_window_days: number };
+    lanes: string[];
+}
+
+const TICK_MS = 30_000;
+
+export default function Board({ counts, board, lanes }: Props) {
+    const live = useLive();
+    const { url } = usePage();
+    const by =
+        new URLSearchParams(url.includes('?') ? url.slice(url.indexOf('?')) : '').get('by') === 'lane'
+            ? 'lane'
+            : 'none';
+    const [now, setNow] = useState(() => new Date());
+    useEffect(() => {
+        const timer = window.setInterval(() => setNow(new Date()), TICK_MS);
+        return () => window.clearInterval(timer);
+    }, []);
+
+    return (
+        <>
+            <Head title="Board" />
+            <Frame view="board" counts={counts} live={live}>
+                <h1 className="sr-only">Board</h1>
+                <label className="mb-3 block text-sm">
+                    Swimlanes{' '}
+                    <select
+                        value={by}
+                        onChange={(e) =>
+                            router.get('/board', e.target.value === 'lane' ? { by: 'lane' } : {}, {
+                                preserveScroll: true,
+                            })
+                        }
+                    >
+                        <option value="none">None</option>
+                        <option value="lane">Lane</option>
+                    </select>
+                </label>
+                <BoardView
+                    columns={board.columns}
+                    counts={counts}
+                    lanes={lanes}
+                    by={by}
+                    closedWindowDays={board.closed_window_days}
+                    problem={board.problem}
+                    now={now}
+                />
+            </Frame>
+        </>
+    );
+}
