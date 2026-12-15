@@ -15,18 +15,22 @@ const OpTaskList = "task.list"
 
 // TaskList is what task.list takes once the adapter has read its arguments: the query, the parent
 // (an id or a key) and the filer (a handle) it names, the position the page starts after, how many
-// tasks (0 for PageDefault), and QueryID, the name a cursor of the query carries.
+// tasks (0 for PageDefault), QueryID, the name a cursor of the query carries, and Attention, the
+// attention levels to keep (none: every task; 04#7.2).
 type TaskList struct {
 	Query             domain.TaskQuery
+	Attention         []domain.Attention
 	Parent, CreatedBy *string
 	After             *domain.Position
 	Limit             int
 	QueryID           string
 }
 
-// TaskPage is a page of tasks in the query's order. More says a later page has more.
+// TaskPage is a page of tasks in the query's order, each with its flags at the clock (Flags[i] are
+// Tasks[i]'s). More says a later page has more.
 type TaskPage struct {
 	Tasks   []domain.Task
+	Flags   []domain.FlagSet
 	More    bool
 	Sort    domain.TaskSort
 	QueryID string
@@ -62,18 +66,57 @@ func (c *Core) ListTasks(ctx context.Context, caller domain.Caller, in TaskList)
 		if in.Query.Sort.Key == "" {
 			in.Query.Sort.Key = domain.SortOrder // the one order unless another is asked for (13.5)
 		}
-		tasks, err := c.ports.Tasks.ListTasks(ctx, TaskListQuery{Query: in.Query, After: in.After, Limit: limit + 1})
-		prefix, perr := c.keyPrefix(ctx)
-		if err = errors.Join(err, perr); err != nil {
+		tasks, flags, err := c.listPage(ctx, in, limit+1)
+		if err != nil {
 			return TaskPage{}, err
 		}
 		more := len(tasks) > limit
-		tasks = tasks[:min(len(tasks), limit)]
-		for i := range tasks {
-			tasks[i].Key = domain.TaskKey(prefix, tasks[i].Number)
-		}
-		return TaskPage{Tasks: tasks, More: more, Sort: in.Query.Sort, QueryID: in.QueryID}, nil
+		n := min(len(tasks), limit)
+		return TaskPage{Tasks: tasks[:n], Flags: flags[:n], More: more, Sort: in.Query.Sort, QueryID: in.QueryID}, nil
 	})
+}
+
+// listPage reads up to n tasks of the query in its order, with keys and flags. Attention is derived
+// at the clock (02#15), so with an attention filter it reads the store's pages in order and keeps
+// the tasks whose attention was asked for, until it has n or the list ends.
+func (c *Core) listPage(ctx context.Context, in TaskList, n int) ([]domain.Task, []domain.FlagSet, error) {
+	prefix, err := c.keyPrefix(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	step := n
+	if len(in.Attention) > 0 {
+		step = max(n, PageMax)
+	}
+	tasks, flags := make([]domain.Task, 0, n), make([]domain.FlagSet, 0, n)
+	for after := in.After; ; {
+		batch, sets, err := c.flaggedBatch(ctx, TaskListQuery{Query: in.Query, After: after, Limit: step}, prefix)
+		if err != nil {
+			return nil, nil, err
+		}
+		for i, t := range batch {
+			if len(in.Attention) == 0 || slices.Contains(in.Attention, sets[i].Attention) {
+				tasks, flags = append(tasks, t), append(flags, sets[i])
+			}
+		}
+		if len(tasks) >= n || len(batch) < step {
+			return tasks[:min(len(tasks), n)], flags[:min(len(flags), n)], nil
+		}
+		after = new(in.Query.Sort.PositionOf(batch[len(batch)-1]))
+	}
+}
+
+// flaggedBatch reads one store page of q, each task with its key and its flags.
+func (c *Core) flaggedBatch(ctx context.Context, q TaskListQuery, prefix string) ([]domain.Task, []domain.FlagSet, error) {
+	batch, err := c.ports.Tasks.ListTasks(ctx, q)
+	if err != nil {
+		return nil, nil, err
+	}
+	for i := range batch {
+		batch[i].Key = domain.TaskKey(prefix, batch[i].Number)
+	}
+	sets, err := c.flagsOf(ctx, batch)
+	return batch, sets, err
 }
 
 // mayListDeleted refuses deleted=include or only to a caller without admin (DL-2, 04#7.2).

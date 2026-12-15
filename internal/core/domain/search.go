@@ -43,6 +43,7 @@ const (
 // word of the phrase, and up to SnippetMax characters of that field around it.
 type SearchHit struct {
 	Task    Task
+	Flags   FlagSet
 	Score   float64
 	Field   string
 	Snippet string

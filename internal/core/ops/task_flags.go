@@ -1,0 +1,121 @@
+package ops
+
+import (
+	"context"
+	"encoding/json"
+	"slices"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/zbmowrey/ergon/internal/core/domain"
+)
+
+// flagThresholds are the settings the flags read (07#7.1). Slow thresholds are the fixed ones of
+// 07#7.3 until the adaptive ones come (W6-04), so in adaptive mode a slow flag says so (AG-2).
+func (c *Core) flagThresholds(ctx context.Context) (domain.FlagThresholds, error) {
+	set, err := c.storedSettings(ctx)
+	if err != nil {
+		return domain.FlagThresholds{}, err
+	}
+	value := func(key string, v any) {
+		def, _ := domain.SettingNamed(key)
+		_ = json.Unmarshal(settingValue(def, set).Value, v) // a stored setting passed CheckSetting
+	}
+	num := func(key string) float64 { var v float64; value(key, &v); return v }
+	sec := func(key string) time.Duration { return time.Duration(num(key)) * time.Second }
+	var mode string
+	value("flow.aging.mode", &mode)
+	th := domain.FlagThresholds{
+		LateAfter: sec("lease.late_after_seconds"), StartAfter: sec("flow.start_after_seconds"),
+		OverExpectedFactor: num("flow.over_expected_factor"), RetriedAfter: int64(num("flow.retried_after_attempts")),
+		Aging: map[domain.Status]domain.Aging{}, DefaultSlow: mode != "fixed",
+	}
+	open, _ := domain.StatusesOf(domain.GroupOpen)
+	for _, s := range open {
+		if key := "flow.aging." + string(s); hasSetting(key + ".slow_seconds") {
+			th.Aging[s] = domain.Aging{Slow: sec(key + ".slow_seconds"), Stuck: sec(key + ".stuck_seconds")}
+		}
+	}
+	return th, nil
+}
+
+func hasSetting(key string) bool { _, ok := domain.SettingNamed(key); return ok }
+
+// flagsOf is each task's flags at the clock (02#15, P6-a): the attempts of every task in one read,
+// then each open task's dependencies and, for a late lease, whether its holder is held (C-18).
+func (c *Core) flagsOf(ctx context.Context, tasks []domain.Task) ([]domain.FlagSet, error) {
+	out := make([]domain.FlagSet, len(tasks))
+	if len(tasks) == 0 {
+		return out, nil
+	}
+	th, err := c.flagThresholds(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]uuid.UUID, len(tasks))
+	for i, t := range tasks {
+		ids[i] = t.ID
+	}
+	attempts, err := c.ports.Attempts.ListAttempts(ctx, AttemptQuery{Tasks: ids})
+	if err != nil {
+		return nil, err
+	}
+	byTask := map[uuid.UUID][]domain.Attempt{}
+	for _, a := range attempts {
+		byTask[a.TaskID] = append(byTask[a.TaskID], a)
+	}
+	now := c.now()
+	for i, t := range tasks {
+		f, err := c.flagFacts(ctx, t, byTask[t.ID], th.LateAfter, now)
+		if err != nil {
+			return nil, err
+		}
+		out[i] = domain.Flags(f, th, now)
+	}
+	return out, nil
+}
+
+// flagFacts are what t's flags read: its attempts by number and, while it is open, the tasks it
+// depends on and whether a late lease's holder is held (C-18).
+func (c *Core) flagFacts(ctx context.Context, t domain.Task, attempts []domain.Attempt, lateAfter time.Duration, now time.Time) (domain.FlagFacts, error) {
+	f := domain.FlagFacts{Task: t, Attempts: attempts}
+	slices.SortFunc(f.Attempts, func(a, b domain.Attempt) int { return int(a.Number - b.Number) })
+	if t.Status == domain.StatusDone || t.Status == domain.StatusDropped {
+		return f, nil
+	}
+	for _, a := range f.Attempts {
+		if a.Open() && a.LeaseStateAt(now, lateAfter) == domain.LeaseLate {
+			f.Held = c.holderHeld(ctx, a.Holder)
+		}
+	}
+	var err error
+	f.Dependencies, err = c.dependencies(ctx, t.ID)
+	return f, err
+}
+
+// flagOf is one task's flags.
+func (c *Core) flagOf(ctx context.Context, t domain.Task) (domain.FlagSet, error) {
+	sets, err := c.flagsOf(ctx, []domain.Task{t})
+	if err != nil {
+		return domain.FlagSet{}, err
+	}
+	return sets[0], nil
+}
+
+// dependencies are the tasks the task depends_on, each with its key.
+func (c *Core) dependencies(ctx context.Context, task uuid.UUID) ([]domain.Task, error) {
+	links, err := c.ports.Links.DependsOn(ctx, task)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.Task, 0, len(links))
+	for _, l := range links {
+		d, err := c.task(ctx, l.To.String())
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, d)
+	}
+	return out, nil
+}

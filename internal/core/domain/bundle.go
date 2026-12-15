@@ -7,6 +7,8 @@ import "slices"
 // the claim (P2-e, decisions W3-04a and W4-20a).
 type Bundle struct {
 	Task Task
+	// Flags are the task's flags at the clock (02#15).
+	Flags FlagSet
 	// Parents are the chain of parents, nearest first: key, title and goal.
 	Parents []BundleTask
 	// Dependencies are the tasks this one depends_on: key, title and status.

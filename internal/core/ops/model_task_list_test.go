@@ -3,6 +3,7 @@ package ops_test
 import (
 	"context"
 	"reflect"
+	"slices"
 
 	"github.com/google/uuid"
 	"pgregory.net/rapid"
@@ -31,8 +32,9 @@ func (m *model) taskList(rt *rapid.T) {
 		after = new(q.Sort.PositionOf(m.tasks[rapid.IntRange(0, len(m.tasks)-1).Draw(rt, "from")]))
 	}
 	limit := rapid.SampledFrom([]int{0, 1, 2, 3, ops.PageMax, ops.PageMax + 1, -1}).Draw(rt, "limit")
+	attention := rapid.SampledFrom([][]domain.Attention{nil, nil, {domain.AttentionStuck}, {domain.AttentionSlow}, {domain.AttentionSlow, domain.AttentionStuck}}).Draw(rt, "attention")
 	before := m.written()
-	page, err := m.h.ListTasks(context.Background(), c, ops.TaskList{Query: q, After: after, Limit: limit})
+	page, err := m.h.ListTasks(context.Background(), c, ops.TaskList{Query: q, After: after, Limit: limit, Attention: attention})
 	m.nothingWritten(rt, before, "task.list")
 	switch {
 	case c.ActorID == uuid.Nil:
@@ -44,8 +46,27 @@ func (m *model) taskList(rt *rapid.T) {
 	case limit == 0:
 		limit = ops.PageDefault
 	}
-	want := domain.ListTasks(m.tasks, q, after, len(m.tasks))
+	want, flags := m.withAttention(rt, domain.ListTasks(m.tasks, q, after, len(m.tasks)), attention)
 	if err != nil || page.More != (len(want) > limit) || !reflect.DeepEqual(page.Tasks, want[:min(limit, len(want))]) {
 		rt.Fatalf("task.list %+v after %+v, limit %d, answered %+v (error %v); the model lists %+v", q, after, limit, page, err, want)
 	}
+	if !reflect.DeepEqual(page.Flags, flags[:min(limit, len(flags))]) {
+		rt.Fatalf("task.list with attention %v answered the flags %+v; task.get reads %+v", attention, page.Flags, flags)
+	}
+}
+
+// withAttention keeps the tasks whose attention, as task.get reads it at the clock, is one of
+// attention (all of them when it is empty), each with those flags (02#15, W6-01).
+func (m *model) withAttention(rt *rapid.T, tasks []domain.Task, attention []domain.Attention) ([]domain.Task, []domain.FlagSet) {
+	keep, flags := []domain.Task{}, []domain.FlagSet{}
+	for _, t := range tasks {
+		got, err := m.h.GetTaskWith(context.Background(), domain.Caller{ActorID: actorA, Surface: domain.SurfaceAPI, RequestID: "r"}, t.ID.String(), nil)
+		if err != nil {
+			rt.Fatalf("task.get %s: %v", t.Key, err)
+		}
+		if len(attention) == 0 || slices.Contains(attention, got.Flags.Attention) {
+			keep, flags = append(keep, t), append(flags, got.Flags)
+		}
+	}
+	return keep, flags
 }
