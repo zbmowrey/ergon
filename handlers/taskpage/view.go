@@ -37,7 +37,11 @@ type Relations struct {
 
 // Entry is one item of the timeline: a comment or an event, newest first (07#5 items 6 and 8).
 type Entry struct {
-	Kind       string          `json:"kind"` // comment or event
+	Kind       string          `json:"kind"`              // comment or event
+	ID         string          `json:"id,omitempty"`      // a comment's id, for its editor
+	Version    int64           `json:"version,omitempty"` // a comment's version, sent back with an edit
+	Mine       bool            `json:"mine,omitempty"`    // the signed-in owner may edit this comment (CM-2)
+	Edited     string          `json:"edited_at,omitempty"`
 	At         string          `json:"at"`
 	Who        string          `json:"who"`
 	CommentKin string          `json:"comment_kind,omitempty"`
@@ -147,7 +151,7 @@ func (rd *reader) timeline() (Timeline, error) {
 	events, eerr := rd.core.TaskHistory(rd.ctx, rd.caller, rd.key, ops.Page{Limit: ops.PageMax})
 	out := Timeline{Entries: make([]Entry, 0, len(comments.Comments)+len(events.Events)), More: comments.More || events.More}
 	for _, c := range comments.Comments {
-		out.Entries = append(out.Entries, Entry{Kind: "comment", At: stamp(c.CreatedAt), Who: rd.who(c.Author.String()), CommentKin: c.Kind, Body: c.Body})
+		out.Entries = append(out.Entries, rd.commentEntry(c))
 	}
 	for _, e := range events.Events {
 		if e.Action != ops.OpCommentAdd {
@@ -156,6 +160,19 @@ func (rd *reader) timeline() (Timeline, error) {
 	}
 	slices.SortStableFunc(out.Entries, func(a, b Entry) int { return strings.Compare(b.At, a.At) })
 	return out, errors.Join(cerr, eerr)
+}
+
+// commentEntry is a comment as the timeline shows it; Mine says the signed-in caller may edit it
+// (CM-2: its author, or the owner for a comment made for the owner).
+func (rd *reader) commentEntry(c domain.Comment) Entry {
+	out := Entry{
+		Kind: "comment", ID: c.ID.String(), Version: c.Version, At: stamp(c.CreatedAt), Who: rd.who(c.Author.String()),
+		CommentKin: c.Kind, Body: c.Body, Mine: c.Author == rd.caller.ActorID || (c.OnBehalfOf != nil && rd.caller.ActorID == domain.OwnerActorID()),
+	}
+	if c.EditedAt != nil {
+		out.Edited = stamp(*c.EditedAt)
+	}
+	return out
 }
 
 func (rd *reader) eventEntry(e domain.Event) Entry {

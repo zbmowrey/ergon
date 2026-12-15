@@ -171,6 +171,47 @@ func Comment(r *web.Request) *web.Response {
 	return web.Redirect("/t/" + key)
 }
 
+// CommentEditForm is one comment's editor: the comment, its new words and the version the page showed.
+type CommentEditForm struct {
+	Comment string `json:"comment"`
+	Body    string `json:"body"`
+	Version string `json:"version"`
+}
+
+// Rules requires the comment, the words and the version.
+func (f *CommentEditForm) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Comment, rule.Required),
+		rule.Field(&f.Body, rule.Required),
+		rule.Field(&f.Version, rule.Required),
+	)
+}
+
+// StaleComment is what a stale comment edit says (FT-n: the page reloads, the text stays).
+const StaleComment = "This comment was edited after you opened it. The page now shows it as it is; your text is kept: save again to replace it."
+
+// CommentEdit replaces a comment's words (comment.edit with the comment's version). The old words
+// stay in the task's history.
+func CommentEdit(r *web.Request) *web.Response {
+	form, err := r.Validate[CommentEditForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	key, errKey := r.PathValue("key"), KeyComment+"_"+form.Comment
+	version, err := strconv.ParseInt(form.Version, 10, 64)
+	if err != nil {
+		return say(errKey, "The page sent no version of the comment. Reload and try again.")
+	}
+	in := ops.CommentEdit{Comment: form.Comment, Body: &form.Body, ExpectedVersion: &version}
+	if _, err = services.From(r).Core.EditComment(r.Context(), frame.Caller(r), in); err != nil {
+		if ref, ok := domain.RefusalOf(err); ok && ref.Code == domain.CodeVersionConflict {
+			return say(errKey, StaleComment)
+		}
+		return refused(errKey, err)
+	}
+	return web.Redirect("/t/" + key)
+}
+
 // StatusForm is the status menu: the operation, the reason, and what some operations take besides.
 type StatusForm struct {
 	Op         string `json:"op"`
