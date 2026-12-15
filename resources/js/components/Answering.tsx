@@ -13,22 +13,26 @@ export type { Question, QuestionOption, Questions } from '../lib/questions';
 /** Where a form goes back to: Waiting on me or the task's page. */
 export type Back = 'waiting' | 'task';
 
-const box = 'rounded-md border border-edge bg-panel px-2 py-1 text-sm';
-const button = 'rounded-md bg-accent px-3 py-1 text-sm font-medium text-accent-ink disabled:opacity-50';
-const plain = 'rounded-md border border-edge px-3 py-1 text-sm disabled:opacity-50';
+const box = 'field';
+const button = 'btn btn-primary';
+const plain = 'btn';
 
 /** The questions, each with its answer form when open; the task each belongs to when showTask. */
 export function QuestionList({ questions, back, showTask }: { questions: Questions; back: Back; showTask: boolean }) {
     if (questions.problem) {
         return (
-            <p role="alert" data-testid="questions-problem" className="text-sm">
+            <p
+                role="alert"
+                data-testid="questions-problem"
+                className="rounded-md border border-stuck-line bg-stuck-bg p-3 text-sm text-stuck"
+            >
                 ⚠ {questions.problem}
             </p>
         );
     }
     if (questions.items.length === 0) {
         return (
-            <p data-testid="questions-empty" className="text-sm text-gray-600">
+            <p data-testid="questions-empty" className="text-sm text-muted">
                 {back === 'waiting' ? 'No worker waits on an answer.' : 'No questions on this task.'}
             </p>
         );
@@ -40,7 +44,7 @@ export function QuestionList({ questions, back, showTask }: { questions: Questio
                     <QuestionCard key={q.id} question={q} back={back} showTask={showTask} />
                 ))}
             </ul>
-            {questions.more && <p className="mt-2 text-sm text-gray-600">More wait than this page shows.</p>}
+            {questions.more && <p className="mt-2 text-sm text-muted">More wait than this page shows.</p>}
         </>
     );
 }
@@ -49,32 +53,32 @@ export function QuestionCard({ question: q, back, showTask }: { question: Questi
     const options = q.options ?? [];
     const answerId = `answer-${q.key}`;
     return (
-        <li data-testid="question-row" className="rounded border border-gray-200 p-3 text-sm">
+        <li data-testid="question-row" className="panel p-3 text-sm">
             <p>
-                <span className="font-mono">{q.key}</span>
+                <span className="key font-semibold">{q.key}</span>
                 {showTask && (
                     <>
                         {' '}
                         on{' '}
-                        <a href={`/t/${q.task.key}`} className="font-mono underline">
+                        <a href={`/t/${q.task.key}`} className="link key">
                             {q.task.key}
                         </a>{' '}
                         {q.task.title}
                     </>
                 )}{' '}
-                <span className="text-gray-500">
+                <span className="text-muted">
                     · asked by {q.asked_by}
                     {q.blocking ? ' · blocking' : ''} · {q.state}
                 </span>
             </p>
-            <pre className="mt-1 whitespace-pre-wrap font-sans">{q.body}</pre>
+            <pre className="words mt-2">{q.body}</pre>
             {q.recommendation && <p className="mt-1">Recommends: {q.recommendation}</p>}
             {q.state === 'answered' && (
                 <p data-testid="answered" className="mt-1">
                     Answer{q.chosen_option ? ` (${q.chosen_option})` : ''} by {q.answered_by ?? 'the owner'}: {q.answer}
                 </p>
             )}
-            {q.state === 'withdrawn' && <p className="mt-1 text-gray-600">Withdrawn: {q.withdrawn_note}</p>}
+            {q.state === 'withdrawn' && <p className="mt-1 text-muted">Withdrawn: {q.withdrawn_note}</p>}
             {q.state === 'open' && (
                 <Form
                     action={`/questions/${encodeURIComponent(q.key)}/answer`}
@@ -94,7 +98,7 @@ export function QuestionCard({ question: q, back, showTask }: { question: Questi
                                             <input type="radio" name="chosen_option" value={o.key} />
                                             <span>
                                                 <strong>{o.key}</strong> {o.label}
-                                                {o.detail && <span className="text-gray-600"> — {o.detail}</span>}
+                                                {o.detail && <span className="text-muted"> — {o.detail}</span>}
                                             </span>
                                         </label>
                                     ))}
