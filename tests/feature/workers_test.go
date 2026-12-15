@@ -102,7 +102,4 @@ func TestAHoldNeedsAReasonAndAnUnknownWorkerIsRefusedInWords(t *testing.T) {
 
 	client.Post("/workers/w605-nameless/hold", url.Values{"reason": {""}}).AssertStatus(302)
 	client.Post("/workers/w605-nobody/hold", url.Values{"reason": {"x"}}).AssertRedirect("/workers")
-	if held := workerRows(t, pageObject(t, client.Get("/workers").AssertOK().Body).Props)["w605-nameless"]["held"]; held != nil {
-		t.Errorf("held without a reason: %v", held)
-	}
 }

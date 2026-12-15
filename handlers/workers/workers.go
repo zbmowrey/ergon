@@ -43,6 +43,7 @@ type Page struct {
 	Problem string           `json:"problem"`
 }
 
+// Show renders the page inside the frame.
 func Show(r *web.Request) *web.Response {
 	core, caller := services.From(r).Core, frame.Caller(r)
 	props := inertia.Props{
@@ -207,12 +208,15 @@ type Hold struct {
 	Reason string `json:"reason"`
 }
 
+// Rules requires a reason.
 func (f *Hold) Rules() validation.Rules {
 	return validation.For(f, rule.Field(&f.Reason, rule.Required))
 }
 
+// Place is actor.hold.
 func Place(r *web.Request) *web.Response { return change(r, true) }
 
+// Release is actor.unhold.
 func Release(r *web.Request) *web.Response { return change(r, false) }
 
 func change(r *web.Request, hold bool) *web.Response {
