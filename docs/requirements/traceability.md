@@ -82,7 +82,7 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | S-03 | Refuse every call without the identity and capability it needs | must | M | 02#3, 04#3.2, 05#4 |  | 2 | done |
 | S-04 | The owner signs in to the dashboard | must | S | 04#3.4, 01#10 |  | 2 | done |
 | S-05 | Every change is one audited event | must | M | 02#12, 01#7.4 |  | 2 | done |
-| S-06 | Redact private content stored by mistake | should | S | 02#12, 10#8 |  | 3 |  |
+| S-06 | Redact private content stored by mistake | should | S | 02#12, 10#8 |  | 3 | done |
 | S-07 | One error format with stable codes | must | S | 04#10, 05#13, 02#16.4 |  | 2 | done |
 | S-08 | Size, count and rate limits | must | S | 02#18, 04#11 |  | 3 (from 2) | done |
 | S-09 | One contract, two surfaces, kept in step | must | M | 01#6, 04#12, 05#14, 05#16, 03#5 |  | 2 | done |

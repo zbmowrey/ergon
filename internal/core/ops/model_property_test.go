@@ -153,6 +153,7 @@ func (m *model) actions() map[string]func(*rapid.T) {
 		ops.OpCredentialRevoke:   m.credentialRevoke,
 		ops.OpMetaDescribe:       m.metaDescribe,
 		ops.OpSettingSet:         m.settingSet,
+		ops.OpAdminRedact:        m.adminRedact,
 		ops.OpQueueClaim:         m.claim,
 		"a claimable task":       m.claimableTask,
 		ops.OpQueuePeek:          m.peek,

@@ -48,6 +48,7 @@ type Attachment struct {
 	Sha256         sql.NullString
 	RemovedAt      sql.NullTime
 	RemovedBy      uuid.NullUUID
+	RedactedAt     sql.NullTime
 }
 
 type AttachmentChunk struct {

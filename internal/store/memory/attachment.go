@@ -105,7 +105,7 @@ func (s *Store) FileBytes(_ context.Context) (int64, error) {
 	defer s.mu.Unlock()
 	var n int64
 	for _, a := range s.rows.attachments {
-		if a.SizeBytes != nil {
+		if a.SizeBytes != nil && a.RedactedAt == nil {
 			n += *a.SizeBytes
 		}
 	}

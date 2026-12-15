@@ -77,6 +77,7 @@ func TestTS5_EveryRouteAnswersAsTheContractSays(t *testing.T) {
 		{ops.OpAttemptStart, http.MethodPost, "/attempts/{attempt}/start", `{"session_ref":"walk","reason":"walk"}`},
 		{ops.OpAttemptHeartbeat, http.MethodPost, "/attempts/{attempt}/heartbeat", `{"progress_note":"walk"}`},
 		{ops.OpAttemptRelease, http.MethodPost, "/attempts/{attempt}/release", `{"reason":"walk"}`},
+		{ops.OpAdminRedact, http.MethodPost, "/admin/redact", `{"entity":"attachment","id":"{file}","field":"content","reason":"walk"}`},
 		{ops.OpMetaDescribe, http.MethodGet, "/meta", ""},
 	} {
 		path, sent := s.path, s.body

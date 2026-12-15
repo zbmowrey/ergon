@@ -56,6 +56,7 @@ func leakBodies() map[string]map[string]any {
 		ops.OpCredentialIssue:    {"actor": "leak-reader", "name": ownersWords, "scopes": []string{"read"}},
 		ops.OpEventList:          {"after_seq": 0},
 		ops.OpSettingSet:         {"value": 45},
+		ops.OpAdminRedact:        {"entity": "task", "id": "{task}", "field": "description"},
 		ops.OpLinkAdd:            {"from": "{task}", "to": "{other}", "kind": "follow_up_of", "note": ownersWords},
 		ops.OpTaskDrop:           {"resolution": "duplicate", "other_task": "{other}"},
 		ops.OpTaskMove:           {"after": "{other}", "expected_version": "{version}"},
