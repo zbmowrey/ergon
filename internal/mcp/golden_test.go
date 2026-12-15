@@ -70,6 +70,49 @@ func TestToolsListForAReadTokenIsWithinItsBudget(t *testing.T) {
 	}
 }
 
+// promptsGoldenPath is the rest of the MCP contract: prompts/list, resources/list and
+// resources/templates/list for the full capability set (05#16), one entry a line.
+const promptsGoldenPath = "testdata/prompts_resources.golden.jsonl"
+
+// TestPromptsAndResourcesAreTheGolden: the prompts and resources the owner lists equal the golden
+// file, written only by hand (`just contract`).
+func TestPromptsAndResourcesAreTheGolden(t *testing.T) {
+	cs := ownerSession(t)
+	ctx := context.Background()
+	prompts, err := cs.ListPrompts(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resources, err := cs.ListResources(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	templates, err := cs.ListResourceTemplates(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	for _, v := range []any{prompts.Prompts, resources.Resources, templates.ResourceTemplates} {
+		b, merr := json.Marshal(v)
+		if merr != nil {
+			t.Fatal(merr)
+		}
+		out.Write(append(b, '\n'))
+	}
+	if os.Getenv("ERGON_WRITE_GOLDEN") == "1" {
+		if werr := os.WriteFile(promptsGoldenPath, out.Bytes(), 0o600); werr != nil {
+			t.Fatal(werr)
+		}
+	}
+	want, err := os.ReadFile(promptsGoldenPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(out.Bytes(), want) {
+		t.Errorf("prompts and resources differ from %s: run just contract and review the diff", promptsGoldenPath)
+	}
+}
+
 func toolsList(t *testing.T) []byte {
 	t.Helper()
 	list, err := ownerSession(t).ListTools(context.Background(), nil)

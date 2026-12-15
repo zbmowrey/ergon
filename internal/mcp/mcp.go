@@ -113,6 +113,8 @@ func NewServer(core *ops.Core, appURL string) *sdk.Server {
 	for name := range adders {
 		panic("mcp: tool for " + name + ", which the catalogue does not offer on mcp")
 	}
+	addResources(server, core, appURL)
+	addPrompts(server, core)
 	return server
 }
 
@@ -243,6 +245,14 @@ func refusalDetails(ref *domain.RefusalError) map[string]any {
 // toolError turns err into a tool result with isError (MCP-09): a refusal with its code, a
 // key still in flight as idempotency_in_progress (IK-5), a deadline as unavailable, anything else as internal with only the request id.
 func toolError(ctx context.Context, c domain.Caller, err error) *sdk.CallToolResult {
+	te := toolErrorOf(ctx, c, err)
+	text, _ := json.Marshal(te) //nolint:errchkjson // a ToolError is strings and plain maps, which always encode
+	return &sdk.CallToolResult{IsError: true, StructuredContent: te, Content: []sdk.Content{&sdk.TextContent{Text: string(text)}}}
+}
+
+// toolErrorOf is the ToolError that answers err (MCP-09): a refusal by its code, else unavailable
+// or internal.
+func toolErrorOf(ctx context.Context, c domain.Caller, err error) ToolError {
 	te := ToolError{
 		Code: "internal", Retryable: true, Message: "Something failed inside Ergon; retry with the same idempotency key.",
 		Details: map[string]any{"request_id": c.RequestID},
@@ -264,9 +274,5 @@ func toolError(ctx context.Context, c domain.Caller, err error) *sdk.CallToolRes
 	default:
 		slog.ErrorContext(ctx, "mcp: internal error", "error", err) // request_id comes from the context (W1-16b)
 	}
-	text, merr := json.Marshal(te)
-	if merr != nil { // a ToolError always encodes; the fallback keeps the result well formed
-		text = []byte(`{"code":"internal","message":"The error could not be encoded.","retryable":true}`)
-	}
-	return &sdk.CallToolResult{IsError: true, StructuredContent: te, Content: []sdk.Content{&sdk.TextContent{Text: string(text)}}}
+	return te
 }

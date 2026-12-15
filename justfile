@@ -829,7 +829,7 @@ threshold-guard:
 # golden (05#16). CI never writes them; their tests fail on any difference, so review the diff.
 contract:
     ERGON_WRITE_CONTRACT=1 go test ./internal/rest -run TestTheContractFileIsGenerated -count=1
-    ERGON_WRITE_GOLDEN=1 go test ./internal/mcp -run TestToolsListIsTheGolden -count=1
+    ERGON_WRITE_GOLDEN=1 go test ./internal/mcp -run 'TestToolsListIsTheGolden|TestPromptsAndResourcesAreTheGolden' -count=1
 
 # G5 (decision W2-04a): the change is at most 400 changed lines against ERGON_DIFF_BASE (CI: HEAD^1),
 # lockfiles, checksums and generated code excluded, unless the pull request carries the size-exception
