@@ -95,7 +95,7 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | S-15 | Catch up after a gap or a reconnect | must | S | 06#6.3 |  | 5 | done |
 | S-16 | Every page works with the socket off | must | S | 06#6.5, 06#8, 03#2 |  | 5 (from 1) | done |
 | S-17 | Clock-driven markers refresh with no event | should | S | 06#6.4, 07#6 |  | 6 |  |
-| S-18 | Back up continuously and prove a restore | must | M | 10#8, 01#8 |  | 4 (from 1) |  |
+| S-18 | Back up continuously and prove a restore | must | M | 10#8, 01#8 |  | 7 (from 1) |  |
 | S-19 | Logs, metrics and alerts for the service | must | M | 10#7, 01#12 |  | 4 (from 1) | done |
 | S-20 | No secret or owner content in logs, fixtures or diffs | must | S | 03#2, 10#7, 04#3.1 |  | 4 (from 1) | done |
 | S-22 | A deploy proves itself in a stability window, or rolls back | must | S | 10#9 |  | 5 (from 1) | done |
@@ -283,6 +283,7 @@ a story in work or done with no test; CT-2 a test that names a criterion that do
 | 4 | open |
 | 5 | done |
 | 6 | open |
+| 7 | open |
 
 | Story | Depends on | Decision |
 |---|---|---|
