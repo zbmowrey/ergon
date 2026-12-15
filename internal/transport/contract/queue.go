@@ -34,7 +34,7 @@ func queueOperations() []Operation {
 			opt("include_accepted", described(boolean(), "Count the lanes this lane accepts from too (LN-2).")),
 			opt("limit", described(integer(), "Next tasks per lane: 5 by default, at most 20.")),
 		}, Result: Peek(), Status: ok},
-		{Name: ops.OpAttemptStart, args: append(append([]member{attempt()}, session...), why("Why it starts now (OP-7).")), Result: AttemptAnswer(), Status: ok},
+		{Name: ops.OpAttemptStart, args: append(append([]member{attempt()}, session...), why("Why the work starts (OP-7).")), Result: AttemptAnswer(), Status: ok},
 		{Name: ops.OpAttemptHeartbeat, args: []member{
 			attempt(), text("progress_note", "How it is going, one line of at most 500 characters."), why("The event's reason, when the call writes one (OP-7)."),
 		}, Result: AttemptAnswer(), Status: ok},

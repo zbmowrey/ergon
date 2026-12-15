@@ -72,17 +72,5 @@ func attemptCall[In any](
 	w http.ResponseWriter, r *http.Request, decode func(string, map[string]any) (In, error),
 	do func(context.Context, domain.Caller, In) (ops.AttemptAnswer, error),
 ) {
-	var body map[string]any
-	if !readJSON(w, r, &body) {
-		return
-	}
-	in, err := decode(r.PathValue("attempt"), body)
-	if err == nil {
-		var got ops.AttemptAnswer
-		if got, err = do(r.Context(), transport.Caller(r, domain.SurfaceAPI), in); err == nil {
-			writeJSON(w, http.StatusOK, transport.AttemptAnswerJSON(got))
-			return
-		}
-	}
-	fail(w, r, err)
+	pathWrite(w, r, pathOp[In, ops.AttemptAnswer]{param: "attempt", decode: decode, do: do, wire: func(a ops.AttemptAnswer) any { return transport.AttemptAnswerJSON(a) }})
 }

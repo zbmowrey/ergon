@@ -17,7 +17,7 @@ import (
 // nobody took (CL-10), and a release by another needs force (F-1). queue.peek writes nothing.
 
 // claimable are the model's tasks a claim for lanes may take at now, in pull order.
-func (m *model) claimable(rt *rapid.T, lanes []string, kind *string, anyKind bool) []domain.Task {
+func (m *model) claimable(_ *rapid.T, lanes []string, kind *string, anyKind bool) []domain.Task {
 	var out []domain.Task
 	for _, t := range m.tasks {
 		if t.Lane != nil && slices.Contains(lanes, *t.Lane) && (anyKind || domain.AgentKindFits(&t, kind)) &&
@@ -184,7 +184,7 @@ func (m *model) attemptCode(rt *rapid.T, c domain.Caller, a domain.Attempt, i in
 	switch {
 	case m.admits(rt, c, domain.CapRead) != "", !a.IsActor(c.ActorID):
 		return domain.CodeForbidden
-	case !a.Open() && !(revives && a.Revivable(&m.tasks[i])):
+	case !a.Open() && (!revives || !a.Revivable(&m.tasks[i])):
 		return domain.CodeAttemptEnded
 	}
 	return ""
@@ -250,7 +250,7 @@ func (m *model) release(rt *rapid.T) {
 	m.moved(rt, before, ops.OpAttemptRelease, i, *got.Task)
 }
 
-func (m *model) expectRelease(rt *rapid.T, c domain.Caller, a domain.Attempt, i int, in ops.AttemptRelease) domain.Code {
+func (m *model) expectRelease(rt *rapid.T, c domain.Caller, a domain.Attempt, _ int, in ops.AttemptRelease) domain.Code {
 	switch {
 	case m.admits(rt, c, domain.CapRead) != "":
 		return domain.CodeForbidden

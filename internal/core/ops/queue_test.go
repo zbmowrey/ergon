@@ -71,6 +71,69 @@ func (r *queueRig) sweep() int {
 	return n
 }
 
+// errOf is a call's error, its answer dropped.
+func errOf[T any](_ T, err error) error { return err }
+
+// refused fails the test unless err is a refusal with code want.
+func (r *queueRig) refused(what string, want domain.Code, err error) {
+	r.t.Helper()
+	if code(err) != want {
+		r.t.Errorf("%s: %v, want %s", what, err, want)
+	}
+}
+
+// pull claims from lane n times as one and returns the keys, each claim checked as a plain pull.
+func (r *queueRig) pull(lane string, n int) []string {
+	r.t.Helper()
+	var got []string
+	for range n {
+		a := r.claim(r.one, ops.QueueClaim{Lane: new(lane)})
+		if !a.Claimed || a.Accepted || a.Task.Status != domain.StatusClaimed || a.Attempt.Holder != "agent-1" || a.Bundle == nil {
+			r.t.Fatalf("claim: %+v", a)
+		}
+		got = append(got, a.Task.Key)
+	}
+	return got
+}
+
+// expiresOnTime moves the clock to a second before the lease runs out, where a sweep ends nothing,
+// then to the end, where one sweep ends it and a second ends nothing more.
+func (r *queueRig) expiresOnTime() {
+	r.t.Helper()
+	r.h.Clock.Advance(30*time.Minute - time.Second)
+	if n := r.sweep(); n != 0 {
+		r.t.Fatalf("the sweep ended %d before the lease ran out", n)
+	}
+	r.h.Clock.Advance(time.Second)
+	if n, again := r.sweep(), r.sweep(); n != 1 || again != 0 {
+		r.t.Fatalf("sweeps ended %d then %d, want 1 then 0", n, again)
+	}
+}
+
+// graceAfterStart claims a new task, lets its lease run out and finds that a sweep a minute after
+// the process started ends nothing (the grace after a start).
+func (r *queueRig) graceAfterStart() {
+	r.t.Helper()
+	r.ready("next", "opus", domain.PriorityNormal)
+	r.claim(r.one, ops.QueueClaim{Lane: new("opus")})
+	r.h.Clock.Advance(time.Hour)
+	r.started = r.h.Clock.Now().Add(-time.Minute)
+	if n := r.sweep(); n != 0 {
+		r.t.Errorf("the sweep ended %d during the grace after a start", n)
+	}
+}
+
+// expireTwice lets two more leases on lane's next task run out, claiming it again after each sweep.
+func (r *queueRig) expireTwice(lane string) {
+	for range 2 {
+		r.h.Clock.Advance(31 * time.Minute)
+		r.sweep()
+		if c := r.claim(r.two, ops.QueueClaim{Lane: new(lane)}); !c.Claimed {
+			return
+		}
+	}
+}
+
 func code(err error) domain.Code {
 	if r, ok := domain.RefusalOf(err); ok {
 		return r.Code
@@ -87,15 +150,7 @@ func TestQueueClaimPullsInTheOneOrder(t *testing.T) {
 	urgent := r.ready("urgent", "opus", domain.PriorityUrgent)
 	anyTask := r.ready("any", "any", domain.PriorityHigh)
 	sonnet := r.ready("sonnet", "sonnet", domain.PriorityUrgent)
-	var got []string
-	for range 3 {
-		a := r.claim(r.one, ops.QueueClaim{Lane: new("opus")})
-		if !a.Claimed || a.Accepted || a.Task.Status != domain.StatusClaimed || a.Attempt.Holder != "agent-1" || a.Bundle == nil {
-			t.Fatalf("claim: %+v", a)
-		}
-		got = append(got, a.Task.Key)
-	}
-	if want := []string{urgent.Key, anyTask.Key, normal.Key}; !slices.Equal(got, want) {
+	if got, want := r.pull("opus", 3), []string{urgent.Key, anyTask.Key, normal.Key}; !slices.Equal(got, want) {
 		t.Errorf("pull order %v, want %v", got, want)
 	}
 	if a := r.claim(r.one, ops.QueueClaim{Lane: new("opus")}); a.Claimed || a.Waiting == nil {
@@ -109,8 +164,80 @@ func TestQueueClaimPullsInTheOneOrder(t *testing.T) {
 	if rf, ok := domain.RefusalOf(err); !ok || rf.Code != domain.CodeValidationFailed || rf.Fields[0].Field != "lane" {
 		t.Errorf("an unknown lane: %v", err)
 	}
-	if _, err := r.h.ClaimTask(r.ctx, r.one, ops.QueueClaim{}); code(err) != domain.CodeValidationFailed {
-		t.Errorf("no lane and no task: %v", err)
+	r.refused("no lane and no task", domain.CodeValidationFailed, errOf(r.h.ClaimTask(r.ctx, r.one, ops.QueueClaim{})))
+}
+
+// CL-5: a claim for another holder needs dispatch, and the holder must be an enabled actor.
+func TestQueueClaimForAnotherHolder(t *testing.T) {
+	r := newQueueRig(t)
+	r.ready("work", "opus", domain.PriorityNormal)
+	r.refused("an agent claiming for another", domain.CodeForbidden, errOf(r.h.ClaimTask(r.ctx, r.one, ops.QueueClaim{Lane: new("opus"), Holder: new("agent-2")})))
+	if _, err := r.h.DisableActor(r.ctx, ownerOnUI, ops.ActorDisableInput{Handle: "agent-3"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, holder := range []string{"agent-3", "nobody"} {
+		if err := errOf(r.h.ClaimTask(r.ctx, ownerOnUI, ops.QueueClaim{Lane: new("opus"), Holder: new(holder)})); code(err) == "" {
+			t.Errorf("a claim for %s: %v", holder, err)
+		}
+	}
+	if a := r.claim(ownerOnUI, ops.QueueClaim{Lane: new("opus"), Holder: new("agent-2")}); !a.Claimed || a.Attempt.Holder != "agent-2" || a.Attempt.ClaimedBy != domain.OwnerHandle {
+		t.Errorf("a dispatched claim: %+v", a)
+	}
+}
+
+// C-01 criterion 5, CL-2, 02#18: an archived lane gives no claims; a task for another kind of
+// agent waits and says so; a lane's own lease length wins over the setting.
+func TestQueueClaimLanesKindsAndLeases(t *testing.T) {
+	r := newQueueRig(t)
+	if _, err := r.h.ArchiveLane(r.ctx, ownerOnUI, ops.LaneArchiveInput{Key: "sonnet"}); err != nil {
+		t.Fatal(err)
+	}
+	r.refused("an archived lane", domain.CodeValidationFailed, errOf(r.h.ClaimTask(r.ctx, r.one, ops.QueueClaim{Lane: new("sonnet")})))
+	other, err := r.h.CreateTask(r.ctx, ownerOnUI, ops.TaskInput{Fields: domain.Input{"title": "smoke", "goal": "g", "lane": "opus", "agent_kind": "ergon-smoke"}})
+	if err == nil {
+		other, err = r.h.ReadyTask(r.ctx, ownerOnUI, ops.TaskReady{Task: other.Key})
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	later, err := r.h.CreateTask(r.ctx, ownerOnUI, ops.TaskInput{Fields: domain.Input{
+		"title": "later", "goal": "g", "lane": "opus", "not_before": r.h.Clock.Now().Add(time.Hour),
+	}})
+	if err == nil {
+		_, err = r.h.ReadyTask(r.ctx, ownerOnUI, ops.TaskReady{Task: later.Key})
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a := r.claim(r.one, ops.QueueClaim{Lane: new("opus")}); a.Claimed || a.Waiting[domain.NotEligibleNotBefore] != 1 {
+		t.Errorf("a task for another kind of agent and one not yet due: %+v", a)
+	}
+	_, err = r.h.ClaimTask(r.ctx, r.one, ops.QueueClaim{Task: new(other.Key)})
+	if rf, ok := domain.RefusalOf(err); !ok || !slices.Contains(rf.NotEligibleBecause, domain.NotEligibleAgentKind) {
+		t.Errorf("a claim by id of a task for another kind: %v", err)
+	}
+	if _, err = r.h.SaveLane(r.ctx, ownerOnUI, ops.LaneSaveInput{Lane: domain.LaneSave{Key: "short", Name: "Short", LeaseSeconds: new(int64(600))}}); err != nil {
+		t.Fatal(err)
+	}
+	r.ready("quick", "short", domain.PriorityNormal)
+	if a := r.claim(r.one, ops.QueueClaim{Lane: new("short")}); !a.Lease.ExpiresAt.Equal(r.h.Clock.Now().Add(10 * time.Minute)) {
+		t.Errorf("the lane's lease: %+v", a.Lease)
+	}
+}
+
+// F-1: a Producer takes a task back from its holder with force (outcome cancelled); a token
+// without produce cannot.
+func TestAttemptReleaseWithForce(t *testing.T) {
+	r := newQueueRig(t)
+	r.ready("work", "opus", domain.PriorityNormal)
+	a := r.claim(r.one, ops.QueueClaim{Lane: new("opus")})
+	release := ops.AttemptRelease{Attempt: a.Attempt.Attempt.ID.String(), Reason: new("take back"), Force: true}
+	scoped := r.two
+	scoped.Scopes = []domain.Capability{domain.CapRead}
+	r.refused("force with a read token", domain.CodeForbidden, errOf(r.h.ReleaseAttempt(r.ctx, scoped, release)))
+	rel, err := r.h.ReleaseAttempt(r.ctx, r.two, release)
+	if err != nil || *rel.Attempt.Attempt.Outcome != domain.OutcomeCancelled || rel.Task.Status != domain.StatusReady {
+		t.Fatalf("force release: %+v %v", rel, err)
 	}
 }
 
@@ -126,7 +253,7 @@ func TestQueueClaimByID(t *testing.T) {
 	if rf, ok := domain.RefusalOf(err); !ok || rf.Code != domain.CodeTaskHeld || rf.Holder != "agent-1" || rf.LeaseExpiresAt == nil {
 		t.Errorf("a held task: %v", err)
 	}
-	if _, err := r.h.BlockTask(r.ctx, ownerOnUI, ops.TaskBlock{Task: first.Key, Reason: new("wait")}); err != nil {
+	if err = errOf(r.h.BlockTask(r.ctx, ownerOnUI, ops.TaskBlock{Task: first.Key, Reason: new("wait")})); err != nil {
 		t.Fatal(err)
 	}
 	_, err = r.h.ClaimTask(r.ctx, r.two, ops.QueueClaim{Task: new(first.Key)})
@@ -144,9 +271,7 @@ func TestAttemptStartHeartbeatRelease(t *testing.T) {
 		t.Errorf("lease terms: %+v", a.Lease)
 	}
 	id := ops.AttemptCall{Attempt: a.Attempt.Attempt.ID.String()}
-	if _, err := r.h.StartAttempt(r.ctx, r.two, id); code(err) != domain.CodeForbidden {
-		t.Errorf("start by another: %v", err)
-	}
+	r.refused("start by another", domain.CodeForbidden, errOf(r.h.StartAttempt(r.ctx, r.two, id)))
 	started, err := r.h.StartAttempt(r.ctx, r.one, id)
 	if err != nil || started.Task.Status != domain.StatusInProgress || started.Attempt.Attempt.State != domain.AttemptRunning {
 		t.Fatalf("start: %+v %v", started, err)
@@ -156,19 +281,13 @@ func TestAttemptStartHeartbeatRelease(t *testing.T) {
 	if err != nil || !beat.Lease.ExpiresAt.Equal(r.h.Clock.Now().Add(30*time.Minute)) || *beat.Attempt.Attempt.ProgressNote != "half way" {
 		t.Fatalf("heartbeat: %+v %v", beat, err)
 	}
-	if _, err := r.h.ReleaseAttempt(r.ctx, r.one, ops.AttemptRelease{Attempt: id.Attempt}); code(err) != domain.CodeValidationFailed {
-		t.Errorf("release without a reason: %v", err)
-	}
-	if _, err := r.h.ReleaseAttempt(r.ctx, r.two, ops.AttemptRelease{Attempt: id.Attempt, Reason: new("mine")}); code(err) != domain.CodeTaskHeld {
-		t.Errorf("release by another without force: %v", err)
-	}
+	r.refused("release without a reason", domain.CodeValidationFailed, errOf(r.h.ReleaseAttempt(r.ctx, r.one, ops.AttemptRelease{Attempt: id.Attempt})))
+	r.refused("release by another without force", domain.CodeTaskHeld, errOf(r.h.ReleaseAttempt(r.ctx, r.two, ops.AttemptRelease{Attempt: id.Attempt, Reason: new("mine")})))
 	rel, err := r.h.ReleaseAttempt(r.ctx, r.one, ops.AttemptRelease{Attempt: id.Attempt, Reason: new("no free worker")})
 	if err != nil || rel.Task.Status != domain.StatusReady || rel.Task.Ordinal != task.Ordinal || *rel.Attempt.Attempt.Outcome != domain.OutcomeReleased || rel.Lease != nil {
 		t.Fatalf("release: %+v %v", rel, err)
 	}
-	if _, err := r.beat(r.one, *a.Attempt); code(err) != domain.CodeAttemptEnded {
-		t.Errorf("a heartbeat after the release: %v", err)
-	}
+	r.refused("a heartbeat after the release", domain.CodeAttemptEnded, errOf(r.beat(r.one, *a.Attempt)))
 }
 
 // E4.2 with a fake clock and S-11: a lease expires on time; the sweep frees the task once; after
@@ -178,14 +297,7 @@ func TestE42_LeaseExpirySweepAndRevival(t *testing.T) {
 	r := newQueueRig(t)
 	task := r.ready("work", "opus", domain.PriorityNormal)
 	a := r.claim(r.one, ops.QueueClaim{Lane: new("opus")})
-	r.h.Clock.Advance(30*time.Minute - time.Second)
-	if n := r.sweep(); n != 0 {
-		t.Fatalf("the sweep ended %d before the lease ran out", n)
-	}
-	r.h.Clock.Advance(time.Second)
-	if n, again := r.sweep(), r.sweep(); n != 1 || again != 0 {
-		t.Fatalf("sweeps ended %d then %d, want 1 then 0", n, again)
-	}
+	r.expiresOnTime()
 	got, _ := r.h.GetTask(r.ctx, ownerOnUI, task.Key)
 	if got.Status != domain.StatusReady || *got.StatusReason != domain.ReasonLeaseExpired {
 		t.Fatalf("after the sweep: %s", got.Status)
@@ -204,22 +316,10 @@ func TestE42_LeaseExpirySweepAndRevival(t *testing.T) {
 	if rf, ok := domain.RefusalOf(err); !ok || rf.Code != domain.CodeAttemptEnded || rf.CurrentHolder != "agent-2" || rf.Outcome != "expired" {
 		t.Errorf("a late heartbeat: %v", err)
 	}
-	for range 2 {
-		r.h.Clock.Advance(31 * time.Minute)
-		r.sweep()
-		if c := r.claim(r.two, ops.QueueClaim{Lane: new("opus")}); !c.Claimed {
-			break
-		}
-	}
+	r.expireTwice("opus")
 	got, _ = r.h.GetTask(r.ctx, ownerOnUI, task.Key)
 	if got.Status != domain.StatusBlocked || *got.StatusReason != domain.ReasonAttemptsExhausted {
 		t.Errorf("after three expired attempts: %s", got.Status)
 	}
-	r.ready("next", "opus", domain.PriorityNormal)
-	r.claim(r.one, ops.QueueClaim{Lane: new("opus")})
-	r.h.Clock.Advance(time.Hour)
-	r.started = r.h.Clock.Now().Add(-time.Minute)
-	if n := r.sweep(); n != 0 {
-		t.Errorf("the sweep ended %d during the grace after a start", n)
-	}
+	r.graceAfterStart()
 }

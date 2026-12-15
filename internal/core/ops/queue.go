@@ -102,7 +102,7 @@ func (c *Core) ClaimTask(ctx context.Context, caller domain.Caller, in QueueClai
 func checkClaim(in QueueClaim) error {
 	var p []domain.FieldProblem
 	if in.Lane == nil && in.Task == nil {
-		p = append(p, domain.FieldProblem{Field: "lane", Code: domain.FieldRequired, Problem: "is required unless a task is named (CL-3)"})
+		p = append(p, domain.FieldProblem{Field: InheritLane, Code: domain.FieldRequired, Problem: "is required unless a task is named (CL-3)"})
 	}
 	for name, v := range map[string]*string{"worker_label": in.WorkerLabel, "session_ref": in.SessionRef, "model": in.Model, "holder": in.Holder} {
 		if v != nil && (strings.TrimSpace(*v) == "" || len(*v) > domain.SessionMax || strings.ContainsAny(*v, "\n\r")) {
@@ -130,9 +130,10 @@ func (c *Core) claim(ctx context.Context, caller domain.Caller, in QueueClaim, n
 	var (
 		t        domain.Task
 		accepted bool
+		s        = claimScope{lane: lane, includeAccepted: in.IncludeAccepted, holder: holder, now: now}
 	)
 	if in.Task != nil {
-		t, err = c.claimNamed(ctx, *in.Task, lane, in.IncludeAccepted, holder, now)
+		t, err = c.claimNamed(ctx, *in.Task, s)
 	} else {
 		var found bool
 		t, accepted, found, err = c.pull(ctx, *lane, in.IncludeAccepted, holder, now)
@@ -144,7 +145,7 @@ func (c *Core) claim(ctx context.Context, caller domain.Caller, in QueueClaim, n
 	if err != nil {
 		return ClaimAnswer{}, nil, err
 	}
-	ans, effects, err := c.claimTask(ctx, caller, in, t, lane, holder, now)
+	ans, effects, err := c.claimTask(ctx, caller, in, t, s)
 	ans.Accepted = accepted
 	return ans, effects, err
 }
@@ -215,15 +216,15 @@ func (c *Core) pull(ctx context.Context, l domain.Lane, includeAccepted bool, ho
 
 // claimNamed is CL-3: the task named, locked; refused task_held while someone holds it, or
 // not_eligible with what is in the way.
-func (c *Core) claimNamed(ctx context.Context, ref string, lane *domain.Lane, includeAccepted bool, holder domain.Actor, now time.Time) (domain.Task, error) {
+func (c *Core) claimNamed(ctx context.Context, ref string, s claimScope) (domain.Task, error) {
 	t, err := c.taskForUpdate(ctx, ref)
 	if err != nil {
 		return t, err
 	}
 	if t.CurrentAttemptID != nil {
-		a, err := c.ports.Attempts.Attempt(ctx, *t.CurrentAttemptID)
-		if err != nil {
-			return t, err
+		a, aerr := c.ports.Attempts.Attempt(ctx, *t.CurrentAttemptID)
+		if aerr != nil {
+			return t, aerr
 		}
 		return t, domain.TaskHeldError("someone else holds the task", c.handleOf(ctx, a.Holder), &a)
 	}
@@ -231,11 +232,11 @@ func (c *Core) claimNamed(ctx context.Context, ref string, lane *domain.Lane, in
 	if err != nil {
 		return t, err
 	}
-	because := domain.NotEligibleBecause(&t, facts, now)
-	if fits, _ := domain.LaneFits(t.Lane, deref(lane), includeAccepted); lane != nil && !fits {
+	because := domain.NotEligibleBecause(&t, facts, s.now)
+	if fits, _ := domain.LaneFits(t.Lane, deref(s.lane), s.includeAccepted); s.lane != nil && !fits {
 		because = append(because, domain.NotEligibleLane)
 	}
-	if !domain.AgentKindFits(&t, holder.AgentKind) {
+	if !domain.AgentKindFits(&t, s.holder.AgentKind) {
 		because = append(because, domain.NotEligibleAgentKind)
 	}
 	if len(because) > 0 {
@@ -244,8 +245,18 @@ func (c *Core) claimNamed(ctx context.Context, ref string, lane *domain.Lane, in
 	return t, nil
 }
 
+// claimScope is what a claim is made under: the lane it names, whether the lanes it accepts from
+// count, the holder and the time.
+type claimScope struct {
+	lane            *domain.Lane
+	includeAccepted bool
+	holder          domain.Actor
+	now             time.Time
+}
+
 // claimTask creates the attempt and moves t to claimed, with one event (T-05, CL-4).
-func (c *Core) claimTask(ctx context.Context, caller domain.Caller, in QueueClaim, t domain.Task, lane *domain.Lane, holder domain.Actor, now time.Time) (ClaimAnswer, []effect, error) {
+func (c *Core) claimTask(ctx context.Context, caller domain.Caller, in QueueClaim, t domain.Task, s claimScope) (ClaimAnswer, []effect, error) {
+	lane, holder, now := s.lane, s.holder, s.now
 	step, err := domain.Transit(&t, domain.Move{Op: OpQueueClaim})
 	if err != nil {
 		return ClaimAnswer{}, nil, err
@@ -260,14 +271,14 @@ func (c *Core) claimTask(ctx context.Context, caller domain.Caller, in QueueClai
 	}
 	a.Renew(now, terms.lease)
 	a.LastHeartbeatAt, a.HeartbeatCount = nil, 0
-	if err := c.ports.Attempts.InsertAttempt(ctx, a); err != nil {
+	if err = c.ports.Attempts.InsertAttempt(ctx, a); err != nil {
 		return ClaimAnswer{}, nil, err
 	}
 	before, after := t, t
 	domain.ApplyStep(&after, step, now)
 	after.CurrentAttemptID, after.AttemptCount = &a.ID, a.Number
 	after.Version, after.UpdatedAt, after.LastActivityAt = t.Version+1, now, now
-	if err := c.ports.Tasks.UpdateTask(ctx, after); err != nil {
+	if err = c.ports.Tasks.UpdateTask(ctx, after); err != nil {
 		return ClaimAnswer{}, nil, err
 	}
 	view := c.attemptView(ctx, a, now, terms)
@@ -302,7 +313,7 @@ func (c *Core) newAttempt(caller domain.Caller, in QueueClaim, t *domain.Task, h
 func contractSnapshot(t *domain.Task) json.RawMessage {
 	keep := []string{
 		"goal", "scope", "allowed_changes", "verification", "prohibited", "data_handling", "known_context",
-		"deliverable", "escalation", "lane", "reasoning_effort", "agent_kind", "review_required",
+		"deliverable", "escalation", InheritLane, "reasoning_effort", "agent_kind", "review_required",
 		"effort", "impact", "confidence", "risk", "reversible", "expected_minutes",
 	}
 	snap := map[string]any{}

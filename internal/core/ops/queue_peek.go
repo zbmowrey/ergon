@@ -91,9 +91,9 @@ func (c *Core) peekLane(ctx context.Context, l domain.Lane, includeAccepted bool
 	}
 	p := LanePeek{Lane: l.Key, EligibleCount: n, Next: []domain.Task{}, OpenAttempts: []AttemptView{}}
 	for _, id := range ids {
-		t, err := c.task(ctx, id.String())
-		if err != nil {
-			return LanePeek{}, err
+		t, terr := c.task(ctx, id.String())
+		if terr != nil {
+			return LanePeek{}, terr
 		}
 		p.Next = append(p.Next, t)
 	}

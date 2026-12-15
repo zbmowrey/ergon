@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -51,8 +52,9 @@ type AttemptAnswer struct {
 // StartAttempt is attempt.start (T-06): a claimed task goes to in_progress and its attempt runs, with
 // a fresh lease. Starting a running attempt again changes nothing (E-2).
 func (c *Core) StartAttempt(ctx context.Context, caller domain.Caller, in AttemptCall) (AttemptAnswer, error) {
-	return attemptWrite(ctx, c, caller, OpAttemptStart, in, in.Attempt, checkAttemptCall,
-		func(ctx context.Context, h *held, now time.Time) ([]effect, error) {
+	return attemptWrite(ctx, c, caller, attemptOp[AttemptCall]{
+		op: OpAttemptStart, in: in, ref: in.Attempt, validate: checkAttemptCall,
+		body: func(ctx context.Context, h *held, now time.Time) ([]effect, error) {
 			if h.attempt.State != domain.AttemptClaimed {
 				return nil, nil
 			}
@@ -68,14 +70,16 @@ func (c *Core) StartAttempt(ctx context.Context, caller domain.Caller, in Attemp
 			}
 			h.attempt.Renew(now, h.terms.lease)
 			return h.move(ctx, c, domain.Move{Op: OpAttemptStart, Note: in.Reason, ByHolder: true}, now)
-		})
+		},
+	})
 }
 
 // Heartbeat is attempt.heartbeat (CL-6): the lease moves to now plus its length. It writes an event
 // only for a progress note (E-5) or a revival (CL-10, T-10).
 func (c *Core) Heartbeat(ctx context.Context, caller domain.Caller, in AttemptCall) (AttemptAnswer, error) {
-	return attemptWrite(ctx, c, caller, OpAttemptHeartbeat, in, in.Attempt, checkAttemptCall,
-		func(ctx context.Context, h *held, now time.Time) ([]effect, error) {
+	return attemptWrite(ctx, c, caller, attemptOp[AttemptCall]{
+		op: OpAttemptHeartbeat, in: in, ref: in.Attempt, validate: checkAttemptCall,
+		body: func(ctx context.Context, h *held, now time.Time) ([]effect, error) {
 			before := h.attempt
 			if h.attempt.State == domain.AttemptWaiting {
 				return nil, nil // CL-7: no lease to keep
@@ -96,7 +100,8 @@ func (c *Core) Heartbeat(ctx context.Context, caller domain.Caller, in AttemptCa
 				Changes: domain.AttemptChanges(&before, &h.attempt), Reason: in.Reason,
 			}
 			return []effect{{event: e, task: &h.task}}, nil
-		})
+		},
+	})
 }
 
 // ReleaseAttempt is attempt.release (T-07, CL-11): the task is ready again in its old place (OR-4).
@@ -104,9 +109,10 @@ func (c *Core) Heartbeat(ctx context.Context, caller domain.Caller, in AttemptCa
 // cancelled, F-1).
 func (c *Core) ReleaseAttempt(ctx context.Context, caller domain.Caller, in AttemptRelease) (AttemptAnswer, error) {
 	call := AttemptCall{Attempt: in.Attempt}
-	return attemptWrite(ctx, c, caller, OpAttemptRelease, in, in.Attempt,
-		func(AttemptRelease) error { return errors.Join(checkAttemptCall(call), checkRelease(in)) },
-		func(ctx context.Context, h *held, now time.Time) ([]effect, error) {
+	return attemptWrite(ctx, c, caller, attemptOp[AttemptRelease]{
+		op: OpAttemptRelease, in: in, ref: in.Attempt,
+		validate: func(AttemptRelease) error { return errors.Join(checkAttemptCall(call), checkRelease(in)) },
+		body: func(ctx context.Context, h *held, now time.Time) ([]effect, error) {
 			outcome := domain.OutcomeReleased
 			if !h.byActor {
 				outcome = domain.OutcomeCancelled
@@ -117,7 +123,8 @@ func (c *Core) ReleaseAttempt(ctx context.Context, caller domain.Caller, in Atte
 			}
 			h.attempt.End(outcome, caller.ActorID, in.Reason, now)
 			return effects, c.ports.Attempts.UpdateAttempt(ctx, h.attempt)
-		})
+		},
+	})
 }
 
 func checkRelease(in AttemptRelease) error {
@@ -175,20 +182,28 @@ func (h *held) move(ctx context.Context, c *Core, m domain.Move, now time.Time) 
 	return []effect{{event: attemptEvent(m.Op, &h.before, &h.task, h.attempt.ID, m.Note), task: &h.task}}, nil
 }
 
+// attemptOp is one attempt operation: its name, input, the attempt it names, its validation and its
+// body once the attempt is held.
+type attemptOp[I any] struct {
+	op       string
+	in       I
+	ref      string
+	validate func(I) error
+	body     func(context.Context, *held, time.Time) ([]effect, error)
+}
+
 // attemptWrite runs an attempt operation through the pipeline: the attempt and its task locked,
 // the caller one of its actors (or a Producer, for release with force), an ended attempt refused
 // attempt_ended unless the heartbeat revives it (CL-9, CL-10), then body.
-func attemptWrite[I any](ctx context.Context, c *Core, caller domain.Caller, op string, in I, ref string, validate func(I) error,
-	body func(context.Context, *held, time.Time) ([]effect, error),
-) (AttemptAnswer, error) {
+func attemptWrite[I any](ctx context.Context, c *Core, caller domain.Caller, w attemptOp[I]) (AttemptAnswer, error) {
 	return write(ctx, c, caller, writeOp[I, AttemptAnswer]{
-		op: op, in: in, validate: validate,
+		op: w.op, in: w.in, validate: w.validate,
 		body: func(ctx context.Context, _ I, now time.Time) (AttemptAnswer, []effect, error) {
-			h, err := c.holdAttempt(ctx, caller, op, ref)
+			h, err := c.holdAttempt(ctx, caller, w.op, w.ref)
 			if err != nil {
 				return AttemptAnswer{}, nil, err
 			}
-			effects, err := body(ctx, h, now)
+			effects, err := w.body(ctx, h, now)
 			if err != nil {
 				return AttemptAnswer{}, nil, err
 			}
@@ -335,10 +350,5 @@ func sessionValue(body *string, header string) *string {
 }
 
 func containsCap(caps []domain.Capability, c domain.Capability) bool {
-	for _, x := range caps {
-		if x == c {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(caps, c)
 }

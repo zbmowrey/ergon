@@ -23,15 +23,29 @@ func move[In any](
 	w http.ResponseWriter, r *http.Request, decode func(string, map[string]any) (In, error),
 	do func(context.Context, domain.Caller, In) (domain.Task, error),
 ) {
+	pathWrite(w, r, pathOp[In, domain.Task]{param: "task", decode: decode, do: do, wire: func(t domain.Task) any { return transport.TaskJSON(t) }})
+}
+
+// pathOp is a write on the row a path names: the path's value, how the body is read beside it, the
+// call and how its answer is written.
+type pathOp[In, Out any] struct {
+	param  string
+	decode func(string, map[string]any) (In, error)
+	do     func(context.Context, domain.Caller, In) (Out, error)
+	wire   func(Out) any
+}
+
+// pathWrite reads the body beside the path's value, makes the call and answers 200 with what it gave.
+func pathWrite[In, Out any](w http.ResponseWriter, r *http.Request, p pathOp[In, Out]) {
 	var body map[string]any
 	if !readJSON(w, r, &body) {
 		return
 	}
-	in, err := decode(r.PathValue("task"), body)
+	in, err := p.decode(r.PathValue(p.param), body)
 	if err == nil {
-		var got domain.Task
-		if got, err = do(r.Context(), transport.Caller(r, domain.SurfaceAPI), in); err == nil {
-			writeJSON(w, http.StatusOK, transport.TaskJSON(got))
+		var got Out
+		if got, err = p.do(r.Context(), transport.Caller(r, domain.SurfaceAPI), in); err == nil {
+			writeJSON(w, http.StatusOK, p.wire(got))
 			return
 		}
 	}

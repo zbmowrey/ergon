@@ -89,16 +89,7 @@ func TestTS5_EveryRouteAnswersAsTheContractSays(t *testing.T) {
 			t.Errorf("%s: %d %s, want %d", s.op, res.StatusCode, res.Body, o.Status)
 			continue
 		}
-		body := answerOf(t, s.op, o, res.Body)
-		if id, ok := body["id"].(string); ok {
-			vars[map[string]string{ops.OpTaskCreate: "task", ops.OpCredentialIssue: "credential", ops.OpLinkAdd: "link", ops.OpAttachmentAdd: "attachment", ops.OpAttachmentUpload: "file"}[s.op]] = id
-		}
-		if held, ok := body["attempt"].(map[string]any); ok && s.op == ops.OpQueueClaim {
-			vars["attempt"], _ = held["id"].(string)
-		}
-		if _, ok := vars["first"]; !ok && s.op == ops.OpTaskCreate {
-			vars["first"] = vars["task"]
-		}
+		remember(vars, s.op, answerOf(t, s.op, o, res.Body))
 		called[s.op] = true
 	}
 	for _, rt := range rest.Routes() {
@@ -107,6 +98,20 @@ func TestTS5_EveryRouteAnswersAsTheContractSays(t *testing.T) {
 		}
 	}
 	holdTo(t, "a refusal", contract.Problem(), a.do(http.MethodGet, rest.Prefix+"/tasks/ERG-404", "", nil).Body)
+}
+
+// remember keeps the ids a step's answer gives for later steps' paths and bodies: the task made
+// (and the first one as first), the credential, link, attachment, file and the claimed attempt.
+func remember(vars map[string]string, op string, body map[string]any) {
+	if id, ok := body["id"].(string); ok {
+		vars[map[string]string{ops.OpTaskCreate: "task", ops.OpCredentialIssue: "credential", ops.OpLinkAdd: "link", ops.OpAttachmentAdd: "attachment", ops.OpAttachmentUpload: "file"}[op]] = id
+	}
+	if held, ok := body["attempt"].(map[string]any); ok && op == ops.OpQueueClaim {
+		vars["attempt"], _ = held["id"].(string)
+	}
+	if _, ok := vars["first"]; !ok && op == ops.OpTaskCreate {
+		vars["first"] = vars["task"]
+	}
 }
 
 // answerOf is a step's answer held to its schema; the bytes themselves (04#9) are no JSON, and

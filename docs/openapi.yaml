@@ -2835,7 +2835,7 @@ components:
           description: The model that does the work.
         reason:
           type: string
-          description: Why it starts now (OP-7).
+          description: Why the work starts (OP-7).
       additionalProperties: false
     Bundle:
       type: object
