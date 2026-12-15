@@ -165,7 +165,7 @@ func TestO15_AC6_TheTaskPageDeletesAndRestoresAClosedTask(t *testing.T) {
 	client = client.ActingAs(&user)
 	ctx := client.Context()
 	core := services.From(ctx).Core
-	task, err := core.CreateTask(ctx, ownerCaller, ops.TaskInput{Fields: domain.Input{"title": "filed twice"}})
+	task, err := core.CreateTask(ctx, ownerCaller, ops.TaskInput{Fields: domain.Input{"title": "filed twice", "project": "w517-delete"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,13 +176,20 @@ func TestO15_AC6_TheTaskPageDeletesAndRestoresAClosedTask(t *testing.T) {
 	}
 	page.Post("/t/"+task.Key+"/status", url.Values{"op": {"task.delete"}}).AssertStatus(302) // no reason: refused
 	page.Post("/t/"+task.Key+"/status", url.Values{"op": {"task.delete"}, "reason": {"filed twice"}}).AssertStatus(302)
-	if n, _ := core.CountTasks(ctx, ownerCaller); n != 0 {
-		t.Errorf("task.count counts %d after the delete; want 0", n)
+	listed := func() int { // other tests leave tasks behind (B5): count this test's project only
+		page, _ := core.ListTasks(ctx, ownerCaller, ops.TaskList{Query: domain.TaskQuery{Filter: domain.TaskFilter{Projects: []string{"w517-delete"}, IncludeClosed: true}}})
+		return len(page.Tasks)
+	}
+	if n := listed(); n != 0 {
+		t.Errorf("task.list lists %d tasks after the delete; want 0", n)
 	}
 	if menu := pageObject(t, client.Get("/t/"+task.Key).AssertOK().Body).Props["menu"]; !strings.Contains(fmt.Sprint(menu), "task.restore") {
 		t.Errorf("a deleted task's menu %v; want task.restore", menu)
 	}
 	page.Post("/t/"+task.Key+"/status", url.Values{"op": {"task.restore"}}).AssertStatus(302)
+	if n := listed(); n != 1 {
+		t.Errorf("task.list lists %d tasks after the restore; want 1", n)
+	}
 	if got, _ := core.GetTask(ctx, ownerCaller, task.Key); got.DeletedAt != nil || got.Status != domain.StatusDone {
 		t.Errorf("after the restore: deleted_at %v, status %s; want live and done", got.DeletedAt, got.Status)
 	}
