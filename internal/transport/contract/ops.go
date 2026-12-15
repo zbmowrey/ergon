@@ -190,9 +190,22 @@ func holdOperations() []Operation {
 	}
 }
 
-// viewListOp is view.list (07#8): the views in menu order; their writes are the dashboard's.
+// viewListOp is view.list (07#8): the views in menu order.
 func viewListOp() Operation {
 	return Operation{Name: ops.OpViewList, Result: Items(View()), Status: http.StatusOK}
+}
+
+// viewSaveOp is view.save on REST (W6-03d): a new view without an id answers 201; with an id and
+// the version read it replaces that view and answers 200.
+func viewSaveOp() Operation {
+	return Operation{Name: ops.OpViewSave, args: []member{
+		opt("id", described(str(), "The view to replace; leave out to create one.")),
+		opt("expected_version", described(integer(), "The version read; required with id, refused without it.")),
+		req("name", described(str(), "One line; its slug is the view's address (/views/<slug>) and is unique.")),
+		req("kind", oneOfWords("list", "board", "flow", "waiting", "workers")),
+		req("query", described(str(), "The List's URL query without the leading ?, kept byte for byte.")),
+		opt("hidden", boolean()), reason(),
+	}, Result: View(), Status: http.StatusOK, Upsert: true}
 }
 
 func taskArg() member { return req("task", described(str(), "The task's id or key, such as ERG-12.")) }
@@ -277,7 +290,7 @@ func operations() []Operation {
 		}, Result: Credential(), Status: created},
 		{Name: ops.OpCredentialList, Result: Items(Credential()), Status: ok},
 		{Name: ops.OpCredentialRevoke, args: []member{req("credential", id()), reason()}, Result: Credential(), Status: ok},
-	}, append(append(append(append(holdOperations(), deletionOperations()...), reviewOperations()...), batchOperation(), viewListOp(), flowSummaryOp(), commentEditOp(), taskSearchOp(), taskBundleOp(), redactOperation()), append(queueOperations(), questionOperations()...)...)...)
+	}, append(append(append(append(holdOperations(), deletionOperations()...), reviewOperations()...), batchOperation(), viewListOp(), viewSaveOp(), flowSummaryOp(), commentEditOp(), taskSearchOp(), taskBundleOp(), redactOperation()), append(queueOperations(), questionOperations()...)...)...)
 }
 
 // attachmentAddMembers are attachment.add's arguments: the kind, the fields a kind needs and the

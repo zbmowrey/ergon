@@ -636,7 +636,7 @@ rules, `expected_version` and `force`, the bundle's cut order, and every error c
 | `credential.issue` | none (MCP-16) | write | yes | REST and dashboard only (`04-api.md` section 3.1) |
 | `credential.revoke` | none (MCP-16) | write | yes | REST and dashboard only (`04-api.md` section 3.1) |
 | `credential.list` | none (MCP-16) | read | yes | REST and dashboard only (`04-api.md` section 3.1) |
-| `view.save` | none | write | none | Dashboard only (U): views are the dashboard's (`07-dashboard-views.md` section 8) |
+| `view.save` | none | write | none | Dashboard and REST (`POST /views`, W6-03d); no MCP tool: views are the dashboard's (`07-dashboard-views.md` section 8) |
 | `view.delete` | none | write | none | Dashboard only (U), as `view.save` |
 | `view.set_default` | none | write | none | Dashboard only (U), as `view.save` |
 | `view.move` | none | write | none | Dashboard only (U), as `view.save` |

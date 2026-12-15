@@ -3017,6 +3017,41 @@ paths:
         "503": {$ref: '#/components/responses/Unavailable'}
         default: {$ref: '#/components/responses/Internal'}
   /views:
+    post:
+      operationId: view.save
+      summary: Save a view under a name, or replace one at the version read; a name in use is refused duplicate
+      tags: [view]
+      x-ergon-capability: [admin]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ViewSave'}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/View'}
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/View'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "409": {$ref: '#/components/responses/Conflict'}
+        "413": {$ref: '#/components/responses/ContentTooLarge'}
+        "415": {$ref: '#/components/responses/UnsupportedMediaType'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
     get:
       operationId: view.list
       summary: Read the saved views and the built-in ones in menu order, so a caller can link to a view by name
@@ -8557,6 +8592,53 @@ components:
           description: 'Why: recorded on the event (OP-7).'
       required: [expected_version]
       additionalProperties: false
+    View:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+          description: 'The view''s address word: /views/<slug>.'
+        name:
+          type: string
+        kind:
+          type: string
+          enum: [list, board, flow, waiting, workers]
+        query:
+          type: string
+          description: The query string of the page's address, without ?, exactly as saved.
+        is_default:
+          type: boolean
+        position:
+          type: integer
+        builtin:
+          type: boolean
+        hidden:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        version:
+          type: integer
+      description: 'A saved view (dashboard views section 8): a page''s address under a name.'
+      required:
+        - id
+        - slug
+        - name
+        - kind
+        - query
+        - is_default
+        - position
+        - builtin
+        - hidden
+        - created_at
+        - updated_at
+        - version
     ViewList:
       type: object
       properties:
@@ -8613,3 +8695,28 @@ components:
           type: [string, "null"]
       description: A list or a page of it.
       required: [items]
+    ViewSave:
+      type: object
+      properties:
+        id:
+          type: string
+          description: The view to replace; leave out to create one.
+        expected_version:
+          type: integer
+          description: The version read; required with id, refused without it.
+        name:
+          type: string
+          description: One line; its slug is the view's address (/views/<slug>) and is unique.
+        kind:
+          type: string
+          enum: [list, board, flow, waiting, workers]
+        query:
+          type: string
+          description: The List's URL query without the leading ?, kept byte for byte.
+        hidden:
+          type: boolean
+        reason:
+          type: [string, "null"]
+          description: 'Why: recorded on the event (OP-7).'
+      required: [name, kind, query]
+      additionalProperties: false
