@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.31.0](https://github.com/zbmowrey/ergon/compare/v0.30.0...v0.31.0) (2026-12-15)
+
+
+### Features
+
+* **api:** save a view over REST, POST /views (W6-03d) ([#455](https://github.com/zbmowrey/ergon/issues/455)) ([4afafad](https://github.com/zbmowrey/ergon/commit/4afafadda232f652b81df73a6cd005170ac526d4))
+
 ## [0.30.0](https://github.com/zbmowrey/ergon/compare/v0.29.0...v0.30.0) (2026-12-15)
 
 
