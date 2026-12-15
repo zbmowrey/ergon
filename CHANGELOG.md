@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.11.0](https://github.com/zbmowrey/ergon/compare/v0.10.0...v0.11.0) (2026-12-15)
+
+
+### Features
+
+* **api:** a parent's children on task.get (W3-08, part 2) ([#286](https://github.com/zbmowrey/ergon/issues/286)) ([4f7cddf](https://github.com/zbmowrey/ergon/commit/4f7cddf84ab2852b17bde72922f221077ea4483a))
+* **api:** attachment.get on REST and MCP (W3-05) ([#297](https://github.com/zbmowrey/ergon/issues/297)) ([ce9ced1](https://github.com/zbmowrey/ergon/commit/ce9ced192c5a53cbdbbe2aa3a2c1bef2850e4ace))
+* **api:** attachment.list on REST and MCP (W3-05) ([#298](https://github.com/zbmowrey/ergon/issues/298)) ([9158550](https://github.com/zbmowrey/ergon/commit/91585505396581afe409cdf9810bd71f10aeb018))
+* **api:** attachment.upload on REST and MCP (W3-05) ([#303](https://github.com/zbmowrey/ergon/issues/303)) ([475b5ee](https://github.com/zbmowrey/ergon/commit/475b5eec4ef2bda092b76121e135dad22f0b2370))
+* **api:** inherit a parent's fields once (W3-08, part 3) ([#287](https://github.com/zbmowrey/ergon/issues/287)) ([049afbb](https://github.com/zbmowrey/ergon/commit/049afbb2ae6f240699fccc551f79648070a217be))
+* **api:** task.bundle on REST and MCP (W3-04) ([#292](https://github.com/zbmowrey/ergon/issues/292)) ([a7888cc](https://github.com/zbmowrey/ergon/commit/a7888cc467bfda200e3b2dc9b1020e91909ca7d0))
+* **api:** task.create_batch, up to 50 tasks all or none (W3-07) ([#281](https://github.com/zbmowrey/ergon/issues/281)) ([ee6912b](https://github.com/zbmowrey/ergon/commit/ee6912ba568841076d1645df1b3328be3df51dca))
+* **api:** task.search on REST and MCP (W3-06) ([#283](https://github.com/zbmowrey/ergon/issues/283)) ([1a48672](https://github.com/zbmowrey/ergon/commit/1a48672ff36e6a555200dd34e2e34d5199f314eb))
+* **core:** a file's rules and the blob and media ports (W3-05) ([#293](https://github.com/zbmowrey/ergon/issues/293)) ([34710ce](https://github.com/zbmowrey/ergon/commit/34710ce0622cd28bf1c76985ba1aa3eea30b0d06))
+* **core:** link a child to its parent safely (W3-08, part 1) ([#285](https://github.com/zbmowrey/ergon/issues/285)) ([ad03d54](https://github.com/zbmowrey/ergon/commit/ad03d549dae5c459f1564594ea25ec4821485f01))
+* **core:** receive a file's bytes with their checks (W3-05) ([#301](https://github.com/zbmowrey/ergon/issues/301)) ([bc1a608](https://github.com/zbmowrey/ergon/commit/bc1a60865e8c9b10b5f60ce4f09280bd05bd1126))
+* **mcp:** read the upload's arguments and Repr-Digest (W3-05) ([#302](https://github.com/zbmowrey/ergon/issues/302)) ([8869b5a](https://github.com/zbmowrey/ergon/commit/8869b5ae73a0f9883295b812607c3ef553c26d20))
+* **mcp:** resources and prompts; E3.3 (W3-11) ([#300](https://github.com/zbmowrey/ergon/issues/300)) ([6edb187](https://github.com/zbmowrey/ergon/commit/6edb1871ca176bc899fae0effd19efef2290c54d))
+* **store:** a file's bytes as chunk rows, streamed (W3-05) ([#290](https://github.com/zbmowrey/ergon/issues/290)) ([1e98776](https://github.com/zbmowrey/ergon/commit/1e987763a0247f12b3e703156094c388522eaaf4))
+* **store:** a file's columns and the attachment reads (W3-05) ([#280](https://github.com/zbmowrey/ergon/issues/280)) ([3a15eef](https://github.com/zbmowrey/ergon/commit/3a15eef96df983f678ce8dcbf5f94d43ac835812))
+
 ## [0.10.0](https://github.com/zbmowrey/ergon/compare/v0.9.0...v0.10.0) (2026-12-14)
 
 
