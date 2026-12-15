@@ -64,6 +64,30 @@ func (s *Store) OpenAttempts(ctx context.Context, lanes []string) ([]domain.Atte
 	return attempts(s.q(ctx).ListOpenAttempts(ctx, l))
 }
 
+// ListAttempts reads the attempts the query keeps, oldest claim first.
+func (s *Store) ListAttempts(ctx context.Context, q ops.AttemptQuery) ([]domain.Attempt, error) {
+	list := func(v []string) sql.NullString {
+		if v == nil {
+			return sql.NullString{}
+		}
+		return sql.NullString{String: strings.Join(v, ","), Valid: true}
+	}
+	ids := func(v []uuid.UUID) sql.NullString {
+		if v == nil {
+			return sql.NullString{}
+		}
+		s := make([]string, len(v))
+		for i, id := range v {
+			s[i] = id.String()
+		}
+		return list(s)
+	}
+	return attempts(s.q(ctx).ListAttemptsBy(ctx, sqlcdb.ListAttemptsByParams{
+		Tasks: ids(q.Tasks), Holders: ids(q.Holders), ClaimedBy: ids(q.ClaimedBy), Lanes: list(q.Lanes),
+		States: list(q.States), Outcomes: list(q.Outcomes),
+	}))
+}
+
 // ExpiredAttempts reads the open leases that ran out by now, soonest first.
 func (s *Store) ExpiredAttempts(ctx context.Context, now time.Time, limit int) ([]domain.Attempt, error) {
 	return attempts(s.q(ctx).ListExpiredAttempts(ctx, sqlcdb.ListExpiredAttemptsParams{

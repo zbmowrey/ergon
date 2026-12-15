@@ -39,6 +39,14 @@ func queueRows() map[string]row {
 				map[string]any{"attempt": "{held}", "outcome": "partial", "summary": "TS-6", "changed": []any{}, "commits": []any{map[string]any{"sha": "abc1234"}}, "findings": []any{"TS-6"}, "blocked_on": "TS-6", "reason": "TS-6"}, "parity-finish-1"),
 			refused: new(post("/attempts/{held}/finish", `{"outcome":"done"}`, map[string]any{"attempt": "{held}", "outcome": "done"}, "parity-finish-2")),
 		},
+		ops.OpAttemptGet: {
+			accepted: get("/attempts/{held}", map[string]any{"attempt": "{held}"}),
+			refused:  new(get("/attempts/ERG-5", map[string]any{"attempt": "ERG-5"})),
+		},
+		ops.OpAttemptList: {
+			accepted: get("/attempts?lane=any&state=claimed&lease_state=live&limit=1", map[string]any{"lane": []string{"any"}, "state": []string{"claimed"}, "lease_state": []string{"live"}, "limit": 1}),
+			refused:  new(get("/attempts?state=bad", map[string]any{"state": []string{"bad"}})),
+		},
 		ops.OpAttemptRelease: {
 			accepted: post("/attempts/{held}/release", `{"reason":"TS-6"}`, map[string]any{"attempt": "{held}", "reason": "TS-6"}, "parity-release-1"),
 			refused:  new(post("/attempts/{held}/release", `{}`, map[string]any{"attempt": "{held}"}, "parity-release-2")),

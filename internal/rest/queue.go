@@ -72,6 +72,42 @@ func (a *api) attemptRelease(w http.ResponseWriter, r *http.Request) {
 	attemptCall(w, r, transport.DecodeAttemptRelease, a.core.ReleaseAttempt)
 }
 
+// attemptGet is GET /attempts/{attempt}: the attempt with its lease state at the clock, and its task.
+func (a *api) attemptGet(w http.ResponseWriter, r *http.Request) {
+	got, err := a.core.GetAttempt(r.Context(), transport.Caller(r, domain.SurfaceAPI), r.PathValue("attempt"))
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, transport.AttemptGotJSON(got))
+}
+
+// attemptList is GET /attempts?task=&holder=&claimed_by=&lane=&state=&outcome=&lease_state=&order=
+// &cursor=&limit= (04#7, FX-25): a page as {items, next_cursor}, oldest heartbeat first; each filter
+// is any of its values, repeated or separated by commas.
+func (a *api) attemptList(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	in, perr := transport.ParseAttemptList(func(name string) []string { return q[name] })
+	if perr != nil {
+		badParameter(w, r, perr.Name, perr.Code, perr.Name+" "+perr.Problem+".")
+		return
+	}
+	page, err := a.core.ListAttempts(r.Context(), transport.Caller(r, domain.SurfaceAPI), in)
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	items := make([]map[string]any, 0, len(page.Attempts))
+	for _, v := range page.Attempts {
+		items = append(items, transport.AttemptJSON(v))
+	}
+	var next any
+	if page.More {
+		next = page.Attempts[len(page.Attempts)-1].Attempt.ID.String()
+	}
+	writeJSON(w, http.StatusOK, map[string]any{itemsKey: items, keyNextCursor: next})
+}
+
 // attemptCall is an attempt operation: the attempt from the path, the body's arguments, 200 with the
 // attempt answer (04#6.1).
 func attemptCall[In any](

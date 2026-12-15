@@ -308,6 +308,122 @@ paths:
         "429": {$ref: '#/components/responses/TooManyRequests'}
         "503": {$ref: '#/components/responses/Unavailable'}
         default: {$ref: '#/components/responses/Internal'}
+  /attempts:
+    get:
+      operationId: attempt.list
+      summary: Read a page of attempts by task, holder, claimer, lane, state, outcome or lease state, oldest heartbeat first
+      tags: [attempt]
+      x-ergon-capability: [read]
+      parameters:
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+        - name: task
+          in: query
+          required: false
+          schema:
+            type: string
+            description: 'Of these tasks, by id or key. Any of: repeat it or separate values with commas.'
+        - name: holder
+          in: query
+          required: false
+          schema:
+            type: string
+            description: 'Held by these actors, by handle. Any of: repeat it or separate values with commas.'
+        - name: claimed_by
+          in: query
+          required: false
+          schema:
+            type: string
+            description: 'Claimed by these actors, by handle (FX-25). Any of: repeat it or separate values with commas.'
+        - name: lane
+          in: query
+          required: false
+          schema:
+            type: string
+            description: 'Claimed from these lanes. Any of: repeat it or separate values with commas.'
+        - name: state
+          in: query
+          required: false
+          schema:
+            type: string
+            description: 'In these states. Any of: repeat it or separate values with commas.'
+            enum: [claimed, running, waiting, ended]
+        - name: outcome
+          in: query
+          required: false
+          schema:
+            type: string
+            description: 'Ended with these outcomes. Any of: repeat it or separate values with commas.'
+            enum: [done, partial, blocked, failed, released, expired, cancelled]
+        - name: lease_state
+          in: query
+          required: false
+          schema:
+            type: string
+            description: 'With these lease states now; late is no heartbeat for lease.late_after_seconds. Any of: repeat it or separate values with commas.'
+            enum: [live, late, expired, stopped, none]
+        - name: order
+          in: query
+          required: false
+          schema:
+            type: string
+            description: 'last_heartbeat_at (the default: the last heartbeat, else the claim) or claimed_at; oldest first, ties by id.'
+            enum: [last_heartbeat_at, claimed_at]
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            description: How many, 1 to 200; 50 unless asked.
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            description: next_cursor of the page before.
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AttemptPage'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
+  /attempts/{attempt}:
+    get:
+      operationId: attempt.get
+      summary: 'Read one attempt by its id: holder, session, lease state at the clock, progress and how it ended, with its task'
+      tags: [attempt]
+      x-ergon-capability: [read]
+      parameters:
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+        - name: attempt
+          in: path
+          required: true
+          schema:
+            type: string
+            description: The attempt's id, as the claim answered it.
+            format: uuid
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AttemptGot'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "404": {$ref: '#/components/responses/NotFound'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
   /attempts/{attempt}/finish:
     post:
       operationId: attempt.finish
@@ -3163,6 +3279,127 @@ components:
           description: The call revived an expired attempt (CL-10).
       description: The attempt, its task and the lease.
       required: [attempt, task, lease, notices, revived]
+    AttemptGot:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        task_id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+        state:
+          type: string
+          enum: [claimed, running, waiting, ended]
+        outcome:
+          type: [string, "null"]
+          enum: [done, partial, blocked, failed, released, expired, cancelled, null]
+        holder:
+          type: string
+        claimed_by:
+          type: string
+        lane:
+          type: string
+        task_lane:
+          type: string
+        worker_label:
+          type: [string, "null"]
+        session_ref:
+          type: [string, "null"]
+        agent_kind:
+          type: [string, "null"]
+        model:
+          type: [string, "null"]
+        claimed_at:
+          type: string
+          format: date-time
+        started_at:
+          type: [string, "null"]
+          format: date-time
+        lease_expires_at:
+          type: [string, "null"]
+          format: date-time
+        lease_state:
+          type: string
+          enum: [live, late, expired, stopped, none]
+        heartbeat_seconds:
+          type: integer
+        last_heartbeat_at:
+          type: [string, "null"]
+          format: date-time
+        heartbeat_count:
+          type: integer
+        progress_note:
+          type: [string, "null"]
+        progress_at:
+          type: [string, "null"]
+          format: date-time
+        nudge_count:
+          type: integer
+        ended_at:
+          type: [string, "null"]
+          format: date-time
+        ended_by:
+          type: [string, "null"]
+        end_note:
+          type: [string, "null"]
+        task:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            key:
+              type: string
+            status:
+              type: string
+              enum: [inbox, ready, claimed, in_progress, needs_owner, blocked, in_review, done, dropped]
+            status_reason:
+              type: [string, "null"]
+              enum:
+                - unreadied
+                - approval_declined
+                - reopened
+                - released
+                - lease_expired
+                - changes_requested
+                - unblocked
+                - answered
+                - approved
+                - revived
+                - question
+                - approval
+                - manual
+                - no_response
+                - attempt_blocked
+                - attempt_partial
+                - attempt_failed
+                - attempts_exhausted
+                - null
+            version:
+              type: integer
+            last_event_seq:
+              type: integer
+          description: The task's identity and where it stands.
+          required: [id, key, status, version, last_event_seq]
+      description: 'An attempt: one consumer''s try at a task (02#10.1).'
+      required:
+        - id
+        - task_id
+        - number
+        - state
+        - holder
+        - claimed_by
+        - lane
+        - task_lane
+        - claimed_at
+        - lease_state
+        - heartbeat_seconds
+        - heartbeat_count
+        - nudge_count
+        - task
     AttemptHeartbeat:
       type: object
       properties:
@@ -3173,6 +3410,96 @@ components:
           type: string
           description: The event's reason, when the call writes one (OP-7).
       additionalProperties: false
+    AttemptPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              task_id:
+                type: string
+                format: uuid
+              number:
+                type: integer
+              state:
+                type: string
+                enum: [claimed, running, waiting, ended]
+              outcome:
+                type: [string, "null"]
+                enum: [done, partial, blocked, failed, released, expired, cancelled, null]
+              holder:
+                type: string
+              claimed_by:
+                type: string
+              lane:
+                type: string
+              task_lane:
+                type: string
+              worker_label:
+                type: [string, "null"]
+              session_ref:
+                type: [string, "null"]
+              agent_kind:
+                type: [string, "null"]
+              model:
+                type: [string, "null"]
+              claimed_at:
+                type: string
+                format: date-time
+              started_at:
+                type: [string, "null"]
+                format: date-time
+              lease_expires_at:
+                type: [string, "null"]
+                format: date-time
+              lease_state:
+                type: string
+                enum: [live, late, expired, stopped, none]
+              heartbeat_seconds:
+                type: integer
+              last_heartbeat_at:
+                type: [string, "null"]
+                format: date-time
+              heartbeat_count:
+                type: integer
+              progress_note:
+                type: [string, "null"]
+              progress_at:
+                type: [string, "null"]
+                format: date-time
+              nudge_count:
+                type: integer
+              ended_at:
+                type: [string, "null"]
+                format: date-time
+              ended_by:
+                type: [string, "null"]
+              end_note:
+                type: [string, "null"]
+            description: 'An attempt: one consumer''s try at a task (02#10.1).'
+            required:
+              - id
+              - task_id
+              - number
+              - state
+              - holder
+              - claimed_by
+              - lane
+              - task_lane
+              - claimed_at
+              - lease_state
+              - heartbeat_seconds
+              - heartbeat_count
+              - nudge_count
+        next_cursor:
+          type: [string, "null"]
+      description: A list or a page of it.
+      required: [items]
     AttemptRelease:
       type: object
       properties:

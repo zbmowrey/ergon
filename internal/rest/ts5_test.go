@@ -75,6 +75,8 @@ func TestTS5_EveryRouteAnswersAsTheContractSays(t *testing.T) {
 		{ops.OpQueueClaim, http.MethodPost, "/queue/claim", `{"task":"{task}","worker_label":"walk","model":"walk","reason":"walk"}`},
 		{ops.OpAttemptStart, http.MethodPost, "/attempts/{attempt}/start", `{"session_ref":"walk","reason":"walk"}`},
 		{ops.OpAttemptHeartbeat, http.MethodPost, "/attempts/{attempt}/heartbeat", `{"progress_note":"walk"}`},
+		{ops.OpAttemptGet, http.MethodGet, "/attempts/{attempt}", ""},
+		{ops.OpAttemptList, http.MethodGet, "/attempts?task={task}&state=running&lease_state=live&limit=1", ""},
 		{ops.OpAttemptRelease, http.MethodPost, "/attempts/{attempt}/release", `{"reason":"walk"}`},
 		{ops.OpQueueClaim, http.MethodPost, "/queue/claim", `{"task":"{task}","reason":"walk again"}`},
 		{ops.OpAttemptFinish, http.MethodPost, "/attempts/{attempt}/finish", `{"outcome":"done","summary":"walk","changed":[{"repo":"ergon","path":"walk.go","note":"walk"}],"commits":[],"verified":"walk","findings":["walk"],"next":"walk","result_raw":"STATUS: done","reason":"walk"}`},

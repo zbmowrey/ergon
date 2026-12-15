@@ -39,6 +39,8 @@ func queueOperations() []Operation {
 			attempt(), text("progress_note", "How it is going, one line of at most 500 characters."), why("The event's reason, when the call writes one (OP-7)."),
 		}, Result: AttemptAnswer(), Status: ok},
 		{Name: ops.OpAttemptFinish, args: finishArgs(attempt(), text), Result: FinishAnswer(), Status: ok},
+		{Name: ops.OpAttemptGet, args: []member{attempt()}, Result: AttemptGot(), Status: ok},
+		attemptListOp(),
 		{Name: ops.OpAttemptRelease, args: []member{
 			attempt(), req("reason", described(str(), "Why the task goes back (T-07).")),
 			opt("force", described(boolean(), "Take back a task another holds (F-1); needs produce.")),
@@ -66,6 +68,54 @@ func finishArgs(attempt member, text func(name, about string) member) []member {
 		text("blocked_on", "What a blocked task waits for; not with done."),
 		text("reason", "Why (08#7.2 REASON): the task's status_note, one line."),
 	}
+}
+
+// attemptListOp is attempt.list's contract (04#7, FX-25): each filter any of its values (REST repeats
+// or separates by commas, MCP takes a list), the order and a page.
+func attemptListOp() Operation {
+	both := func(name string, s func() *Schema, about string) []member {
+		return []member{
+			{name: name, schema: described(s(), about+" Any of: repeat it or separate values with commas."), only: domain.SurfaceAPI},
+			{name: name, schema: described(listOf(s()), about+" Any of them."), only: domain.SurfaceMCP},
+		}
+	}
+	words := func(vs ...string) func() *Schema { return func() *Schema { return oneOfWords(vs...) } }
+	var args []member
+	text := str
+	for _, f := range []struct {
+		name  string
+		s     func() *Schema
+		about string
+	}{
+		{"task", text, "Of these tasks, by id or key."},
+		{"holder", text, "Held by these actors, by handle."},
+		{"claimed_by", text, "Claimed by these actors, by handle (FX-25)."},
+		{"lane", text, "Claimed from these lanes."},
+		{"state", func() *Schema { return enumOf("attempt_state") }, "In these states."},
+		{"outcome", func() *Schema { return enumOf("attempt_outcome") }, "Ended with these outcomes."},
+		{
+			"lease_state", words(string(domain.LeaseLive), string(domain.LeaseLate), string(domain.LeaseExpired), string(domain.LeaseStopped), string(domain.LeaseNone)),
+			"With these lease states now; late is no heartbeat for lease.late_after_seconds.",
+		},
+	} {
+		args = append(args, both(f.name, f.s, f.about)...)
+	}
+	args = append(args, opt("order", described(oneOfWords(ops.AttemptOrderHeartbeat, ops.AttemptOrderClaimed),
+		"last_heartbeat_at (the default: the last heartbeat, else the claim) or claimed_at; oldest first, ties by id.")))
+	return Operation{
+		Name: ops.OpAttemptList, args: append(args, page()...), Result: Items(AttemptView()), Status: http.StatusOK,
+		Tool: object("A page of attempts, oldest heartbeat first.", req("items", listOf(AttemptView())),
+			opt("next_cursor", described(str(), "Present when more follow: pass it as cursor.")), opt("truncated", described(boolean(), "The page ended early to stay within 32 KB."))),
+	}
+}
+
+// AttemptGot is attempt.get's answer: the attempt and its task.
+func AttemptGot() *Schema {
+	s := AttemptView()
+	s.Properties["task"] = taskStanding()
+	s.PropertyOrder = append(s.PropertyOrder, "task")
+	s.Required = append(s.Required, "task")
+	return s
 }
 
 // The two forms of a claim's bundle (FX-22).

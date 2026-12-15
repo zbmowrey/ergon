@@ -36,6 +36,18 @@ SELECT * FROM attempts
 WHERE state <> 'ended' AND (sqlc.narg(lanes)::text IS NULL OR lane = ANY(string_to_array(sqlc.narg(lanes)::text, ',')))
 ORDER BY claimed_at, id;
 
+-- name: ListAttemptsBy :many
+-- attempt.list's stored filters, each a comma separated list of any of its values or NULL for none;
+-- oldest claim first. The lease state is read at the clock by the core, never stored (CL-8).
+SELECT * FROM attempts
+WHERE (sqlc.narg(tasks)::text IS NULL OR task_id = ANY(string_to_array(sqlc.narg(tasks)::text, ',')::uuid[]))
+AND (sqlc.narg(holders)::text IS NULL OR holder = ANY(string_to_array(sqlc.narg(holders)::text, ',')::uuid[]))
+AND (sqlc.narg(claimed_by)::text IS NULL OR claimed_by = ANY(string_to_array(sqlc.narg(claimed_by)::text, ',')::uuid[]))
+AND (sqlc.narg(lanes)::text IS NULL OR lane = ANY(string_to_array(sqlc.narg(lanes)::text, ',')))
+AND (sqlc.narg(states)::text IS NULL OR state = ANY(string_to_array(sqlc.narg(states)::text, ',')))
+AND (sqlc.narg(outcomes)::text IS NULL OR outcome = ANY(string_to_array(sqlc.narg(outcomes)::text, ',')))
+ORDER BY claimed_at, id;
+
 -- name: ListExpiredAttempts :many
 -- CL-8: the claimed or running attempts whose lease ran out by now, soonest expiry first (the
 -- partial index on lease_expires_at).

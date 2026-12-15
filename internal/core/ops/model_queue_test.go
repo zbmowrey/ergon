@@ -234,6 +234,41 @@ func (m *model) heartbeat(rt *rapid.T) {
 	}
 }
 
+// attemptReads is attempt.get and attempt.list of one drawn attempt (W4-05): a read writes nothing; the
+// get answers that attempt and its task; the list of its task holds it once, in its state, and its
+// lease state is none exactly when it has ended.
+func (m *model) attemptReads(rt *rapid.T) {
+	c := caller(rt)
+	a, i := m.drawAttempt(rt)
+	before := m.written()
+	got, getErr := m.h.GetAttempt(context.Background(), c, a.ID.String())
+	page, listErr := m.h.ListAttempts(context.Background(), c, ops.AttemptList{Tasks: []string{m.tasks[i].ID.String()}, Limit: 200})
+	m.nothingWritten(rt, before, "attempt.get and attempt.list")
+	if code := m.admits(rt, c, domain.CapRead); code != "" {
+		refusedWith(rt, ops.OpAttemptGet, getErr, code)
+		refusedWith(rt, ops.OpAttemptList, listErr, code)
+		return
+	}
+	if getErr != nil || listErr != nil || got.Attempt.Attempt.ID != a.ID || got.Task.ID != a.TaskID || got.Attempt.Attempt.State != a.State {
+		rt.Fatalf("attempt.get of %s answered %+v (errors %v, %v)", a.ID, got, getErr, listErr)
+	}
+	found := 0
+	for _, v := range page.Attempts {
+		if v.Attempt.TaskID != a.TaskID {
+			rt.Fatalf("attempt.list of one task answered an attempt of another: %+v", v)
+		}
+		if v.Attempt.ID == a.ID {
+			found++
+			if (v.LeaseState == domain.LeaseNone) != !a.Open() {
+				rt.Fatalf("attempt %s is open %v but its lease state is %s", a.ID, a.Open(), v.LeaseState)
+			}
+		}
+	}
+	if found != 1 {
+		rt.Fatalf("attempt.list of its task holds attempt %s %d times", a.ID, found)
+	}
+}
+
 func (m *model) release(rt *rapid.T) {
 	c := caller(rt)
 	a, i := m.drawAttempt(rt)
