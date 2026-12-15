@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.0](https://github.com/zbmowrey/ergon/compare/v0.16.0...v0.17.0) (2026-12-15)
+
+
+### Features
+
+* **ui:** Waiting on me at /waiting, approve and decline (W5-06) ([#327](https://github.com/zbmowrey/ergon/issues/327)) ([86139f3](https://github.com/zbmowrey/ergon/commit/86139f3b4ba513833da3abb7240e6bd6d7e5a0d8))
+
 ## [0.16.0](https://github.com/zbmowrey/ergon/compare/v0.15.0...v0.16.0) (2026-12-15)
 
 
