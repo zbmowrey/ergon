@@ -92,9 +92,16 @@ func (c *Core) Heartbeat(ctx context.Context, caller domain.Caller, in AttemptCa
 				h.attempt.Revive(now, h.terms.lease)
 				return h.move(ctx, c, domain.Move{Op: OpAttemptHeartbeat, Note: in.Reason, Started: h.attempt.StartedAt != nil}, now)
 			}
+			wasLate := h.attempt.LeaseStateAt(now, h.terms.lateAfter) == domain.LeaseLate
 			h.attempt.Renew(now, h.terms.lease)
-			if err := c.ports.Attempts.UpdateAttempt(ctx, h.attempt); err != nil || in.ProgressNote == nil {
+			if err := c.ports.Attempts.UpdateAttempt(ctx, h.attempt); err != nil {
 				return nil, err
+			}
+			if in.ProgressNote == nil {
+				if wasLate { // 06#4.3: the one beat, late to live, with no event
+					return []effect{{beat: &h.task}}, nil
+				}
+				return nil, nil
 			}
 			e := &domain.Event{
 				Action: OpAttemptHeartbeat, Entity: domain.EntityAttempt, EntityID: h.attempt.ID, AttemptID: &h.attempt.ID,

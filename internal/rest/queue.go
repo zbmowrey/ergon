@@ -72,6 +72,11 @@ func (a *api) attemptRelease(w http.ResponseWriter, r *http.Request) {
 	attemptCall(w, r, transport.DecodeAttemptRelease, a.core.ReleaseAttempt)
 }
 
+// attemptNudge is POST /attempts/{attempt}/nudge: {kind, note}.
+func (a *api) attemptNudge(w http.ResponseWriter, r *http.Request) {
+	attemptCall(w, r, transport.DecodeAttemptNudge, a.core.NudgeAttempt)
+}
+
 // attemptGet is GET /attempts/{attempt}: the attempt with its lease state at the clock, and its task.
 func (a *api) attemptGet(w http.ResponseWriter, r *http.Request) {
 	got, err := a.core.GetAttempt(r.Context(), transport.Caller(r, domain.SurfaceAPI), r.PathValue("attempt"))

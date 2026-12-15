@@ -39,7 +39,7 @@ func AttemptJSON(v ops.AttemptView) map[string]any {
 		fieldSessionRef: orNil(a.SessionRef), fieldAgentKind: orNil(a.AgentKind), fieldModel: orNil(a.Model), "claimed_at": wire(a.ClaimedAt),
 		"started_at": wire(a.StartedAt), "lease_expires_at": wire(a.LeaseExpiresAt), "lease_state": string(v.LeaseState),
 		"heartbeat_seconds": v.HeartbeatSeconds, "last_heartbeat_at": wire(a.LastHeartbeatAt), "heartbeat_count": a.HeartbeatCount,
-		"progress_note": orNil(a.ProgressNote), "progress_at": wire(a.ProgressAt), "nudge_count": a.NudgeCount,
+		"progress_note": orNil(a.ProgressNote), "progress_at": wire(a.ProgressAt), "nudge_count": a.NudgeCount, "last_nudge_at": wire(a.LastNudgeAt),
 		"ended_at": wire(a.EndedAt), "ended_by": orNil(v.EndedBy), "end_note": orNil(a.EndNote),
 	})
 	return out
@@ -241,6 +241,17 @@ func DecodeAttemptRelease(attempt string, body map[string]any) (ops.AttemptRelea
 		bad = append(bad, r.Fields...)
 	}
 	return in, refusal(bad)
+}
+
+// DecodeAttemptNudge reads attempt.nudge's arguments beside the attempt: kind and note.
+func DecodeAttemptNudge(attempt string, body map[string]any) (ops.AttemptNudge, error) {
+	in := ops.AttemptNudge{Attempt: attempt}
+	var kind *string
+	err := decodeTexts(ops.OpAttemptNudge+" takes kind, note and reason", body, map[string]**string{"kind": &kind, "note": &in.Note, fieldReason: &in.Reason})
+	if kind != nil {
+		in.Kind = *kind // a missing kind is the core's refusal, after the capability check
+	}
+	return in, err
 }
 
 func decodeTexts(takes string, body map[string]any, into map[string]**string) error {

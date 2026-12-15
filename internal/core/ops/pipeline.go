@@ -50,6 +50,8 @@ type writeOp[I, O any] struct {
 type effect struct {
 	event *domain.Event
 	task  *domain.Task
+	// beat is a signal with no event (06#4.3, RT-04): the task a heartbeat brought from late to live.
+	beat *domain.Task
 }
 
 // write runs one write operation in the pipeline's order (docs/01-architecture.md section 6):
@@ -143,6 +145,10 @@ func runUnit[I, O any](ctx context.Context, c *Core, caller domain.Caller, w wri
 func (c *Core) record(ctx context.Context, caller domain.Caller, effects []effect, now time.Time) ([]Signal, error) {
 	var signals []Signal
 	for _, e := range effects {
+		if e.event == nil {
+			signals = append(signals, Signal{TaskID: &e.beat.ID, Action: OpAttemptHeartbeat, TaskVersion: &e.beat.Version})
+			continue
+		}
 		ev := e.event
 		ev.ID, ev.OccurredAt = c.ports.IDs.New(), now
 		ev.Actor, ev.Surface = caller.ActorID, caller.Surface

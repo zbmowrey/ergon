@@ -41,6 +41,10 @@ func queueOperations() []Operation {
 		{Name: ops.OpAttemptFinish, args: finishArgs(attempt(), text), Result: FinishAnswer(), Status: ok},
 		{Name: ops.OpAttemptGet, args: []member{attempt()}, Result: AttemptGot(), Status: ok},
 		attemptListOp(),
+		{Name: ops.OpAttemptNudge, args: []member{
+			attempt(), req("kind", described(oneOfWords(ops.NudgeProbe, ops.NudgeNudge), "probe (are you there?) or nudge (continue).")),
+			text("note", "What was sent, one line."), why("The event's reason when there is no note (OP-7)."),
+		}, Result: AttemptAnswer(), Status: ok},
 		{Name: ops.OpAttemptRelease, args: []member{
 			attempt(), req("reason", described(str(), "Why the task goes back (T-07).")),
 			opt("force", described(boolean(), "Take back a task another holds (F-1); needs produce.")),
@@ -138,7 +142,7 @@ func attemptView(more ...member) *Schema {
 		t("started_at"), t("lease_expires_at"), req("lease_state", oneOfWords(string(domain.LeaseLive), string(domain.LeaseLate),
 			string(domain.LeaseExpired), string(domain.LeaseStopped), string(domain.LeaseNone))),
 		req("heartbeat_seconds", integer()), t("last_heartbeat_at"), req("heartbeat_count", integer()), s("progress_note"),
-		t("progress_at"), req("nudge_count", integer()), t("ended_at"), s("ended_by"), s("end_note"),
+		t("progress_at"), req("nudge_count", integer()), t("last_nudge_at"), t("ended_at"), s("ended_by"), s("end_note"),
 	}
 	return object("An attempt: one consumer's try at a task (02#10.1).", append(members, more...)...)
 }

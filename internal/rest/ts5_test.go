@@ -125,6 +125,7 @@ func ts5QueueSteps() []ts5Step {
 		{ops.OpQueueClaim, http.MethodPost, "/queue/claim", `{"task":"{task}","worker_label":"walk","model":"walk","reason":"walk"}`},
 		{ops.OpAttemptStart, http.MethodPost, "/attempts/{attempt}/start", `{"session_ref":"walk","reason":"walk"}`},
 		{ops.OpAttemptHeartbeat, http.MethodPost, "/attempts/{attempt}/heartbeat", `{"progress_note":"walk"}`},
+		{ops.OpAttemptNudge, http.MethodPost, "/attempts/{attempt}/nudge", `{"kind":"probe","note":"walk"}`},
 		{ops.OpAttemptGet, http.MethodGet, "/attempts/{attempt}", ""},
 		{ops.OpAttemptList, http.MethodGet, "/attempts?task={task}&state=running&lease_state=live&limit=1", ""},
 		{ops.OpAttemptRelease, http.MethodPost, "/attempts/{attempt}/release", `{"reason":"walk"}`},

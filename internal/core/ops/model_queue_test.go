@@ -3,6 +3,7 @@ package ops_test
 import (
 	"context"
 	"slices"
+	"time"
 
 	"github.com/google/uuid"
 	"pgregory.net/rapid"
@@ -230,6 +231,7 @@ func (m *model) heartbeat(rt *rapid.T) {
 	in := ops.AttemptCall{Attempt: a.ID.String(), ProgressNote: rapid.SampledFrom([]*string{nil, new("half way")}).Draw(rt, "note")}
 	code := m.attemptCode(rt, c, a, i, true)
 	before := m.written()
+	wasLate := a.Open() && a.LeaseStateAt(m.h.Clock.Now(), 10*time.Minute) == domain.LeaseLate // lease.late_after_seconds
 	got, err := m.h.Heartbeat(context.Background(), c, in)
 	if m.refusedMove(rt, ops.OpAttemptHeartbeat, m.staleAware(before, code, c, a, i), code, err) {
 		return
@@ -246,9 +248,43 @@ func (m *model) heartbeat(rt *rapid.T) {
 		m.oneEvent(rt, before, ops.OpAttemptHeartbeat, domain.EntityAttempt)
 		m.events[len(m.events)-1].task = a.TaskID
 		m.tasks[i].LastEventSeq = int64(len(m.events))
+	case wasLate: // 06#4.3: the one beat, a signal with no event
+		if after := m.written(); after.events != before.events || after.tasks != before.tasks || after.signals != before.signals+1 {
+			rt.Fatalf("a heartbeat from late to live wrote %+v after %+v; want one signal and no event", after, before)
+		}
 	default:
 		m.nothingWritten(rt, before, "a heartbeat with no note (E-5)")
 	}
+}
+
+// nudge is attempt.nudge (CL-12): for the dispatcher that claimed the attempt or its holder, with a
+// kind of probe or nudge; it counts one and writes one event, and changes no task.
+func (m *model) nudge(rt *rapid.T) {
+	c := caller(rt)
+	a, i := m.drawAttempt(rt)
+	in := ops.AttemptNudge{Attempt: a.ID.String(), Kind: rapid.SampledFrom([]string{"probe", "nudge", "nudge", "shout", ""}).Draw(rt, "kind")}
+	var code domain.Code
+	switch {
+	case m.admits(rt, c, domain.CapDispatch) != "":
+		code = domain.CodeForbidden
+	case in.Kind != "probe" && in.Kind != "nudge":
+		code = domain.CodeValidationFailed
+	case !a.IsActor(c.ActorID):
+		code = domain.CodeForbidden
+	case !a.Open():
+		code = domain.CodeAttemptEnded
+	}
+	before := m.written()
+	got, err := m.h.NudgeAttempt(context.Background(), c, in)
+	if m.refusedMove(rt, ops.OpAttemptNudge, before, code, err) {
+		return
+	}
+	if got.Attempt.Attempt.NudgeCount != a.NudgeCount+1 || got.Attempt.Attempt.LastNudgeAt == nil || got.Task.Version != m.tasks[i].Version {
+		rt.Fatalf("attempt.nudge answered %+v after %d nudges", got, a.NudgeCount)
+	}
+	m.oneEvent(rt, before, ops.OpAttemptNudge, domain.EntityAttempt)
+	m.events[len(m.events)-1].task = a.TaskID
+	m.tasks[i].LastEventSeq = int64(len(m.events))
 }
 
 // attemptReads is attempt.get and attempt.list of one drawn attempt (W4-05): a read writes nothing; the

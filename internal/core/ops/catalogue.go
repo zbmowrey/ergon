@@ -171,6 +171,10 @@ var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is
 		Summary: "Keep an attempt's lease alive, with an optional progress note; revives an expired attempt nobody took",
 	},
 	{
+		Name: OpAttemptNudge, Kind: KindWrite, Needs: domain.CapDispatch, Surfaces: apiMCP,
+		Summary: "Record a probe or a nudge sent to a silent holder: the attempt's nudge count goes up; for the dispatcher that claimed it",
+	},
+	{
 		Name: OpAttemptFinish, Kind: KindWrite, Needs: domain.CapRead, Surfaces: apiMCP,
 		Summary: "Hand in an attempt's result: done ends the task (or sends it to review), partial, blocked and failed block it for a Producer",
 	},

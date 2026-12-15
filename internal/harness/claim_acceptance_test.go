@@ -31,6 +31,8 @@ type consumerOn struct {
 	token string
 	ctx   context.Context
 	keys  atomic.Int64
+	// workerToken is the token of worker-1 once claimedFor made it (stuck_acceptance_test.go).
+	workerToken string
 }
 
 // key is a fresh idempotency key for the next write (an agent's write needs one).

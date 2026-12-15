@@ -14,6 +14,7 @@ const (
 	OpAttemptStart     = "attempt.start"
 	OpAttemptHeartbeat = "attempt.heartbeat"
 	OpAttemptRelease   = "attempt.release"
+	OpAttemptNudge     = "attempt.nudge"
 	OpLeaseSweep       = "lease.sweep"
 )
 
@@ -142,6 +143,13 @@ func (a *Attempt) End(outcome AttemptOutcome, by uuid.UUID, note *string, now ti
 	a.State, a.Outcome, a.EndedAt, a.EndedBy, a.EndNote, a.LeaseExpiresAt = AttemptEnded, &outcome, &now, &by, note, nil
 }
 
+// Nudge records a probe or a nudge a dispatcher sent a silent holder (CL-12): both count, and the
+// lease is not touched.
+func (a *Attempt) Nudge(now time.Time) {
+	a.NudgeCount++
+	a.LastNudgeAt = new(StorageTime(now))
+}
+
 // Revivable is rule CL-10: an attempt that ended expired, is still the task's latest, and whose
 // task has not moved since the sweep ended it, may be reopened by its actors.
 func (a *Attempt) Revivable(t *Task) bool {
@@ -190,6 +198,18 @@ func StaleCallChanges(before, after *Attempt) []Change {
 		return row{
 			names:  []string{"stale_call_count", "stale_call_at"},
 			values: map[string]any{"stale_call_count": a.StaleCallCount, "stale_call_at": optional(a.StaleCallAt)},
+		}
+	}
+	was := values(before)
+	return rowChanges(&was, values(after))
+}
+
+// NudgeChanges is what a nudge's event records (CL-12): the count and when.
+func NudgeChanges(before, after *Attempt) []Change {
+	values := func(a *Attempt) row {
+		return row{
+			names:  []string{"nudge_count", "last_nudge_at"},
+			values: map[string]any{"nudge_count": a.NudgeCount, "last_nudge_at": optional(a.LastNudgeAt)},
 		}
 	}
 	was := values(before)

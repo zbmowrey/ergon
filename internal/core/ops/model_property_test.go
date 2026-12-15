@@ -163,6 +163,7 @@ func (m *model) actions() map[string]func(*rapid.T) {
 		ops.OpQueuePeek:            m.peek,
 		ops.OpAttemptStart:         m.attemptStart,
 		ops.OpAttemptHeartbeat:     m.heartbeat,
+		ops.OpAttemptNudge:         m.nudge,
 		ops.OpAttemptRelease:       m.release,
 		ops.OpAttemptFinish:        m.finish,
 		ops.OpAttemptGet:           m.attemptReads,

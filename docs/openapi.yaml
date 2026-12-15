@@ -502,6 +502,45 @@ paths:
         "429": {$ref: '#/components/responses/TooManyRequests'}
         "503": {$ref: '#/components/responses/Unavailable'}
         default: {$ref: '#/components/responses/Internal'}
+  /attempts/{attempt}/nudge:
+    post:
+      operationId: attempt.nudge
+      summary: 'Record a probe or a nudge sent to a silent holder: the attempt''s nudge count goes up; for the dispatcher that claimed it'
+      tags: [attempt]
+      x-ergon-capability: [dispatch]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+        - name: attempt
+          in: path
+          required: true
+          schema:
+            type: string
+            description: The attempt's id, as the claim answered it.
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AttemptNudge'}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AttemptAnswer'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "404": {$ref: '#/components/responses/NotFound'}
+        "409": {$ref: '#/components/responses/Conflict'}
+        "413": {$ref: '#/components/responses/ContentTooLarge'}
+        "415": {$ref: '#/components/responses/UnsupportedMediaType'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
   /attempts/{attempt}/release:
     post:
       operationId: attempt.release
@@ -3215,6 +3254,9 @@ components:
               format: date-time
             nudge_count:
               type: integer
+            last_nudge_at:
+              type: [string, "null"]
+              format: date-time
             ended_at:
               type: [string, "null"]
               format: date-time
@@ -3423,6 +3465,9 @@ components:
               format: date-time
             nudge_count:
               type: integer
+            last_nudge_at:
+              type: [string, "null"]
+              format: date-time
             ended_at:
               type: [string, "null"]
               format: date-time
@@ -3585,6 +3630,9 @@ components:
           format: date-time
         nudge_count:
           type: integer
+        last_nudge_at:
+          type: [string, "null"]
+          format: date-time
         ended_at:
           type: [string, "null"]
           format: date-time
@@ -3657,6 +3705,21 @@ components:
           type: string
           description: The event's reason, when the call writes one (OP-7).
       additionalProperties: false
+    AttemptNudge:
+      type: object
+      properties:
+        kind:
+          type: string
+          description: probe (are you there?) or nudge (continue).
+          enum: [probe, nudge]
+        note:
+          type: string
+          description: What was sent, one line.
+        reason:
+          type: string
+          description: The event's reason when there is no note (OP-7).
+      required: [kind]
+      additionalProperties: false
     AttemptPage:
       type: object
       properties:
@@ -3721,6 +3784,9 @@ components:
                 format: date-time
               nudge_count:
                 type: integer
+              last_nudge_at:
+                type: [string, "null"]
+                format: date-time
               ended_at:
                 type: [string, "null"]
                 format: date-time
@@ -4269,6 +4335,9 @@ components:
               format: date-time
             nudge_count:
               type: integer
+            last_nudge_at:
+              type: [string, "null"]
+              format: date-time
             ended_at:
               type: [string, "null"]
               format: date-time
@@ -5004,6 +5073,9 @@ components:
                       format: date-time
                     nudge_count:
                       type: integer
+                    last_nudge_at:
+                      type: [string, "null"]
+                      format: date-time
                     ended_at:
                       type: [string, "null"]
                       format: date-time

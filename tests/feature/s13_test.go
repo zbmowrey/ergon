@@ -19,7 +19,7 @@ import (
 )
 
 // S-13, realtime signals carry no content: the allow-list check (criteria 1 and 3; 06#4.1, RT-03,
-// RT-E1). Criterion 2, the beat, comes with heartbeats (phase 4), so S-13 stays open.
+// RT-E1). Criterion 2, the beat, is S13_AC2 in internal/harness (the core sends it) and here (it fits the allow-list, W4-09).
 
 // signalFields is the signal's allow-list: the four fields of rule E-8, in their order on the wire.
 var signalFields = []string{"task_id", "action", "seq", "task_version"}
@@ -82,6 +82,20 @@ func TestS13_AC1_EverySignalCarriesOnlyTheAllowedFields(t *testing.T) {
 	}
 	if aboutTask, aboutNone := about["task"], about["none"]; aboutTask == 0 || aboutNone < 3 {
 		t.Errorf("signals about the task: %d (want 1 or more), about no task: %d (want 3 or more)", aboutTask, aboutNone)
+	}
+}
+
+// S-13 criterion 2, the signal's side: a beat is a signal of the heartbeat with no seq, and it fits the
+// allow-list (06#4.3, RT-04).
+func TestS13_AC2_ABeatFitsTheAllowListWithNoSeq(t *testing.T) {
+	id, version := domain.OwnerActorID(), int64(3)
+	envelope := realtime.EnvelopeOf(ops.Signal{TaskID: &id, Action: ops.OpAttemptHeartbeat, TaskVersion: &version})
+	built, err := json.Marshal(realtime.Signal{Envelope: envelope}.BroadcastWith())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if refused := allowListed(built); refused != nil || envelope.Seq != nil || !strings.Contains(string(built), `"seq":null`) {
+		t.Errorf("a beat as built: %s (%v)", built, refused)
 	}
 }
 
