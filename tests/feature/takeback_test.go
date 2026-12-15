@@ -3,6 +3,7 @@ package feature_test
 import (
 	"net/url"
 	"slices"
+	"strings"
 	"testing"
 
 	"go.laravel.com/laraveltest"
@@ -56,6 +57,13 @@ func TestO17_AC1_ReleaseReturnsTheTaskToReady(t *testing.T) {
 	client.WithoutRedirects().Post("/t/"+key+"/takeback", takeBackForm(taskpage.TakeRelease, "")).AssertStatus(302) // BG-1: a reason is required
 	if got, _ := core.GetTask(ctx, ownerCaller, key); got.Status != domain.StatusClaimed {
 		t.Fatalf("released without a reason: %s", got.Status)
+	}
+	client.WithoutRedirects().Post("/t/"+key+"/takeback", takeBackForm(taskpage.TakeRelease, "   ")).AssertStatus(302) // blank is no reason
+	client.WithoutRedirects().Post("/t/W610-NONE/takeback", takeBackForm(taskpage.TakeRelease, "no such task")).AssertStatus(302)
+	// A reason the core refuses (over a markdown field's size) comes back in words; nothing changes.
+	client.WithoutRedirects().Post("/t/"+key+"/takeback", takeBackForm(taskpage.TakeStop, strings.Repeat("x", domain.MarkdownMax+1))).AssertStatus(302)
+	if got, _ := core.GetTask(ctx, ownerCaller, key); got.Status != domain.StatusClaimed {
+		t.Fatalf("taken back with a refused reason: %s", got.Status)
 	}
 	client.WithoutRedirects().Post("/t/"+key+"/takeback", takeBackForm(taskpage.TakeRelease, "worker is stuck")).AssertRedirect("/t/" + key)
 	got, err := core.GetTask(ctx, ownerCaller, key)

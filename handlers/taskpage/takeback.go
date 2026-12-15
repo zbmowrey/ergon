@@ -60,12 +60,7 @@ func TakeBack(r *web.Request) *web.Response {
 		_, err = core.BlockTask(ctx, caller, ops.TaskBlock{Task: key, Reason: reason, ReasonCode: new(string(domain.ReasonManual)), Force: true})
 	}
 	if err != nil {
-		if ref, ok := domain.RefusalOf(err); ok && (ref.Code == domain.CodeAttemptEnded || ref.Code == domain.CodeInvalidTransition) {
-			if now, gerr := core.GetTask(ctx, caller, key); gerr == nil {
-				return say(KeyTakeBack, NoLongerClaimed(now))
-			}
-		}
-		return refused(KeyTakeBack, err)
+		return refused(KeyTakeBack, err) // a claim ended in between reads attempt_ended or a transition, in words (BG-5)
 	}
 	return web.Redirect("/t/" + key)
 }
