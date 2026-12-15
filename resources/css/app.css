@@ -228,6 +228,16 @@
         }
     }
 
+    /* A Board card a live refresh changed (O-06 criterion 3), the List row's wash on a card. */
+    .card-flash {
+        animation: flash 3s ease-out;
+    }
+
+    /* A moved up or down marker (O-11 criterion 1). */
+    .moved {
+        @apply ml-1 text-xs font-medium whitespace-nowrap text-accent;
+    }
+
     .rows tbody tr:last-child td {
         @apply border-b-0;
     }

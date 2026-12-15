@@ -1,13 +1,15 @@
 import { router } from '@inertiajs/react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { type BoardColumn, swimlanes } from '../lib/board';
 import { asks, canDrop, dropPlace, moveWord, stepPlace, type Targets } from '../lib/moves';
 import { type Counts, STATUSES, statusLabel } from '../lib/statuses';
+import { useFresh } from '../lib/fresh';
+import { useMoved } from '../lib/moved';
 import { ago } from '../lib/task-query';
 import { HoldMark, PriorityMark } from './Marks';
 import { RESOLUTIONS, Refusal } from './TaskActions';
-import type { TaskRow } from './TaskTable';
+import { Moved, rowSignature, type TaskRow } from './TaskTable';
 
 interface Props {
     columns: BoardColumn[];
@@ -39,6 +41,12 @@ export default function BoardView({ columns, counts, lanes, by, closedWindowDays
     const [dragging, setDragging] = useState<TaskRow | null>(null);
     const [asking, setAsking] = useState<{ key: string; to: string } | null>(null);
     const [refusals, setRefusals] = useState<Record<string, string>>({});
+    // Cards a live refresh changed flash as List rows do (O-06 criterion 3); a card that moved up or
+    // down in its column says so for a minute (O-11 criterion 1). A move to another column is not a reorder.
+    const cards = useMemo(() => columns.flatMap((c) => c.items), [columns]);
+    const fresh = useFresh(useMemo(() => new Map(cards.map((t) => [t.id, rowSignature(t)])), [cards]));
+    const placed = useMemo(() => cards.map((t) => ({ id: t.status + ':' + t.id, priority: t.priority })), [cards]);
+    const moved = useMoved(placed);
     if (problem) {
         return (
             <p
@@ -127,6 +135,8 @@ export default function BoardView({ columns, counts, lanes, by, closedWindowDays
                                                     key={t.id}
                                                     card={t}
                                                     now={now}
+                                                    fresh={fresh.has(t.id)}
+                                                    moved={moved.get(t.status + ':' + t.id)}
                                                     targets={targets[t.status] ?? []}
                                                     asking={asking?.key === t.key ? asking.to : null}
                                                     refusal={refusals[t.key]}
@@ -154,9 +164,13 @@ export default function BoardView({ columns, counts, lanes, by, closedWindowDays
     );
 }
 
-interface CardProps {
+export interface CardProps {
     card: TaskRow;
     now: Date;
+    /** Changed by the last live refresh: the card flashes. */
+    fresh?: boolean;
+    /** Moved up or down in its column within the last minute. */
+    moved?: 'up' | 'down';
     targets: string[];
     asking: string | null;
     refusal?: string;
@@ -168,7 +182,7 @@ interface CardProps {
     onClose: () => void;
 }
 
-function Card(p: CardProps) {
+export function Card(p: CardProps) {
     const t = p.card;
     const movable = p.targets.length > 0;
     return (
@@ -192,7 +206,12 @@ function Card(p: CardProps) {
                     p.onStep(e.key === 'ArrowUp' ? 'up' : 'down');
                 }
             }}
-            className={'panel flex flex-col gap-1 p-2.5 text-sm' + (movable ? ' cursor-grab' : '')}
+            data-fresh={p.fresh ? 'true' : undefined}
+            className={
+                'panel flex flex-col gap-1 p-2.5 text-sm' +
+                (movable ? ' cursor-grab' : '') +
+                (p.fresh ? ' card-flash' : '')
+            }
         >
             <a
                 href={`/t/${t.key}`}
@@ -200,8 +219,8 @@ function Card(p: CardProps) {
                 aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
             >
                 {t.key}
-            </a>{' '}
-            <span className="font-medium">{t.title}</span>
+            </a>
+            <Moved dir={p.moved} /> <span className="font-medium">{t.title}</span>
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted">
                 <PriorityMark priority={t.priority} />
                 {t.lane && <span className="rounded border border-line2 px-1.5 text-ink2">{t.lane}</span>}
