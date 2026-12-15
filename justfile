@@ -128,22 +128,43 @@ test-frontend:
 # every core package, 50% on every adapter package (W2-44: each package on its own, so a weak
 # package cannot hide in a strong run's total); generated code is not mutated. Scheduled
 # (scheduled.yml), not in check: the job fails when a package is under its floor, and a
-# surviving mutant is listed as LIVED with its file and line. Both runs finish before the check,
-# so one red run still reports the other. `out` keeps gremlins' reports (default: a temporary folder).
+# surviving mutant is listed as LIVED with its file and line. One run over everything passed 60
+# minutes (W3-15a), so the scheduled job is a matrix of parts (W3-16a): core-domain, core-ops,
+# store, transport, rest, mcp; `just mutation` with no part runs them all in turn and keeps going
+# after a red one, so one red part still reports the others. `out` keeps gremlins' reports
+# (default: a temporary folder).
 gremlins := "go tool -modfile=tools/gremlins/go.mod gremlins unleash --exclude-files sqlcdb/"
 
-mutation out="":
+mutation part="all" out="":
     #!/usr/bin/env bash
     set -euo pipefail
     out="{{out}}"
     if [ -z "$out" ]; then out="$(mktemp -d)"; trap 'rm -rf "$out"' EXIT; fi
     mkdir -p "$out"
-    {{gremlins}} -o "$out/core.json" ./internal/core/...
-    {{gremlins}} -o "$out/adapters.json" ./internal/store/... ./internal/transport ./internal/rest ./internal/mcp
-    status=0
-    go run ./tools/testframe mutation --threshold-efficacy 70 "$out/core.json" || status=1
-    go run ./tools/testframe mutation --threshold-efficacy 50 "$out/adapters.json" || status=1
-    exit "$status"
+    case "{{part}}" in
+    all)
+      status=0
+      for p in core-domain core-ops store transport rest mcp; do
+        just mutation "$p" "$out" || status=1
+      done
+      exit "$status"
+      ;;
+    core-domain) pkgs=(./internal/core/domain/...) ;;
+    core-ops) pkgs=(./internal/core/ops/...) ;;
+    store) pkgs=(./internal/store/...) ;;
+    transport) pkgs=(./internal/transport/...) ;;
+    rest) pkgs=(./internal/rest/...) ;;
+    mcp) pkgs=(./internal/mcp/...) ;;
+    *)
+      echo "mutation: unknown part {{part}} (all, core-domain, core-ops, store, transport, rest, mcp)" >&2
+      exit 2
+      ;;
+    esac
+    {{gremlins}} -o "$out/{{part}}.json" "${pkgs[@]}"
+    case "{{part}}" in
+    core-*) go run ./tools/testframe mutation --threshold-efficacy 70 "$out/{{part}}.json" ;;
+    *) go run ./tools/testframe mutation --threshold-efficacy 50 "$out/{{part}}.json" ;;
+    esac
 
 # E9 and TS-13: run every fuzz target for fuzz_time each. The seed corpora already run in test.
 # A failure leaves the failing input under the package's testdata/fuzz and prints it.
