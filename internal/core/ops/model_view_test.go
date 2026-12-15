@@ -23,6 +23,14 @@ func viewCaller(rt *rapid.T) domain.Caller {
 	return c
 }
 
+// viewActions are the view family's steps of the property model.
+func (m *model) viewActions() map[string]func(*rapid.T) {
+	return map[string]func(*rapid.T){
+		ops.OpViewSave: m.viewSave, ops.OpViewDelete: m.viewDelete, ops.OpViewSetDefault: m.viewSetDefault,
+		ops.OpViewMove: m.viewMove, ops.OpViewList: m.viewList,
+	}
+}
+
 // viewID is a view the model holds, or now and then one it does not.
 func (m *model) viewID(rt *rapid.T) uuid.UUID {
 	if len(m.views) == 0 || rapid.IntRange(0, 5).Draw(rt, "a known view") == 0 {
