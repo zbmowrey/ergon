@@ -31,18 +31,7 @@ func producerFor(t *testing.T) string {
 // the refusal's code and body.
 func linkOver(t *testing.T, as, surface string, args map[string]any) (string, map[string]any) {
 	t.Helper()
-	if surface == "rest" {
-		status, body := apiAs(t, as, http.MethodPost, "/links", args)
-		if status == http.StatusCreated {
-			return "", body
-		}
-		return str(body["code"]), body
-	}
-	out, code := tool(t, mcpSessionAs(t, as), "link_add", args)
-	if link, ok := out["link"].(map[string]any); ok && code == "" {
-		return "", link
-	}
-	return code, out
+	return postOver(t, as, surface, post{path: "/links", tool: "link_add", member: "link"}, args)
 }
 
 // linksOf reads a task's links with task.get's include.

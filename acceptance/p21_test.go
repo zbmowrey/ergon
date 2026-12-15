@@ -16,16 +16,34 @@ import (
 // refusal's code and answer.
 func createOver(t *testing.T, surface string, args map[string]any) (string, map[string]any) {
 	t.Helper()
+	return createAs(t, producerFor(t), surface, args)
+}
+
+// createAs files a task over one surface as the holder of secret: "" and the task (REST) or the
+// tool's TaskRef (MCP), or the refusal's code and body.
+func createAs(t *testing.T, secret, surface string, args map[string]any) (string, map[string]any) {
+	t.Helper()
+	return postOver(t, secret, surface, post{path: "/tasks", tool: "task_create", member: "task"}, args)
+}
+
+// post is a write that answers 201 on REST, and the tool and the member of its result that holds
+// the same row on MCP.
+type post struct{ path, tool, member string }
+
+// postOver sends a 201 write over one surface as the holder of secret: "" and the row, or the
+// refusal's code and body.
+func postOver(t *testing.T, secret, surface string, p post, args map[string]any) (string, map[string]any) {
+	t.Helper()
 	if surface == "rest" {
-		status, body := apiAs(t, producerFor(t), http.MethodPost, "/tasks", args)
+		status, body := apiAs(t, secret, http.MethodPost, p.path, args)
 		if status == http.StatusCreated {
 			return "", body
 		}
 		return str(body["code"]), body
 	}
-	out, code := tool(t, mcpSessionAs(t, producerFor(t)), "task_create", args)
-	if task, ok := out["task"].(map[string]any); ok && code == "" {
-		return "", task
+	out, code := tool(t, mcpSessionAs(t, secret), p.tool, args)
+	if row, ok := out[p.member].(map[string]any); ok && code == "" {
+		return "", row
 	}
 	return code, out
 }
