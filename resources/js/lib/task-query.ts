@@ -77,12 +77,18 @@ export function withFilter(filters: Filters, name: FilterName, value: string): F
     return out;
 }
 
-/** The active filters as chips: a word for each, in the bar's order. */
-export function chips(filters: Filters): { name: FilterName; text: string }[] {
+/** The values the menus know, by filter; a filter value outside them no longer exists (a deleted tag). */
+export type Known = Partial<Record<FilterName, readonly string[]>>;
+
+/** The active filters as chips: a word for each, in the bar's order. A value the menus no longer
+ * hold is shown as unknown, and stays removable (O-02 criterion 4). */
+export function chips(filters: Filters, known: Known = {}): { name: FilterName; text: string; unknown: boolean }[] {
     return FILTERS.filter((n) => filters[n] !== undefined).map((name) => {
         const value = filters[name] ?? '';
         const shown = name === 'sort' ? (SORTS.find((s) => s.value === value)?.label ?? value) : value;
-        return { name, text: name === 'include_closed' ? LABELS[name] : `${LABELS[name]}: ${shown}` };
+        const unknown = known[name] !== undefined && !known[name].includes(value);
+        const text = name === 'include_closed' ? LABELS[name] : `${LABELS[name]}: ${shown}`;
+        return { name, text: unknown ? text + ' (unknown)' : text, unknown };
     });
 }
 

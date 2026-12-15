@@ -8,10 +8,12 @@ interface Props {
     lanes: string[];
     tags: string[];
     onChange: (next: Filters) => void;
+    /** The Board's bar: the filters it honours, without search, sort or closed too (O-07 criterion 5). */
+    board?: boolean;
 }
 
 /** The List's filter bar (07#2, 07#3.1): search, status, priority, lane, project, tag, sort, and the active filters as removable chips. */
-export default function FilterBar({ filters, lanes, tags, onChange }: Props) {
+export default function FilterBar({ filters, lanes, tags, onChange, board = false }: Props) {
     const [q, setQ] = useState(filters.q ?? '');
     const [project, setProject] = useState(filters.project ?? '');
     const set = (name: FilterName, value: string) => onChange(withFilter(filters, name, value));
@@ -19,7 +21,7 @@ export default function FilterBar({ filters, lanes, tags, onChange }: Props) {
         e.preventDefault();
         onChange(withFilter(withFilter(filters, 'q', q.trim()), 'project', project.trim()));
     };
-    const active = chips(filters);
+    const active = chips(filters, { tag: tags, lane: lanes });
 
     const select = (name: FilterName, label: string, options: readonly { value: string; label: string }[]) => (
         <label className="flex flex-col gap-0.5 text-xs font-medium text-ink2">
@@ -38,35 +40,38 @@ export default function FilterBar({ filters, lanes, tags, onChange }: Props) {
             </select>
         </label>
     );
-    const any = (words: readonly string[]) => [
+    const any = (words: readonly string[], known: readonly string[] = words) => [
         { value: '', label: 'Any' },
-        ...words.map((w) => ({ value: w, label: w })),
+        ...words.map((w) => ({ value: w, label: known.includes(w) ? w : w + ' (unknown)' })),
     ];
-    // A value the menus no longer hold (a deleted tag, an archived lane) stays selectable (07#3.1, O-02 criterion 4).
+    // A value the menus no longer hold (a deleted tag, an archived lane) stays selectable, marked
+    // unknown (07#3.1, O-02 criterion 4).
     const keep = (words: string[], value: string | undefined) =>
         value && !words.includes(value) ? [...words, value] : words;
 
     return (
         <section aria-label="Filters" className="mb-3 flex flex-col gap-2">
             <form onSubmit={submit} role="search" className="flex flex-wrap items-end gap-3">
-                <label className="flex flex-col gap-0.5 text-xs font-medium text-ink2">
-                    Search
-                    <input
-                        type="search"
-                        name="q"
-                        value={q}
-                        onChange={(e) => setQ(e.target.value)}
-                        placeholder="Words in title, description, comments"
-                        className="field h-8 w-64 max-w-full"
-                    />
-                </label>
+                {!board && (
+                    <label className="flex flex-col gap-0.5 text-xs font-medium text-ink2">
+                        Search
+                        <input
+                            type="search"
+                            name="q"
+                            value={q}
+                            onChange={(e) => setQ(e.target.value)}
+                            placeholder="Words in title, description, comments"
+                            className="field h-8 w-64 max-w-full"
+                        />
+                    </label>
+                )}
                 {select('status', 'Status', [
                     { value: '', label: 'Open' },
                     ...STATUSES.map((s) => ({ value: s.status, label: s.label })),
                 ])}
                 {select('priority', 'Priority', any(PRIORITIES))}
-                {select('lane', 'Lane', any(keep(lanes, filters.lane)))}
-                {select('tag', 'Tag', any(keep(tags, filters.tag)))}
+                {select('lane', 'Lane', any(keep(lanes, filters.lane), lanes))}
+                {select('tag', 'Tag', any(keep(tags, filters.tag), tags))}
                 <label className="flex flex-col gap-0.5 text-xs font-medium text-ink2">
                     Project
                     <input
@@ -76,16 +81,18 @@ export default function FilterBar({ filters, lanes, tags, onChange }: Props) {
                         className="field h-8 w-32"
                     />
                 </label>
-                {select('sort', 'Sort', SORTS)}
-                <label className="flex h-8 items-center gap-1.5 text-sm">
-                    <input
-                        type="checkbox"
-                        name="include_closed"
-                        checked={filters.include_closed === 'true'}
-                        onChange={(e) => set('include_closed', e.target.checked ? 'true' : '')}
-                    />
-                    Closed too
-                </label>
+                {!board && select('sort', 'Sort', SORTS)}
+                {!board && (
+                    <label className="flex h-8 items-center gap-1.5 text-sm">
+                        <input
+                            type="checkbox"
+                            name="include_closed"
+                            checked={filters.include_closed === 'true'}
+                            onChange={(e) => set('include_closed', e.target.checked ? 'true' : '')}
+                        />
+                        Closed too
+                    </label>
+                )}
                 <button type="submit" className="btn h-8">
                     Apply
                 </button>
@@ -99,6 +106,7 @@ export default function FilterBar({ filters, lanes, tags, onChange }: Props) {
                                 onClick={() => set(c.name, '')}
                                 aria-label={`Remove ${c.text}`}
                                 className="chip"
+                                data-unknown={c.unknown ? 'true' : undefined}
                             >
                                 {c.text} ✕
                             </button>
