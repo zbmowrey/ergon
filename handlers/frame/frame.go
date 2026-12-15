@@ -20,11 +20,11 @@ func Caller(r *web.Request) domain.Caller {
 	return services.UserCaller(r.User[models.User]().ActorID, "")
 }
 
-// StuckCount is how many tasks need attention as stuck (07#2, O-08 criterion 4): the first page of
-// task.list with attention=stuck, so 200 reads as "200 or more".
+// StuckCount is how many open tasks need attention as stuck (07#2, O-08 criterion 4), read from
+// flow.summary (W6-04): every open task is counted.
 func StuckCount(ctx context.Context, core *ops.Core, caller domain.Caller) (int, error) {
-	page, err := core.ListTasks(ctx, caller, ops.TaskList{Attention: []domain.Attention{domain.AttentionStuck}, Limit: ops.PageMax})
-	return len(page.Tasks), err
+	s, err := core.SummarizeFlow(ctx, caller, ops.FlowQuery{Attention: 1})
+	return s.Stuck, err
 }
 
 // With adds the frame's props to a view's: counts, every status with its number of tasks.

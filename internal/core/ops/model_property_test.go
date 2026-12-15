@@ -133,6 +133,7 @@ func (m *model) actions() map[string]func(*rapid.T) {
 		ops.OpTaskBundle:           m.bundle,
 		ops.OpEventList:            m.list,
 		ops.OpTaskCount:            m.count,
+		ops.OpFlowSummary:          m.flowSummary,
 		ops.OpLinkAdd:              m.linkAdd,
 		ops.OpLinkRemove:           m.linkRemove,
 		ops.OpTaskReady:            m.ready,
@@ -184,10 +185,13 @@ func (m *model) actions() map[string]func(*rapid.T) {
 		ops.OpQuestionAnswer:       m.questionAnswer,
 		ops.OpQuestionWithdraw:     m.questionWithdraw,
 		ops.OpQuestionList:         m.questionList,
-		"clock": func(rt *rapid.T) {
-			m.h.Clock.Advance(rapid.SampledFrom([]time.Duration{time.Hour, 25 * time.Hour, time.Second, 23 * time.Hour}).Draw(rt, "advance"))
-		},
+		"clock":                    m.clock,
 	}
+}
+
+// clock moves the model's clock on.
+func (m *model) clock(rt *rapid.T) {
+	m.h.Clock.Advance(rapid.SampledFrom([]time.Duration{time.Hour, 25 * time.Hour, time.Second, 23 * time.Hour}).Draw(rt, "advance"))
 }
 
 var (

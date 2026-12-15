@@ -54,6 +54,10 @@ func (s *flagStore) LastComments(ctx context.Context, task uuid.UUID, n int) ([]
 	return failOr(s.on("LastComments"), func() ([]domain.Comment, error) { return s.Store.LastComments(ctx, task, n) })
 }
 
+func (s *flagStore) ListQuestions(ctx context.Context, q ops.QuestionQuery) ([]domain.Question, error) {
+	return failOr(s.on("ListQuestions"), func() ([]domain.Question, error) { return s.Store.ListQuestions(ctx, q) })
+}
+
 func (s *flagStore) Task(ctx context.Context, id uuid.UUID) (domain.Task, error) {
 	if id == s.dep {
 		return failOr(s.on("Task"), func() (domain.Task, error) { return s.Store.Task(ctx, id) })
@@ -72,13 +76,13 @@ func failOr[T any](err error, read func() (T, error)) (T, error) {
 // W6-01: whatever store read a task's flags make fails, task.get, task.list, task.search and
 // task.bundle answer that error, not a refusal (PL-5).
 func TestAStoreFailureOnAFlagReadIsTheStoresError(t *testing.T) {
-	for _, method := range []string{"Settings", "Setting", "ListAttempts", "DependsOnOf", "Task", "ListTasks", "LastComments"} {
+	for _, method := range []string{"Settings", "Setting", "ListAttempts", "DependsOnOf", "Task", "ListTasks", "LastComments", "ListQuestions"} {
 		t.Run(method, func(t *testing.T) {
 			var s *flagStore
 			h := harness.NewCore(t, func(p *ops.Ports) {
 				st, _ := p.Tasks.(*memory.Store)
 				s = &flagStore{Store: st}
-				p.Tasks, p.Attempts, p.Links, p.Settings, p.Comments = s, s, s, s, s
+				p.Tasks, p.Attempts, p.Links, p.Settings, p.Comments, p.Questions = s, s, s, s, s, s
 			})
 			ctx := context.Background()
 			a, aerr := h.CreateTask(ctx, ownerOnUI, ops.TaskInput{Fields: domain.Input{"title": "alpha"}})
@@ -99,6 +103,7 @@ func TestAStoreFailureOnAFlagReadIsTheStoresError(t *testing.T) {
 				},
 				func() error { _, err := h.SearchTasks(ctx, ownerOnUI, ops.TaskSearch{Phrase: "alpha"}); return err },
 				func() error { _, err := h.ReadBundle(ctx, ownerOnUI, ops.TaskBundle{Task: a.Key}); return err },
+				func() error { _, err := h.SummarizeFlow(ctx, ownerOnUI, ops.FlowQuery{}); return err },
 			} {
 				switch err := read(); {
 				case errors.Is(err, errBroken):
@@ -135,5 +140,15 @@ func TestTheAttentionFilterReadsPastOneStorePage(t *testing.T) {
 	slow, err := h.ListTasks(ctx, ownerOnUI, ops.TaskList{Attention: []domain.Attention{domain.AttentionSlow}, Limit: 3})
 	if err != nil || len(slow.Tasks) != 3 || !slow.More || slow.Flags[0].Attention != domain.AttentionSlow {
 		t.Fatalf("attention slow, 3: %d tasks, more %v (error %v); want 3 and more", len(slow.Tasks), slow.More, err)
+	}
+	summaryPastOnePage(t, h)
+}
+
+// summaryPastOnePage: flow.summary counts every open task, past the first store page (W6-04).
+func summaryPastOnePage(t *testing.T, h harness.Core) {
+	t.Helper()
+	sum, err := h.SummarizeFlow(context.Background(), ownerOnUI, ops.FlowQuery{})
+	if err != nil || sum.ByStatus[domain.StatusInbox] != ops.PageMax+1 || sum.Slow != ops.PageMax || len(sum.Attention) != ops.FlowAttentionMax {
+		t.Fatalf("flow.summary past one page: %v, slow %d, %d rows (error %v)", sum.ByStatus, sum.Slow, len(sum.Attention), err)
 	}
 }
