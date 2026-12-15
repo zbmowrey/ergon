@@ -232,6 +232,20 @@ type LaneStore interface {
 	LockLanes(ctx context.Context) error
 }
 
+// ViewStore keeps the saved views (07#8): the three built-in ones the migration writes, and the
+// owner's.
+type ViewStore interface {
+	// Views reads every view, hidden ones too, by position and then name.
+	Views(ctx context.Context) ([]domain.View, error)
+	// PutView stores v, as a new view or in place of the one with its id.
+	PutView(ctx context.Context, v domain.View) error
+	// DeleteView removes the view with id; a built-in view is never removed.
+	DeleteView(ctx context.Context, id uuid.UUID) error
+	// LockViews holds the views for the unit of work of ctx, so a rule over several views (one
+	// name, one default) is decided on views no other unit is changing.
+	LockViews(ctx context.Context) error
+}
+
 // TagStore keeps the tags (02#6). A tag is created the first time a task uses it.
 type TagStore interface {
 	// Tag reads one tag by name, or returns ErrNotFound.
