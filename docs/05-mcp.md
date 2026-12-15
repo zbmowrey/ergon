@@ -358,8 +358,13 @@ delete (PQ-2), the `credential.*` family and the `view.*` family: none of them i
 
 An agent pays for every byte Ergon returns, and for every tool schema it carries. These rules keep
 answers sized to the question (`retrieval-tactics`: one answer, five rows) and make the cost of the
-tool list a number a test checks. Byte figures assume about 4 bytes a token. All are provisional
-until build phase 3 measures them.
+tool list a number a test checks. Byte figures assume about 4 bytes a token. Build phase 3 measured
+them (E3.2, `just mcp-budgets`, evidence/e3/mcp-budgets.md, rerun at W3-13 on the exit release):
+every tool is within its budget for ordinary answers, and the budgets stand. Decision W3-13a: the
+byte caps of 9.2 (a page that ends early with `truncated`, a long field cut) are not built yet, so an
+answer made of fields near their 64 KB limit can exceed its cap (`task_list`, `task_get` `full`,
+`task_history`, `comment_list`, `event_list`, `comment_add`, a heavy `task_bundle`); the recipe
+records those rows as known and fails on any new one. The caps are owed to a later roadmap row.
 
 ### 9.1 What the tool list costs
 - In the maintainers' earlier measurement (internal, not published), two small tool schemas cost
