@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.30.0](https://github.com/zbmowrey/ergon/compare/v0.29.0...v0.30.0) (2026-12-15)
+
+
+### Features
+
+* **ui:** measured stays beside each threshold (W6-08) ([#440](https://github.com/zbmowrey/ergon/issues/440)) ([03f9c8c](https://github.com/zbmowrey/ergon/commit/03f9c8cf5afce433b73cd4d275d663e770c6fe9e))
+* **ui:** the Flow page with period, filters and links (W6-08) ([#444](https://github.com/zbmowrey/ergon/issues/444)) ([e3a0dc9](https://github.com/zbmowrey/ergon/commit/e3a0dc91578af1153aff64b8da2e3089cf041174))
+* **ui:** the Flow page's words, trends and task links (W6-08) ([#443](https://github.com/zbmowrey/ergon/issues/443)) ([31f7b09](https://github.com/zbmowrey/ergon/commit/31f7b09112386aabc5c94efca142f099aa4b91f9))
+* **ui:** the List opens the tasks named by keys (W6-08) ([#441](https://github.com/zbmowrey/ergon/issues/441)) ([8cb2642](https://github.com/zbmowrey/ergon/commit/8cb2642377fa11bcaa2661ef30418a199bee58a9))
+* **web:** Flow numbers at /flow with their task keys (W6-08) ([#442](https://github.com/zbmowrey/ergon/issues/442)) ([0c61fe3](https://github.com/zbmowrey/ergon/commit/0c61fe3659c267d10177adf9d25c1856fc9f7d1b))
+* **web:** the Flow page counts open tasks by flag (W6-08) ([#445](https://github.com/zbmowrey/ergon/issues/445)) ([ea3d84a](https://github.com/zbmowrey/ergon/commit/ea3d84af7e0721d7ede026e32ded5f286c1437d0))
+
 ## [0.29.0](https://github.com/zbmowrey/ergon/compare/v0.28.0...v0.29.0) (2026-12-15)
 
 
