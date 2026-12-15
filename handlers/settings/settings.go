@@ -1,6 +1,6 @@
 // Package settings is the Settings page at /settings (07#3.6, roadmap row W6-06): every threshold
 // of 07#11 with its value, each changed by setting.set with a reason. In phase 6 the page holds
-// thresholds only (P6-c); the measured times beside them come with the Flow page (W6-08).
+// thresholds only (P6-c); beside each is the median and 85th percentile stay of its status over the last 30 days (W6-08).
 package settings
 
 import (
@@ -90,6 +90,49 @@ type Row struct {
 	Default   float64    `json:"default"`
 	OffAllows bool       `json:"off_allowed"`
 	UpdatedAt *time.Time `json:"updated_at"`
+	// Measured is the status's completed stays of the last 30 days (07#3.6, W6-08); null for a
+	// threshold no stay measures (heartbeat, estimate, attempts).
+	Measured *Measured `json:"measured"`
+}
+
+// Measured is a status's median and 85th percentile stay, in seconds, over N stays; TooFew
+// (under flow.min_samples) gives no values (O-20 criterion 4).
+type Measured struct {
+	Status string  `json:"status"`
+	N      int     `json:"n"`
+	TooFew bool    `json:"too_few"`
+	Median float64 `json:"median_seconds"`
+	P85    float64 `json:"p85_seconds"`
+}
+
+// measureDays is the window the measured times cover (07#3.6).
+const measureDays = 30
+
+// measuredStatus is the status whose stays measure a threshold: its own for an ageing threshold,
+// claimed for "claimed but not started"; "" when none does.
+func measuredStatus(key string) domain.Status {
+	if key == "flow.start_after_seconds" {
+		return domain.StatusClaimed
+	}
+	if rest, ok := strings.CutPrefix(key, "flow.aging."); ok {
+		status, _, _ := strings.Cut(rest, ".")
+		return domain.Status(status)
+	}
+	return ""
+}
+
+// measure is the stays of the last 30 days by status, from flow.summary.
+func measure(ctx context.Context, core *ops.Core, caller domain.Caller) (map[domain.Status]Measured, error) {
+	s, err := core.SummarizeFlow(ctx, caller, ops.FlowQuery{Attention: 1, Days: measureDays})
+	out := map[domain.Status]Measured{}
+	if s.Period != nil {
+		for status, st := range s.Period.TimeInStatus {
+			out[status] = Measured{
+				Status: string(status), N: st.N, TooFew: st.TooFew, Median: st.Median.Seconds(), P85: st.P85.Seconds(),
+			}
+		}
+	}
+	return out, err
 }
 
 // Section is the page's list: its rows, or the sentence shown instead when the read was refused.
@@ -112,6 +155,10 @@ func Index(r *web.Request) *web.Response {
 
 func read(ctx context.Context, core *ops.Core, caller domain.Caller) (Section, error) {
 	meta, err := core.DescribeMeta(ctx, caller)
+	var stays map[domain.Status]Measured
+	if err == nil {
+		stays, err = measure(ctx, core, caller)
+	}
 	if err != nil {
 		problem, ok := services.Problem(err)
 		if !ok {
@@ -137,9 +184,24 @@ func read(ctx context.Context, core *ops.Core, caller domain.Caller) (Section, e
 		out.Items = append(out.Items, Row{
 			Key: t.key, Label: t.label, Flag: t.flag, Level: t.level, Unit: t.unit,
 			Value: value, Default: def, OffAllows: t.off, UpdatedAt: s.UpdatedAt,
+			Measured: measuredFor(stays, t.key),
 		})
 	}
 	return out, nil
+}
+
+// measuredFor is the measure of the threshold's status; a status with no stay in the window has
+// none to show, which reads as too few (n = 0).
+func measuredFor(stays map[domain.Status]Measured, key string) *Measured {
+	status := measuredStatus(key)
+	if status == "" {
+		return nil
+	}
+	m, ok := stays[status]
+	if !ok {
+		m = Measured{Status: string(status), TooFew: true}
+	}
+	return &m
 }
 
 // toFloat reads a default: the domain's defaults are int64 or float64.

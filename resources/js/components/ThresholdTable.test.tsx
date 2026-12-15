@@ -1,7 +1,13 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vite-plus/test';
 
-import ThresholdTable, { type Threshold, type ThresholdSection, valueWords } from './ThresholdTable';
+import ThresholdTable, {
+    measuredWords,
+    spanWords,
+    type Threshold,
+    type ThresholdSection,
+    valueWords,
+} from './ThresholdTable';
 
 const row = (extra: Partial<Threshold> = {}): Threshold => ({
     key: 'lease.late_after_seconds',
@@ -59,6 +65,26 @@ describe('ThresholdTable', () => {
         expect(html).toContain('role="alert"');
         expect(html).toContain('forbidden: meta.describe');
         expect(html).not.toContain('threshold-row');
+    });
+
+    it('shows the measured median and 85th percentile beside a threshold, or too few (O-20 criterion 4)', () => {
+        const measured = { status: 'in_progress', n: 12, too_few: false, median_seconds: 5400, p85_seconds: 90000 };
+        const html = render(
+            section([
+                row({ measured }),
+                row({ key: 'b', measured: { ...measured, status: 'ready', n: 3, too_few: true } }),
+                row({ key: 'c', measured: null }),
+            ]),
+        );
+        expect(html).toContain('Measured, last 30 days');
+        expect(html).toContain('median 2 h, 85th 25 h (n = 12)');
+        expect(html).toContain('too few (n = 3)');
+        expect(html).toContain('not measured');
+    });
+
+    it('words spans in the coarsest whole unit', () => {
+        expect([30, 90, 5400, 200000].map(spanWords)).toEqual(['30 s', '2 min', '2 h', '2 d']);
+        expect(measuredWords(undefined)).toBe('not measured');
     });
 
     it('words each unit', () => {
