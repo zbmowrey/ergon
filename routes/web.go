@@ -29,6 +29,7 @@ func Web(route *routing.Router, _ *config.Config) {
 	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
 		route.Get("/tasks", tasks.Index).Name("dashboard")
 		route.Get("/board", board.Show).Name("board")
+		route.Post("/board/{key}/move", board.Move)
 		route.Get("/live", live.Show)
 		route.Get("/t/{key}", taskpage.Show).Name("task")
 		route.Get("/new", taskpage.New)
