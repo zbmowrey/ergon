@@ -115,6 +115,7 @@ func (m *model) actions() map[string]func(*rapid.T) {
 		ops.OpAttachmentList:     m.attachmentList,
 		ops.OpAttachmentUpload:   m.attachmentUpload,
 		ops.OpAttachmentDownload: m.attachmentDownload,
+		ops.OpAttachmentUpdate:   m.attachmentUpdate,
 		ops.OpCommentAdd:         m.commentAdd,
 		ops.OpCommentList:        m.commentList,
 		ops.OpTaskGet:            m.get,

@@ -1,11 +1,8 @@
 package mcp
 
 import (
-	"context"
-
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
 	"github.com/zbmowrey/ergon/internal/transport"
 )
@@ -20,35 +17,12 @@ type AttachmentAdded struct {
 func attachmentTools(core *ops.Core) map[string]func(*sdk.Server, ops.Entry) {
 	return map[string]func(*sdk.Server, ops.Entry){
 		ops.OpAttachmentAdd: func(s *sdk.Server, e ops.Entry) {
-			addTool(s, e, &sdk.ToolAnnotations{DestructiveHint: new(bool), OpenWorldHint: closedWorld}, attachmentAdd(core))
+			add := attachmentWriter[ops.AttachmentAdd]{row: argTask, missing: "is required: the task's id or key", decode: transport.DecodeAttachmentAdd, do: core.AddAttachment}
+			addTool(s, e, &sdk.ToolAnnotations{DestructiveHint: new(bool), OpenWorldHint: closedWorld}, add.handle)
 		},
-	}
-}
-
-// attachmentAdd is attachment_add's handler: the task, the kind, the fields of the kind.
-func attachmentAdd(core *ops.Core) handler[map[string]any, AttachmentAdded] {
-	return func(ctx context.Context, req *sdk.CallToolRequest, args map[string]any) (*sdk.CallToolResult, AttachmentAdded, error) {
-		c := caller(req)
-		raw, key, err := rawArgs(args)
-		task, ok := args["task"].(string)
-		delete(raw, "task")
-		var in ops.AttachmentAdd
-		if err == nil && !ok {
-			err = invalid("task", domain.FieldRequired, "is required: the task's id or key")
-		}
-		if err == nil {
-			in, err = transport.DecodeAttachmentAdd(task, raw)
-		}
-		if key != "" {
-			c.IdempotencyKey = key
-		}
-		if err != nil {
-			return toolError(ctx, c, err), AttachmentAdded{}, nil
-		}
-		got, err := core.AddAttachment(ctx, c, in)
-		if err != nil {
-			return toolError(ctx, c, err), AttachmentAdded{}, nil
-		}
-		return nil, AttachmentAdded{Attachment: transport.Compact(transport.AttachmentJSON(got.Attachment)), Task: refOf(got.Task)}, nil
+		ops.OpAttachmentUpdate: func(s *sdk.Server, e ops.Entry) {
+			update := attachmentWriter[ops.AttachmentUpdate]{row: "attachment", missing: "is required: the attachment's id", decode: transport.DecodeAttachmentEdit, do: core.UpdateAttachment}
+			addTool(s, e, &sdk.ToolAnnotations{DestructiveHint: new(true), IdempotentHint: true, OpenWorldHint: closedWorld}, update.handle)
+		},
 	}
 }

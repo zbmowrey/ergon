@@ -63,6 +63,7 @@ func leakBodies() map[string]map[string]any {
 		ops.OpTaskCreateBatch:    {"items": []any{map[string]any{"local_name": "leak", "title": ownersWords, "description": ownersWords}}},
 		ops.OpTaskSearch:         {"q": ownersWords},
 		ops.OpAttachmentUpload:   {"file_name": "leak.txt", "text": ownersWords},
+		ops.OpAttachmentUpdate:   {"title": ownersWords, "description": ownersWords},
 	}
 }
 

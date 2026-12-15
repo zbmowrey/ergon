@@ -167,6 +167,44 @@ paths:
         "429": {$ref: '#/components/responses/TooManyRequests'}
         "503": {$ref: '#/components/responses/Unavailable'}
         default: {$ref: '#/components/responses/Internal'}
+    patch:
+      operationId: attachment.update
+      summary: Change an attachment's title, description or role; for the actor who added it or an admin
+      tags: [attachment]
+      x-ergon-capability: [produce]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+        - name: attachment
+          in: path
+          required: true
+          schema:
+            type: string
+            description: The attachment's id.
+            format: uuid
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AttachmentUpdate'}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Attachment'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "404": {$ref: '#/components/responses/NotFound'}
+        "409": {$ref: '#/components/responses/Conflict'}
+        "413": {$ref: '#/components/responses/ContentTooLarge'}
+        "415": {$ref: '#/components/responses/UnsupportedMediaType'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
   /attachments/{attachment}/content:
     get:
       operationId: attachment.download
@@ -2416,6 +2454,20 @@ components:
           type: [string, "null"]
       description: A list or a page of it.
       required: [items]
+    AttachmentUpdate:
+      type: object
+      properties:
+        title:
+          type: [string, "null"]
+        description:
+          type: [string, "null"]
+        role:
+          type: string
+          enum: [context, evidence, other]
+        reason:
+          type: [string, "null"]
+          description: 'Why: recorded on the event (OP-7).'
+      additionalProperties: false
     Bundle:
       type: object
       properties:
