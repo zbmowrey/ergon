@@ -60,7 +60,7 @@ func ParseView(view string, include []string) (summary bool, field, problem stri
 
 // TaskWithJSON is the task as TaskJSON and the lists asked for beside its fields.
 func TaskWithJSON(got ops.TaskWith) map[string]any {
-	out := TaskJSON(got.Task)
+	out := WithFlags(TaskJSON(got.Task), got.Flags)
 	if got.Attachments != nil {
 		list := make([]map[string]any, 0, len(got.Attachments))
 		for _, a := range got.Attachments {

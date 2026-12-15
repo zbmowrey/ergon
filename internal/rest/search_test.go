@@ -29,7 +29,7 @@ func TestTaskSearchRoute(t *testing.T) {
 	if res = get("q=zirconium"); res.StatusCode != http.StatusOK || !strings.Contains(string(res.Body), `"items":[]`) {
 		t.Errorf("miss: %d %s", res.StatusCode, res.Body)
 	}
-	for query, field := range map[string]string{"": "q", "q=x": "q", "q=cobalt&limit=26": "limit", "q=cobalt&deleted=include": "deleted", "q=cobalt&status=nope": "status", "q=cobalt&created_after=monday": "created_after"} {
+	for query, field := range map[string]string{"": "q", "q=x": "q", "q=cobalt&limit=26": "limit", "q=cobalt&deleted=include": "deleted", "q=cobalt&attention=stuck": "attention", "q=cobalt&status=nope": "status", "q=cobalt&created_after=monday": "created_after"} {
 		if res := get(query); res.StatusCode < 400 || !strings.Contains(string(res.Body), `"`+field+`"`) {
 			t.Errorf("%q: %d %s, want a refusal naming %s", query, res.StatusCode, res.Body, field)
 		}

@@ -23,7 +23,7 @@ func parse(t *testing.T, query string) (transport.TaskListArgs, error) {
 func TestParseTaskListReadsEachArgument(t *testing.T) {
 	a, err := parse(t, "status_group=queued&status=inbox,done&priority=urgent&priority=low&tag=A&tag=b&any_tag=c"+
 		"&parent=none&created_by=agent-1&due_before=2026-12-13T10:00:00%2B01:00&deleted=include&sort=-due_at&limit=3&view=full"+
-		"&reasoning_effort=high,max&agent_kind=claude-code")
+		"&reasoning_effort=high,max&agent_kind=claude-code&attention=stuck,slow")
 	due := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
 	want := transport.TaskListArgs{
 		Query: domain.TaskQuery{Filter: domain.TaskFilter{
@@ -32,6 +32,7 @@ func TestParseTaskListReadsEachArgument(t *testing.T) {
 			Efforts: []domain.ReasoningEffort{"high", "max"}, AgentKinds: []string{"claude-code"},
 		}, Sort: domain.TaskSort{Key: domain.SortDueAt, Desc: true}},
 		CreatedBy: new("agent-1"), Limit: 3, Full: true, QueryID: a.QueryID,
+		Attention: []domain.Attention{domain.AttentionStuck, domain.AttentionSlow},
 	}
 	if err != nil || !reflect.DeepEqual(a, want) {
 		t.Fatalf("parsed %+v, %v; want %+v", a, err, want)
@@ -46,7 +47,7 @@ func TestParseTaskListRefusesWhatItDoesNotTake(t *testing.T) {
 		"holder=agent-1": "holder", "status=open": "status", "status_group=later": "status_group", "tag=a,,b": "tag",
 		"include_closed=yes": "include_closed", "created_after=today": "created_after", "sort=title": "sort",
 		"limit=ten": "limit", "parent=a&parent=b": "parent", "cursor=x": "cursor", "deleted=all": "deleted",
-		"reasoning_effort=huge": "reasoning_effort",
+		"reasoning_effort=huge": "reasoning_effort", "attention=none": "attention", "attention=late": "attention",
 	} {
 		_, err := parse(t, query)
 		var p *transport.ParamError

@@ -22,7 +22,7 @@ func ParseTaskSearch(values url.Values) (string, TaskListArgs, error) {
 	for name, v := range values {
 		switch {
 		case name == "q":
-		case slices.Contains([]string{"deleted", "sort", "cursor", "view"}, name):
+		case slices.Contains([]string{"deleted", "sort", "cursor", "view", KeyAttention}, name):
 			return "", TaskListArgs{}, &ParamError{Name: name, Code: domain.FieldUnknown, Problem: "is not an argument of task.search"}
 		default:
 			rest[name] = v
@@ -39,6 +39,7 @@ func SearchRow(h domain.SearchHit) map[string]any {
 	return Compact(map[string]any{
 		fieldKey: t[fieldKey], fieldTitle: t[fieldTitle], fieldStatus: t[fieldStatus], "project": t["project"], lane: t[lane],
 		"updated_at": t["updated_at"], "score": math.Round(h.Score*1000) / 1000, "matched_field": h.Field, "snippet": h.Snippet,
+		KeyAttention: string(cmpOr(h.Flags.Attention, domain.AttentionNone)),
 	})
 }
 

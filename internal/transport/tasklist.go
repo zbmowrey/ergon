@@ -33,14 +33,16 @@ type TaskListArgs struct {
 	Limit             int
 	QueryID           string
 	Full              bool
+	// Attention is derived (02#15), so the core applies it, not the store.
+	Attention []domain.Attention
 }
 
 // taskListParams are the names task.list takes (04#7.1 to 7.3); the filters on what later phases
-// build (holder, flag, attention, eligible, waiting_on_owner, linked_to) come with them.
+// build (holder, flag, eligible, waiting_on_owner, linked_to) come with them.
 var taskListParams = []string{ //nolint:gochecknoglobals // a read-only list of names
 	"status", "status_group", "include_closed", "type", "priority", "lane", "project", "repo", "area", "risk",
 	"resolution", "reasoning_effort", "agent_kind", "tag", "any_tag", "parent", "deleted", "created_by", "external_ref", "created_after",
-	"created_before", "updated_after", "closed_after", "due_before", argView, "sort", argLimit, argCursor,
+	"created_before", "updated_after", "closed_after", "due_before", KeyAttention, argView, "sort", argLimit, argCursor,
 }
 
 // The page's arguments.
@@ -94,6 +96,12 @@ func (p *listParser) filter(a *TaskListArgs) {
 	f.CreatedAfter, f.CreatedBefore, f.UpdatedAfter = p.time("created_after"), p.time("created_before"), p.time("updated_after")
 	f.ClosedAfter, f.DueBefore = p.time("closed_after"), p.time("due_before")
 	f.Deleted = domain.Deleted(p.choice("deleted", "exclude", "include", "only"))
+	for _, w := range p.words(KeyAttention) {
+		if w != string(domain.AttentionSlow) && w != string(domain.AttentionStuck) {
+			p.bad(KeyAttention, domain.FieldNotAllowed, "takes slow or stuck")
+		}
+		a.Attention = append(a.Attention, domain.Attention(w))
+	}
 }
 
 // page reads the view, the sort, the limit and the cursor, which must belong to this query.

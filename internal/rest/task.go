@@ -102,18 +102,19 @@ func (a *api) taskList(w http.ResponseWriter, r *http.Request) {
 	}
 	page, err := a.core.ListTasks(r.Context(), transport.Caller(r, domain.SurfaceAPI), ops.TaskList{
 		Query: args.Query, Parent: args.Parent, CreatedBy: args.CreatedBy, After: args.After, Limit: args.Limit, QueryID: args.QueryID,
+		Attention: args.Attention,
 	})
 	if err != nil {
 		fail(w, r, err)
 		return
 	}
 	items := make([]map[string]any, 0, len(page.Tasks))
-	for _, t := range page.Tasks {
+	for i, t := range page.Tasks {
+		row := transport.TaskSummaryJSON(t)
 		if args.Full {
-			items = append(items, transport.TaskJSON(t))
-		} else {
-			items = append(items, transport.TaskSummaryJSON(t))
+			row = transport.TaskJSON(t)
 		}
+		items = append(items, transport.WithFlags(row, transport.FlagsAt(page.Flags, i)))
 	}
 	var next any
 	if c := page.NextCursor(); c != "" {

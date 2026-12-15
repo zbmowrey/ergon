@@ -1646,6 +1646,13 @@ paths:
             type: string
             description: Due earlier than this.
             format: date-time
+        - name: attention
+          in: query
+          required: false
+          schema:
+            type: string
+            description: 'With this attention as the read finds it (02#15). Any of: repeat it or separate values with commas.'
+            enum: [slow, stuck]
         - name: view
           in: query
           required: false
@@ -4496,7 +4503,42 @@ components:
             custom:
               type: object
               description: At most 16384 bytes.
-          description: 'The task: every field that has a value.'
+            flags:
+              type: array
+              items:
+                type: object
+                properties:
+                  code:
+                    type: string
+                    enum:
+                      - lease_expired
+                      - heartbeat_late
+                      - attempts_exhausted
+                      - dependency_dropped
+                      - stale_calls
+                      - aging
+                      - not_started
+                      - over_expected
+                      - retried
+                      - overdue
+                  level:
+                    type: string
+                    enum: [slow, stuck]
+                  since:
+                    type: string
+                    description: When it began to hold.
+                    format: date-time
+                  message:
+                    type: string
+                    description: The reason in words, such as "no heartbeat for 14 min".
+                description: A problem flag (02#15), computed at read from recorded data.
+                required: [code, level, since, message]
+              description: The task's flags at the clock, stuck ones first.
+            attention:
+              type: string
+              description: stuck if any flag is, else slow if any is, else none.
+              enum: [none, slow, stuck]
+          description: 'The task: every field that has a value, its flags and attention.'
           required:
             - id
             - number
@@ -6009,8 +6051,12 @@ components:
               snippet:
                 type: string
                 description: Up to 200 characters of that place, on one line.
+              attention:
+                type: string
+                description: The task's attention as read (02#15).
+                enum: [none, slow, stuck]
             description: 'One hit as one line: best first.'
-            required: [key, title, status, updated_at, score, matched_field, snippet]
+            required: [key, title, status, updated_at, score, matched_field, snippet, attention]
         truncated:
           type: boolean
           description: 'Hits were left out to stay under 4,000 characters: name a limit for more.'
@@ -7204,6 +7250,41 @@ components:
         custom:
           type: object
           description: At most 16384 bytes.
+        flags:
+          type: array
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+                enum:
+                  - lease_expired
+                  - heartbeat_late
+                  - attempts_exhausted
+                  - dependency_dropped
+                  - stale_calls
+                  - aging
+                  - not_started
+                  - over_expected
+                  - retried
+                  - overdue
+              level:
+                type: string
+                enum: [slow, stuck]
+              since:
+                type: string
+                description: When it began to hold.
+                format: date-time
+              message:
+                type: string
+                description: The reason in words, such as "no heartbeat for 14 min".
+            description: A problem flag (02#15), computed at read from recorded data.
+            required: [code, level, since, message]
+          description: The task's flags at the clock, stuck ones first.
+        attention:
+          type: string
+          description: stuck if any flag is, else slow if any is, else none.
+          enum: [none, slow, stuck]
         attachments:
           type: array
           items:
@@ -7524,6 +7605,41 @@ components:
               custom:
                 type: object
                 description: At most 16384 bytes.
+              flags:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    code:
+                      type: string
+                      enum:
+                        - lease_expired
+                        - heartbeat_late
+                        - attempts_exhausted
+                        - dependency_dropped
+                        - stale_calls
+                        - aging
+                        - not_started
+                        - over_expected
+                        - retried
+                        - overdue
+                    level:
+                      type: string
+                      enum: [slow, stuck]
+                    since:
+                      type: string
+                      description: When it began to hold.
+                      format: date-time
+                    message:
+                      type: string
+                      description: The reason in words, such as "no heartbeat for 14 min".
+                  description: A problem flag (02#15), computed at read from recorded data.
+                  required: [code, level, since, message]
+                description: The task's flags at the clock, stuck ones first.
+              attention:
+                type: string
+                description: stuck if any flag is, else slow if any is, else none.
+                enum: [none, slow, stuck]
             description: 'A task in a list: the summary view''s fields, or every field with view=full.'
             required:
               - id
@@ -7830,6 +7946,41 @@ components:
               custom:
                 type: object
                 description: At most 16384 bytes.
+              flags:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    code:
+                      type: string
+                      enum:
+                        - lease_expired
+                        - heartbeat_late
+                        - attempts_exhausted
+                        - dependency_dropped
+                        - stale_calls
+                        - aging
+                        - not_started
+                        - over_expected
+                        - retried
+                        - overdue
+                    level:
+                      type: string
+                      enum: [slow, stuck]
+                    since:
+                      type: string
+                      description: When it began to hold.
+                      format: date-time
+                    message:
+                      type: string
+                      description: The reason in words, such as "no heartbeat for 14 min".
+                  description: A problem flag (02#15), computed at read from recorded data.
+                  required: [code, level, since, message]
+                description: The task's flags at the clock, stuck ones first.
+              attention:
+                type: string
+                description: stuck if any flag is, else slow if any is, else none.
+                enum: [none, slow, stuck]
             description: 'A task in a list: the summary view''s fields, or every field with view=full.'
             required:
               - id
