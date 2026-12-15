@@ -3,7 +3,8 @@
 # baseline guard; decision W2-04a). Compares each file with its copy at the base and fails, naming
 # each value, when a threshold loosened:
 #   .github/scorecard-floor.json, tools/testframe/coverage.json : a number lower, or removed; an
-#       exemption (exempt, isolationExempt, testSupport) added
+#       exemption (exempt, isolationExempt, testSupport) added. A packageFloors entry may go when
+#       its package has no .go file left (the package was deleted; W5-12d)
 #   justfile                                                    : a --threshold-efficacy lower, or removed
 #   .golangci.yml                                               : a ceiling (min-complexity, lines,
 #       statements, threshold, max) higher, or removed
@@ -21,15 +22,25 @@ set -uo pipefail
 tmpdir="$(mktemp -d)"
 trap 'rm -rf "$tmpdir"' EXIT
 
+# gone_package <line>: true when the line removes a packageFloors entry whose package directory (from
+# the repository root) holds no .go file, so the floor belongs to code that no longer exists.
+gone_package() {
+  local p
+  case "$1" in packageFloors.*": removed (was "*) ;; *) return 1 ;; esac
+  p="${1#packageFloors.}"
+  p="${p%%: removed (was *}"
+  ! ls "$p"/*.go >/dev/null 2>&1
+}
+
 # json <file> <base-file>: print one "name: how" line per loosened value.
 json() {
-  local f
+  local f out line
   for f in "$1" "$2"; do
     jq -e 'type == "object"' "$f" >/dev/null 2>&1 || {
       echo "thresholdguard: scan failed ($f is not a JSON object)"; return 2
     }
   done
-  jq -r --slurpfile b "$2" '
+  out="$(jq -r --slurpfile b "$2" '
     def nums: [paths(type == "number") as $p | {k: ($p | map(tostring) | join(".")), v: getpath($p)}];
     def members: [(.exempt // [])[].package | "exempt " + .] + [(.isolationExempt // [])[].package | "isolationExempt " + .]
       + [(.testSupport // [])[] | "testSupport " + .];
@@ -38,7 +49,12 @@ json() {
         | ($now | nums | map(select(.k == $o.k))[0].v) as $n
         | if $n == null then "\($o.k): removed (was \($o.v))"
           elif $n < $o.v then "\($o.k): lowered from \($o.v) to \($n)" else empty end ),
-      ( ($now | members) - ($b[0] | members) | .[] | "\(.): added (a threshold file may only lose exemptions)" )' "$1"
+      ( ($now | members) - ($b[0] | members) | .[] | "\(.): added (a threshold file may only lose exemptions)" )' "$1")" || {
+    echo "thresholdguard: scan failed (jq could not compare $1)"; return 2
+  }
+  while IFS= read -r line; do
+    [ -z "$line" ] || gone_package "$line" || echo "$line"
+  done <<<"$out"
 }
 
 # efficacy <file> <base-file>: the --threshold-efficacy values, in order, may not drop or go away.

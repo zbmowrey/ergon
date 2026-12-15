@@ -70,6 +70,12 @@ expect G10-coverage-floor good 0 'looser' -- tg json "$t/tg-cov-up.json" "$cov"
 expect G10-coverage-floor bad 1 "packageFloor: lowered from $pf to $((pf - 1))" -- tg json "$t/tg-cov-down.json" "$cov"
 expect G10-coverage-floor bad 1 "packageFloors.tools/testframe: lowered from $(jq '.packageFloors["tools/testframe"]' "$cov")" -- tg json "$t/tg-cov-pkg-down.json" "$cov"
 expect G10-coverage-floor-removed bad 1 'diffFloor: removed' -- tg json "$t/tg-cov-gone.json" "$cov"
+# A package's floor may go only with the package: a live package's floor removed is a finding, a
+# floor of a directory with no .go file (a deleted package) is not (W5-12d).
+jq 'del(.packageFloors["tools/testframe"])' "$cov" >"$t/tg-cov-pkg-gone.json"
+jq '.packageFloors["canary/deleted"] = 99' "$cov" >"$t/tg-cov-pkg-deleted.json"
+expect G10-coverage-floor-removed bad 1 'packageFloors.tools/testframe: removed' -- tg json "$t/tg-cov-pkg-gone.json" "$cov"
+expect G10-coverage-floor-removed good 0 'looser' -- tg json "$cov" "$t/tg-cov-pkg-deleted.json"
 expect G10-coverage-exempt bad 1 'exempt canary: added' -- tg json "$t/tg-cov-exempt.json" "$cov"
 echo '[1]' >"$t/tg-notobject.json"
 expect G10-coverage-unreadable unreadable 2 'scan failed' -- tg json "$t/tg-notobject.json" "$cov"
