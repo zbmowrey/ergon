@@ -1,5 +1,7 @@
 import { Form } from '@inertiajs/react';
 
+import { spanWords } from '../lib/flow';
+
 /** One threshold as the Settings page lists it (handlers/settings): times in minutes. */
 export interface Threshold {
     key: string;
@@ -23,14 +25,7 @@ export interface Measured {
     p85_seconds: number;
 }
 
-/** A span in the coarsest whole unit: "45 s", "12 min", "3 h", "2 d". */
-export function spanWords(seconds: number): string {
-    if (seconds < 60) return `${Math.round(seconds)} s`;
-    const minutes = Math.round(seconds / 60);
-    if (minutes < 60) return `${minutes} min`;
-    const hours = Math.round(minutes / 60);
-    return hours < 48 ? `${hours} h` : `${Math.round(hours / 24)} d`;
-}
+export { spanWords };
 
 /** The measured stay in words: median and 85th percentile with the count, or "too few (n = 3)". */
 export function measuredWords(m: Measured | null | undefined): string {
