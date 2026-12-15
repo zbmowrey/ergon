@@ -1,0 +1,96 @@
+// Package taskpage is the task page /t/{key} (docs/07-dashboard-views.md section 5, roadmap row
+// W5-02): one task's header, owner's words, contract, facts, relations, comments and history as
+// one timeline, attachments, and the brief a worker is told. Every read is a catalogue read's core
+// function (V-1): task.get with include, task.bundle, comment.list, task.history, attachment.list.
+package taskpage
+
+import (
+	"context"
+	"errors"
+	"net/http"
+
+	"go.laravel.com/inertia"
+	"go.laravel.com/web"
+
+	"github.com/zbmowrey/ergon/internal/core/domain"
+	"github.com/zbmowrey/ergon/internal/core/ops"
+	"github.com/zbmowrey/ergon/models"
+	"github.com/zbmowrey/ergon/services"
+)
+
+// The tabs of the page (V-5: the address is the state, ?tab=brief).
+const (
+	TabTask  = "task"
+	TabBrief = "brief"
+)
+
+// Show renders the task page. An unknown key is not an error page (07#3.7): the page says
+// "No task …" with the closest keys. A read that fails shows its words on the page.
+func Show(r *web.Request) *web.Response {
+	core := services.From(r).Core
+	caller := services.UserCaller(r.User[models.User]().ActorID, "")
+	key := r.PathValue("key")
+	tab := TabTask
+	if r.URL.Query().Get("tab") == TabBrief {
+		tab = TabBrief
+	}
+	props := inertia.Props{"requested": key, "tab": tab, "task": nil, "missing": nil, "problems": []string{}}
+	got, err := core.GetTaskWith(r.Context(), caller, key, []string{ops.IncludeLinks, ops.IncludeChildren})
+	if err != nil {
+		refusal, isRefusal := errors.AsType[*domain.RefusalError](err)
+		switch {
+		case isRefusal && refusal.Code == domain.CodeNotFound:
+			closest := refusal.Closest
+			if closest == nil {
+				closest = []string{}
+			}
+			props["missing"] = map[string]any{"closest": closest}
+			return inertia.Render("Task", props)
+		case isRefusal:
+			props["problems"] = []string{refusal.Detail}
+			return inertia.Render("Task", props)
+		}
+		return web.Abort(http.StatusInternalServerError)
+	}
+	rd := reader{ctx: r.Context(), core: core, caller: caller, key: got.Task.Key}
+	rd.handles()
+	text, err := rd.brief() // first: it reads the parent chain relations shows
+	timeline, terr := rd.timeline()
+	attachments, aerr := rd.attachments()
+	if err = errors.Join(err, terr, aerr); err != nil {
+		return web.Abort(http.StatusInternalServerError) // task.get passed, so a later read failing is not a refusal
+	}
+	props["task"] = taskJSON(got.Task, got.Children)
+	props["relations"] = rd.relations(got)
+	props["timeline"] = timeline
+	props["attachments"] = attachments
+	props["brief"] = text
+	return inertia.Render("Task", props)
+}
+
+// reader reads the page's sections for one task.
+type reader struct {
+	ctx     context.Context //nolint:containedctx // one request's reads
+	core    *ops.Core
+	caller  domain.Caller
+	key     string
+	names   map[string]string
+	parents []domain.BundleTask
+}
+
+// handles maps actor ids to their handles, so the timeline says who.
+func (rd *reader) handles() {
+	rd.names = map[string]string{}
+	actors, _ := rd.core.ListActors(rd.ctx, rd.caller) // without them, ids stand in for handles
+	for _, a := range actors {
+		rd.names[a.ID.String()] = a.Handle
+	}
+}
+
+// who is an actor's handle, or its id when its handle is not known.
+func (rd *reader) who(id string) string {
+	if h, ok := rd.names[id]; ok {
+		return h
+	}
+	return id
+}
