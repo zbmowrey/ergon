@@ -278,7 +278,7 @@ a story in work or done with no test; CT-2 a test that names a criterion that do
 | Phase | Status |
 |---|---|
 | 1 | done |
-| 2 | open |
+| 2 | done |
 | 3 | open |
 | 4 | open |
 | 5 | open |

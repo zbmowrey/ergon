@@ -281,6 +281,8 @@ one task per Producer story. P-21 and P-22 ("could") go last and may move to pha
   the made-up owner's words (starts S-20).
 - **E2.10 Test strength.** Mutation scores meet the floors of 03#6 on the core and the adapters.
 
+**Status (2026-12-15): phase 2 is done on 0.10.0.** Judged by the W2-48 exit review (decision W2-48a); E2.1 was met once #295 drove the seven undriven surfaces. Phase 3 starts from main as of the merge of this change.
+
 ### 5.1.1 Phase 2 cut into tasks
 
 Cut on 2026-12-12 by the phase's first task (PH-13; know task 20261212-121), before phase 1's
