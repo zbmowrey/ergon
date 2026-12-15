@@ -724,6 +724,7 @@ merge the release pull request outside a pin-poller window (FT-k).
 | **W5-08** | opus/medium | W4-01, W4-05 | Holder and lease state on rows and cards; the Attempts section of the task page (O-05) | attempt.list, attempt.get (no: W4-05) |
 | **W5-09** | sonnet/medium | W4-06, W4-07 | The answer form on Waiting on me and in the task page; accept and request changes (O-10, E5.5) | question.list, question.answer, review.accept, review.request_changes (no: phase 4) |
 | **W5-10** | opus/medium | W5-01 to W5-09 | Phase 5's exit: what FT-h and FT-m deferred (audit, keyboard walk, speed, the browser path, drag, BG-2, LV-5, comment.edit, O-story tests), the skeleton page retired, E5, then the phase 5 review (FT-c) | |
+| **W5-13** | opus/medium | W5-10 | FT-m's full forms: a Board card moves by drag, by Alt+Up and Alt+Down, or by its "Move…" menu (07#3.2, 07#9.3; refused columns dimmed, a refusal in words); a stale field edit shows field by field what changed beside the owner's text, with "apply mine on top" or "discard mine" (BG-2); a reconnect reads the events after the view's seq and refetches, or reloads past 500 (LV-5; "Not live" stays at 2.5 s for E5.4) | task.move, task.ready, unready, block, unblock, drop, reopen, review.accept, review.request_changes, task.decide_approval, attempt.release with force, event.list (yes) |
 
 **Phase 4 rows that start now** (the rest are cut by W4-00, FT-l):
 
