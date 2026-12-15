@@ -117,7 +117,7 @@ check passes (`11-roadmap.md` section 4.3: `01-architecture.md` section 13 and
 | DOD-R-5 | Upgrading from the previous release works: its database, migrated forward, passes the integration suite (`TS-11`) | F8 migration safety | gate |
 | DOD-R-6 | The OpenSSF Scorecard result is published and has not dropped below the last release's score on any check T14 targets | E6 supply-chain integrity | gate (scheduled) + review |
 | DOD-R-7 | The deploy guide still matches what the release needs (new processes, settings, migrations) | — | review |
-| DOD-R-8 | After deploy, a stability window passes: health checks green, no new error kinds in the logs, the Consumer's pull-claim-complete path and the Observer's list (the skeleton page until phase 5, PH-04) checked once (window length in `10-hosting-and-deploy.md`; 15 min *provisional*) | — | script + look |
+| DOD-R-8 | After deploy, a stability window passes: health checks green, no new error kinds in the logs, the Consumer's pull-claim-complete path and the Observer's list (the List behind sign-in, and a change reaching it live; W5-12) checked once (window length in `10-hosting-and-deploy.md`; 15 min *provisional*) | — | script + look |
 | DOD-R-9 | The rollback path is stated: the previous image runs against the migrated database, or the release notes say it cannot and why | F8 migration safety | review |
 
 ## 5. Test strategy
@@ -142,7 +142,7 @@ real HTTP, a handful end to end. Each layer has one job.
 | TS-12 | Black-box acceptance | The acceptance criteria of every done story, as tests that drive Ergon only through REST and MCP, in a package that imports nothing from the implementation; lease tests shorten the lease by setting (`setting.set`), since a built Ergon has no fake clock | A built Ergon, as in TS-10 | every change |
 | TS-13 | Fuzzing | Parsers and decoders do not panic or accept garbage: filter and sort expressions, JSON bodies, MCP arguments, idempotency keys, attachment metadata | Native Go fuzzing; seed corpus runs as normal tests | every change (seeds), schedule (time-boxed fuzz) |
 | TS-14 | Security refusals | Unknown identity, wrong scope, expired or revoked token, oversized input: each refused with the right error, on every route and tool | Generated from the route and tool lists, so a new route is covered or the test fails | every change |
-| TS-15 | Deploy smoke | The released image starts, migrates, answers health, serves the Observer list (the skeleton page until phase 5, PH-04) and accepts one MCP call | The cluster after deploy (DOD-R-8) | release |
+| TS-15 | Deploy smoke | The released image starts, migrates, answers health, serves the Observer list (`/tasks`, behind sign-in; W5-12) and accepts one MCP call | The cluster after deploy (DOD-R-8) | release |
 
 ### 5.2 Test seams
 The core is written so TS-1 and TS-2 need no mocks (`01-architecture.md`, T13, places them):

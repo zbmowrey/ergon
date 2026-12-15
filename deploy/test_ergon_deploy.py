@@ -72,6 +72,8 @@ def answers(codes: dict[str, int]):
 
     def get(method: str, url: str, headers=None, body=None, **kw) -> d.Response:
         path = "/" + url.split("/", 3)[3] if url.count("/") >= 3 else "/"
+        if path == "/tasks" and path not in codes:
+            return d.Response(302, {"location": "https://app/login"}, b"")
         status = codes.get(path, 200)
         doc = {"result": {"protocolVersion": "2025-11-25"}} if path == "/mcp" else {}
         return d.Response(status, {}, json.dumps(doc).encode())
@@ -84,6 +86,8 @@ def mcp_agent(fail: str = "", status: str = "done"):
     calls: list[str] = []
 
     def get(method: str, url: str, headers=None, body=None, **kw) -> d.Response:
+        if url.endswith("/tasks"):
+            return d.Response(302, {"location": "https://app/login"}, b"")
         if not url.endswith("/mcp"):
             return d.Response(200, {}, b"{}")
         req = json.loads(body)
@@ -125,6 +129,79 @@ class SmokeTaskTest(unittest.TestCase):
         get = mcp_agent()
         self.assertEqual(d.Smoke("https://app", "t", get).run(), [])
         self.assertEqual(get.calls, [])
+
+def metrics_text(broadcasts: float = 0, failures: float = 0, ok: float = 100, errors: float = 0, reverb: float = 1) -> str:
+    return (f"ergon_broadcasts_published_total {broadcasts}\nergon_signal_publish_failures_total {failures}\n"
+            f"ergon_signals_dropped_total 0\nergon_reverb_up {reverb}\n"
+            f'ergon_http_requests_total{{surface="page",route="/tasks",status_class="2xx"}} {ok}\n'
+            f'ergon_http_requests_total{{surface="api",route="/x",status_class="5xx"}} {errors}\n')
+
+
+class ListAndLiveTest(unittest.TestCase):
+    """W5-12: the smoke reads the List (a guest is sent to /login) and checks the live path."""
+
+    def smoke(self, readings: list[str], get=None) -> d.Smoke:
+        seq = iter(readings)
+        last = [readings[-1]]
+
+        def metrics() -> list[str]:
+            last[0] = next(seq, last[0])
+            return [last[0]]
+
+        clock = Clock()
+        return d.Smoke("https://app", "t", get or mcp_agent(), agent_token="agent", clock=clock,
+                       metrics=metrics, sleep=clock.sleep)
+
+    def test_a_list_that_is_not_behind_sign_in_fails(self) -> None:
+        self.assertIn("GET /tasks (the List) as a guest: HTTP 200, not sent to /login",
+                      d.Smoke("https://app", "t", answers({"/tasks": 200})).run())
+        self.assertIn("GET /tasks (the List) as a guest: HTTP 404, not sent to /login",
+                      d.Smoke("https://app", "t", answers({"/tasks": 404})).run())
+
+    def test_S22_AC2_a_broadcast_after_the_smoke_task_passes(self) -> None:
+        self.assertEqual(self.smoke([metrics_text(5), metrics_text(5), metrics_text(6)]).run(), [])
+
+    def test_no_broadcast_within_the_limit_fails(self) -> None:
+        problems = self.smoke([metrics_text(5)]).run()
+        self.assertEqual(problems, ["live list check: no broadcast published within 10 s of the smoke task"])
+
+    def test_socket_down_or_failed_publishes_fail(self) -> None:
+        problems = self.smoke([metrics_text(5), metrics_text(6, failures=1, reverb=0)]).run()
+        self.assertIn("live list check: the socket server is not reachable (ergon_reverb_up 0)", problems)
+        self.assertIn("live list check: 1 signal(s) publish failures during the smoke", problems)
+
+    def test_unreadable_metrics_fail(self) -> None:
+        def broken() -> list[str]:
+            raise d.DeployError("metrics of worker at :9091: HTTP 0")
+
+        s = d.Smoke("https://app", "t", mcp_agent(), agent_token="agent", metrics=broken)
+        self.assertEqual(s.run(), ["live list check: metrics could not be read (metrics of worker at :9091: HTTP 0)"])
+
+    def test_S22_AC1_the_5xx_rate_over_the_window(self) -> None:
+        first = d.read_series([metrics_text(ok=100, errors=0)])
+        self.assertEqual(d.error_rate(first, "", (d.read_series([metrics_text(ok=199, errors=1)]), "")), [])
+        self.assertEqual(d.error_rate(first, "", (d.read_series([metrics_text(ok=190, errors=10)]), "")),
+                         ["5xx rate 10.0% over the window (10 of 100), above 2%"])
+        self.assertEqual(d.error_rate(None, "down", (None, "")), ["5xx rate: metrics could not be read (down)"])
+
+    def test_metrics_are_read_from_every_listener_by_pod_ip(self) -> None:
+        pods = [{"metadata": {"name": "ergon-1"}, "status": {"podIP": "192.0.2.9"},
+                 "spec": {"containers": [{"name": "web", "ports": [{"name": "http", "containerPort": 8000}, {"name": "metrics", "containerPort": 9090}]},
+                                         {"name": "worker", "ports": [{"name": "metrics", "containerPort": 9091}]}]}}]
+
+        class C:
+            def pods(self) -> list[dict]:
+                return pods
+
+        asked: list[str] = []
+
+        def get(method: str, url: str, *a: object, **kw: object) -> d.Response:
+            asked.append(url)
+            return d.Response(200, {}, metrics_text(2).encode())
+
+        self.assertEqual(d.read_series(d.metrics_texts(C(), get))["broadcasts"], 4.0)
+        self.assertEqual(asked, ["http://192.0.2.9:9090/metrics", "http://192.0.2.9:9091/metrics"])
+
 
 class Clock:
     def __init__(self) -> None:
@@ -334,7 +411,7 @@ class RollBackTest(Base):
         self.assertIn("ROLLED BACK v0.2.0 -> v0.1.0", self.reports[-1])
         self.assertIn("the previous image runs again", self.reports[-1])
 
-    def test_a_failed_smoke_task_puts_the_previous_pin_back(self) -> None:
+    def test_S22_AC3_a_failed_smoke_task_puts_the_previous_pin_back(self) -> None:
         clock = Clock()
         smoke = d.Smoke("https://app", "t", mcp_agent(fail="queue_claim"), agent_token="agent")
         dep = d.Deployer(self.cfg, self.store, FakeCluster(self.store, ""), smoke, self.state, self.reports.append, clock.sleep, clock)

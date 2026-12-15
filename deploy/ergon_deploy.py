@@ -165,11 +165,19 @@ class Response:
         return json.loads(self.body or b"null")
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args: object, **kw: object) -> None:  # type: ignore[override]
+        return None  # the 3xx comes back as an HTTPError with its Location
+
+
 def http(method: str, url: str, headers: dict[str, str] | None = None, body: bytes | None = None,
-         timeout: float = 20, context: ssl.SSLContext | None = None) -> Response:
+         timeout: float = 20, context: ssl.SSLContext | None = None, follow: bool = True) -> Response:
     req = urllib.request.Request(url, data=body, method=method, headers=headers or {})
+    handlers: list[urllib.request.BaseHandler] = [urllib.request.HTTPSHandler(context=context)]
+    if not follow:
+        handlers.append(_NoRedirect())
     try:
-        with urllib.request.urlopen(req, timeout=timeout, context=context) as r:  # noqa: S310
+        with urllib.request.build_opener(*handlers).open(req, timeout=timeout) as r:  # noqa: S310
             return Response(r.status, {k.lower(): v for k, v in r.headers.items()}, r.read())
     except urllib.error.HTTPError as e:
         return Response(e.code, {k.lower(): v for k, v in e.headers.items()}, e.read())
@@ -405,6 +413,52 @@ def error_kinds(log: str) -> set[str]:
     return kinds
 
 
+METRIC_LINE_RE = re.compile(r"^(?P<name>[a-zA-Z_:][a-zA-Z0-9_:]*)(?:\{(?P<labels>[^}]*)\})?\s+(?P<value>\S+)")
+
+
+def read_series(texts: list[str]) -> dict[str, float]:
+    """The figures the window reads, summed over every metrics listener (web and worker, 10#7):
+    broadcasts published, signal publish failures and drops, HTTP answers in all and 5xx, and the
+    lowest ergon_reverb_up (absent: 1)."""
+    out = {"broadcasts": 0.0, "publish_failures": 0.0, "dropped": 0.0, "requests": 0.0, "5xx": 0.0, "reverb_up": 1.0}
+    sums = {"ergon_broadcasts_published_total": "broadcasts", "ergon_signal_publish_failures_total": "publish_failures",
+            "ergon_signals_dropped_total": "dropped", "ergon_http_requests_total": "requests"}
+    for text in texts:
+        for line in text.splitlines():
+            m = METRIC_LINE_RE.match(line)
+            if not m:
+                continue
+            name, labels, value = m.group("name"), m.group("labels") or "", float(m.group("value"))
+            if name in sums:
+                out[sums[name]] += value
+            if name == "ergon_http_requests_total" and 'status_class="5xx"' in labels:
+                out["5xx"] += value
+            if name == "ergon_reverb_up":
+                out["reverb_up"] = min(out["reverb_up"], value)
+    return out
+
+
+def metrics_texts(cluster: Cluster, get: Callable[..., Response] = http) -> list[str]:
+    """/metrics of every container port named metrics on the app's pods, by pod IP (the poller runs
+    in the app's namespace, which the network policy admits). DeployError when one cannot be read."""
+    texts = []
+    for p in cluster.pods():
+        ip = p.get("status", {}).get("podIP")
+        if not ip or p.get("metadata", {}).get("deletionTimestamp"):
+            continue
+        for c in p.get("spec", {}).get("containers", []):
+            for port in c.get("ports", []):
+                if port.get("name") != "metrics":
+                    continue
+                r = get("GET", f"http://{ip}:{port['containerPort']}/metrics", timeout=5)
+                if r.status != 200:
+                    raise DeployError(f"metrics of {c.get('name')} at :{port['containerPort']}: HTTP {r.status}")
+                texts.append(r.body.decode(errors="replace"))
+    if not texts:
+        raise DeployError("no metrics listener found on the app's pods")
+    return texts
+
+
 @dataclass
 class Smoke:
     """The app as a client sees it, through its TLS proxy."""
@@ -415,6 +469,46 @@ class Smoke:
     agent_token: str = ""  # an agent credential with produce and consume (W4-16); empty = no task cycle
     lane: str = "smoke"
     clock: Callable[[], float] = field(default=time.time)
+    # The metrics of every listener (web, worker); None: the live list check and the 5xx rate are
+    # not checked (a run by hand outside the cluster).
+    metrics: Callable[[], list[str]] | None = None
+    sleep: Callable[[float], None] = field(default=time.sleep)
+    live_seconds: float = 10.0
+
+    def series(self) -> tuple[dict[str, float] | None, str]:
+        """(figures, "") or (None, why) when there is no metrics source or one cannot be read."""
+        if self.metrics is None:
+            return None, "no metrics source"
+        try:
+            return read_series(self.metrics()), ""
+        except DeployError as e:
+            return None, str(e)
+
+    def live(self, before: dict[str, float] | None, why: str) -> list[str]:
+        """S-22 criterion 2, the Observer half: the smoke task's changes reach an open List live.
+        Every List page listens on the instance channel, and every change publishes one signal to it,
+        so the change reached each open List when a broadcast was published after it with the socket
+        server up and no signal failed or was dropped (06#3). Read from the metrics, since the poller
+        holds no web session (W5-12b)."""
+        if before is None:
+            return [f"live list check: metrics could not be read ({why})"]
+        deadline = self.clock() + self.live_seconds
+        while True:
+            after, why = self.series()
+            if after is None:
+                return [f"live list check: metrics could not be read ({why})"]
+            if after["broadcasts"] > before["broadcasts"] or self.clock() >= deadline:
+                break
+            self.sleep(1)
+        problems = []
+        if after["broadcasts"] <= before["broadcasts"]:
+            problems.append(f"live list check: no broadcast published within {self.live_seconds:.0f} s of the smoke task")
+        if after["reverb_up"] < 1:
+            problems.append("live list check: the socket server is not reachable (ergon_reverb_up 0)")
+        for k in ("publish_failures", "dropped"):
+            if after[k] > before[k]:
+                problems.append(f"live list check: {after[k] - before[k]:.0f} signal(s) {k.replace('_', ' ')} during the smoke")
+        return problems
 
     def tool(self, name: str, args: dict, token: str) -> tuple[dict | None, str]:
         """One MCP tools/call (stateless: no handshake). (structuredContent, "") or (None, why)."""
@@ -461,13 +555,17 @@ class Smoke:
         return []
 
     def run(self) -> list[str]:
-        """TS-15, skeleton form: health, the Observer's page (the skeleton page until phase 5,
-        PH-04) and one MCP call."""
+        """TS-15: health, the sign-in page, the Observer's List behind it (W5-12: a guest is sent
+        from /tasks to /login, as the poller holds no web session), one MCP call, and with an agent
+        credential the smoke task and the live list check."""
         problems = []
         for path in ("/up", "/"):
             r = self.get("GET", self.url + path)
             if r.status != 200:
                 problems.append(f"GET {path}: HTTP {r.status}")
+        r = self.get("GET", self.url + "/tasks", follow=False)
+        if r.status not in {302, 303} or not r.headers.get("location", "").endswith("/login"):
+            problems.append(f"GET /tasks (the List) as a guest: HTTP {r.status}, not sent to /login")
         if not self.token:
             problems.append("MCP: no smoke credential given")
             return problems
@@ -484,7 +582,11 @@ class Smoke:
         if not ok:
             problems.append(f"MCP initialize: HTTP {r.status}")
         if ok and self.agent_token:
-            problems += self.task_cycle()
+            before, why = self.series()
+            cycle = self.task_cycle()
+            problems += cycle
+            if not cycle and self.metrics is not None:
+                problems += self.live(before, why)
         return problems
 
 
@@ -492,10 +594,11 @@ def window(cluster: Cluster, smoke: Smoke, seconds: int, interval: int, known_ki
            sleep: Callable[[float], None] = time.sleep, clock: Callable[[], float] = time.monotonic) -> tuple[list[str], set[str]]:
     """The stability window (10#9). Returns (problems, error kinds seen). Checked: /up green and
     no pod restart or replacement for the whole window; no error kind outside known_kinds; the
-    smoke once. Not checked in this skeleton: the 5xx rate (no metrics yet) and a REST change
-    reaching the Observer's list live (no list before phase 5); both are reported as such."""
+    smoke once, with the live list check; the 5xx rate over the window under 2% (the Server Errors
+    alert's threshold, 10#7) when the smoke has a metrics source."""
     start = clock()
     before = restarts(cluster.pods())
+    first, why = smoke.series()
     problems = smoke.run()
     while not problems and clock() - start < seconds:
         sleep(interval)
@@ -505,6 +608,8 @@ def window(cluster: Cluster, smoke: Smoke, seconds: int, interval: int, known_ki
         now = restarts(cluster.pods())
         if now != before:
             problems.append(f"a pod restarted or was replaced during the window: {before} -> {now}")
+    if smoke.metrics is not None and not problems:
+        problems += error_rate(first, why, smoke.series())
     seen: set[str] = set()
     elapsed = int(clock() - start) + 5
     for p in cluster.pods():
@@ -515,6 +620,20 @@ def window(cluster: Cluster, smoke: Smoke, seconds: int, interval: int, known_ki
     if new:
         problems.append("new error kinds in the logs: " + "; ".join(new[:5]))
     return problems, seen
+
+
+ERROR_RATE_LIMIT = 0.02  # the Server Errors alert's threshold (10#7)
+
+
+def error_rate(first: dict[str, float] | None, why: str, last: tuple[dict[str, float] | None, str]) -> list[str]:
+    """S-22 criterion 1: 5xx answers over the window stay under ERROR_RATE_LIMIT of all answers."""
+    end, why_end = last
+    if first is None or end is None:
+        return [f"5xx rate: metrics could not be read ({why or why_end})"]
+    total, errors = end["requests"] - first["requests"], end["5xx"] - first["5xx"]
+    if total > 0 and errors / total > ERROR_RATE_LIMIT:
+        return [f"5xx rate {errors / total:.1%} over the window ({errors:.0f} of {total:.0f}), above {ERROR_RATE_LIMIT:.0%}"]
+    return []
 
 
 # ---------------------------------------------------------------------------------------------
@@ -644,8 +763,9 @@ class Deployer:
         if not problems:
             state["known_error_kinds"] = sorted(set(state.get("known_error_kinds", [])) | seen)
             self.state_store.save(state)
-            self.report(f"ergon: v{new.version} is running and passed the {self.cfg.window_seconds // 60} min "
-                        "window (not checked in this skeleton: the 5xx rate, a live list update)")
+            unchecked = "" if self.smoke.metrics is not None and self.smoke.agent_token else \
+                " (not checked: the live list update and the 5xx rate need the smoke agent credential and the metrics)"
+            self.report(f"ergon: v{new.version} is running and passed the {self.cfg.window_seconds // 60} min window{unchecked}")
             return 0
         return self.roll_back(new, old, problems, state)
 
@@ -690,7 +810,9 @@ def _smoke() -> Smoke:
     env = os.environ
     token = Path(env["SMOKE_TOKEN_FILE"]).read_text().strip() if env.get("SMOKE_TOKEN_FILE") else ""
     agent = Path(env["SMOKE_AGENT_TOKEN_FILE"]).read_text().strip() if env.get("SMOKE_AGENT_TOKEN_FILE") else ""
-    return Smoke(env["APP_URL"].rstrip("/"), token, agent_token=agent, lane=env.get("SMOKE_LANE", "smoke"))
+    cluster = _cluster() if env.get("NAMESPACE") or env.get("PODS_FILE") else None
+    return Smoke(env["APP_URL"].rstrip("/"), token, agent_token=agent, lane=env.get("SMOKE_LANE", "smoke"),
+                 metrics=(lambda: metrics_texts(cluster)) if cluster else None)
 
 
 def main(argv: list[str]) -> int:
