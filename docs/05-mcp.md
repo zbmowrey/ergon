@@ -584,7 +584,7 @@ rules, `expected_version` and `force`, the bundle's cut order, and every error c
 | `review.request_changes` | `review_request_changes` | write | yes |  |
 | `actor.hold` | `actor_hold` | write | yes |  |
 | `actor.unhold` | `actor_unhold` | write | yes |  |
-| `task.get` | `task_get` | read | yes | MCP default view is `summary` |
+| `task.get` | `task_get` | read | yes | `view`: `full` is the default on both surfaces, `summary` on request (W2-37a) |
 | `task.list` | `task_list` | read | yes | 20 rows by default, 100 at most (REST: 50 and 200). No `deleted` argument: soft-deleted tasks always left out (REST: admin may ask for them, FX-26) |
 | `task.search` | `task_search` | read | yes | default 10 rows on both (W3-06c) |
 | `task.bundle` | `task_bundle` | read | yes | as `queue.claim`; with `format: "brief"` the text block is the Markdown (FX-23), on REST a `text/markdown` answer |
@@ -687,7 +687,9 @@ host name is a placeholder; real values live in the deployment record, never in 
 
 Observability: the metrics of `10-hosting-and-deploy.md` (MCP tool calls by tool and outcome, with
 latency). Each call logs the request id, actor id, tool name, outcome code, protocol version and
-bytes returned; never arguments or results, which hold the owner's words (DOD-S-21). The SDK's
+bytes returned; never arguments or results, which hold the owner's words (DOD-S-21). As built
+(W2-47a): no per-call log line is written yet, on the cluster or locally (W2-46b); the metrics carry
+the tool and outcome, and the no-leak suite (W2-43) checks every line that is written. The SDK's
 `OnRequestSummary` hook gives redacted metadata for requests refused before dispatch.
 
 ## 18. Not verified, and open
