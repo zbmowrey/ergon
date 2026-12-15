@@ -17,6 +17,7 @@ const (
 	OpViewSave       = "view.save"
 	OpViewDelete     = "view.delete"
 	OpViewSetDefault = "view.set_default"
+	OpViewMove       = "view.move"
 	OpViewList       = "view.list"
 )
 
@@ -172,6 +173,47 @@ func (c *Core) clearDefault(ctx context.Context, views []domain.View, keep uuid.
 		effects = append(effects, viewEvent(OpViewSetDefault, &old, &cleared, reason))
 	}
 	return effects, nil
+}
+
+// ViewMoveInput is what view.move takes: the view, its new position in the menu, and the reason.
+type ViewMoveInput struct {
+	ID       uuid.UUID `json:"id"`
+	Position int64     `json:"position"`
+	Reason   *string   `json:"reason,omitempty"`
+}
+
+// MoveView puts a view at a new position in the menu; no other view changes.
+func (c *Core) MoveView(ctx context.Context, caller domain.Caller, in ViewMoveInput) (domain.View, error) {
+	return write(ctx, c, caller, writeOp[ViewMoveInput, domain.View]{
+		op: OpViewMove, in: in,
+		validate: func(in ViewMoveInput) error {
+			if in.Position < 0 {
+				return &domain.RefusalError{
+					Code: domain.CodeValidationFailed, Detail: "position must be at least 0",
+					Fields: []domain.FieldProblem{{Field: "position", Code: domain.FieldOutOfRange, Problem: "must be at least 0"}},
+				}
+			}
+			return domain.CheckReason(in.Reason)
+		},
+		body: func(ctx context.Context, in ViewMoveInput, now time.Time) (domain.View, []effect, error) {
+			views, err := c.lockedViews(ctx)
+			if err != nil {
+				return domain.View{}, nil, err
+			}
+			before, err := viewIn(views, in.ID)
+			if err != nil {
+				return domain.View{}, nil, err
+			}
+			after, changed, err := domain.MoveView(before, in.Position, now)
+			if err != nil || !changed {
+				return after, nil, err
+			}
+			if err := c.ports.Views.PutView(ctx, after); err != nil {
+				return domain.View{}, nil, err
+			}
+			return after, []effect{viewEvent(OpViewMove, &before, &after, in.Reason)}, nil
+		},
+	})
 }
 
 // ListViews reads the saved views and the built-in ones in menu order (07#8), hidden ones too,

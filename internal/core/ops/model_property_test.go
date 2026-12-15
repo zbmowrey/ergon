@@ -161,6 +161,7 @@ func (m *model) actions() map[string]func(*rapid.T) {
 		ops.OpViewSave:             m.viewSave,
 		ops.OpViewDelete:           m.viewDelete,
 		ops.OpViewSetDefault:       m.viewSetDefault,
+		ops.OpViewMove:             m.viewMove,
 		ops.OpViewList:             m.viewList,
 		ops.OpMetaDescribe:         m.metaDescribe,
 		ops.OpSettingSet:           m.settingSet,
