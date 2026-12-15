@@ -21,6 +21,7 @@ var eventCases = []struct { //nolint:gochecknoglobals // a read-only table of th
 	{"EventSeqCountsFromOneAndStampsTheTask", eventSeqs},
 	{"EventSeqOfARolledBackUnitIsGivenAgain", eventSeqRollsBack},
 	{"EventsAreFilteredAndPaged", eventsFiltered},
+	{"StatusMovesAreByTaskOldestFirstWithParents", statusMoves},
 }
 
 // fullEvent is an event about task with a value in every field.
@@ -199,5 +200,75 @@ func eventsFiltered(t *testing.T, s Subject) {
 		if got := seqs(c.q); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: seqs %v, want %v", name, got, c.want)
 		}
+	}
+}
+
+// moveEvent is task's event moving from from (nil: filed) to to at when.
+func moveEvent(task domain.Task, from *domain.Status, to domain.Status, when time.Time) domain.Event {
+	e := fullEvent(task)
+	e.ID, e.OccurredAt, e.FromStatus, e.ToStatus = uuid.Must(uuid.NewV7()), when, from, &to
+	return e
+}
+
+func statusMoves(t *testing.T, s Subject) {
+	group := newTask(t, 1, domain.Input{"type": "group"})
+	parent, child, leaf, gone := newTask(t, 2, domain.Input{}), newTask(t, 3, domain.Input{}), newTask(t, 4, domain.Input{}), newTask(t, 5, domain.Input{})
+	child.ParentID = &parent.ID
+	deleted := at
+	gone.DeletedAt = &deleted
+	for _, tk := range []domain.Task{group, parent, child, leaf, gone} {
+		insertTask(t, s, tk)
+	}
+	inbox, ready := domain.StatusInbox, domain.StatusReady
+	h := func(n int) time.Time { return at.Add(time.Duration(n) * time.Hour) }
+	for _, e := range []domain.Event{
+		moveEvent(leaf, nil, inbox, h(0)), moveEvent(child, nil, inbox, h(0)), moveEvent(group, nil, inbox, h(0)),
+		moveEvent(parent, nil, inbox, h(0)), moveEvent(gone, nil, inbox, h(0)), bareEvent("setting.set", domain.EntitySetting),
+		moveEvent(leaf, &inbox, ready, h(5)), moveEvent(child, &inbox, ready, h(1)), moveEvent(gone, &inbox, ready, h(5)),
+	} {
+		appendEvent(t, s, e)
+	}
+	got := func(q ops.MoveQuery) map[uuid.UUID]ops.TaskMoves {
+		ms, err := s.Events.StatusMoves(context.Background(), q)
+		if err != nil {
+			t.Fatalf("StatusMoves: %v", err)
+		}
+		out := map[uuid.UUID]ops.TaskMoves{}
+		for _, m := range ms {
+			out[m.Task] = m
+		}
+		return out
+	}
+	checkMoves(t, got(ops.MoveQuery{}), moveFamily{group, parent, child, leaf, gone, h(5)})
+	if since := got(ops.MoveQuery{ExitedSince: h(2)}); len(since) != 1 || since[leaf.ID].Task != leaf.ID || len(since[leaf.ID].Moves) != 2 {
+		t.Errorf("exited since +2h: %+v; want the leaf with both its moves", since)
+	}
+	if some := got(ops.MoveQuery{Tasks: []uuid.UUID{child.ID, gone.ID}}); len(some) != 1 || some[child.ID].Task != child.ID {
+		t.Errorf("tasks: %+v; want the child only", some)
+	}
+	if none := got(ops.MoveQuery{Tasks: []uuid.UUID{}}); len(none) != 0 {
+		t.Errorf("no tasks named: %+v; want none", none)
+	}
+}
+
+// moveFamily is statusMoves's tasks and when the leaf went ready.
+type moveFamily struct {
+	group, parent, child, leaf, gone domain.Task
+	readyAt                          time.Time
+}
+
+// checkMoves checks the moves of every live task: the deleted one left out, the leaf filed then
+// ready at readyAt, the group and the task with a child marked parents.
+func checkMoves(t *testing.T, all map[uuid.UUID]ops.TaskMoves, f moveFamily) {
+	t.Helper()
+	group, parent, child, leaf, gone, readyAt, ready := f.group, f.parent, f.child, f.leaf, f.gone, f.readyAt, domain.StatusReady
+	if len(all) != 4 || all[gone.ID].Task == gone.ID {
+		t.Errorf("all: %d tasks %+v; want the 4 live ones", len(all), all)
+	}
+	if m := all[leaf.ID]; m.Parent || len(m.Moves) != 2 || m.Moves[0].From != domain.StatusNew || m.Moves[1].To != ready || !m.Moves[1].At.Equal(readyAt) {
+		t.Errorf("leaf: %+v; want filed then ready at +5h", m)
+	}
+	if !all[group.ID].Parent || !all[parent.ID].Parent || all[child.ID].Parent {
+		t.Errorf("parents: group %v, parent %v, child %v; want true, true, false", all[group.ID].Parent, all[parent.ID].Parent, all[child.ID].Parent)
 	}
 }

@@ -46,3 +46,16 @@ FROM jsonb_array_elements(events.changes) WITH ORDINALITY AS c (item, n)
 )
 WHERE entity = sqlc.arg(entity)::text AND entity_id = sqlc.arg(entity_id)::uuid
 AND changes @> jsonb_build_array(jsonb_build_object('field', sqlc.arg(field)::text));
+
+-- name: StatusMoves :many
+-- 07#10 (E-6): the status events of the live tasks selected, by task, oldest first; parent marks a
+-- group or a task with a live child (DV-10). exited_since keeps the tasks with a move out of a
+-- status since then (AG-1); task_ids, a comma separated list, keeps those tasks.
+SELECT e.task_id::uuid AS task_id, e.occurred_at, e.from_status, e.to_status::text AS to_status,
+(t.type = 'group' OR EXISTS (SELECT 1 FROM tasks AS c WHERE c.parent_id = t.id AND c.deleted_at IS NULL))::boolean AS parent
+FROM events AS e
+INNER JOIN tasks AS t ON e.task_id = t.id
+WHERE e.to_status IS NOT NULL AND t.deleted_at IS NULL
+AND (sqlc.narg(task_ids)::text IS NULL OR e.task_id = ANY(string_to_array(sqlc.narg(task_ids)::text, ',')::uuid[]))
+AND (sqlc.narg(exited_since)::timestamptz IS NULL OR e.task_id IN (SELECT x.task_id FROM events AS x WHERE x.from_status IS NOT NULL AND x.occurred_at >= sqlc.narg(exited_since)::timestamptz))
+ORDER BY e.task_id, e.seq;
