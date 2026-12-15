@@ -5,6 +5,7 @@ import (
 	"go.laravel.com/config"
 	"go.laravel.com/routing"
 
+	"github.com/zbmowrey/ergon/handlers/answers"
 	"github.com/zbmowrey/ergon/handlers/board"
 	"github.com/zbmowrey/ergon/handlers/live"
 	"github.com/zbmowrey/ergon/handlers/sessions"
@@ -40,6 +41,8 @@ func Web(route *routing.Router, _ *config.Config) {
 		route.Post("/t/{key}/links/remove", taskpage.Unlink)
 		route.Get("/waiting", waiting.Index).Name("waiting")
 		route.Post("/waiting/{key}/decide", waiting.Decide)
+		route.Post("/questions/{question}/answer", answers.Answer)
+		route.Post("/t/{key}/review", answers.Review)
 		route.Post("/logout", sessions.Destroy)
 	})
 

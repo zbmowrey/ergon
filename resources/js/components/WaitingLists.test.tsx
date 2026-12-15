@@ -21,8 +21,11 @@ const section = (items: TaskRow[], extra: Partial<Section> = {}): Section => ({
     problem: '',
     ...extra,
 });
+const noQuestions = { items: [], more: false, problem: '' };
 const render = (approvals: Section, review: Section) =>
-    renderToStaticMarkup(<WaitingLists approvals={approvals} review={review} now={now} onDecide={() => {}} />);
+    renderToStaticMarkup(
+        <WaitingLists approvals={approvals} review={review} questions={noQuestions} now={now} onDecide={() => {}} />,
+    );
 
 describe('WaitingLists', () => {
     it('shows each approval with labelled approve and decline buttons and a note, and the tasks in review', () => {
@@ -35,7 +38,10 @@ describe('WaitingLists', () => {
         expect(html.match(/data-testid="review-row"/g)).toHaveLength(1);
         expect(html).toContain('href="/t/ERG-3"');
         expect(html).toContain('3 h');
-        expect(html).toContain('Questions from workers arrive with phase 4.');
+        expect(html).toContain('No worker waits on an answer.');
+        expect(html).toContain('action="/t/ERG-3/review"');
+        expect(html).toContain('Accept ERG-3');
+        expect(html).toContain('Request changes on ERG-3');
     });
 
     it('says when nothing waits', () => {

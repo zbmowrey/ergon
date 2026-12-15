@@ -1,0 +1,138 @@
+package feature_test
+
+import (
+	"net/url"
+	"testing"
+
+	"go.laravel.com/laraveltest"
+
+	"github.com/zbmowrey/ergon/database/factories"
+	"github.com/zbmowrey/ergon/internal/core/domain"
+	"github.com/zbmowrey/ergon/internal/core/ops"
+	"github.com/zbmowrey/ergon/services"
+	"github.com/zbmowrey/ergon/tests"
+)
+
+// The owner's answers from the dashboard (roadmap row W5-09): questions listed with an answer form on
+// Waiting on me and in the task page, and accept or request changes on a task in review.
+
+// askOn files a task and asks a blocking question of it with two options, so the task waits in
+// needs_owner (T-12), and returns the task's key and the question's key.
+func askOn(t *testing.T, client *laraveltest.Client) (task, question string) {
+	t.Helper()
+	ctx := client.Context()
+	core := services.From(ctx).Core
+	got, err := core.CreateTask(ctx, ownerCaller, ops.TaskInput{Fields: domain.Input{"title": "asks a question"}})
+	if err != nil {
+		t.Fatalf("CreateTask: %v", err)
+	}
+	res, err := core.AskQuestion(ctx, ownerCaller, ops.QuestionAsk{Task: got.Key, Question: domain.QuestionInput{
+		Body:    new("Which way?"),
+		Options: []domain.QuestionOption{{Key: "a", Label: "Left"}, {Key: "b", Label: "Right"}},
+	}})
+	if err != nil {
+		t.Fatalf("AskQuestion: %v", err)
+	}
+	return got.Key, res.Question.Question.Key
+}
+
+// inReview files a task that asks for review, claims it as the owner and finishes it done: it waits
+// in in_review (T-16). It returns the task's key.
+func inReview(t *testing.T, client *laraveltest.Client) string {
+	t.Helper()
+	ctx := client.Context()
+	core := services.From(ctx).Core
+	task, err := core.CreateTask(ctx, ownerCaller, ops.TaskInput{Fields: domain.Input{
+		"title": "reviewed", "goal": "do it", "lane": "any", "review_required": true,
+	}})
+	if err == nil {
+		_, err = core.ReadyTask(ctx, ownerCaller, ops.TaskReady{Task: task.Key})
+	}
+	if err != nil {
+		t.Fatalf("file and ready: %v", err)
+	}
+	claim, err := core.ClaimTask(ctx, ownerCaller, ops.QueueClaim{Task: &task.Key})
+	if err != nil || !claim.Claimed {
+		t.Fatalf("ClaimTask: %+v, %v", claim, err)
+	}
+	_, err = core.FinishAttempt(ctx, ownerCaller, ops.AttemptFinish{
+		Attempt: claim.Attempt.Attempt.ID.String(), Outcome: new("done"), Summary: new("did it"),
+	})
+	if err != nil {
+		t.Fatalf("FinishAttempt: %v", err)
+	}
+	got, _ := core.GetTask(ctx, ownerCaller, task.Key)
+	if got.Status != domain.StatusInReview {
+		t.Fatalf("finished task is %s, want in_review", got.Status)
+	}
+	return task.Key
+}
+
+func TestWaitingListsQuestionsAndAnswersOne(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	client = client.ActingAs(&user)
+	core := services.From(client.Context()).Core
+	task, question := askOn(t, client)
+
+	page := pageObject(t, client.Get("/waiting").AssertOK().AssertInertia("Waiting").Body)
+	if at(t, page.Props, "questions", "items", 0, "key") != question || at(t, page.Props, "questions", "items", 0, "task", "key") != task {
+		t.Errorf("questions %v; want %s on %s", page.Props["questions"], question, task)
+	}
+	if l := page.LiveProps["questions"].Listeners; len(l) != 1 || l[0].Channel.Name != "ergon.instance" {
+		t.Errorf("questions listen on %+v", l)
+	}
+
+	// An empty answer is refused by the core, in words, under the question's own key.
+	client.WithoutRedirects().Post("/questions/"+question+"/answer", url.Values{"answer": {" "}, "back": {"waiting"}}).AssertStatus(302)
+	client.WithoutRedirects().Post("/questions/"+question+"/answer", url.Values{"answer": {"Go left."}, "chosen_option": {"a"}, "back": {"task"}}).
+		AssertRedirect("/t/" + task)
+
+	got, err := core.ListQuestions(client.Context(), ownerCaller, ops.QuestionList{Tasks: []string{task}, States: []string{"answered"}})
+	if err != nil || len(got.Questions) != 1 || *got.Questions[0].Question.Answer != "Go left." || *got.Questions[0].Question.ChosenOption != "a" {
+		t.Errorf("answered: %+v, %v", got, err)
+	}
+	if tk, _ := core.GetTask(client.Context(), ownerCaller, task); tk.Status == domain.StatusNeedsOwner {
+		t.Errorf("the task still waits after its only question was answered")
+	}
+
+	// The task page lists the question with its answer.
+	page = pageObject(t, client.Get("/t/"+task).AssertOK().Body)
+	if at(t, page.Props, "questions", "items", 0, "state") != "answered" || page.Props["review"] != false {
+		t.Errorf("task page questions %v, review %v", page.Props["questions"], page.Props["review"])
+	}
+	// A second answer without revision is refused; the page goes back with the refusal.
+	client.WithoutRedirects().Post("/questions/"+question+"/answer", url.Values{"answer": {"again"}, "back": {"bogus"}}).AssertStatus(302)
+}
+
+func TestAcceptAndRequestChangesFromTheDashboard(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	client = client.ActingAs(&user)
+	core := services.From(client.Context()).Core
+	accept, back := inReview(t, client), inReview(t, client)
+
+	page := pageObject(t, client.Get("/t/"+accept).AssertOK().Body)
+	if page.Props["review"] != true {
+		t.Errorf("a task in review: review prop %v", page.Props["review"])
+	}
+
+	client.WithoutRedirects().Post("/t/"+accept+"/review", url.Values{"decision": {"accept"}, "note": {"good"}, "back": {"task"}}).
+		AssertRedirect("/t/" + accept)
+	// Request changes needs a note: without one the core refuses and nothing moves.
+	client.WithoutRedirects().Post("/t/"+back+"/review", url.Values{"decision": {"request_changes"}, "back": {"waiting"}}).AssertStatus(302)
+	if got, _ := core.GetTask(client.Context(), ownerCaller, back); got.Status != domain.StatusInReview {
+		t.Errorf("a refused request moved the task to %s", got.Status)
+	}
+	client.WithoutRedirects().Post("/t/"+back+"/review", url.Values{"decision": {"request_changes"}, "note": {"redo it"}, "back": {"waiting"}}).
+		AssertRedirect("/waiting")
+
+	if got, _ := core.GetTask(client.Context(), ownerCaller, accept); got.Status != domain.StatusDone {
+		t.Errorf("accepted task is %s, want done", got.Status)
+	}
+	if got, _ := core.GetTask(client.Context(), ownerCaller, back); got.Status != domain.StatusReady {
+		t.Errorf("returned task is %s, want ready", got.Status)
+	}
+	// A decision that is neither word is a validation failure.
+	client.WithoutRedirects().Post("/t/"+accept+"/review", url.Values{"decision": {"maybe"}, "back": {"task"}}).AssertStatus(302)
+}

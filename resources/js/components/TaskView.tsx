@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 
+import { QuestionList, ReviewForm } from './Answering';
 import TaskActions, { CommentBox } from './TaskActions';
 import TaskEdits from './TaskEdits';
 
@@ -71,6 +72,19 @@ function Body(props: TaskPageProps & { task: TaskFields }) {
         <>
             <Header task={task} />
             <TaskActions task={task} menu={props.menu ?? []} />
+            {props.review && (
+                <section aria-label="Review" className="flex flex-col gap-1 rounded-md border border-line p-3">
+                    <h2 className="text-base font-medium">Review</h2>
+                    <p className="text-sm">The work on this task waits for your review.</p>
+                    <ReviewForm taskKey={task.key} back="task" />
+                </section>
+            )}
+            {props.questions && (props.questions.items.length > 0 || props.questions.problem) && (
+                <section aria-label="Questions" className="flex flex-col gap-2 rounded-md border border-line p-3">
+                    <h2 className="text-base font-medium">Questions</h2>
+                    <QuestionList questions={props.questions} back="task" showTask={false} />
+                </section>
+            )}
             <div role="tablist" aria-label="Task views" className="flex gap-4 border-b border-line text-sm">
                 <Tab href={'/t/' + task.key} active={tab !== 'brief'} label="Task" />
                 <Tab href={'/t/' + task.key + '?tab=brief'} active={tab === 'brief'} label="Brief" />

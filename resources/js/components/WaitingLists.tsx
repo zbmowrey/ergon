@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 import { type ReactNode, useState } from 'react';
 
 import { ago } from '../lib/task-query';
+import { QuestionList, type Questions, ReviewForm } from './Answering';
 import type { TaskRow } from './TaskTable';
 
 /** One list of the page: its rows, whether more wait than it shows, and a refusal's words. */
@@ -17,14 +18,15 @@ export type Decide = (key: string, decision: 'approved' | 'declined', note: stri
 interface Props {
     approvals: Section;
     review: Section;
+    questions: Questions;
     now: Date;
     onDecide: Decide;
     /** True while a decision is on its way, so the buttons wait. */
     busy?: boolean;
 }
 
-/** Waiting on me (07#3.3): approvals to decide, workers' questions (phase 4), tasks in review. */
-export default function WaitingLists({ approvals, review, now, onDecide, busy = false }: Props) {
+/** Waiting on me (07#3.3): approvals to decide, workers' questions to answer, tasks in review to accept or return. */
+export default function WaitingLists({ approvals, review, questions, now, onDecide, busy = false }: Props) {
     return (
         <div className="flex flex-col gap-8">
             <section aria-labelledby="approvals-title">
@@ -42,11 +44,9 @@ export default function WaitingLists({ approvals, review, now, onDecide, busy = 
 
             <section aria-labelledby="questions-title">
                 <h2 id="questions-title" className="mb-2 font-semibold">
-                    Questions
+                    Questions <span className="text-gray-500">({questions.items.length})</span>
                 </h2>
-                <p data-testid="questions-placeholder" className="text-sm text-gray-600">
-                    Questions from workers arrive with phase 4.
-                </p>
+                <QuestionList questions={questions} back="waiting" showTask />
             </section>
 
             <section aria-labelledby="review-title">
@@ -54,13 +54,14 @@ export default function WaitingLists({ approvals, review, now, onDecide, busy = 
                     In review <span className="text-gray-500">({review.items.length})</span>
                 </h2>
                 <Body section={review} empty="Nothing is in review.">
-                    <ul className="flex flex-col gap-1 text-sm">
+                    <ul className="flex flex-col gap-3 text-sm">
                         {review.items.map((t) => (
-                            <li key={t.id} data-testid="review-row">
+                            <li key={t.id} data-testid="review-row" className="rounded border border-gray-200 p-3">
                                 <Link href={`/t/${t.key}`} className="font-mono underline">
                                     {t.key}
                                 </Link>{' '}
                                 {t.title} <span className="text-gray-500">· {ago(t.status_changed_at, now)}</span>
+                                <ReviewForm taskKey={t.key} back="waiting" />
                             </li>
                         ))}
                     </ul>
