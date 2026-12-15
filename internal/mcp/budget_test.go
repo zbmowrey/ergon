@@ -39,6 +39,19 @@ func recipeBudgets() map[string]int {
 	return map[string]int{
 		"task_list": 32 * kb, "task_get": 64 * kb, "task_history": 64 * kb, "comment_list": 32 * kb,
 		"event_list": 128 * kb, "tag_list": 16 * kb, "task_create": 8 * kb, "comment_add": 8 * kb, "task_update": 8 * kb,
+		"task_search": 8 * kb, "task_bundle": 64 * kb, "attachment_list": 32 * kb, "attachment_upload": 8 * kb,
+		"attachment_download": 256 * kb,
+	}
+}
+
+// callBudgets are budgets of 05#9.2 that depend on the call, not only the tool.
+func callBudgets() map[string]int {
+	return map[string]int{
+		"task_get/view summary":                           1500,     // the summary is one task, 1,500 characters
+		"task_search/default (no limit)":                  4000,     // 4,000 characters unless limit is named
+		"task_bundle/heavy task, max_bytes 200 KB":        200 * kb, // C-06's limit for one read
+		"task_bundle/heavy task, max_bytes 200 KB, brief": 200 * kb,
+		"attachment_download/text, 256 KB a call":         257 * kb, // 256 KB of text plus the attachment's fields
 	}
 }
 
@@ -51,21 +64,25 @@ func TestRecipe_MCPBudgetsOver1000Tasks(t *testing.T) {
 	cs := ownerSession(t)
 	big := strings.Repeat("x", 60*kb) // a markdown field near its limit
 	heavy, version := seedRecipe(t, cs, big)
+	file := seedAttachments(t, cs, heavy)
 	budgets := recipeBudgets()
 	var rows []budgetRow
 	measure := func(tool, what string, args map[string]any, known ...bool) {
 		t.Helper()
 		res, err := cs.CallTool(context.Background(), &sdk.CallToolParams{Name: tool, Arguments: args})
-		if err != nil || res.IsError {
-			t.Fatalf("%s: %v %+v", tool, err, res.StructuredContent)
+		if err != nil {
+			t.Fatalf("%s: %v", tool, err)
+		}
+		if res.IsError {
+			t.Fatalf("%s: %+v", tool, res.StructuredContent)
 		}
 		b, mErr := json.Marshal(res.StructuredContent)
 		if mErr != nil {
 			t.Fatal(mErr)
 		}
 		budget := budgets[tool]
-		if what == "view summary" {
-			budget = 1500 // 05#9.2: the summary is one task, 1,500 characters
+		if b, ok := callBudgets()[tool+"/"+what]; ok {
+			budget = b
 		}
 		p, planted := plant[tool]
 		if planted {
@@ -88,6 +105,21 @@ func TestRecipe_MCPBudgetsOver1000Tasks(t *testing.T) {
 	measure("actor_me", "", map[string]any{})
 	measure("lane_list", "include archived", map[string]any{"include_archived": true})
 	measure("meta_describe", "whole", map[string]any{})
+	// Phase 3's tools (W3-13, the rerun of E3.2 on the exit release).
+	measure("task_search", "default (no limit)", map[string]any{"q": "made-up task"})
+	measure("task_search", "limit 25", map[string]any{"q": "made-up task", "limit": 25})
+	// The heavy task's never-cut sections (its contract fields at 60 KB, the latest 20 comments) are
+	// over any budget by themselves (05#9.3); a task of ordinary size shows the typical answer.
+	measure("task_bundle", "heavy task, default (64 KB)", map[string]any{"task": heavy}, true)
+	measure("task_bundle", "heavy task, max_bytes 200 KB", map[string]any{"task": heavy, "max_bytes": 200 * kb}, true)
+	measure("task_bundle", "heavy task, max_bytes 200 KB, brief", map[string]any{"task": heavy, "max_bytes": 200 * kb, "format": "brief"}, true)
+	measure("task_bundle", "ordinary task, default (64 KB)", map[string]any{"task": "ERG-2"})
+	measure("task_bundle", "ordinary task, brief", map[string]any{"task": "ERG-2", "format": "brief"})
+	measure("attachment_list", "limit 100", map[string]any{"task": heavy, "limit": 100})
+	measure("attachment_get", "one", map[string]any{"attachment": file})
+	measure("attachment_download", "text, 256 KB a call", map[string]any{"attachment": file})
+	measure("attachment_upload", "text at its limit", map[string]any{"task": heavy, "file_name": "w.txt", "text": strings.Repeat("y", 250*kb), "idempotency_key": "recipe-upload"})
+	measure("task_create_batch", "50 items, a description at its limit", map[string]any{"items": batchItems(big), "idempotency_key": "recipe-batch"})
 	writeTable(t, out, rows)
 	for _, r := range rows {
 		if r.budget > 0 && r.got > r.budget && !r.known {
@@ -141,6 +173,39 @@ func seedRecipe(t *testing.T, cs *sdk.ClientSession, big string) (string, float6
 	return heavy, version
 }
 
+// seedAttachments gives the heavy task 150 text attachments with long descriptions and one text
+// file at the MCP limit (256 KB); it returns that file's id.
+func seedAttachments(t *testing.T, cs *sdk.ClientSession, heavy string) string {
+	t.Helper()
+	for i := range 150 {
+		res := call(t, cs, "attachment_upload", map[string]any{"task": heavy, "file_name": fmt.Sprintf("note-%d.txt", i), "text": "small", "description": strings.Repeat("about this file ", 30)})
+		if res.IsError {
+			t.Fatalf("attachment_upload: %+v", res.StructuredContent)
+		}
+	}
+	res := call(t, cs, "attachment_upload", map[string]any{"task": heavy, "file_name": "big.txt", "text": strings.Repeat("z", 256*kb)})
+	if res.IsError {
+		t.Fatalf("attachment_upload: %+v", res.StructuredContent)
+	}
+	var up map[string]any
+	remarshal(t, res.StructuredContent, &up)
+	if a, ok := up["attachment"].(map[string]any); ok {
+		up = a
+	}
+	id, _ := up["id"].(string)
+	return id
+}
+
+// batchItems is task_create_batch's largest call: 50 items, each with a description near its limit
+// (two such fields would pass MCP's 4 MiB request limit, 05#3).
+func batchItems(big string) []map[string]any {
+	items := make([]map[string]any, 50)
+	for i := range items {
+		items[i] = map[string]any{"title": fmt.Sprintf("Batch %d", i), "local_name": fmt.Sprintf("b%d", i), "description": big}
+	}
+	return items
+}
+
 // plantedBudgets reads "tool=bytes,tool=bytes".
 func plantedBudgets(t *testing.T, s string) map[string]int {
 	t.Helper()
@@ -163,9 +228,10 @@ func writeTable(t *testing.T, path string, rows []budgetRow) {
 	t.Helper()
 	sort.SliceStable(rows, func(i, j int) bool { return rows[i].tool < rows[j].tool })
 	var b strings.Builder
-	fmt.Fprintf(&b, "# MCP answer sizes over %d made-up tasks (E3.2, W3-02)\n\n", recipeTasks)
+	fmt.Fprintf(&b, "# MCP answer sizes over %d made-up tasks (E3.2: W3-02, rerun W3-13)\n\n", recipeTasks)
 	b.WriteString("Written by `just mcp-budgets` (internal/mcp/budget_test.go). Bytes are the serialized structured answer; ")
-	b.WriteString("budgets are 05#9.2. A tool with no stated budget shows `-`.\n\n| Tool | Call | Answer bytes | Budget | Status |\n|---|---|---|---|---|\n")
+	b.WriteString("budgets are 05#9.2. A tool with no stated budget shows `-`. ")
+	b.WriteString("A known row is over by worst-case text (every field near its 64 KB limit): the byte caps of 05#9.2 (a page ending early, a long field cut) are not built; decision W3-13a keeps the budgets and owes the caps to a later row.\n\n| Tool | Call | Answer bytes | Budget | Status |\n|---|---|---|---|---|\n")
 	for _, r := range rows {
 		budget, status := "-", "no budget stated"
 		if r.budget > 0 {
@@ -173,7 +239,7 @@ func writeTable(t *testing.T, path string, rows []budgetRow) {
 			if r.got > r.budget {
 				status = "OVER"
 				if r.known {
-					status = "OVER, known at baseline: W3-10 builds the cap, or a decision moves the budget (comment_add echoes the body)"
+					status = "OVER, known at baseline: byte cap owed (decision W3-13a)"
 				}
 			}
 		}
