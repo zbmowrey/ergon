@@ -422,3 +422,32 @@ type MediaTypeFunc func(head []byte) string
 
 // MediaType calls f.
 func (f MediaTypeFunc) MediaType(head []byte) string { return f(head) }
+
+// QuestionStore keeps the questions (02#11). A question is never deleted: an answer or a
+// withdrawal closes it.
+type QuestionStore interface {
+	// NextQuestionNumber takes the next number of the instance's one sequence of questions; a number
+	// is never handed out twice (RF-09).
+	NextQuestionNumber(ctx context.Context) (int64, error)
+	// InsertQuestion stores a new question.
+	InsertQuestion(ctx context.Context, q domain.Question) error
+	// Question reads one question by its id, or returns ErrNotFound. Key is left empty.
+	Question(ctx context.Context, id uuid.UUID) (domain.Question, error)
+	// QuestionIDByNumber finds a question's id by its number, or returns ErrNotFound.
+	QuestionIDByNumber(ctx context.Context, number int64) (uuid.UUID, error)
+	// UpdateQuestion writes what an answer or a withdrawal changes over the stored question with its
+	// id: state, answer, chosen option, who answered and when, the revision, the note and closed_at.
+	UpdateQuestion(ctx context.Context, q domain.Question) error
+	// TaskQuestions reads one task's questions by number.
+	TaskQuestions(ctx context.Context, task uuid.UUID) ([]domain.Question, error)
+	// ListQuestions reads at most q.Limit questions that q.Filter keeps, by number, after q.After.
+	ListQuestions(ctx context.Context, q QuestionQuery) ([]domain.Question, error)
+}
+
+// QuestionQuery selects a page of questions: the filter, after the number the page before ended
+// with (0 for the first page), at most Limit.
+type QuestionQuery struct {
+	Filter domain.QuestionFilter
+	After  int64
+	Limit  int
+}

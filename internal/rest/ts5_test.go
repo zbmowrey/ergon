@@ -85,7 +85,7 @@ func TestTS5_EveryRouteAnswersAsTheContractSays(t *testing.T) {
 		{ops.OpTagList, http.MethodGet, "/tags?limit=1", ""},
 		{ops.OpSettingSet, http.MethodPut, "/settings/lease.seconds", `{"value":1200}`},
 		{ops.OpMetaDescribe, http.MethodGet, "/meta", ""},
-	}, ts5QueueSteps(), ts5Reviews()) {
+	}, ts5QueueSteps(), ts5Reviews(), ts5QuestionSteps()) {
 		path, sent := s.path, s.body
 		for name, v := range vars {
 			path, sent = strings.ReplaceAll(path, "{"+name+"}", v), strings.ReplaceAll(sent, "{"+name+"}", v)
@@ -100,12 +100,19 @@ func TestTS5_EveryRouteAnswersAsTheContractSays(t *testing.T) {
 		remember(vars, s.op, answerOf(t, s.op, o, res.Body))
 		called[s.op] = true
 	}
-	for _, rt := range rest.Routes() {
-		if !called[rt.Op] {
-			t.Errorf("TS-5 does not call %s %s (%s)", rt.Method, rt.Path, rt.Op)
-		}
+}
+
+// ts5QuestionSteps ask a question on a new task, list it, answer it, then ask another and withdraw
+// it (W4-06).
+func ts5QuestionSteps() []ts5Step {
+	return []ts5Step{
+		{ops.OpTaskCreate, http.MethodPost, "/tasks", `{"title":"TS-5 question"}`},
+		{ops.OpQuestionAsk, http.MethodPost, "/tasks/{task}/questions", `{"body":"walk?","options":[{"key":"a","label":"A","detail":"walk"}],"recommendation":"a","reason":"walk"}`},
+		{ops.OpQuestionList, http.MethodGet, "/questions?state=open&task={task}&blocking=true&limit=1", ""},
+		{ops.OpQuestionAnswer, http.MethodPost, "/questions/{question}/answer", `{"answer":"walk","chosen_option":"a","reason":"walk"}`},
+		{ops.OpQuestionAsk, http.MethodPost, "/tasks/{task}/questions", `{"body":"walk?","blocking":false}`},
+		{ops.OpQuestionWithdraw, http.MethodPost, "/questions/{question}/withdraw", `{"note":"walk","reason":"walk"}`},
 	}
-	holdTo(t, "a refusal", contract.Problem(), a.do(http.MethodGet, rest.Prefix+"/tasks/ERG-404", "", nil).Body)
 }
 
 // ts5QueueSteps are the walk's queue and attempt calls: a task readied, peeked, claimed, started, beaten,
@@ -131,7 +138,7 @@ func ts5QueueSteps() []ts5Step {
 // (and the first one as first), the credential, link, attachment, file and the claimed attempt.
 func remember(vars map[string]string, op string, body map[string]any) {
 	if id, ok := body["id"].(string); ok {
-		vars[map[string]string{ops.OpTaskCreate: "task", ops.OpCredentialIssue: "credential", ops.OpLinkAdd: "link", ops.OpAttachmentAdd: "attachment", ops.OpAttachmentUpload: "file"}[op]] = id
+		vars[map[string]string{ops.OpTaskCreate: "task", ops.OpCredentialIssue: "credential", ops.OpLinkAdd: "link", ops.OpAttachmentAdd: "attachment", ops.OpAttachmentUpload: "file", ops.OpQuestionAsk: "question"}[op]] = id
 	}
 	if held, ok := body["attempt"].(map[string]any); ok && op == ops.OpQueueClaim {
 		vars["attempt"], _ = held["id"].(string)

@@ -11,8 +11,8 @@ import (
 
 // Includable are the lists task.get can add (04#7.4); built are the ones whose rows exist so far.
 var (
-	includable = []string{"comments", "attachments", "links", "attempts", "questions", "children"} //nolint:gochecknoglobals // a read-only list of names
-	built      = []string{ops.IncludeAttachments, ops.IncludeLinks, ops.IncludeChildren}           //nolint:gochecknoglobals // a read-only list of names
+	includable = []string{"comments", "attachments", "links", "attempts", "questions", "children"}             //nolint:gochecknoglobals // a read-only list of names
+	built      = []string{ops.IncludeAttachments, ops.IncludeLinks, ops.IncludeChildren, ops.IncludeQuestions} //nolint:gochecknoglobals // a read-only list of names
 )
 
 // ParseInclude reads task.get's include: names, or on REST one value of names with commas. It
@@ -78,6 +78,13 @@ func TaskWithJSON(got ops.TaskWith) map[string]any {
 	if got.Children != nil {
 		out[keyChildCounts] = map[string]any{"total": got.Children.Total, "open": got.Children.Open, "done": got.Children.Done, "dropped": got.Children.Dropped}
 		out[keyClosable] = got.Children.Closable()
+	}
+	if got.Questions != nil {
+		list := make([]map[string]any, 0, len(got.Questions))
+		for _, q := range got.Questions {
+			list = append(list, QuestionJSON(q))
+		}
+		out[ops.IncludeQuestions] = list
 	}
 	if got.ChildList != nil {
 		list := make([]map[string]any, 0, len(got.ChildList))

@@ -184,6 +184,28 @@ type Link struct {
 	CreatedAt  time.Time
 }
 
+type Question struct {
+	ID                 uuid.UUID
+	Number             int64
+	TaskID             uuid.UUID
+	AttemptID          uuid.NullUUID
+	AskedBy            uuid.UUID
+	Body               string
+	Options            json.RawMessage
+	Recommendation     sql.NullString
+	Blocking           bool
+	State              string
+	Answer             sql.NullString
+	ChosenOption       sql.NullString
+	AnsweredBy         uuid.NullUUID
+	AnsweredOnBehalfOf uuid.NullUUID
+	AnsweredAt         sql.NullTime
+	AnswerRevision     int64
+	WithdrawnNote      sql.NullString
+	CreatedAt          time.Time
+	ClosedAt           sql.NullTime
+}
+
 type Setting struct {
 	Key       string
 	Value     json.RawMessage

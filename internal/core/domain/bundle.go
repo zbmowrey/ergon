@@ -17,6 +17,8 @@ type Bundle struct {
 	Comments []BundleComment
 	// Attachments are its attachments of role context that are not removed.
 	Attachments []BundleAttachment
+	// Questions are its questions with their answers, open ones first (04#8; never cut).
+	Questions []BundleQuestion
 	// Operations are the operations on a task the caller may call (available_operations).
 	Operations []string
 	// Cuts are what was left out to keep within the budget, in the cut order.
@@ -43,6 +45,13 @@ type BundleLink struct {
 type BundleComment struct {
 	Comment Comment
 	Author  string
+}
+
+// BundleQuestion is a question and its asker's and answerer's handles.
+type BundleQuestion struct {
+	Question   Question
+	AskedBy    string
+	AnsweredBy *string
 }
 
 // BundleAttachment is an attachment and, for a text file of at most BundleTextMax bytes, its text.

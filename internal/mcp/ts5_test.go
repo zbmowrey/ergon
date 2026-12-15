@@ -83,6 +83,7 @@ func ts5Walk(t *testing.T, version string) {
 	ts5Call(t, cs, ops.OpTaskDrop, map[string]any{"task": other["key"], "resolution": "duplicate", "other_task": task["key"], "reason": "walk"})
 	called[ops.OpTaskDrop] = true
 	ts5Queue(t, cs, called)
+	ts5Questions(t, cs, called)
 	for _, part := range []string{"enums", "fields", "limits", "settings", "rules", "tools"} {
 		ts5Call(t, cs, ops.OpMetaDescribe, map[string]any{"part": part})
 	}
@@ -126,6 +127,22 @@ func ts5Queue(t *testing.T, cs *sdk.ClientSession, called map[string]bool) {
 		called[review] = true
 	}
 	for _, op := range []string{ops.OpQueuePeek, ops.OpQueueClaim, ops.OpAttemptStart, ops.OpAttemptHeartbeat, ops.OpAttemptRelease, ops.OpAttemptFinish, ops.OpAttemptGet, ops.OpAttemptList} {
+		called[op] = true
+	}
+}
+
+// ts5Questions asks a question on a new task, lists it, answers it, then asks another and withdraws it (W4-06).
+func ts5Questions(t *testing.T, cs *sdk.ClientSession, called map[string]bool) {
+	t.Helper()
+	asked, _ := ts5Call(t, cs, ops.OpTaskCreate, map[string]any{"title": "TS-5 question"})["task"].(map[string]any)
+	ask := map[string]any{"task": asked["key"], "body": "walk?", "options": []any{map[string]any{"key": "a", "label": "A", "detail": "walk"}}, "recommendation": "a", "reason": "walk"}
+	first, _ := ts5Call(t, cs, ops.OpQuestionAsk, ask)["question"].(map[string]any)
+	ts5Call(t, cs, ops.OpQuestionList, map[string]any{"state": []string{"open"}, "task": []any{asked["key"]}, "blocking": true, "limit": 1})
+	ts5Call(t, cs, ops.OpQuestionAnswer, map[string]any{"question": first["key"], "answer": "walk", "chosen_option": "a", "reason": "walk"})
+	ask["blocking"] = false
+	second, _ := ts5Call(t, cs, ops.OpQuestionAsk, ask)["question"].(map[string]any)
+	ts5Call(t, cs, ops.OpQuestionWithdraw, map[string]any{"question": second["id"], "note": "walk", "reason": "walk"})
+	for _, op := range []string{ops.OpQuestionAsk, ops.OpQuestionList, ops.OpQuestionAnswer, ops.OpQuestionWithdraw} {
 		called[op] = true
 	}
 }

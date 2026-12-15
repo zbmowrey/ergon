@@ -50,6 +50,10 @@ func (c *Core) CloseTask(ctx context.Context, caller domain.Caller, in TaskClose
 			return domain.Move{Op: OpTaskClose, Note: in.Reason}, nil
 		},
 		check: c.childrenClosed, takes: true, force: in.Force,
+		after: func(ctx context.Context, t *domain.Task, now time.Time) ([]effect, error) {
+			withdrawn, err := c.withdrawBlocking(ctx, OpTaskClose, t.ID, in.Reason, now) // Q-7
+			return eventEffects(t, withdrawn...), err
+		},
 	})
 }
 
@@ -158,8 +162,19 @@ func moveOf[In any](ctx context.Context, c *Core, caller domain.Caller, mv mover
 	return m, c.forced(ctx, caller, t, &m, mv.force)
 }
 
+// eventEffects are events about t, in order, as effects; a nil event is none.
+func eventEffects(t *domain.Task, events ...*domain.Event) []effect {
+	out := make([]effect, 0, len(events))
+	for _, e := range events {
+		if e != nil {
+			out = append(out, effect{event: e, task: t})
+		}
+	}
+	return out
+}
+
 // readyFacts is what the ready rule needs beyond the task's row (13.2): whether its lane is
-// archived and whether it has a child. No question is open before phase 3 builds them (W2-24c).
+// archived, whether it has a child and how many blocking questions are open on it (item 3, W4-06).
 func (c *Core) readyFacts(ctx context.Context, t *domain.Task) (domain.ReadyFacts, error) {
 	var f domain.ReadyFacts
 	if t.Lane != nil {
@@ -174,5 +189,8 @@ func (c *Core) readyFacts(ctx context.Context, t *domain.Task) (domain.ReadyFact
 		Filter: domain.TaskFilter{Parent: &t.ID, IncludeClosed: true}, Sort: domain.TaskSort{Key: domain.SortOrder},
 	}, Limit: 1})
 	f.HasChildren = len(children) > 0
+	if err == nil {
+		f.OpenBlockingQuestions, err = c.openBlocking(ctx, t.ID)
+	}
 	return f, err
 }

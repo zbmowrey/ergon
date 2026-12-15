@@ -54,7 +54,7 @@ func (c *Core) ReadBundle(ctx context.Context, caller domain.Caller, in TaskBund
 			return BundleRead{}, err
 		}
 		b := domain.Bundle{Task: t}
-		for _, fill := range []func(context.Context, *domain.Bundle) error{c.bundleParents, c.bundleLinks, c.bundleComments, c.bundleAttachments} {
+		for _, fill := range []func(context.Context, *domain.Bundle) error{c.bundleParents, c.bundleLinks, c.bundleComments, c.bundleAttachments, c.bundleQuestions} {
 			if ferr := fill(ctx, &b); ferr != nil {
 				return BundleRead{}, ferr
 			}
@@ -159,6 +159,16 @@ func (c *Core) bundleAttachments(ctx context.Context, b *domain.Bundle) error {
 			item.Text, err = c.shortText(ctx, a)
 			b.Attachments = append(b.Attachments, item)
 		}
+	}
+	return err
+}
+
+// bundleQuestions are the task's questions with their answers, open ones first (04#8; C-11
+// criterion 3: the next attempt's context holds the question and the answer).
+func (c *Core) bundleQuestions(ctx context.Context, b *domain.Bundle) error {
+	views, err := c.taskQuestions(ctx, &b.Task)
+	for _, v := range views {
+		b.Questions = append(b.Questions, domain.BundleQuestion{Question: v.Question, AskedBy: v.AskedBy, AnsweredBy: v.AnsweredBy})
 	}
 	return err
 }

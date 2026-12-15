@@ -56,6 +56,10 @@ var routes = []Route{ //nolint:gochecknoglobals // a read-only route and status 
 	{Op: ops.OpAttemptList, Method: http.MethodGet, Path: "/attempts", Limit: transport.LimitJSON, handle: (*api).attemptList},
 	{Op: ops.OpReviewAccept, Method: http.MethodPost, Path: "/tasks/{task}/review/accept", Limit: transport.LimitJSON, handle: (*api).reviewAccept},
 	{Op: ops.OpReviewRequestChanges, Method: http.MethodPost, Path: "/tasks/{task}/review/request_changes", Limit: transport.LimitJSON, handle: (*api).reviewRequestChanges},
+	{Op: ops.OpQuestionAsk, Method: http.MethodPost, Path: "/tasks/{task}/questions", Limit: transport.LimitJSON, handle: (*api).questionAsk},
+	{Op: ops.OpQuestionAnswer, Method: http.MethodPost, Path: "/questions/{question}/answer", Limit: transport.LimitJSON, handle: (*api).questionAnswer},
+	{Op: ops.OpQuestionWithdraw, Method: http.MethodPost, Path: "/questions/{question}/withdraw", Limit: transport.LimitJSON, handle: (*api).questionWithdraw},
+	{Op: ops.OpQuestionList, Method: http.MethodGet, Path: "/questions", Limit: transport.LimitJSON, handle: (*api).questionList},
 	{Op: ops.OpTaskBundle, Method: http.MethodGet, Path: "/tasks/{task}/bundle", Limit: transport.LimitJSON, handle: (*api).taskBundle},
 	{Op: ops.OpTaskTag, Method: http.MethodPost, Path: "/tasks/{task}/tag", Limit: transport.LimitJSON, handle: (*api).taskTag},
 	{Op: ops.OpTaskUntag, Method: http.MethodPost, Path: "/tasks/{task}/untag", Limit: transport.LimitJSON, handle: (*api).taskUntag},
@@ -381,6 +385,8 @@ func attemptMembers(ref *domain.RefusalError, m map[string]any) {
 	case domain.CodeAttemptEnded:
 		m["outcome"], m["ended_by"], m["ended_at"] = orNull(ref.Outcome), orNull(ref.EndedBy), ref.EndedAt
 		m["end_note"], m["current_holder"] = ref.EndNote, orNull(ref.CurrentHolder)
+	case domain.CodeQuestionClosed:
+		m["state"] = orNull(ref.State)
 	}
 }
 

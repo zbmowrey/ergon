@@ -100,6 +100,7 @@ func NewServer(core *ops.Core, appURL string) *sdk.Server {
 	maps.Copy(adders, moveTools(core))
 	maps.Copy(adders, placeTools(core))
 	maps.Copy(adders, commentTools(core))
+	maps.Copy(adders, questionTools(core))
 	for _, e := range ops.Catalogue() {
 		if !onMCP(e) {
 			continue
@@ -254,6 +255,8 @@ func attemptDetails(ref *domain.RefusalError) map[string]any {
 		return map[string]any{
 			"outcome": ref.Outcome, "ended_by": ref.EndedBy, "ended_at": ref.EndedAt, "end_note": ref.EndNote, "current_holder": ref.CurrentHolder,
 		}
+	case domain.CodeQuestionClosed:
+		return map[string]any{"state": ref.State}
 	}
 	return nil
 }

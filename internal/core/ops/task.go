@@ -226,6 +226,7 @@ func (c *Core) GetTask(ctx context.Context, caller domain.Caller, ref string) (d
 // rest is for the list route).
 const (
 	IncludeAttachments = "attachments"
+	IncludeQuestions   = "questions"
 	IncludeLinks       = "links"
 	IncludeMax         = 50
 )
@@ -240,6 +241,7 @@ type TaskWith struct {
 	Links       []LinkAnswer
 	Children    *ChildCounts
 	ChildList   []domain.Task
+	Questions   []QuestionView
 }
 
 // GetTaskWith is GetTask with the lists named in include (04#7.4).
@@ -255,6 +257,10 @@ func (c *Core) GetTaskWith(ctx context.Context, caller domain.Caller, ref string
 		}
 		if err == nil {
 			err = c.withChildren(ctx, &out, include)
+		}
+		if err == nil && slices.Contains(include, IncludeQuestions) {
+			out.Questions, err = c.taskQuestions(ctx, &out.Task)
+			out.Questions = out.Questions[:min(len(out.Questions), IncludeMax)]
 		}
 		return out, err
 	})

@@ -28,6 +28,7 @@ func RenderBundle(b domain.Bundle, fetch Fetch) string {
 		{"Part of", parents(b.Parents)},
 		{"Depends on", lines(b.Dependencies, func(d domain.BundleTask) string { return "- " + related(d) })},
 		{"Other links", lines(b.Links, link)},
+		{"Questions and answers", blocks(b.Questions, question)},
 		{"Comments", blocks(b.Comments, comment)},
 		{"Attachments", blocks(b.Attachments, attachment)},
 		{LeftOut, lines(b.Cuts, func(c domain.Cut) string { return "- " + Omitted(c) + "; the rest: " + fetch(b.Task.Key, c) })},
@@ -61,6 +62,38 @@ func link(l domain.BundleLink) string {
 		return "- " + related(l.Other) + " · " + l.Kind + " this task"
 	}
 	return "- " + l.Kind + " " + related(l.Other)
+}
+
+// question is one question as the brief shows it: its key, state and asker, the words, the options,
+// the recommendation and the answer, or the note it was withdrawn with.
+func question(bq domain.BundleQuestion) string {
+	q := bq.Question
+	var b strings.Builder
+	b.WriteString("### " + domain.QuestionKey(q.Number) + " · " + string(q.State) + " · asked by " + bq.AskedBy + "\n" + q.Body)
+	for _, o := range q.Options {
+		b.WriteString("\n- " + o.Key + ": " + o.Label)
+		if o.Detail != nil {
+			b.WriteString(" (" + *o.Detail + ")")
+		}
+	}
+	out := b.String()
+	if q.Recommendation != nil {
+		out += "\nRecommendation: " + *q.Recommendation
+	}
+	switch {
+	case q.Answer != nil:
+		by := ""
+		if bq.AnsweredBy != nil {
+			by = " (" + *bq.AnsweredBy + ")"
+		}
+		out += "\nAnswer" + by + ": " + *q.Answer
+		if q.ChosenOption != nil {
+			out += "\nChosen: " + *q.ChosenOption
+		}
+	case q.WithdrawnNote != nil:
+		out += "\nWithdrawn: " + *q.WithdrawnNote
+	}
+	return out
 }
 
 func comment(c domain.BundleComment) string {
