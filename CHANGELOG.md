@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.20.0](https://github.com/zbmowrey/ergon/compare/v0.19.0...v0.20.0) (2026-12-15)
+
+
+### Features
+
+* **api:** holds and usage: hold, unhold, record_usage (W4-11) ([#350](https://github.com/zbmowrey/ergon/issues/350)) ([8af0311](https://github.com/zbmowrey/ergon/commit/8af03114424cec953b31757ef8ee53cfe649f10b))
+* **ui:** holder and lease on list rows and board cards (W5-08) ([#348](https://github.com/zbmowrey/ergon/issues/348)) ([00c3b19](https://github.com/zbmowrey/ergon/commit/00c3b19d8c5a10a646612e1ec7252eef2ec6275f))
+* **ui:** the task page Attempts section (W5-08) ([#352](https://github.com/zbmowrey/ergon/issues/352)) ([a5c2a44](https://github.com/zbmowrey/ergon/commit/a5c2a44d6d5e99d25958e2c2a1704323a2aaf223))
+
 ## [0.19.0](https://github.com/zbmowrey/ergon/compare/v0.18.0...v0.19.0) (2026-12-15)
 
 
