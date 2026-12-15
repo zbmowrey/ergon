@@ -1,3 +1,6 @@
+import { useMemo } from 'react';
+
+import { useFresh } from '../lib/fresh';
 import { ago } from '../lib/task-query';
 import { HoldMark, PriorityMark, StatusMark } from './Marks';
 
@@ -31,6 +34,18 @@ interface Props {
 /** The List's rows (07#3.1): key, title, status (with its reason), priority, lane, project, tags,
  * holder and lease state, time in status. */
 export default function TaskTable({ rows, problem, filtered, now }: Props) {
+    // What a reader would notice changing in a row; a live refresh that changes it marks the row briefly.
+    const signatures = useMemo(
+        () =>
+            new Map(
+                rows.map((t) => [
+                    t.id,
+                    [t.title, t.status, t.status_reason, t.priority, t.lane, t.holder, t.lease_state].join('|'),
+                ]),
+            ),
+        [rows],
+    );
+    const fresh = useFresh(signatures);
     if (problem) {
         return (
             <p
@@ -71,7 +86,7 @@ export default function TaskTable({ rows, problem, filtered, now }: Props) {
                     {rows.map((t) => {
                         const tags = t.tags ?? [];
                         return (
-                            <tr key={t.id} data-testid="task-row">
+                            <tr key={t.id} data-testid="task-row" className={fresh.has(t.id) ? 'flash' : undefined}>
                                 <td>
                                     <a href={`/t/${t.key}`} className="link key inline-block leading-6">
                                         {t.key}
