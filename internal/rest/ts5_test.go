@@ -22,8 +22,7 @@ type ts5Step struct {
 // member the schema lacks; and a refusal is a problem document.
 func TestTS5_EveryRouteAnswersAsTheContractSays(t *testing.T) {
 	a := asOwner(t)
-	vars := map[string]string{}
-	called := map[string]bool{}
+	vars, called := map[string]string{}, map[string]bool{}
 	for _, s := range []ts5Step{
 		{ops.OpTaskCreate, http.MethodPost, "/tasks", `{"title":"TS-5","tags":["ts5"],"reason":"walk"}`},
 		{ops.OpTaskCreateBatch, http.MethodPost, "/tasks/create_batch", `{"items":[{"local_name":"a","title":"TS-5 plan"},{"local_name":"b","title":"TS-5 step","parent":"@a","links":[{"kind":"depends_on","to":"@a","note":"walk"}]}],"reason":"walk"}`},
@@ -77,6 +76,8 @@ func TestTS5_EveryRouteAnswersAsTheContractSays(t *testing.T) {
 		{ops.OpAttemptStart, http.MethodPost, "/attempts/{attempt}/start", `{"session_ref":"walk","reason":"walk"}`},
 		{ops.OpAttemptHeartbeat, http.MethodPost, "/attempts/{attempt}/heartbeat", `{"progress_note":"walk"}`},
 		{ops.OpAttemptRelease, http.MethodPost, "/attempts/{attempt}/release", `{"reason":"walk"}`},
+		{ops.OpQueueClaim, http.MethodPost, "/queue/claim", `{"task":"{task}","reason":"walk again"}`},
+		{ops.OpAttemptFinish, http.MethodPost, "/attempts/{attempt}/finish", `{"outcome":"done","summary":"walk","changed":[{"repo":"ergon","path":"walk.go","note":"walk"}],"commits":[],"verified":"walk","findings":["walk"],"next":"walk","result_raw":"STATUS: done","reason":"walk"}`},
 		{ops.OpAdminRedact, http.MethodPost, "/admin/redact", `{"entity":"attachment","id":"{file}","field":"content","reason":"walk"}`},
 		{ops.OpMetaDescribe, http.MethodGet, "/meta", ""},
 	} {

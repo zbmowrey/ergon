@@ -11,7 +11,8 @@ import (
 )
 
 // queueTools are the queue and attempt tools (05#7.4, 05#8): queue_claim, queue_peek,
-// attempt_start, attempt_heartbeat and attempt_release. Each answers what REST answers.
+// attempt_start, attempt_heartbeat, attempt_finish and attempt_release. Each answers what REST
+// answers.
 func queueTools(core *ops.Core) map[string]func(*sdk.Server, ops.Entry) {
 	write := &sdk.ToolAnnotations{DestructiveHint: new(true), OpenWorldHint: closedWorld}
 	return map[string]func(*sdk.Server, ops.Entry){
@@ -49,6 +50,9 @@ func queueTools(core *ops.Core) map[string]func(*sdk.Server, ops.Entry) {
 		ops.OpAttemptHeartbeat: attemptTool(write, core.Heartbeat, ops.OpAttemptHeartbeat),
 		ops.OpAttemptRelease: func(s *sdk.Server, e ops.Entry) {
 			addTool(s, e, write, attemptHandler(transport.DecodeAttemptRelease, core.ReleaseAttempt))
+		},
+		ops.OpAttemptFinish: func(s *sdk.Server, e ops.Entry) {
+			addTool(s, e, write, attemptHandler(transport.DecodeAttemptFinish, core.FinishAttempt))
 		},
 	}
 }

@@ -332,12 +332,19 @@ func (c *Core) authorize(ctx context.Context, caller domain.Caller, op string) e
 		return err
 	case relaying && e.Needs == domain.CapAdmin:
 		// relay on_behalf_of the owner stands in for admin (A-3, Q-5): the owner decides
+	case lets(e.Also, may):
+		// the operation decides by the row (Entry.Also)
 	case !a.Can(e.Needs):
 		return &domain.RefusalError{Code: domain.CodeForbidden, Capability: e.Needs, Detail: op + " needs the " + string(e.Needs) + " capability"}
 	case !may(e.Needs):
 		return &domain.RefusalError{Code: domain.CodeForbidden, Capability: e.Needs, Detail: op + " needs the " + string(e.Needs) + " scope, which the token lacks"}
 	}
 	return domain.CheckSession(caller)
+}
+
+// lets reports whether a second capability (Entry.Also) lets the caller through step 2.
+func lets(also domain.Capability, may func(domain.Capability) bool) bool {
+	return also != "" && may(also)
 }
 
 // checkRelay is rule A-3 and OP-8 for a call on_behalf_of someone: only to an operation that lists

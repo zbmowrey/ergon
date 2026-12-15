@@ -42,8 +42,8 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | C-05 | Give a task back without finishing it | must | S | 02#14 |  | 4 | done |
 | C-06 | Read everything I need in one read | must | M | 02#16.3, 04#8, 05#9.3 |  | 3 | done |
 | C-07 | Get a brief in Conductor's format, with nothing lost | must | S | 02#19, 04#8, 08#6 |  | 3 | done |
-| C-08 | Say that work has started and how it is going | must | S | 02#8, 02#13.3, 08#3 |  | 4 |  |
-| C-09 | Hand in a result | must | M | 02#10.2, 02#13.3, 08#7 |  | 4 |  |
+| C-08 | Say that work has started and how it is going | must | S | 02#8, 02#13.3, 08#3 |  | 4 | done |
+| C-09 | Hand in a result | must | M | 02#10.2, 02#13.3, 08#7 |  | 4 | done |
 | C-10 | Ask the owner a question and wait without losing the task | must | M | 02#11, 08#8 |  | 4 |  |
 | C-11 | Pick up the owner's answer and carry on | must | M | 02#11, 08#8 | answered 2026-12-11 | 4 |  |
 | C-12 | Run a task in a different lane, inside the routing rules | should | S | 02#6, 08#4.3 |  | 4 |  |

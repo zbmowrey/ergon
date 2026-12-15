@@ -308,6 +308,45 @@ paths:
         "429": {$ref: '#/components/responses/TooManyRequests'}
         "503": {$ref: '#/components/responses/Unavailable'}
         default: {$ref: '#/components/responses/Internal'}
+  /attempts/{attempt}/finish:
+    post:
+      operationId: attempt.finish
+      summary: 'Hand in an attempt''s result: done ends the task (or sends it to review), partial, blocked and failed block it for a Producer'
+      tags: [attempt]
+      x-ergon-capability: [read]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+        - name: attempt
+          in: path
+          required: true
+          schema:
+            type: string
+            description: The attempt's id, as the claim answered it.
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AttemptFinish'}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AttemptFinished'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "404": {$ref: '#/components/responses/NotFound'}
+        "409": {$ref: '#/components/responses/Conflict'}
+        "413": {$ref: '#/components/responses/ContentTooLarge'}
+        "415": {$ref: '#/components/responses/UnsupportedMediaType'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
   /attempts/{attempt}/heartbeat:
     post:
       operationId: attempt.heartbeat
@@ -1794,9 +1833,9 @@ paths:
   /tasks/{task}/comments:
     post:
       operationId: comment.add
-      summary: Add a note of a kind to a task, open or closed; a correction is a new note that replies to the old one
+      summary: Add a note of a kind to a task, open or closed; a correction replies to the old one; without produce, only on a task you hold
       tags: [comment]
-      x-ergon-capability: [produce]
+      x-ergon-capability: [produce, consume]
       parameters:
         - {$ref: '#/components/parameters/IdempotencyKey'}
         - {$ref: '#/components/parameters/SessionRef'}
@@ -2835,6 +2874,235 @@ components:
             - heartbeat_seconds
             - heartbeat_count
             - nudge_count
+        task:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            key:
+              type: string
+            status:
+              type: string
+              enum: [inbox, ready, claimed, in_progress, needs_owner, blocked, in_review, done, dropped]
+            status_reason:
+              type: [string, "null"]
+              enum:
+                - unreadied
+                - approval_declined
+                - reopened
+                - released
+                - lease_expired
+                - changes_requested
+                - unblocked
+                - answered
+                - approved
+                - revived
+                - question
+                - approval
+                - manual
+                - no_response
+                - attempt_blocked
+                - attempt_partial
+                - attempt_failed
+                - attempts_exhausted
+                - null
+            version:
+              type: integer
+            last_event_seq:
+              type: integer
+          description: The task's identity and where it stands.
+          required: [id, key, status, version, last_event_seq]
+        lease:
+          type: [object, "null"]
+          properties:
+            expires_at:
+              type: string
+              format: date-time
+            heartbeat_seconds:
+              type: integer
+            late_after_seconds:
+              type: integer
+          description: The lease to keep (CL-4), null once the attempt has none.
+          required: [expires_at, heartbeat_seconds, late_after_seconds]
+        notices:
+          type: array
+          items:
+            type: object
+        revived:
+          type: boolean
+          description: The call revived an expired attempt (CL-10).
+      description: The attempt, its task and the lease.
+      required: [attempt, task, lease, notices, revived]
+    AttemptFinish:
+      type: object
+      properties:
+        outcome:
+          type: string
+          description: 'done: done, or in_review when review is required; partial, blocked, failed: blocked (T-15 to T-17).'
+          enum: [done, partial, blocked, failed]
+        summary:
+          type: string
+          description: What is now true, in a sentence or two (R-1).
+        changed:
+          type: [array, "null"]
+          items:
+            type: object
+            properties:
+              repo:
+                type: [string, "null"]
+              path:
+                type: string
+                description: The file's path in its repository.
+              note:
+                type: [string, "null"]
+            description: A file the work touched.
+            required: [path]
+          description: 'Files touched; [] says none, left out: not reported.'
+        commits:
+          type: [array, "null"]
+          items:
+            type: object
+            properties:
+              repo:
+                type: [string, "null"]
+              sha:
+                type: string
+                description: The commit's id.
+              url:
+                type: [string, "null"]
+              title:
+                type: [string, "null"]
+            description: A commit the work made.
+            required: [sha]
+          description: The commits made; [] says none.
+        verified:
+          type: string
+          description: The commands run and what they showed; done needs it when the task names a verification (R-2).
+        findings:
+          type: [array, "null"]
+          items:
+            type: string
+          description: What the next reader should know, one item each.
+        next:
+          type: string
+          description: The recommended next task, if any.
+        result_raw:
+          type: string
+          description: The result file exactly as written (08#7.2).
+        blocked_on:
+          type: string
+          description: What a blocked task waits for; not with done.
+        reason:
+          type: string
+          description: 'Why (08#7.2 REASON): the task''s status_note, one line.'
+      required: [outcome, summary]
+      additionalProperties: false
+    AttemptFinished:
+      type: object
+      properties:
+        attempt:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            task_id:
+              type: string
+              format: uuid
+            number:
+              type: integer
+            state:
+              type: string
+              enum: [claimed, running, waiting, ended]
+            outcome:
+              type: [string, "null"]
+              enum: [done, partial, blocked, failed, released, expired, cancelled, null]
+            holder:
+              type: string
+            claimed_by:
+              type: string
+            lane:
+              type: string
+            task_lane:
+              type: string
+            worker_label:
+              type: [string, "null"]
+            session_ref:
+              type: [string, "null"]
+            agent_kind:
+              type: [string, "null"]
+            model:
+              type: [string, "null"]
+            claimed_at:
+              type: string
+              format: date-time
+            started_at:
+              type: [string, "null"]
+              format: date-time
+            lease_expires_at:
+              type: [string, "null"]
+              format: date-time
+            lease_state:
+              type: string
+              enum: [live, late, expired, stopped, none]
+            heartbeat_seconds:
+              type: integer
+            last_heartbeat_at:
+              type: [string, "null"]
+              format: date-time
+            heartbeat_count:
+              type: integer
+            progress_note:
+              type: [string, "null"]
+            progress_at:
+              type: [string, "null"]
+              format: date-time
+            nudge_count:
+              type: integer
+            ended_at:
+              type: [string, "null"]
+              format: date-time
+            ended_by:
+              type: [string, "null"]
+            end_note:
+              type: [string, "null"]
+            summary:
+              type: string
+            changed:
+              type: [array, "null"]
+              items:
+                type: object
+            commits:
+              type: [array, "null"]
+              items:
+                type: object
+            verified:
+              type: [string, "null"]
+            findings:
+              type: [array, "null"]
+              items:
+                type: string
+            next:
+              type: [string, "null"]
+            result_raw:
+              type: [string, "null"]
+          description: 'An attempt: one consumer''s try at a task (02#10.1).'
+          required:
+            - id
+            - task_id
+            - number
+            - state
+            - holder
+            - claimed_by
+            - lane
+            - task_lane
+            - claimed_at
+            - lease_state
+            - heartbeat_seconds
+            - heartbeat_count
+            - nudge_count
+            - summary
         task:
           type: object
           properties:

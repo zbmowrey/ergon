@@ -61,6 +61,12 @@ func (a *api) attemptHeartbeat(w http.ResponseWriter, r *http.Request) {
 	}, a.core.Heartbeat)
 }
 
+// attemptFinish is POST /attempts/{attempt}/finish: {outcome, summary, changed, commits, verified,
+// findings, next, result_raw, blocked_on, reason}.
+func (a *api) attemptFinish(w http.ResponseWriter, r *http.Request) {
+	attemptCall(w, r, transport.DecodeAttemptFinish, a.core.FinishAttempt)
+}
+
 // attemptRelease is POST /attempts/{attempt}/release: {reason, force}.
 func (a *api) attemptRelease(w http.ResponseWriter, r *http.Request) {
 	attemptCall(w, r, transport.DecodeAttemptRelease, a.core.ReleaseAttempt)

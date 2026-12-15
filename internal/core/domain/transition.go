@@ -34,9 +34,9 @@ type Transition struct {
 }
 
 // Transitions returns the transition table as data: the rows of 13.3 built so far (T-01 to T-10,
-// T-13, T-14, T-20 to T-25). Any other change of status is refused (invalid_transition). A row
-// with no Who is the attempt's actors' (T-06, T-10) or the system's (T-08, T-09). The question,
-// finish and review rows come with the tasks that build them.
+// T-13 to T-17, T-20 to T-25). Any other change of status is refused (invalid_transition). A row
+// with no Who is the attempt's actors' (T-06, T-10, T-15 to T-17) or the system's (T-08, T-09).
+// The question and review rows come with the tasks that build them.
 func Transitions() []Transition {
 	open := []Status{
 		StatusInbox, StatusReady, StatusClaimed, StatusInProgress, StatusNeedsOwner,
@@ -69,6 +69,12 @@ func Transitions() []Transition {
 		{
 			ID: "T-10", Op: OpAttemptHeartbeat, From: []Status{StatusReady, StatusBlocked}, To: held,
 			Reasons: []StatusReason{ReasonRevived},
+		},
+		{ID: "T-15", Op: OpAttemptFinish, From: []Status{StatusInProgress}, To: []Status{StatusDone}},
+		{ID: "T-16", Op: OpAttemptFinish, From: []Status{StatusInProgress}, To: []Status{StatusInReview}},
+		{
+			ID: "T-17", Op: OpAttemptFinish, From: []Status{StatusInProgress}, To: []Status{StatusBlocked},
+			Reasons: []StatusReason{ReasonAttemptPartial, ReasonAttemptBlocked, ReasonAttemptFailed},
 		},
 		{
 			ID: "T-13", Op: OpTaskDecideApproval, From: []Status{StatusNeedsOwner}, To: []Status{StatusReady, StatusInbox},
@@ -105,16 +111,17 @@ func Transitions() []Transition {
 // Move asks for a change of status: the operation and what the caller gave with it.
 type Move struct {
 	Op         string
-	Note       *string      // the reason given; required by task.block, task.drop and task.close
-	Code       StatusReason // task.block: manual (the default) or no_response
-	Resolution Resolution   // task.drop: any but completed
-	BlockedOn  *string      // task.block: what the task waits for
-	Approved   bool         // task.decide_approval: approved, else declined
-	Ready      bool         // task.reopen: go on to ready if the ready rule holds
-	Force      bool         // F-1
-	ByHolder   bool         // the caller is one of the open attempt's actors
-	Started    bool         // attempt.heartbeat's revival: the attempt had started (T-10)
-	Exhausted  bool         // lease.sweep: the task has reached the limit of expired attempts (T-09)
+	Note       *string        // the reason given; required by task.block, task.drop and task.close
+	Code       StatusReason   // task.block: manual (the default) or no_response
+	Resolution Resolution     // task.drop: any but completed
+	BlockedOn  *string        // task.block: what the task waits for
+	Approved   bool           // task.decide_approval: approved, else declined
+	Ready      bool           // task.reopen: go on to ready if the ready rule holds
+	Force      bool           // F-1
+	ByHolder   bool           // the caller is one of the open attempt's actors
+	Started    bool           // attempt.heartbeat's revival: the attempt had started (T-10)
+	Exhausted  bool           // lease.sweep: the task has reached the limit of expired attempts (T-09)
+	Outcome    AttemptOutcome // attempt.finish: the outcome handed in (T-15 to T-17)
 	Facts      ReadyFacts
 }
 
@@ -180,6 +187,8 @@ func decide(t *Task, m Move) (Step, error) {
 		return reopen(t, m), nil
 	case OpQueueClaim, OpAttemptStart, OpAttemptRelease, OpLeaseSweep, OpAttemptHeartbeat:
 		return attemptStep(m)
+	case OpAttemptFinish:
+		return finishStep(t, m)
 	default: // task.update, the only other operation with a row (T-25, rule AP-3)
 		return waitFor(ReasonApproval, "T-25"), nil
 	}
@@ -210,6 +219,26 @@ func attemptStep(m Move) (Step, error) {
 		to = StatusInProgress
 	}
 	return Step{Transition: "T-10", To: to, Reason: new(ReasonRevived)}, nil
+}
+
+// finishStep decides where a result takes the task (T-15 to T-17): done with resolution completed,
+// in_review when the task asks for review, or blocked by the outcome's reason, ready again once a
+// Producer unblocks it.
+func finishStep(t *Task, m Move) (Step, error) {
+	switch m.Outcome {
+	case OutcomeDone:
+		if t.ReviewRequired {
+			return Step{Transition: "T-16", To: StatusInReview}, nil
+		}
+		return Step{Transition: "T-15", To: StatusDone, Resolution: new(ResolutionCompleted)}, nil
+	case OutcomePartial, OutcomeBlocked, OutcomeFailed:
+		reason := map[AttemptOutcome]StatusReason{
+			OutcomePartial: ReasonAttemptPartial, OutcomeBlocked: ReasonAttemptBlocked, OutcomeFailed: ReasonAttemptFailed,
+		}[m.Outcome]
+		return Step{Transition: "T-17", To: StatusBlocked, Reason: &reason, ResumeStatus: new(StatusReady), BlockedOn: m.BlockedOn}, nil
+	case OutcomeReleased, OutcomeExpired, OutcomeCancelled:
+	}
+	return Step{}, invalidField(fieldOutcome, FieldNotAllowed, "must be done, partial, blocked or failed")
 }
 
 func ready(t *Task, m Move) (Step, error) {

@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"strings"
 	"time"
@@ -44,7 +45,8 @@ func (s *Store) UpdateAttempt(ctx context.Context, a domain.Attempt) error {
 		StartedAt: r.StartedAt, LeaseExpiresAt: r.LeaseExpiresAt, LastHeartbeatAt: r.LastHeartbeatAt,
 		HeartbeatCount: r.HeartbeatCount, ProgressNote: r.ProgressNote, ProgressAt: r.ProgressAt, NudgeCount: r.NudgeCount,
 		LastNudgeAt: r.LastNudgeAt, NotifiedSeq: r.NotifiedSeq, EndedAt: r.EndedAt, EndedBy: r.EndedBy, EndNote: r.EndNote,
-		StaleCallAt: r.StaleCallAt, StaleCallCount: r.StaleCallCount,
+		StaleCallAt: r.StaleCallAt, StaleCallCount: r.StaleCallCount, Summary: r.Summary, Changed: r.Changed,
+		Commits: r.Commits, Verified: r.Verified, Findings: r.Findings, Next: r.Next, ResultRaw: r.ResultRaw,
 	})
 }
 
@@ -114,6 +116,7 @@ func attempts(rows []sqlcdb.Attempt, err error) ([]domain.Attempt, error) {
 }
 
 func attemptRow(a domain.Attempt) sqlcdb.Attempt {
+	r := resultRow(a.Result)
 	return sqlcdb.Attempt{
 		ID: a.ID, TaskID: a.TaskID, Number: a.Number, State: string(a.State), Outcome: nstr(a.Outcome),
 		ClaimedBy: a.ClaimedBy, Holder: a.Holder, WorkerLabel: nstr(a.WorkerLabel), SessionRef: nstr(a.SessionRef),
@@ -123,7 +126,36 @@ func attemptRow(a domain.Attempt) sqlcdb.Attempt {
 		HeartbeatCount: a.HeartbeatCount, ProgressNote: nstr(a.ProgressNote), ProgressAt: ntime(a.ProgressAt),
 		NudgeCount: a.NudgeCount, LastNudgeAt: ntime(a.LastNudgeAt), NotifiedSeq: a.NotifiedSeq, EndedAt: ntime(a.EndedAt),
 		EndedBy: nuuid(a.EndedBy), EndNote: nstr(a.EndNote), StaleCallAt: ntime(a.StaleCallAt), StaleCallCount: a.StaleCallCount,
+		Summary: r.Summary, Changed: r.Changed, Commits: r.Commits, Verified: r.Verified, Findings: r.Findings, Next: r.Next,
+		ResultRaw: r.ResultRaw,
 	}
+}
+
+// resultRow is a result as its columns: a list not reported is NULL, an empty one [] (08#7.2).
+func resultRow(r domain.Result) sqlcdb.Attempt {
+	return sqlcdb.Attempt{
+		Summary: nstr(r.Summary), Changed: jsonList(r.Changed), Commits: jsonList(r.Commits), Verified: nstr(r.Verified),
+		Findings: jsonList(r.Findings), Next: nstr(r.Next), ResultRaw: nstr(r.ResultRaw),
+	}
+}
+
+// jsonList is a list as a jsonb value, nil (NULL) for a nil list.
+func jsonList[T any](list []T) *json.RawMessage {
+	if list == nil {
+		return nil
+	}
+	b, _ := json.Marshal(list) //nolint:errchkjson // plain structs and strings always marshal
+	return new(json.RawMessage(b))
+}
+
+// listOf reads a jsonb list back, nil for NULL. The column held what jsonList wrote.
+func listOf[T any](b *json.RawMessage) []T {
+	if b == nil {
+		return nil
+	}
+	out := []T{}
+	_ = json.Unmarshal(*b, &out)
+	return out
 }
 
 func attemptOf(r sqlcdb.Attempt) domain.Attempt {
@@ -137,5 +169,8 @@ func attemptOf(r sqlcdb.Attempt) domain.Attempt {
 		ProgressNote: pstr[string](r.ProgressNote), ProgressAt: ptime(r.ProgressAt), NudgeCount: r.NudgeCount,
 		LastNudgeAt: ptime(r.LastNudgeAt), NotifiedSeq: r.NotifiedSeq, EndedAt: ptime(r.EndedAt), EndedBy: puuid(r.EndedBy),
 		EndNote: pstr[string](r.EndNote), StaleCallAt: ptime(r.StaleCallAt), StaleCallCount: r.StaleCallCount,
+		Summary: pstr[string](r.Summary), Changed: listOf[domain.ChangedFile](r.Changed), Commits: listOf[domain.CommitRef](r.Commits),
+		Verified: pstr[string](r.Verified), Findings: listOf[string](r.Findings), Next: pstr[string](r.Next),
+		ResultRaw: pstr[string](r.ResultRaw),
 	}
 }

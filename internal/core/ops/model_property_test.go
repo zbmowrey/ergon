@@ -160,6 +160,7 @@ func (m *model) actions() map[string]func(*rapid.T) {
 		ops.OpAttemptStart:       m.attemptStart,
 		ops.OpAttemptHeartbeat:   m.heartbeat,
 		ops.OpAttemptRelease:     m.release,
+		ops.OpAttemptFinish:      m.finish,
 		"clock": func(rt *rapid.T) {
 			m.h.Clock.Advance(rapid.SampledFrom([]time.Duration{time.Hour, 25 * time.Hour, time.Second, 23 * time.Hour}).Draw(rt, "advance"))
 		},

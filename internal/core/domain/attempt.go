@@ -55,8 +55,8 @@ const (
 )
 
 // Attempt is one consumer's try at a task (02#10.1): created by a claim, holding the lease while
-// it is open. The result and usage fields (10.2, 10.3) come with attempt.finish. A nullable field
-// is a pointer.
+// it is open. The result fields (10.2) come with attempt.finish; usage (10.3) with W4-11. A
+// nullable field is a pointer.
 type Attempt struct {
 	ID                 uuid.UUID
 	TaskID             uuid.UUID
@@ -88,6 +88,7 @@ type Attempt struct {
 	EndNote            *string
 	StaleCallAt        *time.Time
 	StaleCallCount     int64
+	Result
 }
 
 // Open reports whether the attempt has not ended (CL-13: a task has at most one open attempt).
@@ -125,6 +126,13 @@ func (a *Attempt) Renew(now time.Time, lease time.Duration) {
 	expires := now.Add(lease)
 	a.LeaseExpiresAt, a.LastHeartbeatAt = &expires, &now
 	a.HeartbeatCount++
+}
+
+// Finish writes the result an attempt's actors hand in and ends it with their outcome (C-09
+// criterion 1): the reason is its end note (08#7.2 REASON).
+func (a *Attempt) Finish(outcome AttemptOutcome, r Result, by uuid.UUID, reason *string, now time.Time) {
+	a.Result = r
+	a.End(outcome, by, reason, now)
 }
 
 // End closes the attempt with an outcome, by an actor, with the reason given (02#10.1); an ended

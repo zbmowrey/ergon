@@ -2,6 +2,7 @@ package harness
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -50,24 +51,39 @@ func Token(t testing.TB, h Core, handle string, caps, scopes []domain.Capability
 	return issue(t, h, domain.CredentialIssue{Actor: handle, Name: "harness", Scopes: scopes})
 }
 
-// Lacking is, for each capability, a token whose actor lacks it and one whose scopes lack it.
+// Lacking is, for each capability, a token whose actor lacks it and one whose scopes lack it. Each
+// lacks too the Also of every operation that needs the capability (Entry.Also: comment.add lets
+// consume through), so the token has no way past step 2.
 func Lacking(t testing.TB, h Core) map[domain.Capability][2]string {
 	t.Helper()
 	out := map[domain.Capability][2]string{}
 	for _, need := range domain.AllCapabilities() {
+		lacks := LackingCaps(need)
 		out[need] = [2]string{
-			Token(t, h, "lacks-"+string(need), Without(need), Without(need)),
-			Token(t, h, "scope-"+string(need), domain.AllCapabilities(), Without(need)),
+			Token(t, h, "lacks-"+string(need), lacks, lacks),
+			Token(t, h, "scope-"+string(need), domain.AllCapabilities(), lacks),
 		}
 	}
 	return out
 }
 
-// Without is every capability but c.
-func Without(c domain.Capability) []domain.Capability {
+// LackingCaps are the capabilities of Lacking's tokens for need: every one but need and the Also of
+// each operation that needs it.
+func LackingCaps(need domain.Capability) []domain.Capability {
+	lack := []domain.Capability{need}
+	for _, e := range ops.Catalogue() {
+		if e.Needs == need {
+			lack = append(lack, e.Also)
+		}
+	}
+	return Without(lack...)
+}
+
+// Without is every capability but those named.
+func Without(cs ...domain.Capability) []domain.Capability {
 	var out []domain.Capability
 	for _, x := range domain.AllCapabilities() {
-		if x != c {
+		if !slices.Contains(cs, x) {
 			out = append(out, x)
 		}
 	}
