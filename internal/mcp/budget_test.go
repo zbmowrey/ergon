@@ -69,17 +69,7 @@ func TestRecipe_MCPBudgetsOver1000Tasks(t *testing.T) {
 	var rows []budgetRow
 	measure := func(tool, what string, args map[string]any, known ...bool) {
 		t.Helper()
-		res, err := cs.CallTool(context.Background(), &sdk.CallToolParams{Name: tool, Arguments: args})
-		if err != nil {
-			t.Fatalf("%s: %v", tool, err)
-		}
-		if res.IsError {
-			t.Fatalf("%s: %+v", tool, res.StructuredContent)
-		}
-		b, mErr := json.Marshal(res.StructuredContent)
-		if mErr != nil {
-			t.Fatal(mErr)
-		}
+		got := answerBytes(t, cs, tool, args)
 		budget := budgets[tool]
 		if b, ok := callBudgets()[tool+"/"+what]; ok {
 			budget = b
@@ -88,7 +78,7 @@ func TestRecipe_MCPBudgetsOver1000Tasks(t *testing.T) {
 		if planted {
 			budget = p
 		}
-		rows = append(rows, budgetRow{tool: tool, call: what, budget: budget, got: len(b), known: len(known) > 0 && known[0] && !planted})
+		rows = append(rows, budgetRow{tool: tool, call: what, budget: budget, got: got, known: len(known) > 0 && known[0] && !planted})
 	}
 	measure("task_list", "limit 100, every field", map[string]any{"limit": 100, "fields": []string{"description", "goal", "known_context", "tags"}}, true)
 	measure("task_list", "default (20 rows)", map[string]any{})
@@ -126,6 +116,23 @@ func TestRecipe_MCPBudgetsOver1000Tasks(t *testing.T) {
 			t.Errorf("%s (%s): %d bytes, over its budget of %d (05#9.2)", r.tool, r.call, r.got, r.budget)
 		}
 	}
+}
+
+// answerBytes calls one tool and returns the size of its structured answer; a refusal fails the test.
+func answerBytes(t *testing.T, cs *sdk.ClientSession, tool string, args map[string]any) int {
+	t.Helper()
+	res, err := cs.CallTool(context.Background(), &sdk.CallToolParams{Name: tool, Arguments: args})
+	if err != nil {
+		t.Fatalf("%s: %v", tool, err)
+	}
+	if res.IsError {
+		t.Fatalf("%s: %+v", tool, res.StructuredContent)
+	}
+	b, err := json.Marshal(res.StructuredContent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return len(b)
 }
 
 // seedRecipe makes the 1,000 tasks (every tenth holds maximum-size text), then gives the first one
