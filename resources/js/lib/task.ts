@@ -36,6 +36,10 @@ export interface Change {
 
 export interface Entry {
     kind: 'comment' | 'event';
+    id?: string;
+    version?: number;
+    mine?: boolean;
+    edited_at?: string;
     at: string;
     who: string;
     comment_kind?: string;

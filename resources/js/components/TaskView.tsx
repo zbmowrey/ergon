@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 
 import { QuestionList, ReviewForm } from './Answering';
 import AttemptsSection, { openAttempt } from './AttemptsSection';
+import CommentEdit from './CommentEdit';
 import TaskActions, { CommentBox } from './TaskActions';
 import TaskEdits from './TaskEdits';
 
@@ -172,7 +173,11 @@ function Details(props: TaskPageProps & { task: TaskFields }) {
                 />
             )}
             <CommentBox taskKey={task.key} />
-            <TimelineSection entries={props.timeline?.entries ?? []} more={props.timeline?.more ?? false} />
+            <TimelineSection
+                entries={props.timeline?.entries ?? []}
+                more={props.timeline?.more ?? false}
+                taskKey={task.key}
+            />
             <AttachmentsSection attachments={props.attachments ?? []} />
             <AttemptsSection attempts={props.attempts ?? []} />
         </>
@@ -253,7 +258,7 @@ function RelationsSection({ relations }: { relations?: Relations }) {
     );
 }
 
-function TimelineSection({ entries, more }: { entries: Entry[]; more: boolean }) {
+function TimelineSection({ entries, more, taskKey }: { entries: Entry[]; more: boolean; taskKey: string }) {
     return (
         <Section title="Comments and history">
             {entries.length === 0 ? (
@@ -262,7 +267,7 @@ function TimelineSection({ entries, more }: { entries: Entry[]; more: boolean })
                 <ol className="flex flex-col gap-3 text-sm">
                     {entries.map((e, i) => (
                         <li key={e.kind + e.at + String(i)} className="border-l-2 border-line pl-3">
-                            {e.kind === 'comment' ? <CommentEntry e={e} /> : <EventEntry e={e} />}
+                            {e.kind === 'comment' ? <CommentEntry e={e} taskKey={taskKey} /> : <EventEntry e={e} />}
                         </li>
                     ))}
                 </ol>
@@ -280,13 +285,17 @@ function When({ e }: { e: Entry }) {
     );
 }
 
-function CommentEntry({ e }: { e: Entry }) {
+function CommentEntry({ e, taskKey }: { e: Entry; taskKey: string }) {
     return (
         <>
             <p>
                 <When e={e} /> · comment ({e.comment_kind})
+                {e.edited_at && (
+                    <span className="text-muted"> · edited {e.edited_at.replace('T', ' ').replace('Z', ' UTC')}</span>
+                )}
             </p>
             <pre className="whitespace-pre-wrap font-sans">{e.body}</pre>
+            {e.mine && e.id && <CommentEdit taskKey={taskKey} id={e.id} version={e.version ?? 1} body={e.body ?? ''} />}
         </>
     );
 }

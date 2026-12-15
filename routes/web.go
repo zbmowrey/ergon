@@ -35,6 +35,7 @@ func Web(route *routing.Router, _ *config.Config) {
 		route.Get("/new", taskpage.New)
 		route.Post("/tasks", taskpage.Create)
 		route.Post("/t/{key}/comments", taskpage.Comment)
+		route.Post("/t/{key}/comments/edit", taskpage.CommentEdit)
 		route.Post("/t/{key}/status", taskpage.Status)
 		route.Post("/t/{key}/move", taskpage.Move)
 		route.Post("/t/{key}/fields", taskpage.Edit)

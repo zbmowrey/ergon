@@ -1,9 +1,11 @@
 package feature_test
 
 import (
+	"fmt"
 	"net/url"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/zbmowrey/ergon/database/factories"
@@ -100,5 +102,58 @@ func TestTheTaskPageEditsTagsAndLinks(t *testing.T) {
 	client.Post("/t/"+a.Key+"/links/remove", url.Values{}).AssertStatus(302)
 	if with, _ = core.GetTaskWith(ctx, ownerCaller, a.Key, []string{ops.IncludeLinks}); len(with.Links) != 0 {
 		t.Errorf("links left %v", with.Links)
+	}
+}
+
+// W5-14: the page edits the owner's own comment with the comment's version: the words change, the
+// old words stay in the history, a stale version is refused in words and writes nothing, and the
+// timeline offers the edit on the owner's comments only.
+func TestTheTaskPageEditsOwnComments(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	client = client.ActingAs(&user)
+	ctx := client.Context()
+	core := services.From(ctx).Core
+	task, err := core.CreateTask(ctx, ownerCaller, ops.TaskInput{Fields: domain.Input{"title": "talk"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	post := client.WithoutRedirects()
+	post.Post("/t/"+task.Key+"/comments", url.Values{"body": {"first words"}}).AssertRedirect("/t/" + task.Key)
+	page, _ := core.ListComments(ctx, ownerCaller, ops.CommentList{Task: task.Key, Limit: 5})
+	if len(page.Comments) != 1 {
+		t.Fatalf("comments %v", page.Comments)
+	}
+	id := page.Comments[0].ID.String()
+	props := pageObject(t, client.Get("/t/"+task.Key).AssertOK().Body).Props
+	if entries := fmt.Sprint(props["timeline"]); !strings.Contains(entries, "mine:true") || !strings.Contains(entries, id) {
+		t.Errorf("the timeline does not offer the edit: %s", entries)
+	}
+	edit := func(body, version string) {
+		post.Post("/t/"+task.Key+"/comments/edit", url.Values{"comment": {id}, "body": {body}, "version": {version}}).AssertStatus(302)
+	}
+	edit("better words", "1")
+	got, _ := core.ListComments(ctx, ownerCaller, ops.CommentList{Task: task.Key, Limit: 5})
+	if c := got.Comments[0]; c.Body != "better words" || c.Version != 2 || c.EditedAt == nil {
+		t.Fatalf("after the edit: %+v", c)
+	}
+	edit("stale words", "1") // the version the page showed before: refused, nothing written
+	edit("words", "nope")
+	edit("", "2")                                                                                                                  // no words: refused by the form
+	post.Post("/t/"+task.Key+"/comments/edit", url.Values{"comment": {"nope"}, "body": {"x"}, "version": {"2"}}).AssertStatus(302) // no such comment
+	if after := fmt.Sprint(pageObject(t, client.Get("/t/"+task.Key).AssertOK().Body).Props["timeline"]); !strings.Contains(after, "edited_at:") {
+		t.Errorf("the timeline does not say the comment was edited: %s", after)
+	}
+	got, _ = core.ListComments(ctx, ownerCaller, ops.CommentList{Task: task.Key, Limit: 5})
+	if c := got.Comments[0]; c.Body != "better words" || c.Version != 2 {
+		t.Errorf("a refused edit wrote: %+v", c)
+	}
+	history, _ := core.TaskHistory(ctx, ownerCaller, task.Key, ops.Page{Limit: 20})
+	var kept bool
+	for _, e := range history.Events {
+		kept = kept || (e.Action == ops.OpCommentEdit && strings.Contains(string(e.Changes[0].Before), "first words"))
+	}
+	if !kept {
+		t.Error("the old words are not in the history")
 	}
 }
