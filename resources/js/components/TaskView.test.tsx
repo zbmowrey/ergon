@@ -80,7 +80,7 @@ const full: TaskPageProps = {
 };
 
 describe('TaskView', () => {
-    it('O03_AC1 O04_AC1 O04_AC4 shows every section of a task with data', () => {
+    it('O03_AC1 O03_AC3 O04_AC1 O04_AC4 shows every section of a task with data, related tasks as links to their pages', () => {
         const html = renderToStaticMarkup(<TaskView {...full} />);
         for (const text of [
             'Build the task page',

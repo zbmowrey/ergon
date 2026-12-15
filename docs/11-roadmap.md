@@ -695,7 +695,7 @@ are gates every one of these passes; their stories close last.
 - **E5.7 The skeleton page is gone;** the deploy smoke and the stability window use the List, and
   S-22 is done. **Done** (W5-12, W5-12a to W5-12c).
 
-**Status (2026-12-15): E5 accepted except the named criterion tests and E5.7** (decision W5-15b). E5.2 met (W5-10, #356); E5.3, E5.4 and E5.5 accepted by the owner on the local evidence plus their own look on the cluster; E5.6 passes (the owner). Still open: W5-16 named 19 criterion tests and closed O-10, O-16, S-16 and S-30 (W5-16a); 16 criteria of 10 stories wait on behaviour not built yet (row W5-17), and E5.7 lands with #362 (W5-12b). Phase 5 is marked `done` once both are in.
+**Status (2026-12-15): phase 5 done** (decision W5-17b): W5-17 built the 16 open criteria and named the last six tests; E5.7 is in (#362). Before that: **E5 accepted except the named criterion tests and E5.7** (decision W5-15b). E5.2 met (W5-10, #356); E5.3, E5.4 and E5.5 accepted by the owner on the local evidence plus their own look on the cluster; E5.6 passes (the owner). Still open: W5-16 named 19 criterion tests and closed O-10, O-16, S-16 and S-30 (W5-16a); 16 criteria of 10 stories wait on behaviour not built yet (row W5-17), and E5.7 lands with #362 (W5-12b). Phase 5 is marked `done` once both are in.
 
 ### 5.4.1 Fast track: the dashboard beside phases 3 and 4
 

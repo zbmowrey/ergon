@@ -13,7 +13,7 @@ import (
 
 // Moving a card on the Board (07#9.3, W5-13; O-16 criterion 1): a reorder next to a neighbour, a move to another
 // column as its one operation, and a move the board does not offer refused with the card in place.
-func TestO16_AC1_TheBoardMovesCards(t *testing.T) {
+func TestO16_AC1_O11_AC2_TheBoardMovesCards(t *testing.T) {
 	client := ownerOnList(t)
 	ctx := client.Context()
 	core := services.From(ctx).Core
@@ -42,7 +42,7 @@ func TestO16_AC1_TheBoardMovesCards(t *testing.T) {
 	if err != nil || slices.Index(keys, b.Key) < 0 || slices.Index(keys, b.Key) > slices.Index(keys, a.Key) {
 		t.Fatalf("after the reorder: %v %v", err, keys)
 	}
-	// The history records the reorder as the owner's (O-16 criterion 1).
+	// The history records the reorder as the owner's (O-16 criterion 1; O-11 criterion 2: who changed the order).
 	history, err := core.TaskHistory(ctx, ownerCaller, b.Key, ops.Page{Limit: 20})
 	if err != nil || !slices.ContainsFunc(history.Events, func(e domain.Event) bool {
 		return e.Action == ops.OpTaskMove && e.Actor == domain.OwnerActorID()

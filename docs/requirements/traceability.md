@@ -54,21 +54,21 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | C-17 | See the queue for each lane | should | S | 02#16.3, 08#5 |  | 4 | done |
 | C-18 | Pause handing work to a borrowed worker | could | S | 02#14, 05#7.5, 08#9.3 |  | 4 | done |
 | C-19 | Record what an attempt cost | could | S | 02#10.3 |  | 4 | done |
-| O-01 | See every task in a list | must | M | 07#3.1, 07#12 |  | 5 |  |
-| O-02 | Filter and sort the list | must | M | 04#7.2, 07#3.1 |  | 5 |  |
-| O-03 | Open any task in a detail pane | must | M | 07#5 |  | 5 |  |
-| O-04 | Read a task's history | must | S | 02#12, 07#5 |  | 5 |  |
+| O-01 | See every task in a list | must | M | 07#3.1, 07#12 |  | 5 | done |
+| O-02 | Filter and sort the list | must | M | 04#7.2, 07#3.1 |  | 5 | done |
+| O-03 | Open any task in a detail pane | must | M | 07#5 |  | 5 | done |
+| O-04 | Read a task's history | must | S | 02#12, 07#5 |  | 5 | done |
 | O-05 | Read what each attempt was told and what it reported | must | S | 02#10, 07#5 |  | 5 | done |
-| O-06 | Watch views change without reloading | must | M | 06#6, 06#7, 07#6 |  | 5 |  |
-| O-07 | Watch work flow across a board | must | M | 07#3.2 |  | 5 |  |
+| O-06 | Watch views change without reloading | must | M | 06#6, 06#7, 07#6 |  | 5 | done |
+| O-07 | Watch work flow across a board | must | M | 07#3.2 |  | 5 | done |
 | O-08 | Spot stuck work at a glance | must | M | 02#15, 06#4.3, 07#7 |  | 6 |  |
 | O-09 | Spot slow work before it is stuck | should | S | 07#7.3, 07#7.4 |  | 6 |  |
 | O-10 | See what is waiting on me | must | S | 02#11, 07#3.3, 07#5, 08#8 | answered 2026-12-11 | 5 | done |
-| O-11 | See priority changes as they happen | should | S | 07#6 |  | 5 |  |
+| O-11 | See priority changes as they happen | should | S | 07#6 |  | 5 | done |
 | O-12 | Save and reuse a view | should | M | 07#8 |  | 6 |  |
 | O-13 | Tune what counts as slow and stuck | should | S | 07#3.6, 07#11 |  | 6 |  |
-| O-14 | Comment on any task | must | S | 02#8, 07#5 | answered 2026-12-11 | 5 |  |
-| O-15 | Edit a task when it needs a human | must | M | 02#13.3, 02#13.7, 07#9 | answered 2026-12-11 | 5 |  |
+| O-14 | Comment on any task | must | S | 02#8, 07#5 | answered 2026-12-11 | 5 | done |
+| O-15 | Edit a task when it needs a human | must | M | 02#13.3, 02#13.7, 07#9 | answered 2026-12-11 | 5 | done |
 | O-16 | Reorder priorities by hand | should | M | 02#13.5, 07#9.3 |  | 5 | done |
 | O-17 | Take a task back from the agent holding it | should | S | 02#14, 07#9.1 |  | 6 |  |
 | O-18 | See who is working on what | should | S | 07#3.4 |  | 6 |  |
@@ -92,7 +92,7 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | S-12 | Read the events after a sequence number, with no gaps | must | S | 04#7.5, 01#7.4, 06#6.3 |  | 2 | done |
 | S-13 | Realtime signals carry no content | must | S | 06#4 |  | 4 (from 2) | done |
 | S-14 | Only the owner's session may listen | must | S | 06#5 |  | 2 | done |
-| S-15 | Catch up after a gap or a reconnect | must | S | 06#6.3 |  | 5 |  |
+| S-15 | Catch up after a gap or a reconnect | must | S | 06#6.3 |  | 5 | done |
 | S-16 | Every page works with the socket off | must | S | 06#6.5, 06#8, 03#2 |  | 5 (from 1) | done |
 | S-17 | Clock-driven markers refresh with no event | should | S | 06#6.4, 07#6 |  | 6 |  |
 | S-18 | Back up continuously and prove a restore | must | M | 10#8, 01#8 |  | 4 (from 1) |  |
@@ -281,7 +281,7 @@ a story in work or done with no test; CT-2 a test that names a criterion that do
 | 2 | done |
 | 3 | done |
 | 4 | open |
-| 5 | open |
+| 5 | done |
 | 6 | open |
 
 | Story | Depends on | Decision |
