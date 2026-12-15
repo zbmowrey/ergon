@@ -61,19 +61,19 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | O-05 | Read what each attempt was told and what it reported | must | S | 02#10, 07#5 |  | 5 | done |
 | O-06 | Watch views change without reloading | must | M | 06#6, 06#7, 07#6 |  | 5 | done |
 | O-07 | Watch work flow across a board | must | M | 07#3.2 |  | 5 | done |
-| O-08 | Spot stuck work at a glance | must | M | 02#15, 06#4.3, 07#7 |  | 6 |  |
-| O-09 | Spot slow work before it is stuck | should | S | 07#7.3, 07#7.4 |  | 6 |  |
+| O-08 | Spot stuck work at a glance | must | M | 02#15, 06#4.3, 07#7 |  | 6 | done |
+| O-09 | Spot slow work before it is stuck | should | S | 07#7.3, 07#7.4 |  | 6 | done |
 | O-10 | See what is waiting on me | must | S | 02#11, 07#3.3, 07#5, 08#8 | answered 2026-12-11 | 5 | done |
 | O-11 | See priority changes as they happen | should | S | 07#6 |  | 5 | done |
-| O-12 | Save and reuse a view | should | M | 07#8 |  | 6 |  |
-| O-13 | Tune what counts as slow and stuck | should | S | 07#3.6, 07#11 |  | 6 |  |
+| O-12 | Save and reuse a view | should | M | 07#8 |  | 6 | done |
+| O-13 | Tune what counts as slow and stuck | should | S | 07#3.6, 07#11 |  | 6 | done |
 | O-14 | Comment on any task | must | S | 02#8, 07#5 | answered 2026-12-11 | 5 | done |
 | O-15 | Edit a task when it needs a human | must | M | 02#13.3, 02#13.7, 07#9 | answered 2026-12-11 | 5 | done |
 | O-16 | Reorder priorities by hand | should | M | 02#13.5, 07#9.3 |  | 5 | done |
-| O-17 | Take a task back from the agent holding it | should | S | 02#14, 07#9.1 |  | 6 |  |
-| O-18 | See who is working on what | should | S | 07#3.4 |  | 6 |  |
-| O-19 | Link straight to a task or a view | should | S | 07#8 |  | 6 (from 5) |  |
-| O-20 | Read the flow numbers | could | M | 07#3.5, 07#10 |  | 6 |  |
+| O-17 | Take a task back from the agent holding it | should | S | 02#14, 07#9.1 |  | 6 | done |
+| O-18 | See who is working on what | should | S | 07#3.4 |  | 6 | done |
+| O-19 | Link straight to a task or a view | should | S | 07#8 |  | 6 (from 5) | done |
+| O-20 | Read the flow numbers | could | M | 07#3.5, 07#10 |  | 6 | done |
 | S-01 | The README says what Ergon is by saying what the name means | must | S | 09#8 |  | 1 | done |
 | S-21 | Nothing private in the public repo | must | S | 03#2, 09#4, 10#3 |  | 1 | done |
 | S-24 | The repo refuses bad commits and keeps history linear | must | M | 09#2, 09#5, 09#9 | answered 2026-12-11 | 1 | done |
@@ -94,7 +94,7 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | S-14 | Only the owner's session may listen | must | S | 06#5 |  | 2 | done |
 | S-15 | Catch up after a gap or a reconnect | must | S | 06#6.3 |  | 5 | done |
 | S-16 | Every page works with the socket off | must | S | 06#6.5, 06#8, 03#2 |  | 5 (from 1) | done |
-| S-17 | Clock-driven markers refresh with no event | should | S | 06#6.4, 07#6 |  | 6 |  |
+| S-17 | Clock-driven markers refresh with no event | should | S | 06#6.4, 07#6 |  | 6 | done |
 | S-18 | Back up continuously and prove a restore | must | M | 10#8, 01#8 |  | 7 (from 1) |  |
 | S-19 | Logs, metrics and alerts for the service | must | M | 10#7, 01#12 |  | 4 (from 1) | done |
 | S-20 | No secret or owner content in logs, fixtures or diffs | must | S | 03#2, 10#7, 04#3.1 |  | 4 (from 1) | done |
@@ -282,7 +282,7 @@ a story in work or done with no test; CT-2 a test that names a criterion that do
 | 3 | done |
 | 4 | open |
 | 5 | done |
-| 6 | open |
+| 6 | done |
 | 7 | open |
 
 | Story | Depends on | Decision |

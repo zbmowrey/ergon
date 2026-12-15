@@ -12,7 +12,7 @@ import (
 // W6-01 (O-08 criteria 1 and 3, core; P6-a): a claim with no heartbeat past lease.late_after_seconds
 // reads stuck on task.get, task.list, task.search and task.bundle, with the reason in words; the
 // attention filter finds it, and one heartbeat clears it.
-func TestAStalledClaimIsStuckOnEveryReadUntilItBeats(t *testing.T) {
+func TestO08_AC1_AStalledClaimIsStuckOnEveryReadUntilItBeats(t *testing.T) {
 	r := newQueueRig(t)
 	quiet := r.ready("quiet one", "opus", domain.PriorityNormal)
 	r.ready("busy one", "sonnet", domain.PriorityNormal)

@@ -92,7 +92,7 @@ func TestS30_AC1_TheBrowserPathAuditsEveryViewForWCAG22AA(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"'wcag22aa'", "audit(page, 'sign-in')", "audit(page, 'List')", "audit(page, 'Board')", "audit(page, 'Waiting on me')", "audit(page, 'New task')", "audit(page, 'task page')"} {
+	for _, want := range []string{"'wcag22aa'", "audit(page, 'sign-in')", "audit(page, 'List')", "audit(page, 'Board')", "audit(page, 'Waiting on me')", "audit(page, 'New task')", "audit(page, 'Settings')", "audit(page, 'Workers')", "audit(page, 'Flow')", "audit(page, 'task page')"} {
 		if !strings.Contains(string(script), want) {
 			t.Errorf("TS-10 lacks %s", want)
 		}

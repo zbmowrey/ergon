@@ -35,7 +35,7 @@ const page = (extra: Partial<FlowPage> = {}): FlowPage => ({
 const render = (p: FlowPage, search = '') => renderToStaticMarkup(<FlowView flow={p} search={search} />);
 
 describe('FlowView', () => {
-    it('shows throughput per day, each number linked to its tasks (O-20 criteria 1 and 3)', () => {
+    it('O20_AC1 shows throughput per day, each number linked to its tasks (O-20 criteria 1 and 3)', () => {
         const html = render(page());
         expect(html.match(/data-testid="day-row"/g)).toHaveLength(2);
         expect(html).toContain('3 done');
@@ -44,7 +44,7 @@ describe('FlowView', () => {
         expect(html).toContain('▲ 50% more');
     });
 
-    it('shows median and 85th percentile with the count, and too few instead of a value (O-20 criterion 4)', () => {
+    it('O20_AC1 shows median and 85th percentile with the count, and too few instead of a value (O-20 criterion 4)', () => {
         const html = render(page());
         expect(html).toContain('2 h');
         expect(html).toContain('25 h');
@@ -54,7 +54,7 @@ describe('FlowView', () => {
         expect(html).toContain('▲ 100% longer');
     });
 
-    it('shows work in progress now by status, time in status and the counts by flag, each linked', () => {
+    it('O20_AC1 shows work in progress now by status, time in status and the counts by flag, each linked', () => {
         const html = render(page());
         expect(html).toContain('In progress');
         expect(html).toContain('Ready');
