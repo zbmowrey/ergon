@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.0](https://github.com/zbmowrey/ergon/compare/v0.13.0...v0.14.0) (2026-12-15)
+
+
+### Features
+
+* **ui:** the Board at /board (W5-03) ([#323](https://github.com/zbmowrey/ergon/issues/323)) ([ad7c50b](https://github.com/zbmowrey/ergon/commit/ad7c50b40e020ceaea9e164db2c25271c4b93ef5))
+
 ## [0.13.0](https://github.com/zbmowrey/ergon/compare/v0.12.0...v0.13.0) (2026-12-15)
 
 
