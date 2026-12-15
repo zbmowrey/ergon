@@ -33,7 +33,7 @@ const list = (items: Question[], extra: Partial<Questions> = {}): Questions => (
 });
 
 describe('QuestionList', () => {
-    it('shows an open question with its options, an answer box and its task', () => {
+    it('O10_AC2 shows an open question with its options, an answer box and its task', () => {
         const html = renderToStaticMarkup(
             <QuestionList questions={list([question()], { more: true })} back="waiting" showTask />,
         );

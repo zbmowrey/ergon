@@ -58,7 +58,7 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | O-02 | Filter and sort the list | must | M | 04#7.2, 07#3.1 |  | 5 |  |
 | O-03 | Open any task in a detail pane | must | M | 07#5 |  | 5 |  |
 | O-04 | Read a task's history | must | S | 02#12, 07#5 |  | 5 |  |
-| O-05 | Read what each attempt was told and what it reported | must | S | 02#10, 07#5 |  | 5 |  |
+| O-05 | Read what each attempt was told and what it reported | must | S | 02#10, 07#5 |  | 5 | done |
 | O-06 | Watch views change without reloading | must | M | 06#6, 06#7, 07#6 |  | 5 |  |
 | O-07 | Watch work flow across a board | must | M | 07#3.2 |  | 5 |  |
 | O-08 | Spot stuck work at a glance | must | M | 02#15, 06#4.3, 07#7 |  | 6 |  |

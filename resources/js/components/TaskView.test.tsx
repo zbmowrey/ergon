@@ -80,7 +80,7 @@ const full: TaskPageProps = {
 };
 
 describe('TaskView', () => {
-    it('shows every section of a task with data', () => {
+    it('O03_AC1 O04_AC1 O04_AC4 shows every section of a task with data', () => {
         const html = renderToStaticMarkup(<TaskView {...full} />);
         for (const text of [
             'Build the task page',
@@ -145,7 +145,7 @@ describe('TaskView', () => {
         expect(html).not.toContain('Comments and history');
     });
 
-    it('says what is empty for a bare task', () => {
+    it('O03_AC2 says what is empty for a bare task', () => {
         const html = renderToStaticMarkup(
             <TaskView
                 {...base}

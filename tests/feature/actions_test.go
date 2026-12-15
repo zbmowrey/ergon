@@ -43,7 +43,7 @@ func TestTheOwnerFilesATaskAndOpensItsPage(t *testing.T) {
 	client.Post("/tasks", url.Values{"title": {""}}).AssertStatus(302)
 }
 
-func TestTheTaskPageActs(t *testing.T) {
+func TestO14_AC1_TheTaskPageActs(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
 	client = client.ActingAs(&user)
@@ -101,7 +101,7 @@ func keys(ts []domain.Task) []string {
 	return out
 }
 
-func TestRefusalsAreInWords(t *testing.T) {
+func TestO15_AC2_RefusalsAreInWords(t *testing.T) {
 	cases := map[string]error{
 		"A task that is done cannot do that. From done it can: task.reopen.":                                               &domain.RefusalError{Code: domain.CodeInvalidTransition, Status: domain.StatusDone, Allowed: []string{"task.reopen"}},
 		"A task that is blocked cannot do that. From blocked it can: nothing.":                                             &domain.RefusalError{Code: domain.CodeInvalidTransition, Status: domain.StatusBlocked},

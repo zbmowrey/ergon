@@ -68,7 +68,7 @@ func inReview(t *testing.T, client *laraveltest.Client) string {
 	return task.Key
 }
 
-func TestWaitingListsQuestionsAndAnswersOne(t *testing.T) {
+func TestO10_AC5_WaitingListsQuestionsAndAnswersOne(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
 	client = client.ActingAs(&user)
