@@ -2,6 +2,7 @@ package ops
 
 import (
 	"context"
+	"log/slog"
 	"time"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
@@ -13,6 +14,14 @@ const OpLeaseSweep = domain.OpLeaseSweep
 
 // SweepBatch is how many expired attempts one sweep reads; the next sweep takes the rest.
 const SweepBatch = 100
+
+// The lane state of an expired lease (10#7, FX-30): lane_live when another open attempt of the
+// same lane heartbeated within lease.late_after_seconds before the expiry, else lane_quiet (the
+// consumer machine asleep, F-07). Only lane_live expiries raise the Leases Expiring alert.
+const (
+	LaneLive  = "lane_live"
+	LaneQuiet = "lane_quiet"
+)
 
 // SweepLeases is lease.sweep: each attempt whose lease ran out ends as expired, and its task goes
 // back to ready, or to blocked once it has had lease.max_expired_attempts expired attempts. Each
@@ -52,6 +61,8 @@ func (c *Core) sweepOne(ctx context.Context, found domain.Attempt) (bool, error)
 	var (
 		ended   bool
 		signals []Signal
+		state   string
+		ending  domain.Attempt
 	)
 	err := c.ports.Unit.Do(ctx, func(ctx context.Context) error {
 		ended, signals = false, nil
@@ -64,6 +75,11 @@ func (c *Core) sweepOne(ctx context.Context, found domain.Attempt) (bool, error)
 		if err != nil || a.LeaseStateAt(now, 0) != domain.LeaseExpired {
 			return err // ended, renewed or waiting since it was read
 		}
+		state, err = c.expiryLaneState(ctx, a, now)
+		if err != nil {
+			return err
+		}
+		ending = a
 		effects, err := c.expire(ctx, t, a, now)
 		if err != nil {
 			return err
@@ -75,7 +91,35 @@ func (c *Core) sweepOne(ctx context.Context, found domain.Attempt) (bool, error)
 	if err == nil && len(signals) > 0 {
 		c.ports.Signals.Committed(ctx, signals)
 	}
+	if err == nil && ended {
+		slog.InfoContext(ctx, "attempt: lease expired", "task_id", ending.TaskID.String(), "attempt_id", ending.ID.String(),
+			"lane", ending.Lane, "lane_state", state)
+		if c.ports.LeaseExpired != nil {
+			c.ports.LeaseExpired(state)
+		}
+	}
 	return ended, err
+}
+
+// expiryLaneState is LaneLive when another open attempt of a's lane, not waiting, heartbeated
+// within lease.late_after_seconds before now, else LaneQuiet. Open attempts only: an ended one no
+// longer shows the lane alive.
+func (c *Core) expiryLaneState(ctx context.Context, a domain.Attempt, now time.Time) (string, error) {
+	terms, err := c.leaseTerms(ctx, a.TaskLane)
+	if err != nil {
+		return "", err
+	}
+	open, err := c.ports.Attempts.OpenAttempts(ctx, []string{a.Lane})
+	if err != nil {
+		return "", err
+	}
+	since := now.Add(-terms.lateAfter)
+	for _, o := range open {
+		if o.ID != a.ID && o.State != domain.AttemptWaiting && o.LastHeartbeatAt != nil && !o.LastHeartbeatAt.Before(since) {
+			return LaneLive, nil
+		}
+	}
+	return LaneQuiet, nil
 }
 
 // expire is T-08 or T-09 for one attempt, by the system actor.

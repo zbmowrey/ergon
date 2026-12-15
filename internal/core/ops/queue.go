@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"slices"
 	"strings"
 	"time"
@@ -88,6 +89,9 @@ func (c *Core) ClaimTask(ctx context.Context, caller domain.Caller, in QueueClai
 	})
 	if err != nil || !out.Claimed {
 		return out, err
+	}
+	if out.Attempt != nil {
+		slog.InfoContext(ctx, "attempt: claimed", "task_id", out.Attempt.Attempt.TaskID.String(), "attempt_id", out.Attempt.Attempt.ID.String(), "lane", out.Attempt.Attempt.Lane)
 	}
 	b, berr := c.ReadBundle(ctx, caller, TaskBundle{Task: out.Task.ID.String(), MaxBytes: in.MaxBytes})
 	if r, ok := domain.RefusalOf(berr); ok && r.Code == domain.CodeForbidden {

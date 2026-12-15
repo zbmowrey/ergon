@@ -31,10 +31,19 @@ var (
 	// SignalsDropped counts signal jobs dropped unpublished for age (RT-12).
 	SignalsDropped = Default.NewCounter("ergon_signals_dropped_total", //nolint:gochecknoglobals // the process metrics registry and its series, registered once at init (10#7)
 		"Signal jobs dropped unpublished because they were too old.")
+	// LeaseExpiries counts the leases the sweep ended, by the lane's state at the time (lane_live
+	// or lane_quiet, 10#7 FX-30). Only lane_live raises the Leases Expiring alert.
+	LeaseExpiries = Default.NewCounter("ergon_lease_expiries_total", //nolint:gochecknoglobals // the process metrics registry and its series, registered once at init (10#7)
+		"Leases the sweep ended, by the lane's state (lane_live, lane_quiet).", "lane_state")
 	// BroadcastsPublished counts broadcasts sent to the socket server.
 	BroadcastsPublished = Default.NewCounter("ergon_broadcasts_published_total", //nolint:gochecknoglobals // the process metrics registry and its series, registered once at init (10#7)
 		"Broadcasts published to the socket server.")
 )
+
+func init() { //nolint:gochecknoinits // both lane states are exported from the start, so the alert's rate sees a series at 0
+	LeaseExpiries.Add(0, "lane_live")
+	LeaseExpiries.Add(0, "lane_quiet")
+}
 
 // StatusClass is the status class label of an HTTP status: 2xx, 3xx, 4xx or 5xx.
 func StatusClass(status int) string {

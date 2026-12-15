@@ -220,6 +220,22 @@ func TestS19_AC2ScrapeValuesReadTasksAndAttachmentBytes(t *testing.T) {
 	}
 }
 
+// 10#7 (W4-18): the lease series read from the attempts table at scrape time are all there.
+func TestS19_AC2ScrapeValuesReadTheLeaseSeries(t *testing.T) {
+	client := surfaces(t)
+	reg := metrics.NewRegistry()
+	services.RegisterScrapeValues(reg, services.ScrapeSources{
+		Pool:   func() *sql.DB { return db.From(client.Context()).Pool() },
+		Tables: func() services.Queryer { return db.From(client.Context()) },
+	})
+	got := scrapeValues(t, reg)
+	for _, name := range []string{"ergon_claims_total", "ergon_heartbeats_total", "ergon_oldest_heartbeat_age_seconds"} {
+		if _, ok := got[name]; !ok {
+			t.Errorf("the scrape has no %s: %v", name, got)
+		}
+	}
+}
+
 // scrapeValues is each sample of a scrape of reg, by series name and labels.
 func scrapeValues(t *testing.T, reg *metrics.Registry) map[string]float64 {
 	t.Helper()
