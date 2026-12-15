@@ -139,3 +139,24 @@ func TestS19_AC2TheListenerServesOnItsOwnAddressUntilTheContextEnds(t *testing.T
 		t.Error("a bad address was accepted")
 	}
 }
+
+func TestALabelledGaugeIsReadAtScrapeAndLeftOutWhenUnread(t *testing.T) {
+	reg := metrics.NewRegistry()
+	ok := true
+	reg.NewLabelledGaugeFunc("t_tasks", "Tasks.", "status", func() (map[string]float64, bool) {
+		return map[string]float64{"ready": 2, "done": 0}, ok
+	})
+	scrape := func() string {
+		var b strings.Builder
+		reg.WriteTo(&b)
+		return b.String()
+	}
+	want := "# HELP t_tasks Tasks.\n# TYPE t_tasks gauge\nt_tasks{status=\"done\"} 0\nt_tasks{status=\"ready\"} 2\n"
+	if got := scrape(); got != want {
+		t.Errorf("scrape:\n%s\nwant:\n%s", got, want)
+	}
+	ok = false
+	if got := scrape(); strings.Contains(got, "t_tasks{") {
+		t.Errorf("an unread family still has samples:\n%s", got)
+	}
+}

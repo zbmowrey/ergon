@@ -204,7 +204,8 @@ Every stable release deploys (D-34); pre-releases never do. Rollback is revertin
 
   **Names (fixed by W1-16).** Each long-running process with `METRICS_ADDR` set (web and worker)
   serves its own series in the Prometheus text format; the collector adds the process (container)
-  label. "Phase 2" names are fixed now and exported once the tables that feed them exist.
+  label. "Phase 4" names are fixed now and exported once the attempts table that feeds them
+  exists (W4-01).
 
   | Series | Type | Labels | From |
   |---|---|---|---|
@@ -219,11 +220,11 @@ Every stable release deploys (D-34); pre-releases never do. Rollback is revertin
   | `ergon_reverb_up` | gauge | none | web, worker (a connection to the publishers' Reverb address at scrape) |
   | `ergon_db_pool_in_use`, `ergon_db_pool_open` | gauge | none | web, worker |
   | `ergon_db_pool_wait_seconds_total` | counter | none | web, worker |
-  | `ergon_tasks` | gauge | `status` | phase 2 |
-  | `ergon_claims_total`, `ergon_heartbeats_total` | counter | none | phase 2 |
-  | `ergon_lease_expiries_total` | counter | `lane_state` (lane_live, lane_quiet) | phase 2 |
-  | `ergon_oldest_heartbeat_age_seconds` | gauge | none | phase 2 |
-  | `ergon_attachment_bytes`, `ergon_attachment_cap_bytes` | gauge | none | phase 2 |
+  | `ergon_tasks` | gauge | `status` (every status, 0 when none) | web, worker (read at scrape; W4-03) |
+  | `ergon_claims_total`, `ergon_heartbeats_total` | counter | none | phase 4 (W4-01) |
+  | `ergon_lease_expiries_total` | counter | `lane_state` (lane_live, lane_quiet) | phase 4 (W4-01) |
+  | `ergon_oldest_heartbeat_age_seconds` | gauge | none | phase 4 (W4-01) |
+  | `ergon_attachment_bytes`, `ergon_attachment_cap_bytes` | gauge | none | web, worker (read at scrape; W4-03) |
 
   Reverb connections have no series: the framework's Reverb server exposes no count (W1-16g).
 - **Traces.** Laravel Go's tracing and Ergon's own core spans (ADR-001 section 12, watch item) export
@@ -308,7 +309,7 @@ database to the point before the deploy (section 8) and accept losing the change
 | Migrate failed | Read the init container log; fix forward or roll back the pin (section 9); never edit the schema by hand |
 | Restore needed | Section 8, steps 1 to 3 against production instead of scratch, with the owner's go-ahead |
 
-Section 10.1 holds the entries for the alerts phase 1 could fire. The other rows become full entries when a run has used them once.
+Section 10.1 holds the entries for the alerts phase 1 could fire, and W4-03's two. The other rows become full entries when a run has used them once.
 
 ### 10.1 First runbook entries (W1-16)
 
@@ -332,6 +333,14 @@ each one fire are kept with the deployment's evidence.
   Signals are one try (RT-12): nothing to replay; pages resync.
 - **Socket server down.** `ergon_reverb_up` at 0 for 5 minutes: the reverb container is down or
   not listening on the publishers' address. Pages work; live updates stop until it is back.
+- **Signals late** (W4-03). A signal job was dropped for age in 10 minutes, or one was picked up
+  older than 30 s in 5 minutes. Live updates lag or stop; pages work. Is the worker running and
+  picking up (`ergon_queue_oldest_waiting_seconds`)? Is `ergon_reverb_up` 1? Many jobs at once
+  (`ergon_queue_jobs_waiting`) points at a burst of writes or a slow database (pool wait).
+- **Attachments near cap** (W4-03). Stored file bytes (`ergon_attachment_bytes`, removed files
+  included: their chunks stay) above 80% of `attachments.max_total_bytes`
+  (`ergon_attachment_cap_bytes`). At the cap uploads are refused with `limit_exceeded`. Find
+  the tasks holding the most bytes; raise the cap by setting, or redact what should not be there.
 - **Database backup stale** (critical). No successful base backup in 26 hours. This is the
   database cluster's own backup alert: check the backup tool's last run and the object store,
   then section 8.

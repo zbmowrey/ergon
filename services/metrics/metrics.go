@@ -226,6 +226,33 @@ func (f *Func) write(w *bufio.Writer) {
 	}
 }
 
+// LabelledFunc is a gauge family with one label whose values are all read at scrape time (the
+// tasks by status). When read reports false, the family has no samples in that scrape.
+type LabelledFunc struct {
+	fname, help, label string
+	read               func() (map[string]float64, bool)
+}
+
+// NewLabelledGaugeFunc registers a one-label gauge family read at scrape time; read returns the
+// value of each label value. Label values must come from a fixed set (10#7: no ids in labels).
+func (r *Registry) NewLabelledGaugeFunc(name, help, label string, read func() (map[string]float64, bool)) {
+	r.add(&LabelledFunc{fname: name, help: help, label: label, read: read})
+}
+
+func (f *LabelledFunc) name() string { return f.fname }
+
+func (f *LabelledFunc) write(w *bufio.Writer) {
+	header(w, f.fname, f.help, "gauge")
+	values, ok := f.read()
+	if !ok {
+		return
+	}
+	names := []string{f.label}
+	for _, k := range sortedKeys(values) {
+		_, _ = fmt.Fprintf(w, "%s%s %s\n", f.fname, labelString(names, []string{k}), formatFloat(values[k]))
+	}
+}
+
 // Histogram is a family of bucketed observations, one histogram per label set.
 type Histogram struct {
 	fname, help string

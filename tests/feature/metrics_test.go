@@ -163,3 +163,52 @@ func TestS19_AC2ScrapeValuesReadThePoolTheQueueAndTheSocketServer(t *testing.T) 
 		t.Errorf("with no database or socket server the scrape says:\n%s", out)
 	}
 }
+
+// 10#7 (W4-03): tasks by status, the stored file bytes and their cap, read from the tables at
+// scrape time. Every status is reported, 0 when no task has it; a set cap replaces the default.
+func TestS19_AC2ScrapeValuesReadTasksAndAttachmentBytes(t *testing.T) {
+	client := surfaces(t)
+	reg := metrics.NewRegistry()
+	// The requests' writes stay in the test's transaction, so the tables are read through it.
+	services.RegisterScrapeValues(reg, services.ScrapeSources{
+		Pool:   func() *sql.DB { return db.From(client.Context()).Pool() },
+		Tables: func() services.Queryer { return db.From(client.Context()) },
+	})
+	scrape := func() string {
+		var b strings.Builder
+		reg.WriteTo(&b)
+		return b.String()
+	}
+	before := scrape()
+	for _, want := range []string{"\nergon_tasks{status=\"inbox\"} 0\n", "\nergon_tasks{status=\"dropped\"} 0\n", "\nergon_attachment_bytes 0\n", "\nergon_attachment_cap_bytes 5.36870912e+09\n"} {
+		if !strings.Contains(before, want) {
+			t.Errorf("the empty instance's scrape has no %q:\n%s", want, before)
+		}
+	}
+
+	var task string
+	for range 2 {
+		res := keyed(authed(client)).PostJSON("/api/v1/tasks", map[string]any{"title": "counted by status"})
+		if res.Status != http.StatusCreated {
+			t.Fatalf("POST /api/v1/tasks: %d %s", res.Status, res.Body)
+		}
+		var created map[string]any
+		if err := json.Unmarshal([]byte(res.Body), &created); err != nil {
+			t.Fatal(err)
+		}
+		task, _ = created["key"].(string)
+	}
+	if res := keyed(authed(client)).PostBody("/api/v1/tasks/"+task+"/attachments/upload?file_name=n.txt", "text/plain", []byte("eleven byte")); res.Status != http.StatusCreated {
+		t.Fatalf("upload: %d %s", res.Status, res.Body)
+	}
+	if _, err := db.From(client.Context()).ExecContext(client.Context(),
+		"insert into settings (key, value, updated_at) values ('attachments.max_total_bytes', '1000', now())"); err != nil {
+		t.Fatal(err)
+	}
+	after := scrape()
+	for _, want := range []string{"\nergon_tasks{status=\"inbox\"} 2\n", "\nergon_attachment_bytes 11\n", "\nergon_attachment_cap_bytes 1000\n"} {
+		if !strings.Contains(after, want) {
+			t.Errorf("the scrape has no %q:\n%s", want, after)
+		}
+	}
+}

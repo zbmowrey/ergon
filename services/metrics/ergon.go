@@ -3,9 +3,9 @@ package metrics
 // Default is the process's registry; the metrics listener serves it.
 var Default = NewRegistry() //nolint:gochecknoglobals // the process metrics registry and its series, registered once at init (10#7)
 
-// The series whose source exists in phase 1 (10#7; names fixed by W1-16). The rest of 10#7's
-// list (tasks, claims, leases, heartbeats, attachments) start with the tables that feed them in
-// phase 2, under the names written in 10#7. No label carries an id (10#7: low cardinality).
+// The series counted as things happen (10#7; names fixed by W1-16). Tasks by status and the
+// attachment bytes are read at scrape time (services.RegisterScrapeValues, W4-03); claims,
+// leases and heartbeats come with the attempts table (W4-01). No label carries an id (10#7).
 var (
 	// HTTPRequests counts answered requests by surface (page, api, mcp), route pattern and
 	// status class (2xx to 5xx).
