@@ -1,5 +1,5 @@
 // Package views is the dashboard's surface for saved views (07#8, roadmap row W6-03): save,
-// the catalogue operation's core function (V-1). The views
+// delete and make default, each the catalogue operation's core function (V-1). The views
 // menu and the /views/<slug> page that read them are W6-09's. A refusal comes back in words under
 // the form's key, so a page shows it beside the form; a name in use is the name field's
 // (O-12 criterion 4: the page offers to replace that view or choose another name).
@@ -56,6 +56,36 @@ func Save(r *web.Request) *web.Response {
 	}
 	inertia.Flash(r, "done", "View "+saved.View.Name+" saved.")
 	return web.Redirect(back(form.Back))
+}
+
+// Delete deletes the view in the path (view.delete); a built-in one is hidden (SV-4). It goes back
+// to the page the form was on.
+func Delete(r *web.Request) *web.Response {
+	id, bad := parseView(r.PathValue("view"))
+	if bad != nil {
+		return bad
+	}
+	got, err := services.From(r).Core.DeleteView(r.Context(), frame.Caller(r), id)
+	if err != nil {
+		return refused("view", err)
+	}
+	done := map[bool]string{true: " hidden.", false: " deleted."}[got.Hidden]
+	inertia.Flash(r, "done", "View "+got.View.Name+done)
+	return web.Back()
+}
+
+// Default makes the view in the path the one / opens (view.set_default), and goes back.
+func Default(r *web.Request) *web.Response {
+	id, bad := parseView(r.PathValue("view"))
+	if bad != nil {
+		return bad
+	}
+	v, err := services.From(r).Core.SetDefaultView(r.Context(), frame.Caller(r), id)
+	if err != nil {
+		return refused("view", err)
+	}
+	inertia.Flash(r, "done", v.Name+" opens at /.")
+	return web.Back()
 }
 
 // parseView names the view ref's id, or answers not_found under the form's key.
