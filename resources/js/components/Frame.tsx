@@ -2,6 +2,7 @@ import { Form, Link } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 
 import { type Counts, liveWord, openCount, STATUSES } from '../lib/statuses';
+import NotLive from './NotLive';
 
 /** The views of the dashboard (07#3); one not built yet shows its name without a link. */
 export const VIEWS = [
@@ -16,7 +17,7 @@ interface Props {
     view: ViewId;
     counts: Counts;
     /** Echo's connection state and whether the page has been not live for too long (lib/live). */
-    live: { status: string; notLive: boolean };
+    live: { status: string; notLive: boolean; updatedAt?: Date };
     children?: ReactNode;
 }
 
@@ -79,6 +80,8 @@ export default function Frame({ view, counts, live, children }: Props) {
                     ))}
                 </ul>
             </nav>
+
+            {live.notLive && <NotLive updatedAt={live.updatedAt} />}
 
             <main className="flex-1 px-6 py-4">{children}</main>
         </div>

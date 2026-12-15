@@ -54,6 +54,18 @@ export function filtersFrom(search: string): Filters {
     return out;
 }
 
+/** task.list's page sizes when none or the most are asked for (04#7.1). */
+export const PAGE_DEFAULT = 50;
+export const PAGE_MAX = 200;
+
+/**
+ * What a live refetch of the List asks for besides the address (W5-04): as many rows as are on
+ * the screen, so rows a Load more brought in stay, up to the most one page holds.
+ */
+export function refetchData(loaded: number): { limit?: number } {
+    return loaded > PAGE_DEFAULT ? { limit: Math.min(loaded, PAGE_MAX) } : {};
+}
+
 /** The filters with one changed; an empty value removes the name. */
 export function withFilter(filters: Filters, name: FilterName, value: string): Filters {
     const out: Filters = { ...filters };
