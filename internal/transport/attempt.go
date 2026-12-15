@@ -86,11 +86,11 @@ func ClaimJSON(ans ops.ClaimAnswer, format string, surface domain.Surface) map[s
 }
 
 // AttemptAnswerJSON is an attempt operation's answer (04#6.1): the attempt, its task, the lease,
-// the notices (none until C-14) and whether the call revived the attempt (CL-10).
+// the notices of what others did to the task (CL-6) and whether the call revived the attempt (CL-10).
 func AttemptAnswerJSON(ans ops.AttemptAnswer) map[string]any {
 	return map[string]any{
 		fieldAttempt: AttemptJSON(ans.Attempt), fieldTask: TaskRefJSON(*ans.Task), "lease": LeaseJSON(ans.Lease),
-		"notices": []any{}, "revived": ans.Revived,
+		"notices": NoticesJSON(ans.Notices), "revived": ans.Revived,
 	}
 }
 
@@ -129,6 +129,21 @@ func ParseAttemptList(values func(string) []string) (ops.AttemptList, *ParamErro
 		in.Limit = int(n)
 	}
 	return in, nil
+}
+
+// fieldSummary is a result's summary (R-1) and a notice's line (CL-6).
+const fieldSummary = "summary"
+
+// NoticesJSON is the notices list of 04#5: {seq, occurred_at, action, actor, summary, fields}, oldest
+// first; an empty list means nothing changed.
+func NoticesJSON(notices []ops.Notice) []any {
+	out := make([]any, 0, len(notices))
+	for _, n := range notices {
+		out = append(out, map[string]any{
+			"seq": n.Seq, "occurred_at": n.OccurredAt, "action": n.Action, "actor": n.Actor, fieldSummary: n.Summary, "fields": append([]string{}, n.Fields...),
+		})
+	}
+	return out
 }
 
 // PeekJSON is queue.peek's answer (W4-01d): one entry a lane, with its next tasks as short rows.
@@ -177,7 +192,7 @@ func DecodeQueueClaim(body map[string]any) (ops.QueueClaim, string, error) {
 		case "include_accepted":
 			b, ok := v.(bool)
 			in.IncludeAccepted = b
-			bad = append(bad, wrongType(name, ok || v == nil, "must be true or false")...)
+			bad = append(bad, wrongType(name, ok || v == nil, mustBeBool)...)
 		case "max_bytes":
 			n, ok := v.(float64)
 			in.MaxBytes = int(n)
@@ -219,7 +234,7 @@ func DecodeAttemptRelease(attempt string, body map[string]any) (ops.AttemptRelea
 	in := ops.AttemptRelease{Attempt: attempt}
 	force, isBool := body["force"].(bool)
 	in.Force = force
-	bad := wrongType("force", isBool || body["force"] == nil, "must be true or false")
+	bad := wrongType("force", isBool || body["force"] == nil, mustBeBool)
 	delete(body, "force")
 	if err := decodeTexts(ops.OpAttemptRelease+" takes reason and force", body, map[string]**string{fieldReason: &in.Reason}); err != nil {
 		r, _ := domain.RefusalOf(err)
@@ -270,7 +285,7 @@ func ParseQueuePeek(get func(string) string) (ops.QueuePeek, *ParamError) {
 	case "true":
 		in.IncludeAccepted = true
 	default:
-		return in, &ParamError{Name: "include_accepted", Code: domain.FieldWrongType, Problem: "must be true or false"}
+		return in, &ParamError{Name: "include_accepted", Code: domain.FieldWrongType, Problem: mustBeBool}
 	}
 	if s := get(argLimit); s != "" {
 		n, err := strconv.ParseInt(s, 10, 32)

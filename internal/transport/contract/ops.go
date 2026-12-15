@@ -170,17 +170,21 @@ func reviewMembers(noteRequired bool) []member {
 	return []member{taskArg(), n, opt("reason", described(str(), "The event's reason; the note when left out.")), opt("on_behalf_of", described(str(), "The owner's handle, when a relay records the owner's review (A-3)."))}
 }
 
-// holdOperations are task.unready, task.block and task.unblock (T-04, T-20, T-21). force comes with
-// claims (W2-38a).
+// forceArg is force on a move that may take a held task from its holder (F-1, W4-08).
+func forceArg() member {
+	return opt("force", described(boolean(), "Take the task from the worker that holds it: its attempt ends as cancelled and its next call is refused attempt_ended (F-1)."))
+}
+
+// holdOperations are task.unready, task.block and task.unblock (T-04, T-20, T-21).
 func holdOperations() []Operation {
 	task := func(about string) *Schema { return object(about, req("task", TaskRef())) }
 	why := func(about string) member { return opt("reason", described(str(), about)) }
 	return []Operation{
-		{Name: ops.OpTaskUnready, args: []member{taskArg(), why("Why the task is not ready after all.")}, Result: Task(), Tool: task("The task, back in inbox."), Status: http.StatusOK},
+		{Name: ops.OpTaskUnready, args: []member{taskArg(), why("Why the task is not ready after all."), forceArg()}, Result: Task(), Tool: task("The task, back in inbox."), Status: http.StatusOK},
 		{Name: ops.OpTaskBlock, args: []member{
 			taskArg(), req("reason", described(str(), "Why the task is stopped.")),
 			opt("reason_code", described(oneOfWords(string(domain.ReasonManual), string(domain.ReasonNoResponse)), "manual (the default), or no_response for a silent worker.")),
-			opt("blocked_on", described(str(), "What the task waits for, at most 500 characters.")),
+			opt("blocked_on", described(str(), "What the task waits for, at most 500 characters.")), forceArg(),
 		}, Result: Task(), Tool: task("The task as blocked."), Status: http.StatusOK},
 		{Name: ops.OpTaskUnblock, args: []member{taskArg(), why("Why the task can go on.")}, Result: Task(), Tool: task("The task, to ready while the ready rule holds, else inbox."), Status: http.StatusOK},
 	}
@@ -200,7 +204,7 @@ func operations() []Operation {
 		{Name: ops.OpTaskReady, args: readyMembers(), Result: Task(), Tool: object("The task as ready, or as needs_owner while its approval is pending.", req("task", TaskRef())), Status: ok},
 		{Name: ops.OpTaskDecideApproval, args: decideApprovalMembers(), Result: Task(), Tool: object("The task after the decision.", req("task", TaskRef())), Status: ok},
 		{Name: ops.OpTaskClose, args: []member{
-			taskArg(), req("reason", described(str(), "Why the task is done without an attempt's result: a parent, or work finished outside Ergon.")),
+			taskArg(), req("reason", described(str(), "Why the task is done without an attempt's result: a parent, or work finished outside Ergon.")), forceArg(),
 		}, Result: Task(), Tool: object("The task as closed.", req("task", TaskRef())), Status: ok},
 		{Name: ops.OpTaskReopen, args: []member{
 			taskArg(), opt("ready", described(boolean(), "Go on to ready if the ready rule holds; inbox otherwise, and by default.")), opt("reason", described(str(), "Why the task is reopened.")),
@@ -210,7 +214,7 @@ func operations() []Operation {
 		{Name: ops.OpTaskDrop, args: []member{
 			taskArg(), req("resolution", described(oneOfWords("wont_do", "duplicate", "superseded", "obsolete"), "How the task ends without being done.")),
 			opt("other_task", described(str(), "Required for duplicate and superseded: the other task's id or key, which the drop links.")),
-			req("reason", described(str(), "Why the task will not be worked.")),
+			req("reason", described(str(), "Why the task will not be worked.")), forceArg(),
 		}, Result: Task(), Tool: object("The task as dropped.", req("task", TaskRef())), Status: ok},
 		{Name: ops.OpTaskGet, args: []member{
 			taskArg(),

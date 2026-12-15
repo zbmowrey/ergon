@@ -8,35 +8,42 @@ import (
 // argReady is task.reopen's own argument: go on to ready if the ready rule holds (T-24).
 const argReady = "ready"
 
-// mustBeString is the problem of a member that must be text.
-const mustBeString = "must be a string"
+// mustBeString is the problem of a member that must be text; mustBeBool of one that is true or false.
+const (
+	mustBeString = "must be a string"
+	mustBeBool   = "must be true or false"
+)
 
-// DecodeTaskClose reads task.close's argument beside the task: the reason, as REST's body and MCP's
-// arguments carry it. A member of the wrong type, or one task.close does not take, is the refusal
-// validation_failed naming it.
+// DecodeTaskClose reads task.close's arguments beside the task: the reason and force, as REST's body
+// and MCP's arguments carry them. A member of the wrong type, or one task.close does not take, is
+// the refusal validation_failed naming it.
 func DecodeTaskClose(task string, body map[string]any) (ops.TaskClose, error) {
 	in := ops.TaskClose{Task: task}
-	return in, decodeMove(ops.OpTaskClose+" takes reason", body, &in.Reason, nil)
+	return in, decodeMove(ops.OpTaskClose+" takes reason and force", body, &in.Reason, map[string]*bool{argForce: &in.Force})
 }
 
 // DecodeTaskReopen reads task.reopen's arguments beside the task: ready and the reason.
 func DecodeTaskReopen(task string, body map[string]any) (ops.TaskReopen, error) {
 	in := ops.TaskReopen{Task: task}
-	return in, decodeMove(ops.OpTaskReopen+" takes ready and reason", body, &in.Reason, &in.Ready)
+	return in, decodeMove(ops.OpTaskReopen+" takes ready and reason", body, &in.Reason, map[string]*bool{argReady: &in.Ready})
 }
 
-// decodeMove reads a move's reason and, where the operation takes it, ready.
-func decodeMove(takes string, body map[string]any, reason *(*string), ready *bool) error {
+// argForce is the argument that takes a held task from its holder (F-1).
+const argForce = "force"
+
+// decodeMove reads a move's reason and the flags the operation takes (ready, force).
+func decodeMove(takes string, body map[string]any, reason *(*string), flags map[string]*bool) error {
 	var bad []domain.FieldProblem
 	for name, v := range body {
 		s, isText := v.(string)
 		b, isBool := v.(bool)
+		flag, isFlag := flags[name]
 		switch {
-		case name == argReady && ready != nil:
+		case isFlag:
 			if !isBool && v != nil {
-				bad = append(bad, domain.FieldProblem{Field: name, Code: domain.FieldWrongType, Problem: "must be true or false"})
+				bad = append(bad, domain.FieldProblem{Field: name, Code: domain.FieldWrongType, Problem: mustBeBool})
 			}
-			*ready = b
+			*flag = b
 		case name != fieldReason:
 			bad = append(bad, domain.FieldProblem{Field: name, Code: domain.FieldUnknown, Problem: takes})
 		case !isText && v != nil:

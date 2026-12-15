@@ -38,7 +38,7 @@ func DecodeAttemptFinish(attempt string, body map[string]any) (ops.AttemptFinish
 		}
 	}
 	texts := map[string]**string{
-		"outcome": &in.Outcome, "summary": &in.Summary, "verified": &in.Verified, fieldNext: &in.Next, "result_raw": &in.ResultRaw,
+		"outcome": &in.Outcome, fieldSummary: &in.Summary, "verified": &in.Verified, fieldNext: &in.Next, "result_raw": &in.ResultRaw,
 		fieldBlockedOn: &in.BlockedOn, fieldReason: &in.Reason,
 	}
 	if err := decodeTexts(finishTakes, body, texts); err != nil {
@@ -76,7 +76,7 @@ func listShape(name string) string {
 // finish, and a list null when it was not reported (a nil list marshals as null).
 func resultJSON(r domain.Result) map[string]any {
 	return map[string]any{
-		"summary": orNil(r.Summary), fieldChanged: r.Changed, fieldCommits: r.Commits, "verified": orNil(r.Verified),
+		fieldSummary: orNil(r.Summary), fieldChanged: r.Changed, fieldCommits: r.Commits, "verified": orNil(r.Verified),
 		"findings": r.Findings, fieldNext: orNil(r.Next), "result_raw": orNil(r.ResultRaw),
 	}
 }

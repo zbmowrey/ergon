@@ -182,6 +182,18 @@ func (m *model) drawAttempt(rt *rapid.T) (domain.Attempt, int) {
 	return a, m.taskIndex(a.TaskID)
 }
 
+// staleAware is what a refused attempt call leaves written (CL-9, S-28 criterion 2): the first
+// attempt_ended answer to one of the attempt's actors is an attempt.stale_call event on its task;
+// any other refusal writes nothing.
+func (m *model) staleAware(before written, code domain.Code, c domain.Caller, a domain.Attempt, i int) written {
+	if code != domain.CodeAttemptEnded || !a.IsActor(c.ActorID) || a.StaleCallAt != nil {
+		return before
+	}
+	m.events = append(m.events, modelEvent{task: a.TaskID, action: ops.OpAttemptStaleCall, entity: domain.EntityAttempt})
+	m.tasks[i].LastEventSeq = int64(len(m.events))
+	return written{events: before.events + 1, tasks: before.tasks, signals: before.signals + 1}
+}
+
 // attemptCode is the code an attempt call is refused with before its own rules, or "".
 func (m *model) attemptCode(rt *rapid.T, c domain.Caller, a domain.Attempt, i int, revives bool) domain.Code {
 	switch {
@@ -199,7 +211,7 @@ func (m *model) attemptStart(rt *rapid.T) {
 	code := m.attemptCode(rt, c, a, i, false)
 	before := m.written()
 	got, err := m.h.StartAttempt(context.Background(), c, ops.AttemptCall{Attempt: a.ID.String()})
-	if m.refusedMove(rt, ops.OpAttemptStart, before, code, err) {
+	if m.refusedMove(rt, ops.OpAttemptStart, m.staleAware(before, code, c, a, i), code, err) {
 		return
 	}
 	if a.State != domain.AttemptClaimed {
@@ -219,7 +231,7 @@ func (m *model) heartbeat(rt *rapid.T) {
 	code := m.attemptCode(rt, c, a, i, true)
 	before := m.written()
 	got, err := m.h.Heartbeat(context.Background(), c, in)
-	if m.refusedMove(rt, ops.OpAttemptHeartbeat, before, code, err) {
+	if m.refusedMove(rt, ops.OpAttemptHeartbeat, m.staleAware(before, code, c, a, i), code, err) {
 		return
 	}
 	switch {
@@ -279,7 +291,7 @@ func (m *model) release(rt *rapid.T) {
 	code := m.expectRelease(rt, c, a, i, in)
 	before := m.written()
 	got, err := m.h.ReleaseAttempt(context.Background(), c, in)
-	if m.refusedMove(rt, ops.OpAttemptRelease, before, code, err) {
+	if m.refusedMove(rt, ops.OpAttemptRelease, m.staleAware(before, code, c, a, i), code, err) {
 		return
 	}
 	if got.Task.Status != domain.StatusReady || got.Task.CurrentAttemptID != nil || got.Attempt.Attempt.Open() {
@@ -318,7 +330,7 @@ func (m *model) finish(rt *rapid.T) {
 	code := m.expectFinish(rt, c, a, i, in)
 	before := m.written()
 	got, err := m.h.FinishAttempt(context.Background(), c, in)
-	if m.refusedMove(rt, ops.OpAttemptFinish, before, code, err) {
+	if m.refusedMove(rt, ops.OpAttemptFinish, m.staleAware(before, code, c, a, i), code, err) {
 		return
 	}
 	want := domain.StatusBlocked

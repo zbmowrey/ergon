@@ -40,13 +40,14 @@ type AttemptRelease struct {
 }
 
 // AttemptAnswer is an attempt operation's answer (04#6.1): the attempt, its task, the lease (nil
-// once the attempt is waiting or ended) and whether the call revived it (CL-10). Notices (CL-6)
-// come with the changes a worker is told of (C-14).
+// once the attempt is waiting or ended), whether the call revived it (CL-10) and the notices of what
+// others did to the task since the holder was last told (CL-6, C-14).
 type AttemptAnswer struct {
 	Attempt AttemptView  `json:"attempt"`
 	Task    *domain.Task `json:"task"`
 	Lease   *LeaseTerms  `json:"lease,omitempty"`
 	Revived bool         `json:"revived,omitempty"`
+	Notices []Notice     `json:"notices"`
 }
 
 // StartAttempt is attempt.start (T-06): a claimed task goes to in_progress and its attempt runs, with
@@ -194,8 +195,23 @@ type attemptOp[I any] struct {
 
 // attemptWrite runs an attempt operation through the pipeline: the attempt and its task locked,
 // the caller one of its actors (or a Producer, for release with force), an ended attempt refused
-// attempt_ended unless the heartbeat revives it (CL-9, CL-10), then body.
+// attempt_ended unless the heartbeat revives it (CL-9, CL-10), then body; the answer carries the
+// holder's notices (CL-6). A refusal attempt_ended that was not a replay is then recorded (CL-9).
 func attemptWrite[I any](ctx context.Context, c *Core, caller domain.Caller, w attemptOp[I]) (AttemptAnswer, error) {
+	replay := false
+	if caller.Replayed == nil {
+		caller.Replayed = &replay
+	}
+	ans, err := attemptUnit(ctx, c, caller, w)
+	if isAttemptEnded(err) && !*caller.Replayed {
+		if serr := c.staleCall(ctx, caller, w.ref); serr != nil {
+			return ans, serr
+		}
+	}
+	return ans, err
+}
+
+func attemptUnit[I any](ctx context.Context, c *Core, caller domain.Caller, w attemptOp[I]) (AttemptAnswer, error) {
 	return write(ctx, c, caller, writeOp[I, AttemptAnswer]{
 		op: w.op, in: w.in, validate: w.validate,
 		body: func(ctx context.Context, _ I, now time.Time) (AttemptAnswer, []effect, error) {
@@ -210,7 +226,14 @@ func attemptWrite[I any](ctx context.Context, c *Core, caller domain.Caller, w a
 			if h.task.Key, err = c.taskKey(ctx, h.task.Number); err != nil {
 				return AttemptAnswer{}, nil, err
 			}
-			ans := AttemptAnswer{Attempt: c.attemptView(ctx, h.attempt, now, h.terms), Task: &h.task, Revived: h.revive}
+			notices, moved, err := c.notices(ctx, &h.attempt)
+			if err == nil && moved {
+				err = c.ports.Attempts.UpdateAttempt(ctx, h.attempt)
+			}
+			if err != nil {
+				return AttemptAnswer{}, nil, err
+			}
+			ans := AttemptAnswer{Attempt: c.attemptView(ctx, h.attempt, now, h.terms), Task: &h.task, Revived: h.revive, Notices: notices}
 			if h.attempt.LeaseExpiresAt != nil {
 				ans.Lease = h.terms.wire(h.attempt.LeaseExpiresAt)
 			}

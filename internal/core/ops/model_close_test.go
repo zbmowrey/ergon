@@ -18,7 +18,7 @@ import (
 func (m *model) close(rt *rapid.T) {
 	c := caller(rt)
 	i, ref := m.drawTask(rt)
-	in := ops.TaskClose{Task: ref, Reason: rapid.SampledFrom([]*string{new("done outside Ergon"), nil, new(" ")}).Draw(rt, "reason")}
+	in := ops.TaskClose{Task: ref, Reason: rapid.SampledFrom([]*string{new("done outside Ergon"), nil, new(" ")}).Draw(rt, "reason"), Force: rapid.Bool().Draw(rt, "force")}
 	code := m.expectClose(rt, c, in, i)
 	before := m.written()
 	got, err := m.h.CloseTask(context.Background(), c, in)
@@ -45,7 +45,7 @@ func (m *model) expectClose(rt *rapid.T, c domain.Caller, in ops.TaskClose, i in
 		return domain.CodeNotFound
 	case !m.tasks[i].Status.Open() || m.tasks[i].Status == domain.StatusInReview:
 		return domain.CodeInvalidTransition
-	case m.tasks[i].CurrentAttemptID != nil:
+	case m.takenFrom(c, i, in.Force):
 		return domain.CodeTaskHeld
 	case m.hasChild(m.tasks[i].ID, true):
 		return domain.CodeOpenChildren

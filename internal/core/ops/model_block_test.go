@@ -32,17 +32,33 @@ func (m *model) moveCode(rt *rapid.T, c domain.Caller, reason *string, i int, fr
 		return domain.CodeNotFound
 	case !slices.Contains(from, m.tasks[i].Status):
 		return domain.CodeInvalidTransition
-	case m.tasks[i].CurrentAttemptID != nil: // F-1: no force on these calls yet
-		return domain.CodeTaskHeld
 	}
 	return ""
+}
+
+// heldOr is code, or task_held when the move got that far and F-1 refuses it.
+func (m *model) heldOr(code domain.Code, c domain.Caller, i int, force bool) domain.Code {
+	if code == "" && m.takenFrom(c, i, force) {
+		return domain.CodeTaskHeld
+	}
+	return code
+}
+
+// takenFrom is F-1: the task is held by someone other than c, and the call did not send force.
+func (m *model) takenFrom(c domain.Caller, i int, force bool) bool {
+	t := m.tasks[i]
+	if t.CurrentAttemptID == nil || force {
+		return false
+	}
+	a, err := m.h.Store.Attempt(context.Background(), *t.CurrentAttemptID)
+	return err != nil || !a.Open() || !a.IsActor(c.ActorID)
 }
 
 func (m *model) unready(rt *rapid.T) {
 	c := caller(rt)
 	i, ref := m.drawTask(rt)
-	in := ops.TaskUnready{Task: ref, Reason: m.reasonDraw(rt)}
-	code := m.moveCode(rt, c, in.Reason, i, domain.StatusReady, domain.StatusClaimed, domain.StatusInProgress)
+	in := ops.TaskUnready{Task: ref, Reason: m.reasonDraw(rt), Force: rapid.Bool().Draw(rt, "force")}
+	code := m.heldOr(m.moveCode(rt, c, in.Reason, i, domain.StatusReady, domain.StatusClaimed, domain.StatusInProgress), c, i, in.Force)
 	before := m.written()
 	got, err := m.h.UnreadyTask(context.Background(), c, in)
 	if m.refusedMove(rt, ops.OpTaskUnready, before, code, err) {
@@ -61,6 +77,7 @@ func (m *model) block(rt *rapid.T) {
 		Task: ref, Reason: m.reasonDraw(rt),
 		ReasonCode: rapid.SampledFrom([]*string{nil, new("manual"), new("no_response"), new("later")}).Draw(rt, "reason_code"),
 		BlockedOn:  rapid.SampledFrom([]*string{nil, new("the vendor"), new(strings.Repeat("x", 501))}).Draw(rt, "blocked_on"),
+		Force:      rapid.Bool().Draw(rt, "force"),
 	}
 	code := m.expectBlock(rt, c, in, i)
 	before := m.written()
@@ -90,7 +107,7 @@ func (m *model) expectBlock(rt *rapid.T, c domain.Caller, in ops.TaskBlock, i in
 	if in.Reason == nil || codeOf(domain.CheckReason(in.Reason)) != "" || (in.BlockedOn != nil && len(*in.BlockedOn) > 500) {
 		return domain.CodeValidationFailed
 	}
-	code := m.moveCode(rt, c, nil, i, domain.StatusInbox, domain.StatusReady, domain.StatusClaimed, domain.StatusInProgress)
+	code := m.heldOr(m.moveCode(rt, c, nil, i, domain.StatusInbox, domain.StatusReady, domain.StatusClaimed, domain.StatusInProgress), c, i, in.Force)
 	if code == "" && in.ReasonCode != nil && *in.ReasonCode == "later" {
 		return domain.CodeValidationFailed
 	}

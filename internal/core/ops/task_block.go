@@ -20,20 +20,23 @@ const argReason = "reason"
 // argNote is the argument that carries a decision's or a review's note.
 const argNote = "note"
 
-// TaskUnready is what task.unready takes: the task by id or key and the event's reason, which is
-// optional. force comes with the tasks that build claims: no task is held before then (W2-38a).
+// TaskUnready is what task.unready takes: the task by id or key, the event's reason, which is
+// optional, and force, which takes a held task from its holder (F-1).
 type TaskUnready struct {
 	Task   string  `json:"task"`
 	Reason *string `json:"reason,omitempty"`
+	Force  bool    `json:"force,omitempty"`
 }
 
 // TaskBlock is what task.block takes: the task, the reason (required), its code (manual, the
-// default, or no_response) and what the task waits for.
+// default, or no_response), what the task waits for, and force, which takes a held task from its
+// holder: the owner's "stop" (F-1).
 type TaskBlock struct {
 	Task       string  `json:"task"`
 	Reason     *string `json:"reason,omitempty"`
 	ReasonCode *string `json:"reason_code,omitempty"`
 	BlockedOn  *string `json:"blocked_on,omitempty"`
+	Force      bool    `json:"force,omitempty"`
 }
 
 // TaskUnblock is what task.unblock takes: the task and the event's reason, which is optional.
@@ -50,6 +53,7 @@ func (c *Core) UnreadyTask(ctx context.Context, caller domain.Caller, in TaskUnr
 		move: func(_ context.Context, _ *domain.Task) (domain.Move, error) {
 			return domain.Move{Op: OpTaskUnready, Note: in.Reason}, nil
 		},
+		takes: true, force: in.Force,
 	})
 }
 
@@ -66,6 +70,7 @@ func (c *Core) BlockTask(ctx context.Context, caller domain.Caller, in TaskBlock
 			}
 			return m, nil
 		},
+		takes: true, force: in.Force,
 	})
 }
 
