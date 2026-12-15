@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.18.0](https://github.com/zbmowrey/ergon/compare/v0.17.0...v0.18.0) (2026-12-15)
+
+
+### Features
+
+* **api:** attempt.finish, results and the holder's notes (W4-04) ([#339](https://github.com/zbmowrey/ergon/issues/339)) ([a08bc43](https://github.com/zbmowrey/ergon/commit/a08bc43564f9a8758b803cf75283b87d32785693))
+* **ui:** field edits in the task page (W5-07) ([#338](https://github.com/zbmowrey/ergon/issues/338)) ([fc073c4](https://github.com/zbmowrey/ergon/commit/fc073c428150bd0270c673e02cfa4b1844078a84))
+
 ## [0.17.0](https://github.com/zbmowrey/ergon/compare/v0.16.0...v0.17.0) (2026-12-15)
 
 
