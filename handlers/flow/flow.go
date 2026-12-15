@@ -20,6 +20,9 @@ import (
 	"github.com/zbmowrey/ergon/services"
 )
 
+// tagMenu is how many tags the filter menu offers (one page of tag.list).
+const tagMenu = 200
+
 // DefaultDays is the period when none is asked for (07#3.5).
 const DefaultDays = 7
 
@@ -87,6 +90,22 @@ func Show(r *web.Request) *web.Response {
 	query := r.URL.Query()
 	props := inertia.Props{
 		"flow": inertia.Lazy(func(ctx context.Context) (Page, error) { return read(ctx, core, caller, query) }),
+		"lanes": inertia.Lazy(func(ctx context.Context) ([]string, error) {
+			lanes, err := core.ListLanes(ctx, caller, false)
+			keys := make([]string, 0, len(lanes))
+			for _, l := range lanes {
+				keys = append(keys, l.Key)
+			}
+			return keys, err
+		}),
+		"tags": inertia.Lazy(func(ctx context.Context) ([]string, error) {
+			page, err := core.ListTags(ctx, caller, ops.TagPageQuery{Limit: tagMenu})
+			names := make([]string, 0, len(page.Tags))
+			for _, t := range page.Tags {
+				names = append(names, t.Tag.Name)
+			}
+			return names, err
+		}),
 	}
 	return inertia.Render("Flow", frame.With(r, props))
 }

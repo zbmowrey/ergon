@@ -48,6 +48,9 @@ func TestFlowPageNeedsASignInAndDoesNotFollowEverySignal(t *testing.T) {
 	if got := at(t, page.Props, "flow", "period", "days"); got != float64(7) {
 		t.Errorf("the default period is %v days, want 7", got)
 	}
+	if _, ok := page.Props["lanes"]; !ok {
+		t.Error("no lanes for the filter bar")
+	}
 	if l := page.LiveProps["flow"].Listeners; len(l) != 0 {
 		t.Errorf("the numbers listen on %+v; 07#3.5 has them refresh at most once a minute, not on every signal", l)
 	}
