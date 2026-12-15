@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.26.0](https://github.com/zbmowrey/ergon/compare/v0.25.0...v0.26.0) (2026-12-15)
+
+
+### Features
+
+* **ui:** a List row changed by a live refresh is marked briefly ([#386](https://github.com/zbmowrey/ergon/issues/386)) ([11f392a](https://github.com/zbmowrey/ergon/commit/11f392a7462b521bf36e2e1599273e7eaa6b11f8))
+* **ui:** the Board as columns of cards ([#383](https://github.com/zbmowrey/ergon/issues/383)) ([a5dcd14](https://github.com/zbmowrey/ergon/commit/a5dcd14ddf929cb549bda821915817aefd20a937))
+* **ui:** the task page and New task in panels under a top bar ([#384](https://github.com/zbmowrey/ergon/issues/384)) ([60ce290](https://github.com/zbmowrey/ergon/commit/60ce2901c748653090634212dafb029b05c508b6))
+* **ui:** Waiting on me and the answer forms restyled ([#385](https://github.com/zbmowrey/ergon/issues/385)) ([9349913](https://github.com/zbmowrey/ergon/commit/93499130078a5f4047a376af64742e7ff9e741d4))
+
+
+### Bug Fixes
+
+* **ci:** threshold-guard drops a deleted package's floor ([#382](https://github.com/zbmowrey/ergon/issues/382)) ([fe4d0eb](https://github.com/zbmowrey/ergon/commit/fe4d0ebcc9d8208cf663c725f321749434d8f6f0))
+
 ## [0.25.0](https://github.com/zbmowrey/ergon/compare/v0.24.0...v0.25.0) (2026-12-15)
 
 
