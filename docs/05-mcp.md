@@ -253,7 +253,7 @@ Columns: **Tool**; **Who** (capability, or the role in the row, as in section 16
 
 | Tool | Who | Hint | Input | Returns |
 |---|---|---|---|---|
-| `task_create` | produce | A | **`title`**; any field the domain model marks P (sections 4.1 to 4.7, 4.9, 4.10: `description`, `type`, `external_ref`, `owner_words`, `source_kind`, `source_ref`, `source_url`, `tags`, `project`, `repo`, `area`, `priority`, the estimates, the routing fields, the nine contract fields, `due_at`, `not_before`, `custom`); `parent`; `inherit` (list of `classification`, `tags`, `lane`, `contract`; PC-6); `ready` (bool, T-01); `links` (list of `{kind, task, note}`); `attachments` (list, any kind but `file`, fields as `attachment_add`) | `task` (TaskRef), `available_operations` |
+| `task_create` | produce | A | **`title`**; any field the domain model marks P (sections 4.1 to 4.7, 4.9, 4.10: `description`, `type`, `external_ref`, `owner_words`, `source_kind`, `source_ref`, `source_url`, `tags`, `project`, `repo`, `area`, `priority`, the estimates, the routing fields, the nine contract fields, `due_at`, `not_before`, `custom`); `parent`; `inherit` (list of `classification`, `tags`, `lane`, `contract`; PC-6); `links` (list of `{kind, task, note}`); `attachments` (list, any kind but `file`, fields as `attachment_add`) | `task` (TaskRef), `available_operations` |
 | `task_create_batch` | produce | A | **`items`**: 1 to 50 items, each the input of `task_create` plus **`local_name`**, `parent` and `links` (`[{kind, to, note}]`); `parent` and a link's `to` may name another item as `@name` (W3-07a) | `created`: list of `{local_name, task: TaskRef}` in input order. All or none |
 | `task_update` | produce; relay with `on_behalf_of` for `owner_words` once set and for a move into a guarded lane (LN-3) | D | **`task`**; any field marked P, null to clear (OP-6); **`expected_version`**; `on_behalf_of` | `task`, `changed` (field names), `approval_cleared` (bool, AP-3), `available_operations` |
 | `task_tag` | produce | A I | **`task`**, **`tags`** (1 to 30 names) | `task`, `tags` (the whole set after) |
@@ -499,7 +499,7 @@ reads made with the caller's token, capped at 32 KB, and asks the model to act t
 
 | Prompt | Arguments | What it gives the model |
 |---|---|---|
-| `file_task` | **`words`** (the owner's request), `project` | The filing steps: `task_search` for a duplicate (10 rows); if none, `task_create` with `owner_words` verbatim, in `inbox` unless the owner said it is ready; then `task_get` (summary) to confirm in one line (P-01, P-20) |
+| `file_task` | **`words`** (the owner's request), `project` | The filing steps: `task_search` for a duplicate (10 rows); if none, `task_create` with `owner_words` verbatim, in `inbox` (T-01; then `task_ready` if the owner said it is ready, W4-17a); then `task_get` (summary) to confirm in one line (P-01, P-20) |
 | `work_task` | `task` or `lane` | The worker loop: `queue_claim`, read the bundle, `attempt_heartbeat` at the given interval, finish with evidence (R-2) or `question_ask` |
 | `owner_queue` | none | The open questions and the tasks waiting for approval or review, each with its options and recommendation, and the instruction to put them to the owner and record each answer verbatim with `question_answer`, `task_decide_approval` or `review_accept` on the owner's behalf |
 | `triage` | `lane` | The `blocked` tasks with their reason and their last attempt's summary, and the choices for each: unblock, reroute (`task_update` of `lane`), split (`task_create` with `parent`) or drop |
