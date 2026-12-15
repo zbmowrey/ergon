@@ -10,7 +10,7 @@ everything comes from the environment.
 | `verify.sh` | `cosign verify` and `cosign verify-attestation --type slsaprovenance1` on the candidate, for that exact signer. Writes `verify.rc` and `verify.log`; never fails by itself |
 | `ergon_deploy.py apply` | Only when both checks passed: sets every pin line of the image in the pin file to `<version>@<digest>`, waits until the cluster runs that digest, runs the smoke and the stability window, and puts the previous pin back if any of them fails. Otherwise reports "NOT PINNED" and exits 1 |
 | `ergon_deploy.py running-image [<digest>]` | DOD-P-6: every container of the image, init containers included, runs the digest (from the pods' `imageID`). Without a digest, the pin file's |
-| `ergon_deploy.py smoke` | TS-15: `/up`, `/`, one MCP `initialize` with the smoke credential; with `SMOKE_AGENT_TOKEN_FILE`, also the smoke task (W4-16): `task_create` (ready, tag `smoke`), `queue_claim`, `attempt_finish` done, over MCP. The window runs it once, so a failure rolls the pin back |
+| `ergon_deploy.py smoke` | TS-15: `/up`, `/`, one MCP `initialize` with the smoke credential; with `SMOKE_AGENT_TOKEN_FILE`, also the smoke task (W4-16): `task_create` (tag `smoke`, a goal), `task_ready`, `queue_claim`, `attempt_finish` done, over MCP. The window runs it once, so a failure rolls the pin back |
 | `ergon_deploy.py window` | DOD-R-8, skeleton form (see section 9 of the hosting doc) |
 
 ## Environment

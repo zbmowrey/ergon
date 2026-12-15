@@ -93,7 +93,7 @@ def mcp_agent(fail: str = "", status: str = "done"):
         calls.append(name)
         if name == fail:
             return d.Response(200, {}, json.dumps({"result": {"isError": True, "content": []}}).encode())
-        sc = {"task_create": {"task": {"key": "ERG-1"}}, "queue_claim": {"claimed": True, "attempt": {"id": "a-1"}},
+        sc = {"task_create": {"task": {"key": "ERG-1"}}, "task_ready": {"task": {"status": "ready"}}, "queue_claim": {"claimed": True, "attempt": {"id": "a-1"}},
               "attempt_finish": {"task": {"status": status}}}[name]
         return d.Response(200, {}, json.dumps({"result": {"structuredContent": sc}}).encode())
 
@@ -108,14 +108,14 @@ class SmokeTaskTest(unittest.TestCase):
     def test_the_cycle_creates_claims_and_finishes_in_order(self) -> None:
         get = mcp_agent()
         self.assertEqual(self.smoke(get).run(), [])
-        self.assertEqual(get.calls, ["task_create", "queue_claim", "attempt_finish"])
+        self.assertEqual(get.calls, ["task_create", "task_ready", "queue_claim", "attempt_finish"])
 
     def test_each_failing_step_is_named_and_stops_the_cycle(self) -> None:
-        for step, later in (("task_create", []), ("queue_claim", ["task_create"]), ("attempt_finish", ["task_create", "queue_claim"])):
+        for step, later in (("task_create", []), ("task_ready", ["task_create"]), ("queue_claim", ["task_create", "task_ready"]), ("attempt_finish", ["task_create", "task_ready", "queue_claim"])):
             get = mcp_agent(fail=step)
             problems = self.smoke(get).run()
             self.assertEqual(len(problems), 1, step)
-            self.assertIn(step if step != "queue_claim" else "ERG-1", problems[0])
+            self.assertIn(step if step == "task_create" else "ERG-1", problems[0])
             self.assertEqual(get.calls, [*later, step])
 
     def test_a_task_that_does_not_end_done_fails(self) -> None:
