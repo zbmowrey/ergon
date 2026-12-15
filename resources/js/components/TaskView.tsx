@@ -9,6 +9,7 @@ import TopBar from './TopBar';
 
 import type { Attachment, Attempt, Entry, LinkRow, Related, Relations, TaskFields, TaskPageProps } from '../lib/task';
 import { CONTRACT, FACTS, changeWords, present, size, words } from '../lib/task';
+import { isLong, statusStays, textChange } from '../lib/history';
 import { holdWords } from '../lib/lease';
 
 /** The task page's body (07#5): header, owner's words, contract, facts, relations, timeline,
@@ -179,6 +180,7 @@ function Details(props: TaskPageProps & { task: TaskFields }) {
                 entries={props.timeline?.entries ?? []}
                 more={props.timeline?.more ?? false}
                 taskKey={task.key}
+                createdAt={typeof task.created_at === 'string' ? task.created_at : null}
             />
             <AttachmentsSection attachments={props.attachments ?? []} />
             <AttemptsSection attempts={props.attempts ?? []} />
@@ -260,7 +262,9 @@ function RelationsSection({ relations }: { relations?: Relations }) {
     );
 }
 
-function TimelineSection({ entries, more, taskKey }: { entries: Entry[]; more: boolean; taskKey: string }) {
+function TimelineSection(p: { entries: Entry[]; more: boolean; taskKey: string; createdAt?: string | null }) {
+    const { entries, more, taskKey } = p;
+    const stays = statusStays(entries, p.createdAt ?? null, !more);
     return (
         <Section title="Comments and history">
             {entries.length === 0 ? (
@@ -269,7 +273,11 @@ function TimelineSection({ entries, more, taskKey }: { entries: Entry[]; more: b
                 <ol className="tl flex flex-col gap-3 text-sm">
                     {entries.map((e, i) => (
                         <li key={e.kind + e.at + String(i)}>
-                            {e.kind === 'comment' ? <CommentEntry e={e} taskKey={taskKey} /> : <EventEntry e={e} />}
+                            {e.kind === 'comment' ? (
+                                <CommentEntry e={e} taskKey={taskKey} />
+                            ) : (
+                                <EventEntry e={e} stay={stays.get(i)} />
+                            )}
                         </li>
                     ))}
                 </ol>
@@ -302,7 +310,7 @@ function CommentEntry({ e, taskKey }: { e: Entry; taskKey: string }) {
     );
 }
 
-function EventEntry({ e }: { e: Entry }) {
+function EventEntry({ e, stay }: { e: Entry; stay?: string }) {
     return (
         <>
             <p>
@@ -313,6 +321,12 @@ function EventEntry({ e }: { e: Entry }) {
             {e.from_status && e.to_status && (
                 <p>
                     Status {e.from_status} → {e.to_status}
+                    {stay && (
+                        <span className="text-muted">
+                            {' '}
+                            · after {stay} in {e.from_status}
+                        </span>
+                    )}
                 </p>
             )}
             <Changes changes={e.changes ?? []} />
@@ -328,7 +342,13 @@ function Changes({ changes }: { changes: NonNullable<Entry['changes']> }) {
         <ul className="text-xs text-ink2">
             {changes.map((c) => (
                 <li key={c.field}>
-                    {c.field}: {changeWords(c.before)} → {changeWords(c.after)}
+                    {isLong(c.before) || isLong(c.after) ? (
+                        <TextDiff field={c.field} before={c.before} after={c.after} />
+                    ) : (
+                        <>
+                            {c.field}: {changeWords(c.before)} → {changeWords(c.after)}
+                        </>
+                    )}
                 </li>
             ))}
         </ul>
@@ -341,6 +361,29 @@ function Changes({ changes }: { changes: NonNullable<Entry['changes']> }) {
             </summary>
             {list}
         </details>
+    );
+}
+
+/** A long text's change as what was removed and added, in words and marks, not two full copies (O-04 criterion 3). */
+export function TextDiff({ field, before, after }: { field: string; before: unknown; after: unknown }) {
+    const d = textChange(typeof before === 'string' ? before : '', typeof after === 'string' ? after : '');
+    return (
+        <span data-testid="text-diff" className="whitespace-pre-wrap">
+            {field} changed: {d.lead}
+            {d.removed && (
+                <del className="bg-stuck-bg text-stuck">
+                    <span className="sr-only">removed: </span>
+                    {d.removed}
+                </del>
+            )}
+            {d.added && (
+                <ins className="bg-accent-soft no-underline">
+                    <span className="sr-only">added: </span>
+                    {d.added}
+                </ins>
+            )}
+            {d.tail}
+        </span>
     );
 }
 
