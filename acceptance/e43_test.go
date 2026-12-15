@@ -42,11 +42,12 @@ func e43Want(t *testing.T, secret, id, step, status string) {
 	}
 }
 
-// e43Claim pulls from lane as the Consumer and returns the claim's answer and its attempt's id; the
-// claim must be of task id and be its attempt number n.
+// e43Claim claims task id in lane as the Consumer and returns the claim's answer and its attempt's
+// id; the claim must be its attempt number n. It names the task: a pull of the lane would also take
+// other tests' ready tasks of lane any, which every lane's pull serves.
 func e43Claim(t *testing.T, cs *sdk.ClientSession, lane, id string, n float64) (map[string]any, string) {
 	t.Helper()
-	got := e43Step(t, cs, "queue_claim", map[string]any{"lane": lane})
+	got := e43Step(t, cs, "queue_claim", map[string]any{"lane": lane, "task": id})
 	attempt := str(e43At(got, "attempt", "id"))
 	if got["claimed"] != true || str(e43At(got, "task", "id")) != id || attempt == "" || num(e43At(got, "attempt", "number")) != n {
 		t.Fatalf("pull %v: %v", n, got)
