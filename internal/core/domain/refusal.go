@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 )
 
 // Code names a refusal (docs/02-domain-model.md section 16.4).
@@ -117,6 +118,20 @@ type RefusalError struct {
 	// Closest are the keys of the live tasks nearest an unknown task key, for task.get's not_found
 	// (P-20 criterion 2).
 	Closest []string `json:"closest,omitempty"`
+	// Holder, Attempt and LeaseExpiresAt: a task_held names who holds the task (a handle), the open
+	// attempt and its lease expiry (F-1, CL-3).
+	Holder         string     `json:"holder,omitempty"`
+	Attempt        string     `json:"attempt,omitempty"`
+	LeaseExpiresAt *time.Time `json:"lease_expires_at,omitempty"`
+	// Outcome, EndedBy, EndedAt, EndNote and CurrentHolder: an attempt_ended says how the attempt
+	// ended, by whom, when, why, and who holds the task now (CL-9).
+	Outcome       string     `json:"outcome,omitempty"`
+	EndedBy       string     `json:"ended_by,omitempty"`
+	EndedAt       *time.Time `json:"ended_at,omitempty"`
+	EndNote       *string    `json:"end_note,omitempty"`
+	CurrentHolder string     `json:"current_holder,omitempty"`
+	// NotEligibleBecause lists why a task cannot be claimed, for not_eligible (CL-3, 02#15).
+	NotEligibleBecause []string `json:"not_eligible_because,omitempty"`
 }
 
 // FileMax is rule AT-1's limit on one file: 25 MB, in bytes of 10^6 (the docs write MiB where

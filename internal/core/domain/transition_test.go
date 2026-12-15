@@ -27,7 +27,7 @@ func transitionCases() []transitionCase {
 	approval := func(t *domain.Task) { t.RequiresApproval = true }
 	wait := func(t *domain.Task) { t.ResumeStatus = new(domain.StatusReady) }
 	note := new("why")
-	return []transitionCase{
+	return append([]transitionCase{
 		{name: "create files into inbox", task: domain.Task{}, move: domain.Move{Op: "task.create"}, row: "T-01", to: "inbox"},
 		{name: "ready when the rule holds", task: readyTask("inbox"), move: domain.Move{Op: "task.ready"}, row: "T-02", to: "ready"},
 		{name: "ready with the rule failing", task: domain.Task{Title: "t", Status: "inbox"}, move: domain.Move{Op: "task.ready"}, code: "not_ready"},
@@ -102,10 +102,34 @@ func transitionCases() []transitionCase {
 		},
 		{name: "ready a closed task", task: readyTask("done"), move: domain.Move{Op: "task.ready"}, code: "invalid_transition"},
 		{name: "an operation that moves nothing", task: readyTask("inbox"), move: domain.Move{Op: "task.get"}, code: "invalid_transition"},
+	}, attemptTransitionCases(held, note)...)
+}
+
+// attemptTransitionCases drive the rows of a claim and its attempt (T-05 to T-10).
+func attemptTransitionCases(held func(*domain.Task), note *string) []transitionCase {
+	return []transitionCase{
+		{name: "claim", task: readyTask("ready"), move: domain.Move{Op: "queue.claim"}, row: "T-05", to: "claimed"},
+		{name: "start", task: with(readyTask("claimed"), held), move: domain.Move{Op: "attempt.start", ByHolder: true}, row: "T-06", to: "in_progress"},
+		{
+			name: "release", task: with(readyTask("in_progress"), held), move: domain.Move{Op: "attempt.release", Note: note, ByHolder: true},
+			row: "T-07", to: "ready", reason: "released",
+		},
+		{name: "release by another", task: with(readyTask("claimed"), held), move: domain.Move{Op: "attempt.release", Note: note}, code: "task_held"},
+		{name: "release without a reason", task: with(readyTask("claimed"), held), move: domain.Move{Op: "attempt.release", ByHolder: true}, code: "validation_failed"},
+		{name: "lease ran out", task: with(readyTask("claimed"), held), move: domain.Move{Op: "lease.sweep"}, row: "T-08", to: "ready", reason: "lease_expired"},
+		{
+			name: "lease ran out, attempts exhausted", task: with(readyTask("in_progress"), held), move: domain.Move{Op: "lease.sweep", Exhausted: true},
+			row: "T-09", to: "blocked", reason: "attempts_exhausted", resume: "ready",
+		},
+		{name: "revive a claim", task: readyTask("ready"), move: domain.Move{Op: "attempt.heartbeat"}, row: "T-10", to: "claimed", reason: "revived"},
+		{
+			name: "revive a started attempt", task: readyTask("blocked"), move: domain.Move{Op: "attempt.heartbeat", Started: true},
+			row: "T-10", to: "in_progress", reason: "revived",
+		},
 	}
 }
 
-// The rows of docs/02-domain-model.md section 13.3 that phase 2 ships, typed from the doc:
+// The rows of docs/02-domain-model.md section 13.3 built so far, typed from the doc:
 // id, operation, from, to, who, reasons, and F-1's star.
 func docTransitions() []string {
 	return []string{
@@ -113,6 +137,12 @@ func docTransitions() []string {
 		"T-02 task.ready [inbox] [ready] [produce] [] false",
 		"T-03 task.ready [inbox] [needs_owner] [produce] [approval] false",
 		"T-04 task.unready [ready claimed in_progress] [inbox] [produce] [unreadied] true",
+		"T-05 queue.claim [ready] [claimed] [consume dispatch] [] false",
+		"T-06 attempt.start [claimed] [in_progress] [] [] false",
+		"T-07 attempt.release [claimed in_progress] [ready] [produce] [released] true",
+		"T-08 lease.sweep [claimed in_progress] [ready] [] [lease_expired] false",
+		"T-09 lease.sweep [claimed in_progress] [blocked] [] [attempts_exhausted] false",
+		"T-10 attempt.heartbeat [ready blocked] [claimed in_progress] [] [revived] false",
 		"T-13 task.decide_approval [needs_owner] [ready inbox] [admin relay] [approved] false",
 		"T-14 task.decide_approval [needs_owner] [inbox] [admin relay] [approval_declined] false",
 		"T-20 task.block [inbox ready claimed in_progress] [blocked] [produce] [manual no_response] true",
@@ -164,7 +194,7 @@ func TestATransitionOutsideTheTableListsWhatIsAllowed(t *testing.T) {
 	if !ok || r.Code != domain.CodeInvalidTransition || r.Status != "done" || joined(r.Allowed) != "task.reopen" {
 		t.Fatalf("want invalid_transition from done allowing task.reopen, got %v", r)
 	}
-	if got := joined(domain.AllowedFrom("ready")); got != "task.block task.close task.drop task.unready task.update" {
+	if got := joined(domain.AllowedFrom("ready")); got != "attempt.heartbeat queue.claim task.block task.close task.drop task.unready task.update" {
 		t.Errorf("AllowedFrom(ready) = %q", got)
 	}
 }

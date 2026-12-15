@@ -1,0 +1,133 @@
+package postgres
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/zbmowrey/ergon/internal/core/domain"
+	"github.com/zbmowrey/ergon/internal/core/ops"
+	"github.com/zbmowrey/ergon/internal/store/postgres/sqlcdb"
+)
+
+var (
+	_ ops.AttemptStore = (*Store)(nil)
+	_ ops.Queue        = (*Store)(nil)
+)
+
+// InsertAttempt stores the attempt row; the partial unique index refuses a second open one (I-3).
+func (s *Store) InsertAttempt(ctx context.Context, a domain.Attempt) error {
+	return s.q(ctx).InsertAttempt(ctx, sqlcdb.InsertAttemptParams(attemptRow(a)))
+}
+
+// Attempt reads one attempt by its id, or returns ops.ErrNotFound.
+func (s *Store) Attempt(ctx context.Context, id uuid.UUID) (domain.Attempt, error) {
+	r, err := s.q(ctx).GetAttempt(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return domain.Attempt{}, ops.ErrNotFound
+	}
+	if err != nil {
+		return domain.Attempt{}, err
+	}
+	return attemptOf(r), nil
+}
+
+// UpdateAttempt writes the columns an attempt's life changes.
+func (s *Store) UpdateAttempt(ctx context.Context, a domain.Attempt) error {
+	r := attemptRow(a)
+	return s.q(ctx).UpdateAttempt(ctx, sqlcdb.UpdateAttemptParams{
+		ID: r.ID, State: r.State, Outcome: r.Outcome, WorkerLabel: r.WorkerLabel, SessionRef: r.SessionRef, Model: r.Model,
+		StartedAt: r.StartedAt, LeaseExpiresAt: r.LeaseExpiresAt, LastHeartbeatAt: r.LastHeartbeatAt,
+		HeartbeatCount: r.HeartbeatCount, ProgressNote: r.ProgressNote, ProgressAt: r.ProgressAt, NudgeCount: r.NudgeCount,
+		LastNudgeAt: r.LastNudgeAt, NotifiedSeq: r.NotifiedSeq, EndedAt: r.EndedAt, EndedBy: r.EndedBy, EndNote: r.EndNote,
+		StaleCallAt: r.StaleCallAt, StaleCallCount: r.StaleCallCount,
+	})
+}
+
+// TaskAttempts reads one task's attempts by number.
+func (s *Store) TaskAttempts(ctx context.Context, task uuid.UUID) ([]domain.Attempt, error) {
+	return attempts(s.q(ctx).ListTaskAttempts(ctx, task))
+}
+
+// OpenAttempts reads the open attempts of the lanes named, or of every lane.
+func (s *Store) OpenAttempts(ctx context.Context, lanes []string) ([]domain.Attempt, error) {
+	var l sql.NullString
+	if lanes != nil {
+		l = sql.NullString{String: strings.Join(lanes, ","), Valid: true}
+	}
+	return attempts(s.q(ctx).ListOpenAttempts(ctx, l))
+}
+
+// ExpiredAttempts reads the open leases that ran out by now, soonest first.
+func (s *Store) ExpiredAttempts(ctx context.Context, now time.Time, limit int) ([]domain.Attempt, error) {
+	return attempts(s.q(ctx).ListExpiredAttempts(ctx, sqlcdb.ListExpiredAttemptsParams{
+		Now: now, RowLimit: int32(min(limit, domain.PageMax)), //nolint:gosec // at most PageMax
+	}))
+}
+
+// ClaimNext is the claim statement of 01#7.3: one SELECT ... FOR UPDATE SKIP LOCKED.
+func (s *Store) ClaimNext(ctx context.Context, q ops.ClaimQuery) (uuid.UUID, error) {
+	return found(s.q(ctx).ClaimNext(ctx, sqlcdb.ClaimNextParams(claimParams(q))))
+}
+
+// EligibleTasks reads the pull order's first tasks and how many are eligible.
+func (s *Store) EligibleTasks(ctx context.Context, q ops.ClaimQuery, limit int) ([]uuid.UUID, int, error) {
+	p := claimParams(q)
+	ids, err := s.q(ctx).EligibleTasks(ctx, sqlcdb.EligibleTasksParams{
+		Lanes: p.Lanes, AnyKind: p.AnyKind, AgentKind: p.AgentKind, Now: p.Now, RowLimit: int32(min(limit, domain.PageMax)), //nolint:gosec // at most PageMax
+	})
+	if err != nil {
+		return nil, 0, err
+	}
+	n, err := s.q(ctx).CountEligibleTasks(ctx, sqlcdb.CountEligibleTasksParams(p))
+	if ids == nil {
+		ids = []uuid.UUID{}
+	}
+	return ids, int(n), err
+}
+
+func claimParams(q ops.ClaimQuery) sqlcdb.ClaimNextParams {
+	return sqlcdb.ClaimNextParams{Lanes: strings.Join(q.Lanes, ","), AnyKind: q.AnyKind, AgentKind: nstr(q.AgentKind), Now: q.Now}
+}
+
+func attempts(rows []sqlcdb.Attempt, err error) ([]domain.Attempt, error) {
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.Attempt, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, attemptOf(r))
+	}
+	return out, nil
+}
+
+func attemptRow(a domain.Attempt) sqlcdb.Attempt {
+	return sqlcdb.Attempt{
+		ID: a.ID, TaskID: a.TaskID, Number: a.Number, State: string(a.State), Outcome: nstr(a.Outcome),
+		ClaimedBy: a.ClaimedBy, Holder: a.Holder, WorkerLabel: nstr(a.WorkerLabel), SessionRef: nstr(a.SessionRef),
+		AgentKind: nstr(a.AgentKind), Model: nstr(a.Model), Lane: a.Lane, TaskLane: a.TaskLane,
+		TaskVersionAtClaim: a.TaskVersionAtClaim, ContractSnapshot: a.ContractSnapshot, ClaimedAt: a.ClaimedAt,
+		StartedAt: ntime(a.StartedAt), LeaseExpiresAt: ntime(a.LeaseExpiresAt), LastHeartbeatAt: ntime(a.LastHeartbeatAt),
+		HeartbeatCount: a.HeartbeatCount, ProgressNote: nstr(a.ProgressNote), ProgressAt: ntime(a.ProgressAt),
+		NudgeCount: a.NudgeCount, LastNudgeAt: ntime(a.LastNudgeAt), NotifiedSeq: a.NotifiedSeq, EndedAt: ntime(a.EndedAt),
+		EndedBy: nuuid(a.EndedBy), EndNote: nstr(a.EndNote), StaleCallAt: ntime(a.StaleCallAt), StaleCallCount: a.StaleCallCount,
+	}
+}
+
+func attemptOf(r sqlcdb.Attempt) domain.Attempt {
+	return domain.Attempt{
+		ID: r.ID, TaskID: r.TaskID, Number: r.Number, State: domain.AttemptState(r.State),
+		Outcome: pstr[domain.AttemptOutcome](r.Outcome), ClaimedBy: r.ClaimedBy, Holder: r.Holder,
+		WorkerLabel: pstr[string](r.WorkerLabel), SessionRef: pstr[string](r.SessionRef), AgentKind: pstr[string](r.AgentKind),
+		Model: pstr[string](r.Model), Lane: r.Lane, TaskLane: r.TaskLane, TaskVersionAtClaim: r.TaskVersionAtClaim,
+		ContractSnapshot: r.ContractSnapshot, ClaimedAt: r.ClaimedAt.UTC(), StartedAt: ptime(r.StartedAt),
+		LeaseExpiresAt: ptime(r.LeaseExpiresAt), LastHeartbeatAt: ptime(r.LastHeartbeatAt), HeartbeatCount: r.HeartbeatCount,
+		ProgressNote: pstr[string](r.ProgressNote), ProgressAt: ptime(r.ProgressAt), NudgeCount: r.NudgeCount,
+		LastNudgeAt: ptime(r.LastNudgeAt), NotifiedSeq: r.NotifiedSeq, EndedAt: ptime(r.EndedAt), EndedBy: puuid(r.EndedBy),
+		EndNote: pstr[string](r.EndNote), StaleCallAt: ptime(r.StaleCallAt), StaleCallCount: r.StaleCallCount,
+	}
+}

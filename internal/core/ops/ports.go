@@ -149,6 +149,46 @@ type TaskListQuery struct {
 	Limit int
 }
 
+// AttemptStore keeps the attempts (02#10). An attempt is never deleted: once ended it is a record.
+type AttemptStore interface {
+	// InsertAttempt stores a new attempt. A second open attempt of one task is refused by the store
+	// (I-3).
+	InsertAttempt(ctx context.Context, a domain.Attempt) error
+	// Attempt reads one attempt by its id, or returns ErrNotFound.
+	Attempt(ctx context.Context, id uuid.UUID) (domain.Attempt, error)
+	// UpdateAttempt writes what an attempt's life changes over the stored attempt with its id: its
+	// state, outcome, session fields, times, counts, lease and end. Who claimed it, for which task
+	// and lane, and what it was told never change.
+	UpdateAttempt(ctx context.Context, a domain.Attempt) error
+	// TaskAttempts reads one task's attempts by number.
+	TaskAttempts(ctx context.Context, task uuid.UUID) ([]domain.Attempt, error)
+	// OpenAttempts reads the attempts not ended, oldest claim first: of the lanes named, or of every
+	// lane when lanes is nil.
+	OpenAttempts(ctx context.Context, lanes []string) ([]domain.Attempt, error)
+	// ExpiredAttempts reads at most limit claimed or running attempts whose lease ran out by now,
+	// soonest expiry first (CL-8).
+	ExpiredAttempts(ctx context.Context, now time.Time, limit int) ([]domain.Attempt, error)
+}
+
+// ClaimQuery is what a pull asks for (CL-1, LN-1): tasks of these lanes, eligible at Now, for a
+// holder of AgentKind; AnyKind leaves the agent kind out (queue.peek).
+type ClaimQuery struct {
+	Lanes     []string
+	AgentKind *string
+	AnyKind   bool
+	Now       time.Time
+}
+
+// Queue picks tasks for a claim (01#7.3).
+type Queue interface {
+	// ClaimNext locks and returns the first eligible task of q in the one order (13.5), passing over
+	// a task another unit holds at this instant (CL-2); ErrNotFound when there is none.
+	ClaimNext(ctx context.Context, q ClaimQuery) (uuid.UUID, error)
+	// EligibleTasks reads the first limit eligible tasks of q in pull order, without locks, and how
+	// many there are in all (queue.peek).
+	EligibleTasks(ctx context.Context, q ClaimQuery, limit int) ([]uuid.UUID, int, error)
+}
+
 // ActorStore keeps the actors (02#3). An actor is never deleted: events point at it. The built-in
 // actors (domain.BuiltinActors) are there from the first migration.
 type ActorStore interface {

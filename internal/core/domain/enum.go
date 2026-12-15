@@ -190,6 +190,8 @@ func ReasonsFor(s Status) (reasons []StatusReason, nullOK bool) {
 		}, true
 	case StatusInProgress:
 		return []StatusReason{ReasonAnswered, ReasonRevived}, true
+	case StatusClaimed:
+		return []StatusReason{ReasonRevived}, true
 	case StatusNeedsOwner:
 		return []StatusReason{ReasonQuestion, ReasonApproval}, false
 	case StatusBlocked:
@@ -197,7 +199,7 @@ func ReasonsFor(s Status) (reasons []StatusReason, nullOK bool) {
 			ReasonManual, ReasonNoResponse, ReasonAttemptBlocked, ReasonAttemptPartial,
 			ReasonAttemptFailed, ReasonAttemptsExhausted,
 		}, false
-	case StatusClaimed, StatusInReview, StatusDone, StatusDropped:
+	case StatusInReview, StatusDone, StatusDropped:
 		return nil, true
 	case StatusNew:
 		return nil, false
