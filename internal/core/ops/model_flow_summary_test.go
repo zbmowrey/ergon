@@ -20,14 +20,15 @@ func (m *model) flowSummary(rt *rapid.T) {
 		f.Priorities = []domain.Priority{rapid.SampledFrom([]domain.Priority{"urgent", "high", "normal", "low"}).Draw(rt, "priority")}
 	}
 	n := rapid.SampledFrom([]int{0, 1, 3, ops.FlowAttentionMax, ops.FlowAttentionMax + 1, -1}).Draw(rt, "attention")
+	days := rapid.SampledFrom([]int{0, 0, 7, ops.FlowPeriodMax + 1}).Draw(rt, "days")
 	before := m.written()
-	got, err := m.h.SummarizeFlow(context.Background(), c, ops.FlowQuery{Filter: f, Attention: n})
+	got, err := m.h.SummarizeFlow(context.Background(), c, ops.FlowQuery{Filter: f, Attention: n, Days: days})
 	m.nothingWritten(rt, before, "flow.summary")
 	switch {
 	case c.ActorID == uuid.Nil:
 		refusedWith(rt, "flow.summary", err, domain.CodeForbidden)
 		return
-	case n < 0 || n > ops.FlowAttentionMax:
+	case n < 0 || n > ops.FlowAttentionMax || days > ops.FlowPeriodMax:
 		refusedWith(rt, "flow.summary", err, domain.CodeValidationFailed)
 		return
 	case err != nil:
@@ -42,6 +43,9 @@ func (m *model) flowSummary(rt *rapid.T) {
 	}
 	if !sameCounts(got.ByStatus, byStatus) || got.Slow != slow || got.Stuck != stuck {
 		rt.Fatalf("flow.summary %+v counted %v, slow %d, stuck %d; the model has %v, %d, %d", f, got.ByStatus, got.Slow, got.Stuck, byStatus, slow, stuck)
+	}
+	if (days > 0) != (got.Period != nil) {
+		rt.Fatalf("flow.summary over %d days gave the period %+v", days, got.Period)
 	}
 	if want := min(slow+stuck, cmp.Or(n, ops.FlowAttentionMax)); len(got.Attention) != want {
 		rt.Fatalf("flow.summary gave %d attention rows; want %d", len(got.Attention), want)
