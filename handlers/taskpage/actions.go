@@ -33,14 +33,21 @@ const (
 func Menu() []string {
 	return []string{
 		domain.OpTaskReady, domain.OpTaskUnready, domain.OpTaskBlock, domain.OpTaskUnblock,
-		domain.OpTaskClose, domain.OpTaskDrop, domain.OpTaskReopen,
+		domain.OpTaskClose, domain.OpTaskDrop, domain.OpTaskReopen, domain.OpTaskDelete, domain.OpTaskRestore,
 	}
 }
 
 // MenuFor is the status menu for a task in status s, derived on the server from the transition
-// table (FT-m, V-2: until task.get carries available_operations).
-func MenuFor(s domain.Status) []string {
-	allowed := domain.AllowedFrom(s)
+// table (FT-m, V-2: until task.get carries available_operations), with delete on a closed task
+// and restore on a deleted one (02#13.7, O15_AC6).
+func MenuFor(s domain.Status, deleted bool) []string {
+	allowed := slices.Clone(domain.AllowedFrom(s))
+	switch {
+	case deleted:
+		allowed = append(allowed, domain.OpTaskRestore)
+	case !s.Open():
+		allowed = append(allowed, domain.OpTaskDelete)
+	}
 	out := []string{}
 	for _, op := range Menu() {
 		if slices.Contains(allowed, op) {
@@ -258,6 +265,10 @@ func changeStatus(r *web.Request, key string, f StatusForm) error {
 		_, err = core.DropTask(ctx, caller, ops.TaskDrop{Task: key, Drop: drop, Reason: reason})
 	case domain.OpTaskReopen:
 		_, err = core.ReopenTask(ctx, caller, ops.TaskReopen{Task: key, Ready: f.Ready != "", Reason: reason})
+	case domain.OpTaskDelete:
+		_, err = core.DeleteTask(ctx, caller, ops.TaskDeletion{Task: key, Reason: reason})
+	case domain.OpTaskRestore:
+		_, err = core.RestoreTask(ctx, caller, ops.TaskDeletion{Task: key, Reason: reason})
 	}
 	return err
 }

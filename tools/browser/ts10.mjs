@@ -88,6 +88,8 @@ async function main() {
         await audit(page, 'Board');
         await page.goto(base + '/waiting');
         await audit(page, 'Waiting on me');
+        await page.goto(base + '/settings');
+        await audit(page, 'Settings');
         await page.goto(base + '/new');
         await audit(page, 'New task');
 
@@ -136,6 +138,38 @@ async function main() {
         if (got.title === 'TS-10 owner text kept' && got.description === 'changed meanwhile') {
             pass('saving again applies the kept text');
         } else fail('save again', 'stored ' + JSON.stringify({ title: got.title, description: got.description }));
+
+        // W6-07 (O-08 criteria 4 to 6, S-17): a claimed task whose heartbeat goes late is marked stuck on
+        // the open List with no event, counted in the frame, and unmarked after one heartbeat, no reload.
+        await api('PUT', '/settings/lease.late_after_seconds', { value: 20, reason: 'TS-10 plants a late heartbeat' });
+        const held = await api('POST', '/tasks', { title: 'TS-10 held', project, goal: 'be held', lane: 'any' });
+        await api('POST', '/tasks/' + held.key + '/ready', {});
+        const claim = await api('POST', '/queue/claim', { task: held.key });
+        const mark = page.locator('[data-testid=task-row]', { hasText: 'TS-10 held' }).getByTestId('flag');
+        await page.goto(base + '/tasks?project=' + project);
+        const asked = Date.now();
+        try {
+            await mark.waitFor({ timeout: 60000 });
+            pass('a late heartbeat is marked on the open List with no event', Math.round((Date.now() - asked) / 1000) + ' s');
+            const words = await mark.first().innerText();
+            const stuck = await page.getByTestId('stuck-count').innerText();
+            if (words.includes('Stuck') && /Stuck\s*[1-9]/.test(stuck)) pass('shape and word, and the frame counts it', stuck.replace(/\s+/g, ' '));
+            else fail('stuck marker', JSON.stringify({ words, stuck }));
+            await audit(page, 'List with a stuck marker');
+            await page.getByTestId('stuck-count').click();
+            await page.waitForURL('**/tasks?attention=stuck');
+            await page.locator('[data-testid=task-row]', { hasText: 'TS-10 held' }).waitFor();
+            pass('one click from the count lists the stuck tasks');
+            await page.goto(base + '/tasks?project=' + project);
+            await mark.waitFor();
+            const cleared = Date.now();
+            await api('POST', '/attempts/' + claim.attempt.id + '/heartbeat', {});
+            await mark.waitFor({ state: 'detached', timeout: LIVE_MS });
+            pass('one heartbeat clears the marker with no reload', Date.now() - cleared + ' ms');
+        } catch (err) {
+            fail('stuck marker', err instanceof Error ? err.message : String(err));
+        }
+        await api('PUT', '/settings/lease.late_after_seconds', { value: 600, reason: 'TS-10 puts it back' });
     } catch (err) {
         fail('path', err instanceof Error ? err.message : String(err));
     } finally {

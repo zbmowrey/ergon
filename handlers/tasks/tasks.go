@@ -77,13 +77,13 @@ func read(ctx context.Context, core *ops.Core, caller domain.Caller, query url.V
 			Phrase: phrase, Filter: list.Query.Filter, Parent: list.Parent, CreatedBy: list.CreatedBy, Limit: ops.SearchMax,
 		})
 		for _, h := range hits {
-			out.Items = append(out.Items, holds.Row(h.Task))
+			out.Items = append(out.Items, holds.Row(h.Task, h.Flags))
 		}
 	default:
 		var page ops.TaskPage
 		page, err = core.ListTasks(ctx, caller, list)
-		for _, t := range page.Tasks {
-			out.Items = append(out.Items, holds.Row(t))
+		for i, t := range page.Tasks {
+			out.Items = append(out.Items, holds.Row(t, services.FlagsAt(page.Flags, i)))
 		}
 		out.NextCursor = page.NextCursor()
 	}

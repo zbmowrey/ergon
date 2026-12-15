@@ -15,6 +15,8 @@ export const OPS: Record<string, { label: string; reason: boolean }> = {
     'task.close': { label: 'Close as done', reason: true },
     'task.drop': { label: 'Drop', reason: true },
     'task.reopen': { label: 'Reopen', reason: false },
+    'task.delete': { label: 'Delete (hide from every list)', reason: true },
+    'task.restore': { label: 'Restore', reason: false },
 };
 
 export const RESOLUTIONS = [
@@ -41,6 +43,11 @@ export default function TaskActions({ task, menu }: { task: TaskFields; menu: st
     return (
         <section aria-label="Actions" className="panel flex flex-col gap-3 p-4">
             <h2 className="heading">Actions</h2>
+            {typeof task.deleted_at === 'string' && (
+                <p role="status" className="text-sm text-muted">
+                    Deleted: hidden from every list, board and count. Restore brings it back as it was.
+                </p>
+            )}
             <StatusMenu taskKey={task.key} menu={menu} />
             <MoveButtons taskKey={task.key} version={typeof task.version === 'number' ? String(task.version) : ''} />
         </section>

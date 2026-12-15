@@ -154,8 +154,8 @@ func (rd reader) column(ctx context.Context, f domain.TaskFilter, s domain.Statu
 		return Column{}, err
 	}
 	col := Column{Status: string(s), Items: []map[string]any{}, More: page.More}
-	for _, t := range page.Tasks {
-		col.Items = append(col.Items, holds.Row(t))
+	for i, t := range page.Tasks {
+		col.Items = append(col.Items, holds.Row(t, services.FlagsAt(page.Flags, i)))
 	}
 	return col, nil
 }

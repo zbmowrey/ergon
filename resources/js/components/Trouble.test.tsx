@@ -44,6 +44,31 @@ describe('refetchHandlers', () => {
     });
 });
 
+describe('markers when the refresh fails', () => {
+    it('S17_AC2 the List keeps its last markers, greyed, and says they are not current', () => {
+        const flagged = {
+            ...row,
+            attention: 'stuck',
+            flags: [
+                {
+                    code: 'heartbeat_late',
+                    level: 'stuck',
+                    since: '2026-12-15T11:00:00Z',
+                    message: 'no heartbeat for 14 min',
+                },
+            ],
+        };
+        const html = frame(
+            { status: 'connected', notLive: false, trouble: { kind: 'unreachable', since: at } },
+            <TaskTable rows={[flagged]} filtered={false} now={at} />,
+        );
+        expect(html).toContain('data-testid="flag"');
+        expect(html).toContain('no heartbeat for 14 min');
+        expect(html).toContain('counts and markers as of');
+        expect(html).toContain('data-stale="true"');
+    });
+});
+
 describe('a view that cannot read the server', () => {
     it('O01_AC5 the List says so with a Retry and keeps its rows, marked not current', () => {
         const html = frame(
@@ -74,7 +99,7 @@ describe('a view that cannot read the server', () => {
             const html = frame(live, board);
             expect(html).toContain('data-testid="card"');
             expect(html.match(/class="[^"]*stale/g)?.length).toBe(2);
-            expect(html).toContain('counts as of');
+            expect(html).toContain('counts and markers as of');
             expect(html).toContain('not current');
         }
         expect(frame({ status: 'connected', notLive: false }, board)).not.toContain('stale');

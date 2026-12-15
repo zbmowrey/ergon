@@ -2,6 +2,7 @@ const LINKS = [
     ['/tasks', 'List'],
     ['/board', 'Board'],
     ['/waiting', 'Waiting on me'],
+    ['/workers', 'Workers'],
     ['/new', 'New task'],
 ];
 

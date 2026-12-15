@@ -21,6 +21,19 @@ describe('TaskActions', () => {
         expect(html).toContain('name="version" value="3"');
     });
 
+    it('O15_AC6: offers delete with a required reason, and says a deleted task is hidden', () => {
+        const closed = { ...task, status: 'done' };
+        const html = renderToStaticMarkup(<TaskActions task={closed} menu={['task.delete', 'task.reopen']} />);
+        expect(html).toContain('<option value="task.delete" selected="">Delete (hide from every list)</option>');
+        expect(html).toContain('Reason (required)');
+        expect(html).not.toContain('Deleted: hidden');
+        const gone = renderToStaticMarkup(
+            <TaskActions task={{ ...closed, deleted_at: '2026-12-15T12:00:00Z' }} menu={['task.restore']} />,
+        );
+        expect(gone).toContain('<option value="task.restore" selected="">Restore</option>');
+        expect(gone).toContain('Deleted: hidden from every list, board and count.');
+    });
+
     it('says when no change of status is open', () => {
         const html = renderToStaticMarkup(<TaskActions task={task} menu={[]} />);
         expect(html).toContain('No change of status is open from here.');

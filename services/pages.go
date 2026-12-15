@@ -18,13 +18,23 @@ func TaskListQuery(values url.Values) (ops.TaskList, error) {
 		return ops.TaskList{}, err
 	}
 	return ops.TaskList{
-		Query: args.Query, Parent: args.Parent, CreatedBy: args.CreatedBy, After: args.After, Limit: args.Limit, QueryID: args.QueryID,
+		Query: args.Query, Attention: args.Attention, Parent: args.Parent, CreatedBy: args.CreatedBy, After: args.After, Limit: args.Limit, QueryID: args.QueryID,
 	}, nil
 }
 
 // TaskRow is a task as one row of the List: task.list's summary view (04#7.3).
 func TaskRow(t domain.Task) map[string]any {
 	return transport.TaskSummaryJSON(t)
+}
+
+// WithFlags is a task's JSON with its flags and attention (W6-07), for a page that shows markers.
+func WithFlags(task map[string]any, s domain.FlagSet) map[string]any {
+	return transport.WithFlags(task, s)
+}
+
+// FlagsAt is the i-th task's flags of a page, none when the page carries none.
+func FlagsAt(flags []domain.FlagSet, i int) domain.FlagSet {
+	return transport.FlagsAt(flags, i)
 }
 
 // QuestionRow is a question as a page lists it: the same fields as question.list's (04#7).

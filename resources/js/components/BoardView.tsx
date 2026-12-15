@@ -7,6 +7,7 @@ import { type Counts, STATUSES, statusLabel } from '../lib/statuses';
 import { useFresh } from '../lib/fresh';
 import { useMoved } from '../lib/moved';
 import { ago } from '../lib/task-query';
+import FlagMarks from './FlagMarks';
 import { HoldMark, PriorityMark } from './Marks';
 import { RESOLUTIONS, Refusal } from './TaskActions';
 import { Moved, rowSignature, type TaskRow } from './TaskTable';
@@ -15,7 +16,7 @@ interface Props {
     columns: BoardColumn[];
     counts: Counts;
     lanes: string[];
-    by: 'none' | 'lane';
+    by: 'none' | 'lane' | 'holder';
     closedWindowDays: number;
     problem?: string;
     now: Date;
@@ -248,6 +249,7 @@ export function Card(p: CardProps) {
                 {t.status_reason && <span>{t.status_reason}</span>}
                 <span className="tabular-nums">{ago(t.status_changed_at, p.now)}</span>
             </div>
+            <FlagMarks flags={t.flags} />
             {t.holder && (
                 <div className="text-xs" data-testid="card-holder">
                     <HoldMark holder={t.holder} state={t.lease_state} />

@@ -14,6 +14,17 @@ const render = (
     );
 
 describe('Frame', () => {
+    it('O08_AC4 shows the stuck count from the view, one click to attention=stuck', () => {
+        const html = renderToStaticMarkup(
+            <Frame view="board" counts={{}} stuck={3} live={{ status: 'connected', notLive: false }}>
+                <p>body</p>
+            </Frame>,
+        );
+        expect(html).toContain('href="/tasks?attention=stuck"');
+        expect(html).toContain('Stuck <strong>3</strong>');
+        expect(render({})).not.toContain('stuck-count');
+    });
+
     it('shows each status with its count, the open total and the view', () => {
         const html = render({ inbox: 3, ready: 2, done: 7 });
         expect(html).toContain('Inbox <strong>3</strong>');

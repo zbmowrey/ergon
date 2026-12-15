@@ -39,10 +39,10 @@ func ReadHolds(ctx context.Context, core *ops.Core, caller domain.Caller) Holds 
 	}
 }
 
-// Row is a task as the List and the Board show it: TaskRow, plus its holder, lease state and last
-// heartbeat while an attempt is open.
-func (h Holds) Row(t domain.Task) map[string]any {
-	row := TaskRow(t)
+// Row is a task as the List and the Board show it: TaskRow, plus its flags and attention (W6-07),
+// and its holder, lease state and last heartbeat while an attempt is open.
+func (h Holds) Row(t domain.Task, flags domain.FlagSet) map[string]any {
+	row := transport.WithFlags(TaskRow(t), flags)
 	if v, ok := h[t.ID]; ok {
 		row["holder"] = v.Holder
 		row["lease_state"] = string(v.LeaseState)
@@ -50,6 +50,9 @@ func (h Holds) Row(t domain.Task) map[string]any {
 	}
 	return row
 }
+
+// AttemptRow is an attempt as attempt.list shows it (04#7).
+func AttemptRow(v ops.AttemptView) map[string]any { return transport.AttemptJSON(v) }
 
 // TaskAttempts are a task's attempts as the task page's Attempts section shows them (07#5 item 7,
 // O-05): attempt.list's view of each, newest first, with the contract it was told.

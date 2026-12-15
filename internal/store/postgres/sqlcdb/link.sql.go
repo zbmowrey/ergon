@@ -130,6 +130,44 @@ func (q *Queries) ListDependsOn(ctx context.Context, fromTaskID uuid.UUID) ([]Li
 	return items, nil
 }
 
+const listDependsOnOf = `-- name: ListDependsOnOf :many
+SELECT id, from_task_id, to_task_id, kind, note, created_by, created_at FROM links
+WHERE from_task_id = ANY(string_to_array($1::text, ',')::uuid[]) AND kind = 'depends_on'
+ORDER BY from_task_id, to_task_id
+`
+
+// The depends_on links out of any of the tasks, a comma separated list (W6-04: one read a page).
+func (q *Queries) ListDependsOnOf(ctx context.Context, tasks string) ([]Link, error) {
+	rows, err := q.db.QueryContext(ctx, listDependsOnOf, tasks)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Link
+	for rows.Next() {
+		var i Link
+		if err := rows.Scan(
+			&i.ID,
+			&i.FromTaskID,
+			&i.ToTaskID,
+			&i.Kind,
+			&i.Note,
+			&i.CreatedBy,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTaskLinks = `-- name: ListTaskLinks :many
 SELECT id, from_task_id, to_task_id, kind, note, created_by, created_at FROM links WHERE from_task_id = $1 OR to_task_id = $1 ORDER BY created_at, id
 `

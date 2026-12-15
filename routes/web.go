@@ -9,10 +9,12 @@ import (
 	"github.com/zbmowrey/ergon/handlers/board"
 	"github.com/zbmowrey/ergon/handlers/frame"
 	"github.com/zbmowrey/ergon/handlers/sessions"
+	"github.com/zbmowrey/ergon/handlers/settings"
 	"github.com/zbmowrey/ergon/handlers/taskpage"
 	"github.com/zbmowrey/ergon/handlers/tasks"
 	"github.com/zbmowrey/ergon/handlers/views"
 	"github.com/zbmowrey/ergon/handlers/waiting"
+	"github.com/zbmowrey/ergon/handlers/workers"
 )
 
 // Web registers the pages: sign-in and sign-out, and the dashboard's views (the skeleton's /live
@@ -42,6 +44,9 @@ func Web(route *routing.Router, _ *config.Config) {
 		route.Post("/t/{key}/links", taskpage.Link)
 		route.Post("/t/{key}/links/remove", taskpage.Unlink)
 		route.Get("/waiting", waiting.Index).Name("waiting")
+		route.Get("/workers", workers.Show).Name("workers")
+		route.Post("/workers/{handle}/hold", workers.Place)
+		route.Post("/workers/{handle}/unhold", workers.Release)
 		route.Get("/frame/since", frame.Since)
 		route.Post("/waiting/{key}/decide", waiting.Decide)
 		route.Post("/questions/{question}/answer", answers.Answer)
@@ -50,6 +55,8 @@ func Web(route *routing.Router, _ *config.Config) {
 		route.Post("/views/{view}/delete", views.Delete)
 		route.Post("/views/{view}/default", views.Default)
 		route.Post("/views/{view}/move", views.Move)
+		route.Get("/settings", settings.Index).Name("settings")
+		route.Post("/settings", settings.Update)
 		route.Post("/logout", sessions.Destroy)
 	})
 

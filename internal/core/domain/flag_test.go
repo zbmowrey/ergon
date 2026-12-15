@@ -13,10 +13,10 @@ import (
 var (
 	t0 = time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC)
 	th = domain.FlagThresholds{
-		LateAfter: 10 * time.Minute, StartAfter: 5 * time.Minute, OverExpectedFactor: 1.5, RetriedAfter: 2, DefaultSlow: true,
+		LateAfter: 10 * time.Minute, StartAfter: 5 * time.Minute, OverExpectedFactor: 1.5, RetriedAfter: 2,
 		Aging: map[domain.Status]domain.Aging{
-			domain.StatusInbox: {Slow: 48 * time.Hour, Stuck: 168 * time.Hour}, domain.StatusInProgress: {Slow: 2 * time.Hour, Stuck: 8 * time.Hour},
-			domain.StatusBlocked: {Slow: 24 * time.Hour, Stuck: 72 * time.Hour}, domain.StatusNeedsOwner: {},
+			domain.StatusInbox: {Slow: 48 * time.Hour, Stuck: 168 * time.Hour, DefaultSlow: true}, domain.StatusInProgress: {Slow: 2 * time.Hour, Stuck: 8 * time.Hour, DefaultSlow: true},
+			domain.StatusBlocked: {Slow: 24 * time.Hour, Stuck: 72 * time.Hour, DefaultSlow: true}, domain.StatusNeedsOwner: {},
 		},
 	}
 )
@@ -107,7 +107,7 @@ func TestAttentionIsTheWorstLevel(t *testing.T) {
 		t.Errorf("a fresh task: %+v; want none", got)
 	}
 	fixed := th
-	fixed.DefaultSlow = false
+	fixed.Aging = map[domain.Status]domain.Aging{domain.StatusInProgress: {Slow: 2 * time.Hour, Stuck: 8 * time.Hour}}
 	if got := domain.Flags(domain.FlagFacts{Task: task(domain.StatusInProgress)}, fixed, t0.Add(3*time.Hour)); got.Flags[0].Message != "in progress 3 h, slow after 2 h" {
 		t.Errorf("aging in fixed mode says %q; want no default note", got.Flags[0].Message)
 	}

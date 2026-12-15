@@ -216,6 +216,62 @@ func (q *Queries) SetLastEventSeq(ctx context.Context, arg SetLastEventSeqParams
 	return err
 }
 
+const statusMoves = `-- name: StatusMoves :many
+SELECT e.task_id::uuid AS task_id, e.occurred_at, e.from_status, e.to_status::text AS to_status,
+(t.type = 'group' OR EXISTS (SELECT 1 FROM tasks AS c WHERE c.parent_id = t.id AND c.deleted_at IS NULL))::boolean AS parent
+FROM events AS e
+INNER JOIN tasks AS t ON e.task_id = t.id
+WHERE e.to_status IS NOT NULL AND t.deleted_at IS NULL
+AND ($1::text IS NULL OR e.task_id = ANY(string_to_array($1::text, ',')::uuid[]))
+AND ($2::timestamptz IS NULL OR e.task_id IN (SELECT x.task_id FROM events AS x WHERE x.from_status IS NOT NULL AND x.occurred_at >= $2::timestamptz))
+ORDER BY e.task_id, e.seq
+`
+
+type StatusMovesParams struct {
+	TaskIds     sql.NullString
+	ExitedSince sql.NullTime
+}
+
+type StatusMovesRow struct {
+	TaskID     uuid.UUID
+	OccurredAt time.Time
+	FromStatus sql.NullString
+	ToStatus   string
+	Parent     bool
+}
+
+// 07#10 (E-6): the status events of the live tasks selected, by task, oldest first; parent marks a
+// group or a task with a live child (DV-10). exited_since keeps the tasks with a move out of a
+// status since then (AG-1); task_ids, a comma separated list, keeps those tasks.
+func (q *Queries) StatusMoves(ctx context.Context, arg StatusMovesParams) ([]StatusMovesRow, error) {
+	rows, err := q.db.QueryContext(ctx, statusMoves, arg.TaskIds, arg.ExitedSince)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []StatusMovesRow
+	for rows.Next() {
+		var i StatusMovesRow
+		if err := rows.Scan(
+			&i.TaskID,
+			&i.OccurredAt,
+			&i.FromStatus,
+			&i.ToStatus,
+			&i.Parent,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const takeEventSeq = `-- name: TakeEventSeq :one
 UPDATE event_counter SET seq = seq + 1 WHERE one RETURNING seq
 `
