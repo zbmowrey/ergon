@@ -47,28 +47,29 @@ func leakBodies() map[string]map[string]any {
 		ops.OpTaskCreate:         {"title": ownersWords, "description": ownersWords, "tags": []string{"leak-tag"}},
 		ops.OpTaskUpdate:         {"description": ownersWords, "owner_words": ownersWords, "goal": ownersWords, "lane": "any", "requires_approval": true, "expected_version": 1},
 		ops.OpTaskDecideApproval: {"decision": "approved", "note": ownersWords},
-		ops.OpActorSave:          {"display_name": ownersWords, "kind": "agent", "agent_kind": "test", "capabilities": []string{"read"}},
-		ops.OpLaneSave:           {"name": ownersWords, "description": ownersWords},
-		ops.OpAttachmentAdd:      {"kind": "link", "url": "https://example.com/leak", "title": ownersWords, "description": ownersWords},
-		ops.OpTagUpdate:          {"description": ownersWords},
-		ops.OpTaskTag:            {"names": []string{"leak-tag-2"}},
-		ops.OpTaskUntag:          {"names": []string{"leak-tag"}},
-		ops.OpCredentialIssue:    {"actor": "leak-reader", "name": ownersWords, "scopes": []string{"read"}},
-		ops.OpEventList:          {"after_seq": 0},
-		ops.OpSettingSet:         {"value": 45},
-		ops.OpAdminRedact:        {"entity": "task", "id": "{task}", "field": "description"},
-		ops.OpLinkAdd:            {"from": "{task}", "to": "{other}", "kind": "follow_up_of", "note": ownersWords},
-		ops.OpAttemptFinish:      {"outcome": "partial", "summary": ownersWords, "next": ownersWords, "result_raw": ownersWords, "findings": []string{ownersWords}},
-		ops.OpTaskDrop:           {"resolution": "duplicate", "other_task": "{other}"},
-		ops.OpTaskMove:           {"after": "{other}", "expected_version": "{version}"},
-		ops.OpCommentAdd:         {"kind": "learned", "body": ownersWords},
-		ops.OpTaskCreateBatch:    {"items": []any{map[string]any{"local_name": "leak", "title": ownersWords, "description": ownersWords}}},
-		ops.OpTaskSearch:         {"q": ownersWords},
-		ops.OpAttachmentUpload:   {"file_name": "leak.txt", "text": ownersWords},
-		ops.OpAttachmentUpdate:   {"title": ownersWords, "description": ownersWords},
-		ops.OpQueueClaim:         {"task": "{ready}", "worker_label": ownersWords},
-		ops.OpAttemptStart:       {"worker_label": ownersWords, "model": "leak"},
-		ops.OpAttemptHeartbeat:   {"progress_note": ownersWords},
+		ops.OpReviewAccept:       {"note": ownersWords}, ops.OpReviewRequestChanges: {"note": ownersWords},
+		ops.OpActorSave:        {"display_name": ownersWords, "kind": "agent", "agent_kind": "test", "capabilities": []string{"read"}},
+		ops.OpLaneSave:         {"name": ownersWords, "description": ownersWords},
+		ops.OpAttachmentAdd:    {"kind": "link", "url": "https://example.com/leak", "title": ownersWords, "description": ownersWords},
+		ops.OpTagUpdate:        {"description": ownersWords},
+		ops.OpTaskTag:          {"names": []string{"leak-tag-2"}},
+		ops.OpTaskUntag:        {"names": []string{"leak-tag"}},
+		ops.OpCredentialIssue:  {"actor": "leak-reader", "name": ownersWords, "scopes": []string{"read"}},
+		ops.OpEventList:        {"after_seq": 0},
+		ops.OpSettingSet:       {"value": 45},
+		ops.OpAdminRedact:      {"entity": "task", "id": "{task}", "field": "description"},
+		ops.OpLinkAdd:          {"from": "{task}", "to": "{other}", "kind": "follow_up_of", "note": ownersWords},
+		ops.OpAttemptFinish:    {"outcome": "partial", "summary": ownersWords, "next": ownersWords, "result_raw": ownersWords, "findings": []string{ownersWords}},
+		ops.OpTaskDrop:         {"resolution": "duplicate", "other_task": "{other}"},
+		ops.OpTaskMove:         {"after": "{other}", "expected_version": "{version}"},
+		ops.OpCommentAdd:       {"kind": "learned", "body": ownersWords},
+		ops.OpTaskCreateBatch:  {"items": []any{map[string]any{"local_name": "leak", "title": ownersWords, "description": ownersWords}}},
+		ops.OpTaskSearch:       {"q": ownersWords},
+		ops.OpAttachmentUpload: {"file_name": "leak.txt", "text": ownersWords},
+		ops.OpAttachmentUpdate: {"title": ownersWords, "description": ownersWords},
+		ops.OpQueueClaim:       {"task": "{ready}", "worker_label": ownersWords},
+		ops.OpAttemptStart:     {"worker_label": ownersWords, "model": "leak"},
+		ops.OpAttemptHeartbeat: {"progress_note": ownersWords},
 	}
 }
 
@@ -80,13 +81,16 @@ func leakToolArgs() map[string]map[string]string {
 		ops.OpTaskClose: {"task": "other"}, ops.OpTaskReopen: {"task": "other"}, ops.OpTaskReady: {"task": "other"}, ops.OpTaskDecideApproval: {"task": "other"},
 		ops.OpTaskUnready: {"task": "other"}, ops.OpTaskBlock: {"task": "other"}, ops.OpTaskUnblock: {"task": "other"},
 		ops.OpQueueClaim: {"task": "ready2"}, ops.OpAttemptRelease: {"attempt": "attempt2"}, ops.OpAttemptFinish: {"attempt": "attempt4"},
+		ops.OpReviewAccept: {"task": "review2"}, ops.OpReviewRequestChanges: {"task": "review4"},
 	}
 }
 
 // leakRestPaths are path values, by the l.paths row they name, for an operation whose REST call
 // must not use the row another operation's call needs: a finish ends its attempt.
 func leakRestPaths() map[string]map[string]string {
-	return map[string]map[string]string{ops.OpAttemptFinish: {"attempt": "attempt3"}}
+	return map[string]map[string]string{
+		ops.OpAttemptFinish: {"attempt": "attempt3"}, ops.OpReviewAccept: {"task": "review1"}, ops.OpReviewRequestChanges: {"task": "review3"},
+	}
 }
 
 // leakToolNames are body members a tool names otherwise, by operation: REST's names is MCP's
@@ -131,6 +135,8 @@ type leakRun struct {
 	paths   map[string]string
 	tools   map[string][]string // each MCP tool's argument names
 	got     map[string][2]int   // per operation: calls accepted, calls refused
+	bearer  string              // who makes the operation under test: the owner, or the reviewer for a review
+	setup   string              // the secret of the agent that hands work in for review, off the owner's write rate
 }
 
 func newLeakRun(t *testing.T) *leakRun {
@@ -184,7 +190,8 @@ func (l *leakRun) setUp() {
 	stored := l.file(task["key"])
 	ready, ready2, held, held2 := l.readyTask(), l.readyTask(), l.heldAttempt(), l.heldAttempt()
 	held3, held4 := l.heldAttempt(), l.heldAttempt()
-	l.paths = map[string]string{"ready": ready, "ready2": ready2, "attempt": held, "attempt2": held2, "attempt3": held3, "attempt4": held4, "task": task["key"].(string), "other": other["key"].(string), "link": link["id"].(string), "link2": link2["id"].(string), "attachment": stored["id"].(string), "actor": "leak-agent", "lane": "leak-lane", "tag": "leak-tag", "credential": spare["id"].(string), "key": "dashboard.refresh_seconds"} //nolint:forcetypeassert // as above
+	review1, review2, review3, review4 := l.reviewTask(), l.reviewTask(), l.reviewTask(), l.reviewTask()
+	l.paths = map[string]string{"ready": ready, "ready2": ready2, "attempt": held, "attempt2": held2, "attempt3": held3, "attempt4": held4, "review1": review1, "review2": review2, "review3": review3, "review4": review4, "task": task["key"].(string), "other": other["key"].(string), "link": link["id"].(string), "link2": link2["id"].(string), "attachment": stored["id"].(string), "actor": "leak-agent", "lane": "leak-lane", "tag": "leak-tag", "credential": spare["id"].(string), "key": "dashboard.refresh_seconds"} //nolint:forcetypeassert // as above
 	l.tools = map[string][]string{}
 	_, list := l.mcp(l.owner, "tools/list", map[string]any{})
 	for _, tool := range list["result"].(map[string]any)["tools"].([]any) { //nolint:forcetypeassert // as above
@@ -202,6 +209,7 @@ func (l *leakRun) setUp() {
 
 // operation calls e on each surface it is offered on and checks it was accepted and refused.
 func (l *leakRun) operation(e ops.Entry) {
+	l.bearer = l.bearerFor(e.Name)
 	body := map[string]any{}
 	maps.Copy(body, leakBodies()[e.Name])
 	for name, v := range body { // "{task}" names a row setUp made, as a path does
@@ -250,15 +258,15 @@ func (l *leakRun) restCalls(e ops.Entry, rt rest.Route, body map[string]any) {
 		refusals = map[string][]byte{}
 	}
 	refusals["over the limit"] = bytes.Repeat([]byte(ownersWords), int(rt.Limit.Body)/len(ownersWords)+1)
-	l.count(e.Name, l.send(rt.Method, path, l.owner, raw), raw)
+	l.count(e.Name, l.send(rt.Method, path, l.bearer, raw), raw)
 	for _, bearer := range []string{l.secrets[2], "ergon_" + ownersWords, l.lacking[e.Needs]} {
 		l.count(e.Name, l.send(rt.Method, path, bearer, raw), raw)
 	}
 	for _, b := range refusals {
-		l.count(e.Name, l.send(rt.Method, path, l.owner, b), b)
+		l.count(e.Name, l.send(rt.Method, path, l.bearer, b), b)
 	}
 	if missing := l.path(rt.Path, map[string]string{"task": "ERG-99999", "actor": "leak-none", "lane": "leak-none", "tag": "leak-none", "credential": domain.OwnerActorID().String(), "key": "leak.none", "link": domain.OwnerActorID().String(), "attachment": domain.OwnerActorID().String(), "attempt": domain.OwnerActorID().String()}); missing != path {
-		l.count(e.Name, l.send(rt.Method, missing, l.owner, raw), raw)
+		l.count(e.Name, l.send(rt.Method, missing, l.bearer, raw), raw)
 	}
 }
 
@@ -287,7 +295,7 @@ func (l *leakRun) toolCalls(e ops.Entry, body map[string]any) {
 	if _, ok := args["expected_version"]; ok { // REST's accepted call moved the version on
 		args["expected_version"] = l.must(http.MethodGet, l.path("/tasks/{task}", l.paths), nil)["version"]
 	}
-	accepted, msg := l.mcp(l.owner, "tools/call", call(args))
+	accepted, msg := l.mcp(l.bearer, "tools/call", call(args))
 	if res, _ := msg["result"].(map[string]any); res == nil || res["isError"] == true {
 		l.t.Errorf("%s: refused with %.300s", name, accepted.Body)
 	} else {
@@ -298,11 +306,11 @@ func (l *leakRun) toolCalls(e ops.Entry, body map[string]any) {
 		l.count(e.Name, res, nil)
 	}
 	for _, a := range []map[string]any{wrapped(args), longer(args)} {
-		res, _ := l.mcp(l.owner, "tools/call", call(a))
+		res, _ := l.mcp(l.bearer, "tools/call", call(a))
 		l.count(e.Name, res, nil)
 	}
 	broken := `{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "` + name + `", "arguments": {"reason": "` + ownersWords
-	l.count(e.Name, l.send(http.MethodPost, "/mcp", l.owner, []byte(broken)), nil)
+	l.count(e.Name, l.send(http.MethodPost, "/mcp", l.bearer, []byte(broken)), nil)
 }
 
 // count records one call: a refusal (a 4xx or 5xx, or an MCP tool error) must hold no mark; an
@@ -375,11 +383,54 @@ func (l *leakRun) must(method, path string, body map[string]any) map[string]any 
 }
 
 // readyTask is the key of a new ready task, for a claim to take (W4-01).
+// leak-setup files and readies it, so the owner's writes stay under the write rate (W2-15h).
 func (l *leakRun) readyTask() string {
-	made := l.must(http.MethodPost, "/api/v1/tasks", map[string]any{"title": ownersWords, "goal": ownersWords, "lane": "any"})
+	made := l.postAs(l.reviewer(), "/api/v1/tasks", map[string]any{"title": ownersWords, "goal": ownersWords, "lane": "any"})
 	key := fmt.Sprint(made["key"])
-	l.must(http.MethodPost, "/api/v1/tasks/"+key+"/ready", map[string]any{"reason": ownersWords})
+	l.postAs(l.setup, "/api/v1/tasks/"+key+"/ready", map[string]any{"reason": ownersWords})
 	return key
+}
+
+// postAs sends a set-up write as bearer, which must be accepted, and returns its answer.
+func (l *leakRun) postAs(bearer, path string, body map[string]any) map[string]any {
+	res := l.send(http.MethodPost, path, bearer, jsonOf(l.t, body))
+	if res.Status >= http.StatusBadRequest {
+		l.t.Fatalf("set-up %s: %d %.300s", path, res.Status, res.Body)
+	}
+	return decode(l.t, res)
+}
+
+// reviewTask is the key of a task handed in for review, for the review operations (W4-07). An agent
+// of its own, leak-setup, files, claims and finishes it, and the review operations are called as
+// that agent too (it holds admin, which lets it review its own work): rates count the actor, and
+// the owner's writes sit near the write rate (W2-15h).
+// bearerFor is who makes the calls of an operation: the owner, but leak-setup for a review (it holds
+// admin), because the owner's writes sit near the write rate (W2-15h).
+func (l *leakRun) bearerFor(op string) string {
+	if op == ops.OpReviewAccept || op == ops.OpReviewRequestChanges {
+		return l.reviewer()
+	}
+	return l.owner
+}
+
+// reviewer is the secret of leak-setup, made once.
+func (l *leakRun) reviewer() string {
+	if l.setup == "" {
+		caps := []string{"read", "produce", "consume", "admin", "dispatch", "relay"}
+		l.must(http.MethodPut, "/api/v1/actors/leak-setup", map[string]any{"display_name": "leak-setup", "kind": "agent", "agent_kind": "test", "capabilities": caps})
+		l.setup = fmt.Sprint(l.must(http.MethodPost, "/api/v1/credentials", map[string]any{"actor": "leak-setup", "name": "leak", "scopes": caps})["secret"])
+		l.secrets = append(l.secrets, l.setup)
+	}
+	return l.setup
+}
+
+func (l *leakRun) reviewTask() string {
+	as := func(path string, body map[string]any) map[string]any { return l.postAs(l.reviewer(), path, body) }
+	made := as("/api/v1/tasks", map[string]any{"title": ownersWords, "goal": ownersWords, "lane": "any", "review_required": true})
+	as("/api/v1/tasks/"+fmt.Sprint(made["key"])+"/ready", map[string]any{})
+	held, _ := as("/api/v1/queue/claim", map[string]any{"task": made["key"]})["attempt"].(map[string]any)
+	as("/api/v1/attempts/"+fmt.Sprint(held["id"])+"/finish", map[string]any{"outcome": "done", "summary": ownersWords})
+	return fmt.Sprint(made["key"])
 }
 
 // heldAttempt is the id of the owner's attempt on a new ready task, for the attempt operations.

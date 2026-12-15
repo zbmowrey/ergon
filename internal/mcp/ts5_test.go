@@ -117,6 +117,14 @@ func ts5Queue(t *testing.T, cs *sdk.ClientSession, called map[string]bool) {
 		"attempt": again["id"], "outcome": "done", "summary": "walk", "changed": []any{map[string]any{"repo": "ergon", "path": "walk.go", "note": "walk"}},
 		"commits": []any{}, "verified": "walk", "findings": []any{"walk"}, "next": "walk", "result_raw": "STATUS: done", "reason": "walk",
 	})
+	for _, review := range []string{ops.OpReviewAccept, ops.OpReviewRequestChanges} {
+		task, _ := ts5Call(t, cs, ops.OpTaskCreate, map[string]any{"title": "TS-5 review", "goal": "walk", "lane": "any", "review_required": true})["task"].(map[string]any)
+		ts5Call(t, cs, ops.OpTaskReady, map[string]any{"task": task["key"], "reason": "walk"})
+		attempt, _ := ts5Call(t, cs, ops.OpQueueClaim, map[string]any{"task": task["key"], "reason": "walk review"})["attempt"].(map[string]any)
+		ts5Call(t, cs, ops.OpAttemptFinish, map[string]any{"attempt": attempt["id"], "outcome": "done", "summary": "walk", "reason": "walk"})
+		ts5Call(t, cs, review, map[string]any{"task": task["key"], "note": "walk"})
+		called[review] = true
+	}
 	for _, op := range []string{ops.OpQueuePeek, ops.OpQueueClaim, ops.OpAttemptStart, ops.OpAttemptHeartbeat, ops.OpAttemptRelease, ops.OpAttemptFinish, ops.OpAttemptGet, ops.OpAttemptList} {
 		called[op] = true
 	}

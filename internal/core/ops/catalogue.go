@@ -113,6 +113,14 @@ var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is
 		Name: OpTaskDecideApproval, Kind: KindWrite, Needs: domain.CapAdmin, Surfaces: apiMCP, Relay: true,
 		Summary: "The owner approves or declines a task waiting in needs_owner: approved goes on to ready, declined to inbox (AP-2)",
 	},
+	{
+		Name: OpReviewAccept, Kind: KindWrite, Needs: domain.CapAdmin, Also: domain.CapProduce, Surfaces: apiMCP, Relay: true,
+		Summary: "Accept the work of a task in review: it is done, resolution completed; not by the attempt's own holder (T-18)",
+	},
+	{
+		Name: OpReviewRequestChanges, Kind: KindWrite, Needs: domain.CapAdmin, Also: domain.CapProduce, Surfaces: apiMCP, Relay: true,
+		Summary: "Send a task in review back to ready with a note the next attempt reads; not by the attempt's own holder (T-19)",
+	},
 	{Name: OpTaskUnready, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP, Summary: "Send a ready task back to inbox (T-04)"},
 	{Name: OpTaskBlock, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP, Summary: "Stop an inbox or ready task with a reason and what it waits for (T-20)"},
 	{Name: OpTaskUnblock, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP, Summary: "Let a blocked task go on: back to inbox, or to ready while the ready rule holds (T-21)"},

@@ -17,6 +17,9 @@ const (
 // argReason is the argument that carries a write's reason (OP-7).
 const argReason = "reason"
 
+// argNote is the argument that carries a decision's or a review's note.
+const argNote = "note"
+
 // TaskUnready is what task.unready takes: the task by id or key and the event's reason, which is
 // optional. force comes with the tasks that build claims: no task is held before then (W2-38a).
 type TaskUnready struct {

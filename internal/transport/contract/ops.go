@@ -148,6 +148,28 @@ func decideApprovalMembers() []member {
 	}
 }
 
+// reviewOperations are review.accept and review.request_changes (T-18, T-19).
+func reviewOperations() []Operation {
+	task := func(about string) *Schema { return object(about, req("task", TaskRef())) }
+	return []Operation{
+		{Name: ops.OpReviewAccept, args: reviewMembers(false), Result: Task(), Tool: task("The task as done."), Status: http.StatusOK},
+		{Name: ops.OpReviewRequestChanges, args: reviewMembers(true), Result: Task(), Tool: task("The task as ready again."), Status: http.StatusOK},
+	}
+}
+
+// reviewMembers are review.accept's and review.request_changes's arguments (S-31).
+func reviewMembers(noteRequired bool) []member {
+	note := described(str(), "The reviewer's words, kept as the status note and the event's reason.")
+	if noteRequired {
+		note = described(str(), "What has to change: required. It becomes a decision comment the next attempt reads.")
+	}
+	n := opt("note", note)
+	if noteRequired {
+		n = req("note", note)
+	}
+	return []member{taskArg(), n, opt("reason", described(str(), "The event's reason; the note when left out.")), opt("on_behalf_of", described(str(), "The owner's handle, when a relay records the owner's review (A-3)."))}
+}
+
 // holdOperations are task.unready, task.block and task.unblock (T-04, T-20, T-21). force comes with
 // claims (W2-38a).
 func holdOperations() []Operation {
@@ -246,7 +268,7 @@ func operations() []Operation {
 		}, Result: Credential(), Status: created},
 		{Name: ops.OpCredentialList, Result: Items(Credential()), Status: ok},
 		{Name: ops.OpCredentialRevoke, args: []member{req("credential", id()), reason()}, Result: Credential(), Status: ok},
-	}, append(append(holdOperations(), batchOperation(), taskSearchOp(), taskBundleOp(), redactOperation()), queueOperations()...)...)
+	}, append(append(append(holdOperations(), reviewOperations()...), batchOperation(), taskSearchOp(), taskBundleOp(), redactOperation()), queueOperations()...)...)
 }
 
 // attachmentAddMembers are attachment.add's arguments: the kind, the fields a kind needs and the

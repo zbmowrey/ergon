@@ -14,9 +14,9 @@ import (
 // seeded is what seed made that a row names: the link, the attachment, the file and the attempt.
 type seeded struct{ link, attachment, file, held string }
 
-// seed files ERG-1 to ERG-5 over REST, the same on both cores, makes ERG-2 depend on ERG-1, points
+// seed files ERG-1 to ERG-7 over REST, the same on both cores, makes ERG-2 depend on ERG-1, points
 // ERG-1 at a web page and stores a file on it, readies ERG-4 and ERG-5 and claims ERG-5 (the
-// environment token's agent holds it); it returns the rows' ids.
+// environment token's agent holds it), and hands ERG-6 and ERG-7 in for review; it returns the rows' ids.
 func seed(t *testing.T, h harness.Core) seeded {
 	t.Helper()
 	api := rest.New(h.Core, cfg)
@@ -55,7 +55,35 @@ func seed(t *testing.T, h harness.Core) seeded {
 			out.held = made.Attempt.ID
 		}
 	}
+	seedReviews(t, api)
 	return out
+}
+
+// seedReviews files ERG-6 and ERG-7, which ask for review, and has the environment token's agent
+// claim and finish each: both wait in in_review for the review rows.
+func seedReviews(t *testing.T, api http.Handler) {
+	t.Helper()
+	var made struct {
+		Attempt struct {
+			ID string `json:"id"`
+		} `json:"attempt"`
+	}
+	for _, n := range []string{"6", "7"} {
+		for _, c := range []call{
+			{method: http.MethodPost, path: "/tasks", body: `{"title":"Seed review","goal":"g","lane":"any","review_required":true}`, key: "seed-erg-" + n},
+			{method: http.MethodPost, path: "/tasks/ERG-" + n + "/ready", body: `{}`, key: "seed-ready-" + n},
+			{method: http.MethodPost, path: "/queue/claim", body: `{"task":"ERG-` + n + `"}`, key: "seed-claim-" + n},
+		} {
+			res := restDo(t, api, cfg.Token, c)
+			if (res.Code != http.StatusCreated && res.Code != http.StatusOK) || json.Unmarshal(res.Body.Bytes(), &made) != nil {
+				t.Fatalf("seed: %d %s", res.Code, res.Body)
+			}
+		}
+		finish := call{method: http.MethodPost, path: "/attempts/" + made.Attempt.ID + "/finish", body: `{"outcome":"done","summary":"Seed work"}`, key: "seed-finish-" + n}
+		if res := restDo(t, api, cfg.Token, finish); res.Code != http.StatusOK {
+			t.Fatalf("seed: %d %s", res.Code, res.Body)
+		}
+	}
 }
 
 // naming is the row with {link}, {attachment}, {file} and {held} in its paths and arguments

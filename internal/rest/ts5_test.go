@@ -3,6 +3,7 @@ package rest_test
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -17,13 +18,27 @@ type ts5Step struct {
 	op, method, path, body string
 }
 
+// ts5Reviews hands two tasks in for review and decides each: accepted, then sent back (W4-07).
+func ts5Reviews() []ts5Step {
+	file := func(n string) []ts5Step {
+		return []ts5Step{
+			{ops.OpTaskCreate, http.MethodPost, "/tasks", `{"title":"TS-5 review ` + n + `","goal":"walk","lane":"any","review_required":true}`},
+			{ops.OpTaskReady, http.MethodPost, "/tasks/{task}/ready", `{"reason":"walk"}`},
+			{ops.OpQueueClaim, http.MethodPost, "/queue/claim", `{"task":"{task}","reason":"walk review"}`},
+			{ops.OpAttemptFinish, http.MethodPost, "/attempts/{attempt}/finish", `{"outcome":"done","summary":"walk","reason":"walk"}`},
+		}
+	}
+	return slices.Concat(file("1"), []ts5Step{{ops.OpReviewAccept, http.MethodPost, "/tasks/{task}/review/accept", `{"note":"walk"}`}},
+		file("2"), []ts5Step{{ops.OpReviewRequestChanges, http.MethodPost, "/tasks/{task}/review/request_changes", `{"note":"walk again"}`}})
+}
+
 // TS-5 (03#6, 04#12): every REST route, called with a body it accepts, answers the status the
 // contract states with a body valid against the operation's schema in openapi.yaml, naming no
 // member the schema lacks; and a refusal is a problem document.
 func TestTS5_EveryRouteAnswersAsTheContractSays(t *testing.T) {
 	a := asOwner(t)
 	vars, called := map[string]string{}, map[string]bool{}
-	for _, s := range append([]ts5Step{
+	for _, s := range slices.Concat([]ts5Step{
 		{ops.OpTaskCreate, http.MethodPost, "/tasks", `{"title":"TS-5","tags":["ts5"],"reason":"walk"}`},
 		{ops.OpTaskCreateBatch, http.MethodPost, "/tasks/create_batch", `{"items":[{"local_name":"a","title":"TS-5 plan"},{"local_name":"b","title":"TS-5 step","parent":"@a","links":[{"kind":"depends_on","to":"@a","note":"walk"}]}],"reason":"walk"}`},
 		{ops.OpTaskUpdate, http.MethodPatch, "/tasks/{task}", `{"priority":"high","owner_words":"walk","goal":"walk","lane":"any","requires_approval":true,"expected_version":1}`},
@@ -70,7 +85,7 @@ func TestTS5_EveryRouteAnswersAsTheContractSays(t *testing.T) {
 		{ops.OpTagList, http.MethodGet, "/tags?limit=1", ""},
 		{ops.OpSettingSet, http.MethodPut, "/settings/lease.seconds", `{"value":1200}`},
 		{ops.OpMetaDescribe, http.MethodGet, "/meta", ""},
-	}, ts5QueueSteps()...) {
+	}, ts5QueueSteps(), ts5Reviews()) {
 		path, sent := s.path, s.body
 		for name, v := range vars {
 			path, sent = strings.ReplaceAll(path, "{"+name+"}", v), strings.ReplaceAll(sent, "{"+name+"}", v)
