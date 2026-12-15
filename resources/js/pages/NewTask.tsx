@@ -1,8 +1,9 @@
 import { Form, Head } from '@inertiajs/react';
 
 import { Refusal } from '../components/TaskActions';
+import TopBar from '../components/TopBar';
 
-const box = 'rounded-md border border-edge bg-panel px-3 py-2 text-base';
+const box = 'field px-3 py-2 text-base';
 
 /** New task (W5-05, O-14 core): a title, the owner's words and a description. The task is
  * filed in the inbox and its page opens, where the status menu readies it; a refusal is shown in words. */
@@ -10,12 +11,8 @@ export default function NewTask() {
     return (
         <>
             <Head title="New task" />
-            <main className="mx-auto flex max-w-2xl flex-col gap-4 p-6 text-ink">
-                <nav className="text-sm">
-                    <a href="/tasks" className="underline">
-                        All tasks
-                    </a>
-                </nav>
+            <TopBar current="/new" />
+            <main className="panel mx-auto mt-6 flex max-w-2xl flex-col gap-4 p-6 text-ink">
                 <h1 className="text-xl font-semibold">New task</h1>
                 <Form action="/tasks" method="post" className="flex flex-col gap-3">
                     {({ errors, processing }) => (
@@ -45,7 +42,7 @@ export default function NewTask() {
                                 <button
                                     type="submit"
                                     disabled={processing}
-                                    className="rounded-md bg-accent px-4 py-2 font-medium text-accent-ink disabled:opacity-50"
+                                    className="btn btn-primary px-4 py-2 text-base"
                                 >
                                     {processing ? 'Filing…' : 'File the task'}
                                 </button>

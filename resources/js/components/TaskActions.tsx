@@ -24,9 +24,9 @@ export const RESOLUTIONS = [
     ['superseded', 'Superseded by…'],
 ];
 
-const box = 'rounded-md border border-edge bg-panel px-2 py-1 text-sm';
-const button = 'rounded-md bg-accent px-3 py-1 text-sm font-medium text-accent-ink disabled:opacity-50';
-const plain = 'rounded-md border border-edge px-3 py-1 text-sm disabled:opacity-50';
+const box = 'field';
+const button = 'btn btn-primary';
+const plain = 'btn';
 
 export function Refusal({ id, text }: { id: string; text?: string }) {
     if (!text) return null;
@@ -39,8 +39,8 @@ export function Refusal({ id, text }: { id: string; text?: string }) {
 
 export default function TaskActions({ task, menu }: { task: TaskFields; menu: string[] }) {
     return (
-        <section aria-label="Actions" className="flex flex-col gap-3 rounded-md border border-line p-3">
-            <h2 className="text-base font-medium">Actions</h2>
+        <section aria-label="Actions" className="panel flex flex-col gap-3 p-4">
+            <h2 className="heading">Actions</h2>
             <StatusMenu taskKey={task.key} menu={menu} />
             <MoveButtons taskKey={task.key} version={typeof task.version === 'number' ? String(task.version) : ''} />
         </section>
@@ -166,7 +166,7 @@ export function CommentBox({ taskKey }: { taskKey: string }) {
             method="post"
             resetOnSuccess
             options={{ preserveScroll: true }}
-            className="flex flex-col gap-2"
+            className="panel flex flex-col gap-2 p-4"
         >
             {({ errors, processing }) => (
                 <>

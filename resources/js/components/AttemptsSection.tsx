@@ -29,8 +29,8 @@ export function standing(a: Attempt): string {
 /** The task page's Attempts section (07#5 item 7, O-05): one entry per attempt, newest first. */
 export default function AttemptsSection({ attempts }: { attempts: Attempt[] }) {
     return (
-        <section aria-label="Attempts" className="flex flex-col gap-2">
-            <h2 className="text-base font-medium">Attempts</h2>
+        <section aria-label="Attempts" className="panel flex flex-col gap-2 p-4">
+            <h2 className="heading">Attempts</h2>
             {attempts.length === 0 ? (
                 <p className="text-sm text-muted">No attempts yet: nobody has claimed this task.</p>
             ) : (
@@ -48,7 +48,7 @@ function AttemptEntry({ a }: { a: Attempt }) {
     const open = a.state !== 'ended';
     const who = [a.holder, a.worker_label, a.model].filter(Boolean).join(' · ');
     return (
-        <li data-testid="attempt" className="rounded border border-line p-2 text-sm">
+        <li data-testid="attempt" className="rounded-md border border-line p-3 text-sm">
             <p>
                 <strong>Attempt {a.number}</strong> · {who}
             </p>
@@ -79,7 +79,9 @@ function Details({ a }: { a: Attempt }) {
     const findings = a.findings ?? [];
     return (
         <details className="mt-1">
-            <summary className="cursor-pointer text-xs underline">What it was told and what it reported</summary>
+            <summary className="link inline-block cursor-pointer text-xs leading-6">
+                What it was told and what it reported
+            </summary>
             <div className="mt-1 flex flex-col gap-1 text-xs">
                 {a.end_note && <p>End note: {a.end_note}</p>}
                 {a.verified && <p>Verified: {a.verified}</p>}
