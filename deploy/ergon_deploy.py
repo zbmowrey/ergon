@@ -412,6 +412,49 @@ class Smoke:
     url: str
     token: str = ""
     get: Callable[..., Response] = field(default=http)
+    agent_token: str = ""  # an agent credential with produce and consume (W4-16); empty = no task cycle
+    lane: str = "smoke"
+    clock: Callable[[], float] = field(default=time.time)
+
+    def tool(self, name: str, args: dict, token: str) -> tuple[dict | None, str]:
+        """One MCP tools/call (stateless: no handshake). (structuredContent, "") or (None, why)."""
+        call = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": args}}
+        r = self.get("POST", self.url + "/mcp", {
+            "Authorization": f"Bearer {token}", "Content-Type": "application/json",
+            "Accept": "application/json, text/event-stream"}, json.dumps(call).encode())
+        try:
+            res = r.json().get("result") or {}
+        except ValueError:
+            return None, f"{name}: HTTP {r.status}"
+        if r.status != 200 or res.get("isError") or not isinstance(res.get("structuredContent"), dict):
+            return None, f"{name}: HTTP {r.status}" + (" (refused)" if res.get("isError") else "")
+        return res["structuredContent"], ""
+
+    def task_cycle(self) -> list[str]:
+        """S-22 and E4.7: an agent token files a ready smoke task, claims it and completes it over
+        MCP, so the window shows the whole Consumer path of the new image working. Stops at the
+        first failing step and names it. The task stays as a done record (tag smoke)."""
+        stamp = str(int(self.clock()))
+        made, why = self.tool("task_create", {
+            "title": f"deploy smoke {stamp}", "lane": self.lane, "tags": ["smoke"], "ready": True,
+            "idempotency_key": f"smoke-create-{stamp}"}, self.agent_token)
+        key = ((made or {}).get("task") or {}).get("key")
+        if not key:
+            return [f"smoke task: {why or 'task_create returned no task key'}"]
+        claim, why = self.tool("queue_claim", {"lane": self.lane, "task": key}, self.agent_token)
+        attempt = ((claim or {}).get("attempt") or {}).get("id")
+        if not (claim or {}).get("claimed") or not attempt:
+            return [f"smoke task {key}: {why or 'queue_claim did not claim it'}"]
+        done, why = self.tool("attempt_finish", {
+            "attempt": attempt, "outcome": "done", "summary": "deploy smoke",
+            "verified": "claimed and completed over MCP", "idempotency_key": f"smoke-finish-{stamp}"},
+            self.agent_token)
+        if not done:
+            return [f"smoke task {key}: {why}"]
+        status = ((done.get("task") or {}).get("status"))
+        if status not in {"done", "in_review"}:
+            return [f"smoke task {key}: ended {status or 'in no known'} status, not done"]
+        return []
 
     def run(self) -> list[str]:
         """TS-15, skeleton form: health, the Observer's page (the skeleton page until phase 5,
@@ -436,6 +479,8 @@ class Smoke:
             ok = False
         if not ok:
             problems.append(f"MCP initialize: HTTP {r.status}")
+        if ok and self.agent_token:
+            problems += self.task_cycle()
         return problems
 
 
@@ -640,7 +685,8 @@ def _cluster() -> Cluster:
 def _smoke() -> Smoke:
     env = os.environ
     token = Path(env["SMOKE_TOKEN_FILE"]).read_text().strip() if env.get("SMOKE_TOKEN_FILE") else ""
-    return Smoke(env["APP_URL"].rstrip("/"), token)
+    agent = Path(env["SMOKE_AGENT_TOKEN_FILE"]).read_text().strip() if env.get("SMOKE_AGENT_TOKEN_FILE") else ""
+    return Smoke(env["APP_URL"].rstrip("/"), token, agent_token=agent, lane=env.get("SMOKE_LANE", "smoke"))
 
 
 def main(argv: list[str]) -> int:
