@@ -58,7 +58,7 @@ func TestTheOwnerLoginCommandMakesASignInForTheOwner(t *testing.T) {
 	}
 	browser := client.NewBrowser().WithoutRedirects()
 	browser.Post("/login", url.Values{"email": {"owner@example.com"}, "password": {words}}).AssertRedirect("/tasks")
-	browser.Get("/live").AssertOK()
+	browser.Get("/tasks").AssertOK()
 }
 
 func TestTheOwnerLoginCommandReplacesTheOwnersLogin(t *testing.T) {

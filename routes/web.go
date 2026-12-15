@@ -8,15 +8,14 @@ import (
 	"github.com/zbmowrey/ergon/handlers/answers"
 	"github.com/zbmowrey/ergon/handlers/board"
 	"github.com/zbmowrey/ergon/handlers/frame"
-	"github.com/zbmowrey/ergon/handlers/live"
 	"github.com/zbmowrey/ergon/handlers/sessions"
 	"github.com/zbmowrey/ergon/handlers/taskpage"
 	"github.com/zbmowrey/ergon/handlers/tasks"
 	"github.com/zbmowrey/ergon/handlers/waiting"
 )
 
-// Web registers the pages: sign-in and sign-out, the dashboard's views and the live page the
-// deploy smoke reads (PH-04). A guest sees the sign-in page and nothing else (S-04 criterion 1):
+// Web registers the pages: sign-in and sign-out, and the dashboard's views (the skeleton's /live
+// page is gone, W5-12; the deploy smoke reads the List). A guest sees the sign-in page and nothing else (S-04 criterion 1):
 // at / and /login, and sent to /login from every other path. A signed-in user who opens / or
 // /login goes to the dashboard, the List at /tasks (07#3, W5-01).
 func Web(route *routing.Router, _ *config.Config) {
@@ -30,7 +29,6 @@ func Web(route *routing.Router, _ *config.Config) {
 		route.Get("/tasks", tasks.Index).Name("dashboard")
 		route.Get("/board", board.Show).Name("board")
 		route.Post("/board/{key}/move", board.Move)
-		route.Get("/live", live.Show)
 		route.Get("/t/{key}", taskpage.Show).Name("task")
 		route.Get("/new", taskpage.New)
 		route.Post("/tasks", taskpage.Create)

@@ -5,6 +5,10 @@ import (
 	"html"
 	"regexp"
 	"testing"
+
+	"go.laravel.com/laraveltest"
+
+	"github.com/zbmowrey/ergon/services"
 )
 
 // inertiaPage is the part of an Inertia page object these tests read.
@@ -43,13 +47,13 @@ func pageObject(t *testing.T, body string) inertiaPage {
 	return p
 }
 
-// tasksOn is the live page's tasks prop on a first visit. Tests that commit outside the test
-// client's transaction (B5) leave tasks behind, so a count is read, not assumed.
-func tasksOn(t *testing.T, body string) int {
+// taskCount is the number of tasks, read through the core as the owner. Tests that commit outside
+// the test client's transaction (B5) leave tasks behind, so a count is read, not assumed.
+func taskCount(t *testing.T, client *laraveltest.Client) int {
 	t.Helper()
-	n, ok := pageObject(t, body).Props["tasks"].(float64)
-	if !ok {
-		t.Fatalf("the page has no tasks prop: %v", pageObject(t, body).Props)
+	n, err := services.From(client.Context()).Core.CountTasks(client.Context(), ownerCaller)
+	if err != nil {
+		t.Fatalf("CountTasks: %v", err)
 	}
-	return int(n)
+	return n
 }
