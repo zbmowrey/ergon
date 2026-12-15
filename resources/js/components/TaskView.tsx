@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react';
 
 import { QuestionList, ReviewForm } from './Answering';
+import AttemptsSection, { openAttempt } from './AttemptsSection';
 import TaskActions, { CommentBox } from './TaskActions';
 import TaskEdits from './TaskEdits';
 
-import type { Attachment, Entry, LinkRow, Related, Relations, TaskFields, TaskPageProps } from '../lib/task';
+import type { Attachment, Attempt, Entry, LinkRow, Related, Relations, TaskFields, TaskPageProps } from '../lib/task';
 import { CONTRACT, FACTS, changeWords, present, size, words } from '../lib/task';
+import { holdWords } from '../lib/lease';
 
 /** The task page's body (07#5): header, owner's words, contract, facts, relations, timeline,
  * attachments, and the Brief tab. Plain links, no Inertia, so it renders anywhere (tests too). */
@@ -70,7 +72,7 @@ function Body(props: TaskPageProps & { task: TaskFields }) {
     const { task, tab } = props;
     return (
         <>
-            <Header task={task} />
+            <Header task={task} attempts={props.attempts ?? []} />
             <TaskActions task={task} menu={props.menu ?? []} />
             {props.review && (
                 <section aria-label="Review" className="flex flex-col gap-1 rounded-md border border-line p-3">
@@ -108,7 +110,8 @@ function Tab({ href, active, label }: { href: string; active: boolean; label: st
     );
 }
 
-function Header({ task }: { task: TaskFields }) {
+function Header({ task, attempts }: { task: TaskFields; attempts: Attempt[] }) {
+    const held = openAttempt(attempts);
     const reason = present(task.status_reason) ? ' · ' + words(task.status_reason) : '';
     return (
         <header className="flex flex-col gap-1">
@@ -122,6 +125,11 @@ function Header({ task }: { task: TaskFields }) {
                 {present(task.priority) && <> · Priority {words(task.priority)}</>}
                 {present(task.lane) && <> · Lane {words(task.lane)}</>}
             </p>
+            {held && (
+                <p className="text-sm" data-testid="task-holder">
+                    Held by {holdWords(held.holder, held.lease_state)}
+                </p>
+            )}
             {present(task.blocked_on) && <p className="text-sm">Blocked on: {words(task.blocked_on)}</p>}
             {present(task.status_note) && <p className="text-sm">Note: {words(task.status_note)}</p>}
         </header>
@@ -166,9 +174,7 @@ function Details(props: TaskPageProps & { task: TaskFields }) {
             <CommentBox taskKey={task.key} />
             <TimelineSection entries={props.timeline?.entries ?? []} more={props.timeline?.more ?? false} />
             <AttachmentsSection attachments={props.attachments ?? []} />
-            <Section title="Attempts">
-                <p className="text-sm text-muted">Attempts arrive with claim and lease (phase 4).</p>
-            </Section>
+            <AttemptsSection attempts={props.attempts ?? []} />
         </>
     );
 }
