@@ -27,12 +27,13 @@ export default function Board({ counts, board, lanes, tags = [], targets }: Prop
     const live = useLive();
     const { url } = usePage();
     const search = url.includes('?') ? url.slice(url.indexOf('?')) : '';
-    const by = new URLSearchParams(search).get('by') === 'lane' ? 'lane' : 'none';
+    const asked = new URLSearchParams(search).get('by');
+    const by = asked === 'lane' || asked === 'holder' ? asked : 'none';
     const all = filtersFrom(search);
     const filters: Filters = {};
     for (const n of BOARD_FILTERS) if (all[n]) filters[n] = all[n];
     const go = (next: Filters) =>
-        router.get('/board', by === 'lane' ? { ...next, by } : next, { preserveState: true, preserveScroll: true });
+        router.get('/board', by === 'none' ? next : { ...next, by }, { preserveState: true, preserveScroll: true });
     const [now, setNow] = useState(() => new Date());
     useEffect(() => {
         const timer = window.setInterval(() => setNow(new Date()), TICK_MS);
@@ -51,13 +52,18 @@ export default function Board({ counts, board, lanes, tags = [], targets }: Prop
                             className="field h-8"
                             value={by}
                             onChange={(e) =>
-                                router.get('/board', e.target.value === 'lane' ? { ...filters, by: 'lane' } : filters, {
-                                    preserveScroll: true,
-                                })
+                                router.get(
+                                    '/board',
+                                    e.target.value === 'none' ? filters : { ...filters, by: e.target.value },
+                                    {
+                                        preserveScroll: true,
+                                    },
+                                )
                             }
                         >
                             <option value="none">None</option>
                             <option value="lane">Lane</option>
+                            <option value="holder">Holder</option>
                         </select>
                     </label>
                 </div>
