@@ -36,7 +36,7 @@ is_bot_email() {
 }
 
 commits() {
-  local base="$1" head="$2" bad=0 n=0 sha email exempt
+  local base="$1" head="$2" bad=0 n=0 sha email exempt list
   for ref in "$base" "$head"; do
     git rev-parse --verify --quiet "$ref^{commit}" >/dev/null || {
       echo "dco: scan failed ($ref is not a commit here; fetch more history)"
@@ -44,6 +44,11 @@ commits() {
     }
   done
   exempt="$(bot_email "${ERGON_PR_AUTHOR:-}")"
+  # A failed listing is "could not judge", never an empty, clean range.
+  list="$(git rev-list --no-merges "$base..$head")" || {
+    echo "dco: scan failed (git rev-list $base..$head)"
+    exit 2
+  }
   while read -r sha; do
     [ -n "$sha" ] || continue
     n=$((n + 1))
@@ -52,11 +57,11 @@ commits() {
       echo "dco: $sha is ${ERGON_PR_AUTHOR}'s own commit (exempt)"
       continue
     fi
-    if ! git log -1 --format=%B "$sha" | grep -E "$trailer" | grep -q -i -F "<$email>"; then
+    if ! git log -1 --format=%B "$sha" | grep -E "$trailer" | grep -i -F "<$email>" >/dev/null; then
       echo "dco: $sha has no Signed-off-by for its author <$email>: $(git log -1 --format=%s "$sha")"
       bad=1
     fi
-  done <<<"$(git rev-list --no-merges "$base..$head")"
+  done <<<"$list"
   if [ "$bad" -ne 0 ]; then
     echo "dco: unsigned commits (sign off with git commit -s; amend with git rebase --signoff $base)"
     exit 1
@@ -74,7 +79,7 @@ message() {
     return
   fi
   # git's own comment lines (an editor-written message) are not part of the commit.
-  if grep -v '^#' "$f" | grep -q -E "$trailer"; then
+  if grep -v '^#' "$f" | grep -E "$trailer" >/dev/null; then
     echo "dco: the message is signed off"
   else
     echo "dco: the message has no Signed-off-by: <name> <email> line (git commit -s; on a pull request, end the description with it)"
