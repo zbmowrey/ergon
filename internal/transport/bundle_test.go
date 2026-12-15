@@ -26,7 +26,7 @@ func TestTheBundleOnTheWire(t *testing.T) {
 	if got.Links[0]["direction"] != "in" || got.Parents[0]["goal"] != nil || got.Attachments[0]["file_name"] != "a.txt" || got.Attachments[0]["size_bytes"] != int64(5) {
 		t.Errorf("rows: %+v %+v %+v", got.Links, got.Parents, got.Attachments)
 	}
-	if _, kept := got.Attachments[0]["text"]; kept || len(got.Truncated) != 1 || got.Truncated[0]["fetch"] != `task_get {"task":"ERG-9","include":["attachments"]}` {
+	if _, kept := got.Attachments[0]["text"]; kept || len(got.Truncated) != 1 || got.Truncated[0]["fetch"] != `attachment_download {"attachment":"<id>"}, for each attachment's id` {
 		t.Errorf("the text cut: %+v", got.Truncated)
 	}
 	for surface, want := range map[domain.Surface]string{
@@ -35,6 +35,9 @@ func TestTheBundleOnTheWire(t *testing.T) {
 		if got := transport.Fetch(surface, "ERG-9", domain.Cut{Section: domain.SectionLinks}); got != want {
 			t.Errorf("%s: %q, want %q", surface, got, want)
 		}
+	}
+	if got := transport.Fetch(domain.SurfaceAPI, "ERG-9", domain.Cut{Section: domain.SectionAttachments}); !strings.HasPrefix(got, "GET /api/v1/attachments/") {
+		t.Errorf("attachments on REST: %q", got)
 	}
 	if got := transport.Fetch(domain.SurfaceMCP, "ERG-9", domain.Cut{Section: domain.SectionComments}); got != `comment_list {"task":"ERG-9"}` {
 		t.Errorf("comments on MCP: %q", got)

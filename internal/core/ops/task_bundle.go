@@ -2,8 +2,10 @@ package ops
 
 import (
 	"context"
+	"io"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 
@@ -152,11 +154,30 @@ func (c *Core) bundleComments(ctx context.Context, b *domain.Bundle) error {
 func (c *Core) bundleAttachments(ctx context.Context, b *domain.Bundle) error {
 	all, err := c.ports.Attachments.TaskAttachments(ctx, b.Task.ID)
 	for _, a := range all {
-		if a.Role == domain.RoleContext && a.RemovedAt == nil {
-			b.Attachments = append(b.Attachments, domain.BundleAttachment{Attachment: a})
+		if err == nil && a.Role == domain.RoleContext && a.RemovedAt == nil {
+			item := domain.BundleAttachment{Attachment: a}
+			item.Text, err = c.shortText(ctx, a)
+			b.Attachments = append(b.Attachments, item)
 		}
 	}
 	return err
+}
+
+// shortText is a text file's text when it is at most BundleTextMax bytes of UTF-8, else nil (C-06).
+func (c *Core) shortText(ctx context.Context, a domain.Attachment) (*string, error) {
+	if a.Kind != domain.AttachmentFile || *a.SizeBytes > domain.BundleTextMax || !domain.TextMediaType(*a.MediaType) {
+		return nil, nil
+	}
+	body, err := c.ports.Blobs.OpenBlob(ctx, a.ID)
+	var b []byte
+	if err == nil {
+		defer body.Close() //nolint:errcheck // a reader of chunk rows: closing it frees nothing that can fail
+		b, err = io.ReadAll(io.LimitReader(body, domain.BundleTextMax))
+	}
+	if err != nil || !utf8.Valid(b) {
+		return nil, err
+	}
+	return new(string(b)), nil
 }
 
 // taskOperations are the operations on one task, offered on REST or MCP, that the caller's
