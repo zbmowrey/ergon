@@ -69,7 +69,7 @@ export default function TaskTable({ rows, problem, filtered, now }: Props) {
                     return (
                         <tr key={t.id} data-testid="task-row" className="border-b border-gray-100">
                             <td className="whitespace-nowrap">
-                                <a href={`/t/${t.key}`} className="underline">
+                                <a href={`/t/${t.key}`} className="inline-block leading-6 underline">
                                     {t.key}
                                 </a>
                             </td>

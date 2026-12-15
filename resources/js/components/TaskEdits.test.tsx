@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vite-plus/test';
 
-import TaskEdits, { FieldEditor, fieldText } from './TaskEdits';
+import TaskEdits, { FieldEditor, fieldText, sentVersion } from './TaskEdits';
 
 // FT-h: the editors with data, with no tags or links (empty); refusals use TaskActions' Refusal.
 
@@ -43,6 +43,14 @@ describe('TaskEdits', () => {
         expect(html).toContain('none');
         expect(fieldText(null)).toBe('');
         expect(fieldText(['a', 'b'])).toBe('a, b');
+    });
+
+    it('sends the version the editor opened on until a stale refusal', () => {
+        // A live reload moved the page to version 5 while the editor was open on 4: still 4, refused.
+        expect(sentVersion('4', '5', false)).toBe('4');
+        // After the refusal the editor keeps the text and saving again sends the version now shown.
+        expect(sentVersion('4', '5', true)).toBe('5');
+        expect(sentVersion('', '5', false)).toBe('5');
     });
 
     it('shows a closed editor until Edit is pressed', () => {

@@ -25,6 +25,13 @@ const plain = 'rounded-md border border-edge px-3 py-1 text-sm disabled:opacity-
 // Keep the page's state (the editor's text) when a refusal comes back (FT-n).
 const keep = { preserveScroll: true, preserveState: true };
 
+/** The version an edit is sent with: the one the editor opened on, so a change made meanwhile
+ * (even one a live reload brought in) refuses the save as stale; after that refusal, the version
+ * now shown, so saving again applies the text to the task as it is now (W5-07a, W5-10b). */
+export function sentVersion(opened: string, current: string, refused: boolean): string {
+    return refused || opened === '' ? current : opened;
+}
+
 export function fieldText(v: unknown): string {
     return present(v) ? words(v) : '';
 }
@@ -59,6 +66,7 @@ export default function TaskEdits(p: {
 export function FieldEditor(p: { taskKey: string; field: Editable; current: string; version: string }) {
     const [open, setOpen] = useState(false);
     const [value, setValue] = useState(p.current);
+    const [opened, setOpened] = useState('');
     const label = LABELS[p.field.name] ?? p.field.name;
     const id = 'edit-' + p.field.name;
     const errKey = 'edit_' + p.field.name;
@@ -66,18 +74,23 @@ export function FieldEditor(p: { taskKey: string; field: Editable; current: stri
         return (
             <div className="flex flex-wrap items-baseline gap-2">
                 <dt className="min-w-32 text-muted">{label}</dt>
-                <dd className="flex-1 whitespace-pre-wrap">{p.current || <span className="text-muted">none</span>}</dd>
-                <button
-                    type="button"
-                    className={plain}
-                    aria-label={'Edit ' + label}
-                    onClick={() => {
-                        setValue(p.current);
-                        setOpen(true);
-                    }}
-                >
-                    Edit
-                </button>
+                <dd className="flex flex-1 flex-wrap items-baseline gap-2">
+                    <span className="flex-1 whitespace-pre-wrap">
+                        {p.current || <span className="text-muted">none</span>}
+                    </span>
+                    <button
+                        type="button"
+                        className={plain}
+                        aria-label={'Edit ' + label}
+                        onClick={() => {
+                            setValue(p.current);
+                            setOpened(p.version);
+                            setOpen(true);
+                        }}
+                    >
+                        Edit
+                    </button>
+                </dd>
             </div>
         );
     }
@@ -95,7 +108,11 @@ export function FieldEditor(p: { taskKey: string; field: Editable; current: stri
                         {label}
                     </label>
                     <input type="hidden" name="field" value={p.field.name} />
-                    <input type="hidden" name="version" value={p.version} />
+                    <input
+                        type="hidden"
+                        name="version"
+                        value={sentVersion(opened, p.version, Boolean(errors[errKey] ?? errors.version))}
+                    />
                     <Input
                         id={id}
                         field={p.field}
