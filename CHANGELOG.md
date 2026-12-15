@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.15.0](https://github.com/zbmowrey/ergon/compare/v0.14.0...v0.15.0) (2026-12-15)
+
+
+### Features
+
+* **api:** claim, peek and attempt ops on REST and MCP (W4-01) ([#322](https://github.com/zbmowrey/ergon/issues/322)) ([b1f7319](https://github.com/zbmowrey/ergon/commit/b1f7319ff7a32755a1266de6f7ed292656ca29aa))
+* **core:** a short text file's text in the bundle (W3-05) ([#326](https://github.com/zbmowrey/ergon/issues/326)) ([438eed8](https://github.com/zbmowrey/ergon/commit/438eed8bfe7fa86c424124bfeee61b3e1116adf5))
+* **ui:** live views, 30 s refetch, not-live banner (W5-04) ([#324](https://github.com/zbmowrey/ergon/issues/324)) ([065abbd](https://github.com/zbmowrey/ergon/commit/065abbd0b685b010f4ee945ed4d93123c16346fe))
+
 ## [0.14.0](https://github.com/zbmowrey/ergon/compare/v0.13.0...v0.14.0) (2026-12-15)
 
 
