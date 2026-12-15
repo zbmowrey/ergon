@@ -1,6 +1,6 @@
 // Package board is the Board view at /board (07#3.2, W5-03): a column per status with the
 // server's count, done and dropped limited to the last days by closed_at, and cards that the page
-// groups into swimlanes by lane. No drag yet.
+// groups into swimlanes by lane. Cards move by drag, keys or menu (moves.go, W5-13).
 package board
 
 import (
@@ -48,7 +48,8 @@ type Page struct {
 func Show(r *web.Request) *web.Response {
 	core, caller := services.From(r).Core, frame.Caller(r)
 	props := inertia.Props{
-		"board": inertia.Lazy(func(ctx context.Context) (Page, error) { return read(ctx, core, caller, time.Now()) }),
+		"board":   inertia.Lazy(func(ctx context.Context) (Page, error) { return read(ctx, core, caller, time.Now()) }),
+		"targets": Targets(),
 		"lanes": inertia.Lazy(func(ctx context.Context) ([]string, error) {
 			lanes, err := core.ListLanes(ctx, caller, false)
 			keys := make([]string, 0, len(lanes))
