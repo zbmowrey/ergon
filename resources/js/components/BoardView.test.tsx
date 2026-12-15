@@ -31,6 +31,14 @@ describe('BoardView', () => {
         expect(html).toContain('none');
     });
 
+    it('shows the holder and lease state on a held card (W5-08)', () => {
+        const held = { ...row, id: 'y', key: 'E-2', holder: 'worker-1', lease_state: 'live' };
+        const columns = [{ ...empty[0], items: [row, held] }, ...empty.slice(1)];
+        const html = renderToStaticMarkup(<BoardView {...props} columns={columns} by="none" />);
+        expect(html.match(/data-testid="card-holder"/g)).toHaveLength(1);
+        expect(html).toContain('worker-1 · lease live');
+    });
+
     it('draws a swimlane per lane, empty ones too', () => {
         const columns = [{ ...empty[0], items: [row] }, ...empty.slice(1)];
         const html = renderToStaticMarkup(<BoardView {...props} columns={columns} by="lane" />);

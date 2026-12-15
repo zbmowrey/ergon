@@ -1,4 +1,5 @@
 import { type BoardColumn, swimlanes } from '../lib/board';
+import { holdWords } from '../lib/lease';
 import { type Counts, STATUSES, statusLabel } from '../lib/statuses';
 import { ago } from '../lib/task-query';
 
@@ -67,6 +68,11 @@ export default function BoardView({ columns, counts, lanes, by, closedWindowDays
                                                         {' · '}
                                                         {ago(t.status_changed_at, now)}
                                                     </div>
+                                                    {t.holder && (
+                                                        <div className="text-xs" data-testid="card-holder">
+                                                            {holdWords(t.holder, t.lease_state)}
+                                                        </div>
+                                                    )}
                                                     {(t.tags ?? []).length > 0 && (
                                                         <div className="text-xs text-gray-600">
                                                             {(t.tags ?? []).slice(0, 3).join(', ')}

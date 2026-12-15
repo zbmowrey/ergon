@@ -65,6 +65,7 @@ func Show(r *web.Request) *web.Response {
 func read(ctx context.Context, core *ops.Core, caller domain.Caller, now time.Time) (Page, error) {
 	out := Page{Columns: []Column{}, Days: closedWindowDays}
 	since := now.AddDate(0, 0, -closedWindowDays)
+	holds := services.ReadHolds(ctx, core, caller)
 	for _, s := range order() {
 		f := domain.TaskFilter{Statuses: []domain.Status{s}}
 		if s == domain.StatusDone || s == domain.StatusDropped {
@@ -76,7 +77,7 @@ func read(ctx context.Context, core *ops.Core, caller domain.Caller, now time.Ti
 		}
 		col := Column{Status: string(s), Items: []map[string]any{}, More: page.More}
 		for _, t := range page.Tasks {
-			col.Items = append(col.Items, services.TaskRow(t))
+			col.Items = append(col.Items, holds.Row(t))
 		}
 		out.Columns = append(out.Columns, col)
 	}
