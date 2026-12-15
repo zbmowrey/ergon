@@ -42,8 +42,8 @@ func (s *flagStore) ListAttempts(ctx context.Context, q ops.AttemptQuery) ([]dom
 	return failOr(s.on("ListAttempts"), func() ([]domain.Attempt, error) { return s.Store.ListAttempts(ctx, q) })
 }
 
-func (s *flagStore) DependsOn(ctx context.Context, task uuid.UUID) ([]domain.Link, error) {
-	return failOr(s.on("DependsOn"), func() ([]domain.Link, error) { return s.Store.DependsOn(ctx, task) })
+func (s *flagStore) DependsOnOf(ctx context.Context, tasks []uuid.UUID) ([]domain.Link, error) {
+	return failOr(s.on("DependsOnOf"), func() ([]domain.Link, error) { return s.Store.DependsOnOf(ctx, tasks) })
 }
 
 func (s *flagStore) ListTasks(ctx context.Context, q ops.TaskListQuery) ([]domain.Task, error) {
@@ -72,7 +72,7 @@ func failOr[T any](err error, read func() (T, error)) (T, error) {
 // W6-01: whatever store read a task's flags make fails, task.get, task.list, task.search and
 // task.bundle answer that error, not a refusal (PL-5).
 func TestAStoreFailureOnAFlagReadIsTheStoresError(t *testing.T) {
-	for _, method := range []string{"Settings", "Setting", "ListAttempts", "DependsOn", "Task", "ListTasks", "LastComments"} {
+	for _, method := range []string{"Settings", "Setting", "ListAttempts", "DependsOnOf", "Task", "ListTasks", "LastComments"} {
 		t.Run(method, func(t *testing.T) {
 			var s *flagStore
 			h := harness.NewCore(t, func(p *ops.Ports) {

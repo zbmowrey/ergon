@@ -19,6 +19,12 @@ SELECT * FROM links WHERE from_task_id = $1 OR to_task_id = $1 ORDER BY created_
 -- The depends_on links out of one task.
 SELECT * FROM links WHERE from_task_id = $1 AND kind = 'depends_on' ORDER BY to_task_id;
 
+-- name: ListDependsOnOf :many
+-- The depends_on links out of any of the tasks, a comma separated list (W6-04: one read a page).
+SELECT * FROM links
+WHERE from_task_id = ANY(string_to_array(sqlc.arg(tasks)::text, ',')::uuid[]) AND kind = 'depends_on'
+ORDER BY from_task_id, to_task_id;
+
 -- name: LockGraph :exec
 -- 01#7.3: graph edits take one advisory lock for the instance before they check for a cycle.
 SELECT pg_advisory_xact_lock(7210469002);
