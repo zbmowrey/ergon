@@ -33,25 +33,35 @@ func metaTools(core *ops.Core) map[string]func(*sdk.Server, ops.Entry) {
 					if in.Part != "" && in.Part != "index" && !slices.Contains(metaParts(), in.Part) {
 						return toolError(ctx, c, invalid("part", domain.FieldNotAllowed, "must be index, enums, fields, limits, settings, rules or tools")), nil, nil
 					}
-					m, err := core.DescribeMeta(ctx, c)
+					out, err := describeMeta(ctx, core, c, in.Part)
 					if err != nil {
 						return toolError(ctx, c, err), nil, nil
 					}
-					parts := map[string]any{
-						"enums": m.Enums, partFields: m.Fields, "limits": m.Limits, "settings": m.Settings, "rules": m.Rules, "tools": toolsPart(),
-					}
-					if in.Part != "" && in.Part != "index" {
-						return nil, map[string]any{"api_version": m.APIVersion, in.Part: parts[in.Part]}, nil
-					}
-					index := make([]map[string]any, 0, len(parts))
-					for _, name := range metaParts() {
-						b, _ := json.Marshal(parts[name]) //nolint:errchkjson // the domain's tables always encode
-						index = append(index, map[string]any{"part": name, "bytes": len(b)})
-					}
-					return nil, map[string]any{"api_version": m.APIVersion, "parts": index}, nil
+					return nil, out, nil
 				})
 		},
 	}
+}
+
+// describeMeta is meta_describe's answer for part: one part, or with "" or index each part's size.
+// The ergon://meta resource is its index (05#11).
+func describeMeta(ctx context.Context, core *ops.Core, c domain.Caller, part string) (map[string]any, error) {
+	m, err := core.DescribeMeta(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	parts := map[string]any{
+		"enums": m.Enums, partFields: m.Fields, "limits": m.Limits, "settings": m.Settings, "rules": m.Rules, "tools": toolsPart(),
+	}
+	if part != "" && part != "index" {
+		return map[string]any{"api_version": m.APIVersion, part: parts[part]}, nil
+	}
+	index := make([]map[string]any, 0, len(parts))
+	for _, name := range metaParts() {
+		b, _ := json.Marshal(parts[name]) //nolint:errchkjson // the domain's tables always encode
+		index = append(index, map[string]any{"part": name, "bytes": len(b)})
+	}
+	return map[string]any{"api_version": m.APIVersion, "parts": index}, nil
 }
 
 // toolsPart is meta_describe's tools part (05#8): each tool with its operation, whether it reads

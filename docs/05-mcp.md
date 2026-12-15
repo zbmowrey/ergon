@@ -475,6 +475,12 @@ for parity.
 | `ergon://questions/open` | static | `question_list` with no filter |
 | `ergon://meta` | static | `meta_describe`, `part: index` |
 
+As built (W3-11a, W3-11b): the task, bundle and meta resources; the attachment resource comes with
+`attachment_download` (W3-05), the open questions with `question_list` (phase 4). The lists are
+filtered by the caller's capabilities like `tools/list`, and a refusal is a JSON-RPC error
+(not_found is "Resource not found"; another refusal carries the ToolError as `data`). Tool
+outputs do not carry resource links yet.
+
 Tool outputs point at these URIs with resource links where a client may want to follow them (an
 attachment, a truncated bundle). Not in v1: resource subscriptions (`subscriptions/listen`, which
 2026-07-28 uses in place of `resources/subscribe`, per the SDK) and list-change notices. An agent
@@ -492,6 +498,10 @@ reads made with the caller's token, capped at 32 KB, and asks the model to act t
 | `owner_queue` | none | The open questions and the tasks waiting for approval or review, each with its options and recommendation, and the instruction to put them to the owner and record each answer verbatim with `question_answer`, `task_decide_approval` or `review_accept` on the owner's behalf |
 | `triage` | `lane` | The `blocked` tasks with their reason and their last attempt's summary, and the choices for each: unblock, reroute (`task_update` of `lane`), split (`task_create` with `parent`) or drop |
 | `brief` | **`task`** | The brief of that task (C-07): `task_bundle` with `format: "brief"`, as one user message holding the Markdown. Rendered with a 32 KB budget, the prompt cap, in the same cut order; the never-cut parts may take it over. It does not advance `notified_seq`, since prompts never write (FX-24) |
+
+As built (W3-11a, W3-11b): `file_task` (needs produce), `triage` and `brief` (need read); a prompt
+is listed only to a caller holding what it needs. `work_task` and `owner_queue` come with the
+queue, attempts, questions and review in phase 4, and so does `triage`'s last-attempt summary.
 
 ## 13. Errors
 
