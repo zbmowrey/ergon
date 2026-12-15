@@ -56,5 +56,16 @@ expect DCO-landed-bot good 0 '' -- dcrun landed
 
 # The prepare-commit-msg hook's sign-off: added once, before git's comment lines, and then passes.
 printf 'docs: hooked\n\n# Please enter the commit message.\n' >"$t/dco-hook"
-dcsign() { (cd "$dc" && GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=user.name GIT_CONFIG_VALUE_0=canary GIT_CONFIG_KEY_1=user.email GIT_CONFIG_VALUE_1=1+canary@users.noreply.github.com bash "$here/tools/dco/dco.sh" signoff "$t/dco-hook" && bash "$here/tools/dco/dco.sh" signoff "$t/dco-hook" && [ "$(grep -c '^Signed-off-by: canary <1+canary@users.noreply.github.com>$' "$t/dco-hook")" = 1 ] && grep -v '^#' "$t/dco-hook" | grep -q '^Signed-off-by' && bash "$here/tools/dco/dco.sh" message "$t/dco-hook"); }
+dcsign() {
+  (
+    cd "$dc" || exit 2
+    git config user.name canary
+    git config user.email 1+canary@users.noreply.github.com
+    bash "$here/tools/dco/dco.sh" signoff "$t/dco-hook" || exit 2
+    bash "$here/tools/dco/dco.sh" signoff "$t/dco-hook" || exit 2
+    [ "$(grep -c '^Signed-off-by: canary <1+canary@users.noreply.github.com>$' "$t/dco-hook")" = 1 ] || exit 1
+    grep -v '^#' "$t/dco-hook" | grep '^Signed-off-by' >/dev/null || exit 1
+    bash "$here/tools/dco/dco.sh" message "$t/dco-hook"
+  )
+}
 expect DCO-hook-signs good 0 '' -- dcsign
