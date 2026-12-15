@@ -22,7 +22,7 @@ const props = {
 };
 
 describe('BoardView', () => {
-    it('heads each status column with the server count, not the cards drawn', () => {
+    it('O07_AC1 heads each status column with the server count, not the cards drawn', () => {
         const columns = [{ ...empty[0], items: [row] }, ...empty.slice(1)];
         const html = renderToStaticMarkup(<BoardView {...props} columns={columns} by="none" />);
         expect(html).toContain('<span data-testid="column-count">12</span>');

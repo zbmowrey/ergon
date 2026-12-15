@@ -19,7 +19,7 @@ const row = (n: number, extra: Partial<TaskRow> = {}): TaskRow => ({
 });
 
 describe('TaskTable', () => {
-    it('shows a row per task with its key linked, status words, first three tags and time in status', () => {
+    it('O01_AC1 shows a row per task with its key linked, status words, first three tags and time in status', () => {
         const html = renderToStaticMarkup(
             <TaskTable rows={[row(1), row(2, { tags: null, lane: null })]} filtered={false} now={now} />,
         );

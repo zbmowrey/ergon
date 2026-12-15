@@ -63,7 +63,7 @@ describe('AttemptsSection', () => {
         expect(renderToStaticMarkup(<AttemptsSection attempts={[]} />)).toContain('No attempts yet');
     });
 
-    it('shows an open attempt by its lease, heartbeat and progress, without a result', () => {
+    it('O05_AC3 shows an open attempt by its lease, heartbeat and progress, without a result', () => {
         const html = renderToStaticMarkup(<AttemptsSection attempts={[running, base]} />);
         expect(html.match(/data-testid="attempt"/g)).toHaveLength(2);
         expect(html).toContain('running · heartbeat late');
@@ -73,7 +73,7 @@ describe('AttemptsSection', () => {
         expect(html).toContain('Lease expired at 2026-12-15 14:32 UTC; no result');
     });
 
-    it('shows a finished attempt with its full result', () => {
+    it('O05_AC2 shows a finished attempt with its full result', () => {
         const html = renderToStaticMarkup(<AttemptsSection attempts={[done]} />);
         expect(html).toContain('Shipped the page.');
         expect(html).toContain('ergon:a.go (new)');
@@ -83,7 +83,7 @@ describe('AttemptsSection', () => {
         expect(html).toContain('none recorded');
     });
 
-    it('words each ending and finds the open attempt', () => {
+    it('O05_AC4 words each ending and finds the open attempt', () => {
         expect(standing({ ...base, outcome: 'cancelled' })).toContain('Cancelled at');
         expect(standing({ ...base, outcome: 'released' })).toContain('; no result');
         expect(standing({ ...base, outcome: 'released', summary: 'x', ended_at: null })).toBe('Released');

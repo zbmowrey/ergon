@@ -17,7 +17,7 @@ import (
 // Field edits in the task page (roadmap row W5-07): a field with the version the page showed, a
 // stale edit refused in words, tags and links.
 
-func TestTheTaskPageEditsFields(t *testing.T) {
+func TestO15_AC1_TheTaskPageEditsFields(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
 	client = client.ActingAs(&user)
@@ -53,7 +53,7 @@ func TestTheTaskPageEditsFields(t *testing.T) {
 	}
 }
 
-func TestStaleEditSaysSo(t *testing.T) {
+func TestO06_AC5_O15_AC3_StaleEditSaysSo(t *testing.T) {
 	err := &domain.RefusalError{Code: domain.CodeVersionConflict}
 	if w, _ := taskpage.Words(err); w == taskpage.StaleEdit || len(taskpage.StaleEdit) == 0 {
 		t.Error("the stale edit has its own words")

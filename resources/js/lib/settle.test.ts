@@ -33,7 +33,7 @@ function fakeTimers() {
 }
 
 describe('Settler', () => {
-    it('runs once, 500 ms after the last of a burst of signals (LV-3)', () => {
+    it('O11_AC3 runs once, 500 ms after the last of a burst of signals (LV-3)', () => {
         const { timers, advance } = fakeTimers();
         let runs = 0;
         const s = new Settler(() => runs++, timers);
@@ -50,7 +50,7 @@ describe('Settler', () => {
         expect(runs).toBe(1);
     });
 
-    it('still runs within 1.5 s when signals never stop (O-06 criterion 1)', () => {
+    it('O06_AC1 still runs within 1.5 s when signals never stop (O-06 criterion 1)', () => {
         const { timers, advance } = fakeTimers();
         let runs = 0;
         const s = new Settler(() => runs++, timers);
