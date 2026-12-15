@@ -2,6 +2,7 @@ import { router, usePage } from '@inertiajs/react';
 import { echo, useConnectionStatus } from '@laravel/echo-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { readGap, replayAction } from './replay';
 import { browserTimers, REFETCH_EVERY_MS, Settler } from './settle';
 
 // How long the socket may be down before the page says it is not live (06#6.5, provisional). E5.4
@@ -27,7 +28,7 @@ export interface LiveOptions {
      * The view's refetch (07#6, W5-04). Given, a signal on any of the page's live channels runs it
      * once the signals settle (LV-3), instead of reloading the live props alone; it runs every 30
      * seconds while the tab is shown (LV-4), once when a hidden tab is shown again (LV-7), and on
-     * a reconnect (LV-5 in its v0 form: the whole view, FT-m). Null keeps Inertia's own reload of
+     * a reconnect when events came while the socket was down (LV-5, W5-13). Null keeps Inertia's own reload of
      * the live props, as the /live skeleton page wants.
      */
     refetch?: (() => void) | null;
@@ -84,12 +85,25 @@ export function useLive({ refetch = reloadView }: LiveOptions = {}): LiveState {
         };
     }, [viewIsLive]);
 
-    // A reconnect refetches the whole view (FT-m: no event replay in v0).
+    // A reconnect asks what happened after the seq the view was read at (LV-5): nothing missed does
+    // nothing, a small gap refetches the view, a gap over 500 events reloads the whole page.
+    const seq = typeof page.props.seq === 'number' ? page.props.seq : null;
+    const seqRef = useRef(seq);
+    seqRef.current = seq;
     const wasConnected = useRef<boolean | null>(null);
     useEffect(() => {
         const connected = status === 'connected';
         if (connected && wasConnected.current === false && viewIsLive) {
-            refetchRef.current?.();
+            const from = seqRef.current;
+            if (from === null) {
+                refetchRef.current?.();
+            } else {
+                void readGap(from).then((gap) => {
+                    const what = replayAction(gap);
+                    if (what === 'reload') router.reload();
+                    else if (what === 'refetch') refetchRef.current?.();
+                });
+            }
         }
         wasConnected.current = connected;
     }, [status, viewIsLive]);
