@@ -288,7 +288,7 @@ func (q *Queries) InsertAttempt(ctx context.Context, arg InsertAttemptParams) er
 }
 
 const listAttemptsBy = `-- name: ListAttemptsBy :many
-SELECT id, task_id, number, state, outcome, claimed_by, holder, worker_label, session_ref, agent_kind, model, lane, task_lane, task_version_at_claim, contract_snapshot, claimed_at, started_at, lease_expires_at, last_heartbeat_at, heartbeat_count, progress_note, progress_at, nudge_count, last_nudge_at, notified_seq, ended_at, ended_by, end_note, stale_call_at, stale_call_count FROM attempts
+SELECT id, task_id, number, state, outcome, claimed_by, holder, worker_label, session_ref, agent_kind, model, lane, task_lane, task_version_at_claim, contract_snapshot, claimed_at, started_at, lease_expires_at, last_heartbeat_at, heartbeat_count, progress_note, progress_at, nudge_count, last_nudge_at, notified_seq, ended_at, ended_by, end_note, stale_call_at, stale_call_count, summary, changed, commits, verified, findings, next, result_raw FROM attempts
 WHERE ($1::text IS NULL OR task_id = ANY(string_to_array($1::text, ',')::uuid[]))
 AND ($2::text IS NULL OR holder = ANY(string_to_array($2::text, ',')::uuid[]))
 AND ($3::text IS NULL OR claimed_by = ANY(string_to_array($3::text, ',')::uuid[]))
@@ -356,6 +356,13 @@ func (q *Queries) ListAttemptsBy(ctx context.Context, arg ListAttemptsByParams) 
 			&i.EndNote,
 			&i.StaleCallAt,
 			&i.StaleCallCount,
+			&i.Summary,
+			&i.Changed,
+			&i.Commits,
+			&i.Verified,
+			&i.Findings,
+			&i.Next,
+			&i.ResultRaw,
 		); err != nil {
 			return nil, err
 		}
