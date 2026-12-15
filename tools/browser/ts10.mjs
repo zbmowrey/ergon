@@ -1,0 +1,144 @@
+// TS-10, the Observer's path in a browser (03#5, E5.1, W5-11), run by tools/browser/run.sh against
+// a built Ergon: sign in, see a task move on the List without reloading, open its page, make a
+// break-glass edit, and have a stale edit refused, then saved again. axe-core audits every view the
+// path passes for WCAG 2.2 AA (E5.2). Any failed step or violation exits 1, naming it.
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { randomUUID } from 'node:crypto';
+
+import { chromium } from 'playwright-core';
+
+const require = createRequire(import.meta.url);
+const axeSource = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
+const base = process.env.ERGON_URL;
+const token = readFileSync(process.env.ERGON_TOKEN_FILE, 'utf8').trim().split('\n').at(-1).trim();
+const LIVE_MS = 5000;
+const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+
+let failed = 0;
+function fail(step, why) {
+    failed++;
+    console.log('TS-10 FAIL ' + step + ': ' + why);
+}
+function pass(step, note = '') {
+    console.log('TS-10 ok   ' + step + (note ? ' (' + note + ')' : ''));
+}
+
+async function api(method, path, body) {
+    const headers = { authorization: 'Bearer ' + token, accept: 'application/json' };
+    if (method !== 'GET') {
+        headers['content-type'] = 'application/json';
+        headers['idempotency-key'] = randomUUID();
+    }
+    const res = await fetch(base + '/api/v1' + path, { method, headers, body: body && JSON.stringify(body) });
+    const text = await res.text();
+    if (!res.ok) throw new Error(method + ' ' + path + ' answered ' + res.status + ': ' + text.slice(0, 300));
+    return JSON.parse(text);
+}
+
+async function audit(page, view) {
+    await page.addScriptTag({ content: axeSource });
+    const result = await page.evaluate(
+        (tags) => globalThis.axe.run(document, { runOnly: { type: 'tag', values: tags } }),
+        TAGS,
+    );
+    if (result.violations.length === 0) return pass('axe ' + view, 'no WCAG 2.2 AA violation');
+    for (const v of result.violations) {
+        fail('axe ' + view, v.id + ' (' + v.impact + ', ' + v.nodes.length + ' nodes): ' + v.help);
+    }
+}
+
+async function main() {
+    const browser = await chromium.launch({ executablePath: process.env.ERGON_CHROME, headless: true });
+    const page = await browser.newPage();
+    page.setDefaultTimeout(10000);
+    try {
+        await page.goto(base + '/login');
+        await audit(page, 'sign-in');
+        await page.fill('#email', process.env.ERGON_EMAIL);
+        await page.fill('#password', process.env.ERGON_PASSWORD);
+        await page.click('button[type=submit]');
+        await page.waitForURL('**/tasks');
+        pass('sign in');
+
+        const project = 'ts10-' + Date.now();
+        const filed = await api('POST', '/tasks', { title: 'TS-10 first title', project, priority: 'high' });
+        await api('POST', '/tasks', { title: 'TS-10 neighbour', project, priority: 'low' });
+        const key = filed.key;
+
+        await page.goto(base + '/tasks?project=' + project);
+        const row = page.locator('[data-testid=task-row]', { hasText: key });
+        await row.waitFor();
+        pass('the List shows the filed task', key);
+        await audit(page, 'List');
+
+        // Sees a task move: a Producer's change shows on the open List with no action.
+        const live = page.locator('[data-testid=task-row]', { hasText: 'TS-10 moved by a Producer' });
+        const before = Date.now();
+        await api('PATCH', '/tasks/' + key, { title: 'TS-10 moved by a Producer', expected_version: filed.version });
+        try {
+            await live.waitFor({ timeout: LIVE_MS });
+            pass('sees the task move without reloading', Date.now() - before + ' ms');
+        } catch {
+            fail('sees the task move', 'the change did not show within ' + LIVE_MS + ' ms');
+        }
+
+        await page.goto(base + '/board?project=' + project);
+        await page.getByText(key).first().waitFor();
+        await audit(page, 'Board');
+        await page.goto(base + '/waiting');
+        await audit(page, 'Waiting on me');
+        await page.goto(base + '/new');
+        await audit(page, 'New task');
+
+        // Opens the task's page from the List.
+        await page.goto(base + '/tasks?project=' + project);
+        await row.getByRole('link', { name: key }).click();
+        await page.waitForURL('**/t/' + key);
+        await page.getByRole('heading', { name: /TS-10 moved by a Producer/ }).first().waitFor();
+        pass('opens the task page', key);
+        await audit(page, 'task page');
+
+        // A break-glass edit: the owner changes the title in the page and it is stored.
+        await page.getByRole('button', { name: 'Edit Title' }).click();
+        await page.fill('#edit-title', 'TS-10 edited by the owner');
+        await page.getByRole('button', { name: 'Save' }).click();
+        await page.getByRole('button', { name: 'Edit Title' }).waitFor();
+        let got = await api('GET', '/tasks/' + key);
+        if (got.title === 'TS-10 edited by the owner') pass('break-glass edit stored', 'version ' + got.version);
+        else fail('break-glass edit', 'stored title is ' + JSON.stringify(got.title));
+
+        // A stale edit is refused: the task changes after the editor opened, so Save says so and
+        // keeps the text; saving again applies it to the task as it is now.
+        await page.getByRole('button', { name: 'Edit Title' }).click();
+        await page.fill('#edit-title', 'TS-10 owner text kept');
+        await api('PATCH', '/tasks/' + key, { description: 'changed meanwhile', expected_version: got.version });
+        await page.getByRole('button', { name: 'Save' }).click();
+        const refusal = page.locator('#edit-title-refused');
+        try {
+            await refusal.waitFor();
+            const kept = await page.inputValue('#edit-title');
+            if (kept === 'TS-10 owner text kept') pass('stale edit refused, text kept', (await refusal.innerText()).trim());
+            else fail('stale edit', 'the editor lost the text: ' + JSON.stringify(kept));
+            await audit(page, 'task page, stale refusal');
+        } catch {
+            fail('stale edit', 'no refusal shown');
+        }
+        got = await api('GET', '/tasks/' + key);
+        if (got.title !== 'TS-10 edited by the owner') fail('stale edit', 'it overwrote the task: ' + got.title);
+        await page.getByRole('button', { name: 'Save' }).click();
+        await page.getByRole('button', { name: 'Edit Title' }).waitFor();
+        got = await api('GET', '/tasks/' + key);
+        if (got.title === 'TS-10 owner text kept' && got.description === 'changed meanwhile') {
+            pass('saving again applies the kept text');
+        } else fail('save again', 'stored ' + JSON.stringify({ title: got.title, description: got.description }));
+    } catch (err) {
+        fail('path', err instanceof Error ? err.message : String(err));
+    } finally {
+        await browser.close();
+    }
+    console.log(failed === 0 ? 'TS-10: the Observer path passed' : 'TS-10: ' + failed + ' failure(s)');
+    process.exit(failed === 0 ? 0 : 1);
+}
+
+await main();

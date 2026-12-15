@@ -723,6 +723,7 @@ merge the release pull request outside a pin-poller window (FT-k).
 | **W5-07** | sonnet/medium | W5-05 | Field edits in the task page (O-15): fields, tags, links, with `expected_version`; a stale edit says so and reloads, keeping the text | task.update, task.tag, task.untag, link.add, link.remove (yes); comment.edit (no: W5-10) |
 | **W5-08** | opus/medium | W4-01, W4-05 | Holder and lease state on rows and cards; the Attempts section of the task page (O-05) | attempt.list, attempt.get (no: W4-05) |
 | **W5-09** | sonnet/medium | W4-06, W4-07 | The answer form on Waiting on me and in the task page; accept and request changes (O-10, E5.5) | question.list, question.answer, review.accept, review.request_changes (no: phase 4) |
+| **W5-11** | opus/medium | W5-10 | E5.1: the O-stories' criterion tests at their layer, and TS-10 in `just check`: the Observer's path in Chrome (sees a task move, opens the page, a break-glass edit, a stale edit refused) with the axe WCAG 2.2 AA audit on each view it passes | the pages and REST (yes) |
 | **W5-10** | opus/medium | W5-01 to W5-09 | Phase 5's exit: what FT-h and FT-m deferred (audit, keyboard walk, speed, the browser path, drag, BG-2, LV-5, comment.edit, O-story tests), the skeleton page retired, E5, then the phase 5 review (FT-c) | |
 
 **Phase 4 rows that start now** (the rest are cut by W4-00, FT-l):
