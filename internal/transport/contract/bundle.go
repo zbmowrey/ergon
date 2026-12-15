@@ -33,6 +33,14 @@ func Bundle() *Schema {
 	return bundleOf(task, comment, attachment)
 }
 
+// earlierAttempt is an ended attempt as the bundle shows it (04#8): how it ended and its result.
+func earlierAttempt() *Schema {
+	return object("", req("number", integer()), req("outcome", enumOf("attempt_outcome")), opt("summary", str()),
+		opt("changed", listOf(&Schema{Type: typeObject})), opt("commits", listOf(&Schema{Type: typeObject})),
+		opt("verified", str()), opt("findings", listOf(str())), opt("next", str()), opt("end_note", str()),
+		opt("ended_by", described(str(), "The handle of who ended it.")), req("ended_at", when()))
+}
+
 // BundleTool is task_bundle's result: the bundle, or with format brief {key, brief, truncated}. Its
 // rows are objects named by their members, not listed field by field, so the tool list stays
 // within its budget (05#9.1, decision W3-04d).
@@ -42,6 +50,7 @@ func BundleTool() *Schema {
 		opt("task", described(&Schema{Type: typeObject}, "task_get's fields that have a value.")),
 		opt("parents", rows("key, title, goal; nearest first.")), opt("dependencies", rows("key, title, status.")),
 		opt("links", rows("key, title, status, kind, direction (out or in).")),
+		opt("earlier_attempts", rows("number, outcome, ended_at, ended_by, end_note and the result; newest first.")),
 		opt("comments", rows("comment_list's row and author_handle; oldest first.")),
 		opt("attachments", rows("Role context; text of a small text file.")),
 		opt("available_operations", listOf(str())),
@@ -53,7 +62,7 @@ func bundleOf(task, comment, attachment *Schema) *Schema {
 	related := func(more ...member) *Schema {
 		return object("", append([]member{req("key", str()), req("title", str()), req("status", enumOf("status"))}, more...)...)
 	}
-	cut := object("", req("section", oneOfWords("attachments", "comments", "links")), req("omitted", str()),
+	cut := object("", req("section", oneOfWords("attachments", "comments", "earlier_attempts", "links")), req("omitted", str()),
 		req("fetch", described(str(), "The route or tool call that returns the rest.")))
 	return object("Everything needed to do a task, in one read (02#16.3); no nulls, no empty sections.",
 		req("task", task),
@@ -61,6 +70,7 @@ func bundleOf(task, comment, attachment *Schema) *Schema {
 		opt("dependencies", described(listOf(related()), "The tasks it depends on.")),
 		opt("links", described(listOf(related(req("kind", enumOf("link_kind")),
 			req("direction", described(oneOfWords("out", "in"), "in: the other task links to this one.")))), "Other links.")),
+		opt("earlier_attempts", described(listOf(earlierAttempt()), "Ended attempts with their results, newest first.")),
 		opt("comments", described(listOf(comment), "Oldest first.")),
 		opt("attachments", described(listOf(attachment), "Role context, not removed.")),
 		opt("available_operations", described(listOf(str()), "Operations on a task the caller may call.")),

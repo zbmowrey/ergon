@@ -4544,6 +4544,44 @@ components:
                 enum: [out, in]
             required: [key, title, status, kind, direction]
           description: Other links.
+        earlier_attempts:
+          type: array
+          items:
+            type: object
+            properties:
+              number:
+                type: integer
+              outcome:
+                type: string
+                enum: [done, partial, blocked, failed, released, expired, cancelled]
+              summary:
+                type: string
+              changed:
+                type: array
+                items:
+                  type: object
+              commits:
+                type: array
+                items:
+                  type: object
+              verified:
+                type: string
+              findings:
+                type: array
+                items:
+                  type: string
+              next:
+                type: string
+              end_note:
+                type: string
+              ended_by:
+                type: string
+                description: The handle of who ended it.
+              ended_at:
+                type: string
+                format: date-time
+            required: [number, outcome, ended_at]
+          description: Ended attempts with their results, newest first.
         comments:
           type: array
           items:
@@ -4665,7 +4703,7 @@ components:
             properties:
               section:
                 type: string
-                enum: [attachments, comments, links]
+                enum: [attachments, comments, earlier_attempts, links]
               omitted:
                 type: string
               fetch:

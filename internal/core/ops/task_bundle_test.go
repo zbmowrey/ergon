@@ -32,6 +32,25 @@ func TestTheBundleHoldsTheTaskAndItsContext(t *testing.T) {
 	checkRelated(t, b, k)
 }
 
+// TestTheBundleHoldsTheEarlierAttempts: C-06 criterion 1 (W4-20): a second claim's bundle holds
+// the first attempt, ended, with how it ended and who ended it; the open attempt is not among them.
+func TestTheBundleHoldsTheEarlierAttempts(t *testing.T) {
+	r := newQueueRig(t)
+	r.ready("work", "opus", domain.PriorityNormal)
+	first := r.claim(r.one, ops.QueueClaim{Lane: new("opus")})
+	if len(first.Bundle.Bundle.EarlierAttempts) != 0 {
+		t.Errorf("a first claim's earlier attempts: %+v", first.Bundle.Bundle.EarlierAttempts)
+	}
+	if _, err := r.h.ReleaseAttempt(r.ctx, r.one, ops.AttemptRelease{Attempt: first.Attempt.Attempt.ID.String(), Reason: new("no free worker")}); err != nil {
+		t.Fatal(err)
+	}
+	got := r.claim(r.two, ops.QueueClaim{Lane: new("opus")}).Bundle.Bundle.EarlierAttempts
+	if len(got) != 1 || got[0].Attempt.Number != 1 || *got[0].Attempt.Outcome != domain.OutcomeReleased ||
+		*got[0].Attempt.EndNote != "no free worker" || got[0].EndedBy == nil || *got[0].EndedBy != harness.Agent(1).Handle {
+		t.Errorf("earlier attempts: %+v", got)
+	}
+}
+
 // checkRelated: the parents nearest first, the dependency, and the task linking to this one.
 func checkRelated(t *testing.T, b domain.Bundle, k []string) {
 	t.Helper()

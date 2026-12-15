@@ -3,11 +3,35 @@ package transport_test
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
 	"github.com/zbmowrey/ergon/internal/transport"
 )
+
+// TestTheEarlierAttemptsOnTheWire: an ended attempt carries how it ended and its result; a list
+// reported empty stays ([] says none), one not reported is left out; a cut names attempt_list on MCP
+// and the attempts route on REST (W4-20).
+func TestTheEarlierAttemptsOnTheWire(t *testing.T) {
+	t.Parallel()
+	ended := time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC)
+	a := domain.Attempt{Number: 1, Outcome: new(domain.OutcomeDone), EndedAt: &ended}
+	a.Summary, a.Changed = new("ported"), []domain.ChangedFile{}
+	b := domain.Bundle{Task: domain.Task{Key: "ERG-9"}, EarlierAttempts: []domain.BundleAttempt{{Attempt: a, EndedBy: new("agent-1")}}}
+	row := transport.BundleBody(ops.BundleRead{Bundle: b, Budget: 16384}, domain.SurfaceAPI).EarlierAttempts[0]
+	_, findings := row["findings"]
+	if row["number"] != int64(1) || row["summary"] != "ported" || row["ended_by"] != "agent-1" || row["ended_at"] != "2026-12-15T09:00:00.000000Z" || row["changed"] == nil || findings {
+		t.Errorf("the row: %+v", row)
+	}
+	for surface, want := range map[domain.Surface]string{
+		domain.SurfaceMCP: `attempt_list {"task":["ERG-9"]}`, domain.SurfaceAPI: "GET /api/v1/attempts?task=ERG-9",
+	} {
+		if got := transport.Fetch(surface, "ERG-9", domain.Cut{Section: domain.SectionEarlier}); got != want {
+			t.Errorf("%s: %q, want %q", surface, got, want)
+		}
+	}
+}
 
 // TestTheBundleOnTheWire: links carry their direction, a file its fields and text, nothing null;
 // a cut names the tool call that returns the rest on MCP and the route on REST (W3-04, 05#9.3).

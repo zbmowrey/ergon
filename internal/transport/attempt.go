@@ -22,6 +22,8 @@ const (
 	fieldWorkerLabel = "worker_label"
 	fieldModel       = "model"
 	fieldTask        = "task"
+	fieldNumber      = "number"
+	fieldOutcome     = "outcome"
 )
 
 // AttemptJSON is an attempt as 05#6's AttemptView: its claim and lease fields, the actors by handle,
@@ -37,7 +39,7 @@ func AttemptJSON(v ops.AttemptView) map[string]any {
 		maps.Copy(out, usageJSON(a.Usage))
 	}
 	maps.Copy(out, map[string]any{
-		"id": a.ID.String(), fieldTaskID: a.TaskID.String(), "number": a.Number, "state": string(a.State), "outcome": orNil(a.Outcome),
+		"id": a.ID.String(), fieldTaskID: a.TaskID.String(), fieldNumber: a.Number, "state": string(a.State), fieldOutcome: orNil(a.Outcome),
 		"holder": v.Holder, "claimed_by": v.ClaimedBy, fieldLane: a.Lane, "task_lane": a.TaskLane, fieldWorkerLabel: orNil(a.WorkerLabel),
 		fieldSessionRef: orNil(a.SessionRef), fieldAgentKind: orNil(a.AgentKind), fieldModel: orNil(a.Model), "claimed_at": wire(a.ClaimedAt),
 		"started_at": wire(a.StartedAt), "lease_expires_at": wire(a.LeaseExpiresAt), "lease_state": string(v.LeaseState),
@@ -122,7 +124,7 @@ func ParseAttemptList(values func(string) []string) (ops.AttemptList, *ParamErro
 	}
 	in := ops.AttemptList{
 		Tasks: many(fieldTask), Holders: many("holder"), ClaimedBy: many("claimed_by"), Lanes: many(fieldLane),
-		States: many("state"), Outcomes: many("outcome"), LeaseStates: many("lease_state"), Order: one("order"), Cursor: one("cursor"),
+		States: many("state"), Outcomes: many(fieldOutcome), LeaseStates: many("lease_state"), Order: one("order"), Cursor: one("cursor"),
 	}
 	if s := one(argLimit); s != "" {
 		n, err := strconv.ParseInt(s, 10, 32)
@@ -135,7 +137,11 @@ func ParseAttemptList(values func(string) []string) (ops.AttemptList, *ParamErro
 }
 
 // fieldSummary is a result's summary (R-1) and a notice's line (CL-6).
-const fieldSummary = "summary"
+const (
+	fieldSummary  = "summary"
+	fieldVerified = "verified"
+	fieldFindings = "findings"
+)
 
 // NoticesJSON is the notices list of 04#5: {seq, occurred_at, action, actor, summary, fields}, oldest
 // first; an empty list means nothing changed.

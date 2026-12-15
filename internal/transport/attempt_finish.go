@@ -25,7 +25,7 @@ const finishTakes = ops.OpAttemptFinish + " takes outcome, summary, changed, com
 // says none (08#7.2).
 func DecodeAttemptFinish(attempt string, body map[string]any) (ops.AttemptFinish, error) {
 	in := ops.AttemptFinish{Attempt: attempt}
-	lists := map[string]any{fieldChanged: &in.Changed, fieldCommits: &in.Commits, "findings": &in.Findings}
+	lists := map[string]any{fieldChanged: &in.Changed, fieldCommits: &in.Commits, fieldFindings: &in.Findings}
 	var bad []domain.FieldProblem
 	for name, into := range lists {
 		v, given := body[name]
@@ -38,7 +38,7 @@ func DecodeAttemptFinish(attempt string, body map[string]any) (ops.AttemptFinish
 		}
 	}
 	texts := map[string]**string{
-		"outcome": &in.Outcome, fieldSummary: &in.Summary, "verified": &in.Verified, fieldNext: &in.Next, "result_raw": &in.ResultRaw,
+		fieldOutcome: &in.Outcome, fieldSummary: &in.Summary, fieldVerified: &in.Verified, fieldNext: &in.Next, "result_raw": &in.ResultRaw,
 		fieldBlockedOn: &in.BlockedOn, fieldReason: &in.Reason,
 	}
 	if err := decodeTexts(finishTakes, body, texts); err != nil {
@@ -76,7 +76,7 @@ func listShape(name string) string {
 // finish, and a list null when it was not reported (a nil list marshals as null).
 func resultJSON(r domain.Result) map[string]any {
 	return map[string]any{
-		fieldSummary: orNil(r.Summary), fieldChanged: r.Changed, fieldCommits: r.Commits, "verified": orNil(r.Verified),
-		"findings": r.Findings, fieldNext: orNil(r.Next), "result_raw": orNil(r.ResultRaw),
+		fieldSummary: orNil(r.Summary), fieldChanged: r.Changed, fieldCommits: r.Commits, fieldVerified: orNil(r.Verified),
+		fieldFindings: r.Findings, fieldNext: orNil(r.Next), "result_raw": orNil(r.ResultRaw),
 	}
 }

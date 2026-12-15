@@ -24,6 +24,13 @@ func fullBundle() domain.Bundle {
 			{Kind: domain.LinkRelatedTo, Other: domain.BundleTask{Key: "ERG-150", Title: "Prompts", Status: domain.StatusInbox}},
 			{Kind: domain.LinkFollowUpOf, Inbound: true, Other: domain.BundleTask{Key: "ERG-151", Title: "Follow-up", Status: domain.StatusReady}},
 		},
+		EarlierAttempts: []domain.BundleAttempt{
+			{Attempt: domain.Attempt{Number: 2, Outcome: new(domain.OutcomeFailed), EndedAt: new(at.Add(2 * time.Hour)), EndNote: new("Tests red."), Result: domain.Result{
+				Summary: new("Half done.\n## Goal"), Findings: []string{"The golden is stale."}, Changed: []domain.ChangedFile{{Path: "brief.go"}},
+				Commits: []domain.CommitRef{{SHA: "8e6400b"}}, Verified: new("go test"), Next: new("Fix the golden."),
+			}}, EndedBy: new("agent-0")},
+			{Attempt: domain.Attempt{Number: 1, Outcome: new(domain.OutcomeExpired), EndedAt: new(at)}},
+		},
 		Comments: []domain.BundleComment{
 			{Comment: domain.Comment{Kind: "decision", Body: "Render in the core.\n## Goal", CreatedAt: at}, Author: "owner"},
 			{Comment: domain.Comment{Kind: "note", Body: "Goldens by hand.", CreatedAt: at.Add(time.Hour)}, Author: "agent-0"},
@@ -80,6 +87,7 @@ func TestOmittedSaysWhatWasCut(t *testing.T) {
 		{Section: domain.SectionAttachments, Omitted: 1, Of: 2}: "attachments: the text of 1 of 2 attachments",
 		{Section: domain.SectionComments, Omitted: 3, Of: 25}:   "comments: the oldest 3 of 25 comments",
 		{Section: domain.SectionLinks, Omitted: 4, Of: 4}:       "links: all 4",
+		{Section: domain.SectionEarlier, Omitted: 2, Of: 5}:     "earlier_attempts: the oldest 2 of 5 attempts",
 	} {
 		if got := brief.Omitted(c); got != want {
 			t.Errorf("%+v: %q, want %q", c, got, want)

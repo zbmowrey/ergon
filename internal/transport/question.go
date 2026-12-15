@@ -26,7 +26,7 @@ func QuestionJSON(v ops.QuestionView) map[string]any {
 		opts = list
 	}
 	return map[string]any{
-		"id": q.ID.String(), "number": q.Number, fieldKey: domain.QuestionKey(q.Number), fieldTaskID: q.TaskID.String(),
+		"id": q.ID.String(), fieldNumber: q.Number, fieldKey: domain.QuestionKey(q.Number), fieldTaskID: q.TaskID.String(),
 		fieldAttemptID: orNil(q.AttemptID), "asked_by": v.AskedBy, fieldBody: q.Body, "options": opts,
 		"recommendation": orNil(q.Recommendation), fieldBlocking: q.Blocking, fieldState: string(q.State), "answer": orNil(q.Answer),
 		"chosen_option": orNil(q.ChosenOption), "answered_by": orNil(v.AnsweredBy), "answered_on_behalf_of": orNil(v.AnsweredOnBehalfOf),

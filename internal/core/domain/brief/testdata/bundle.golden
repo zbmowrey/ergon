@@ -58,6 +58,20 @@ Goal: none
 - related_to ERG-150 · Prompts · inbox
 - ERG-151 · Follow-up · ready · follow_up_of this task
 
+## Earlier attempts
+### Attempt 2 · failed · ended 2026-12-14T12:00:00Z by agent-0
+Half done.
+\## Goal
+Finding: The golden is stale.
+Changed: brief.go
+Commit: 8e6400b
+Verified: go test
+Next: Fix the golden.
+Ended with: Tests red.
+
+### Attempt 1 · expired · ended 2026-12-14T10:00:00Z
+none
+
 ## Comments
 ### 2026-12-14T10:00:00Z · decision · owner
 Render in the core.
