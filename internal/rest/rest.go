@@ -52,6 +52,7 @@ var routes = []Route{ //nolint:gochecknoglobals // a read-only route and status 
 	{Op: ops.OpAttemptHeartbeat, Method: http.MethodPost, Path: "/attempts/{attempt}/heartbeat", Limit: transport.LimitJSON, handle: (*api).attemptHeartbeat},
 	{Op: ops.OpAttemptFinish, Method: http.MethodPost, Path: "/attempts/{attempt}/finish", Limit: transport.LimitJSON, handle: (*api).attemptFinish},
 	{Op: ops.OpAttemptRelease, Method: http.MethodPost, Path: "/attempts/{attempt}/release", Limit: transport.LimitJSON, handle: (*api).attemptRelease},
+	{Op: ops.OpAttemptRecordUsage, Method: http.MethodPost, Path: "/attempts/{attempt}/record_usage", Limit: transport.LimitJSON, handle: (*api).attemptRecordUsage},
 	{Op: ops.OpAttemptNudge, Method: http.MethodPost, Path: "/attempts/{attempt}/nudge", Limit: transport.LimitJSON, handle: (*api).attemptNudge},
 	{Op: ops.OpAttemptGet, Method: http.MethodGet, Path: "/attempts/{attempt}", Limit: transport.LimitJSON, handle: (*api).attemptGet},
 	{Op: ops.OpAttemptList, Method: http.MethodGet, Path: "/attempts", Limit: transport.LimitJSON, handle: (*api).attemptList},
@@ -79,6 +80,8 @@ var routes = []Route{ //nolint:gochecknoglobals // a read-only route and status 
 	{Op: ops.OpLinkRemove, Method: http.MethodDelete, Path: "/links/{link}", Limit: transport.LimitJSON, handle: (*api).linkRemove},
 	{Op: ops.OpActorSave, Method: http.MethodPut, Path: "/actors/{actor}", Limit: transport.LimitJSON, handle: (*api).actorSave},
 	{Op: ops.OpActorDisable, Method: http.MethodPost, Path: "/actors/{actor}/disable", Limit: transport.LimitJSON, handle: (*api).actorDisable},
+	{Op: ops.OpActorHold, Method: http.MethodPost, Path: "/actors/{actor}/hold", Limit: transport.LimitJSON, handle: (*api).actorHold},
+	{Op: ops.OpActorUnhold, Method: http.MethodPost, Path: "/actors/{actor}/unhold", Limit: transport.LimitJSON, handle: (*api).actorUnhold},
 	{Op: ops.OpActorList, Method: http.MethodGet, Path: "/actors", Limit: transport.LimitJSON, handle: (*api).actorList},
 	{Op: ops.OpActorMe, Method: http.MethodGet, Path: "/actors/me", Limit: transport.LimitJSON, handle: (*api).actorMe},
 	{Op: ops.OpLaneSave, Method: http.MethodPut, Path: "/lanes/{lane}", Limit: transport.LimitJSON, handle: (*api).laneSave},
@@ -383,6 +386,8 @@ func attemptMembers(ref *domain.RefusalError, m map[string]any) {
 		m["not_eligible_because"] = append([]string{}, ref.NotEligibleBecause...)
 	case domain.CodeTaskHeld:
 		m["holder"], m["attempt"], m["lease_expires_at"] = orNull(ref.Holder), orNull(ref.Attempt), ref.LeaseExpiresAt
+	case domain.CodeActorHeld:
+		m["held_reason"] = orNull(ref.HeldReason)
 	case domain.CodeAttemptEnded:
 		m["outcome"], m["ended_by"], m["ended_at"] = orNull(ref.Outcome), orNull(ref.EndedBy), ref.EndedAt
 		m["end_note"], m["current_holder"] = ref.EndNote, orNull(ref.CurrentHolder)

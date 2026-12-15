@@ -90,6 +90,7 @@ type Attempt struct {
 	StaleCallAt        *time.Time
 	StaleCallCount     int64
 	Result
+	Usage
 }
 
 // Open reports whether the attempt has not ended (CL-13: a task has at most one open attempt).

@@ -221,7 +221,7 @@ func (c *Core) askMove(ctx context.Context, caller domain.Caller, a *asking, blo
 
 // mayProduce refuses a caller whose actor or token lacks produce, with detail.
 func (c *Core) mayProduce(ctx context.Context, caller domain.Caller, detail string) error {
-	if err := c.mayForce(ctx, caller); err != nil {
+	if err := c.mayForce(ctx, caller, ""); err != nil {
 		r, _ := domain.RefusalOf(err)
 		r.Detail = detail
 		return r

@@ -69,5 +69,6 @@ func ActorJSON(a domain.Actor) map[string]any {
 		"id": a.ID.String(), "handle": a.Handle, "display_name": a.DisplayName, "kind": string(a.Kind),
 		"agent_kind": orNil(a.AgentKind), "capabilities": caps, "is_owner": a.IsOwner, fieldCreatedAt: wire(a.CreatedAt),
 		"disabled_at": orNil(a.DisabledAt), "last_seen_at": orNil(a.LastSeenAt),
+		"held_at": orNil(a.HeldAt), "held_by": orNil(a.HeldBy), "held_reason": orNil(a.HeldReason),
 	}
 }

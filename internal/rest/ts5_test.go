@@ -77,6 +77,8 @@ func TestTS5_EveryRouteAnswersAsTheContractSays(t *testing.T) {
 		{ops.OpCredentialIssue, http.MethodPost, "/credentials", `{"actor":"ts5-worker","name":"walk","scopes":["read"]}`},
 		{ops.OpCredentialList, http.MethodGet, "/credentials", ""},
 		{ops.OpCredentialRevoke, http.MethodPost, "/credentials/{credential}/revoke", `{"reason":"walk done"}`},
+		{ops.OpActorHold, http.MethodPost, "/actors/ts5-worker/hold", `{"reason":"walk"}`},
+		{ops.OpActorUnhold, http.MethodPost, "/actors/ts5-worker/unhold", `{"reason":"walk"}`},
 		{ops.OpActorDisable, http.MethodPost, "/actors/ts5-worker/disable", ""},
 		{ops.OpLaneSave, http.MethodPut, "/lanes/ts5", `{"name":"TS-5","description":null}`},
 		{ops.OpLaneArchive, http.MethodPost, "/lanes/ts5/archive", `{"reason":"walk"}`},
@@ -131,6 +133,7 @@ func ts5QueueSteps() []ts5Step {
 		{ops.OpAttemptRelease, http.MethodPost, "/attempts/{attempt}/release", `{"reason":"walk"}`},
 		{ops.OpQueueClaim, http.MethodPost, "/queue/claim", `{"task":"{task}","reason":"walk again"}`},
 		{ops.OpAttemptFinish, http.MethodPost, "/attempts/{attempt}/finish", `{"outcome":"done","summary":"walk","changed":[{"repo":"ergon","path":"walk.go","note":"walk"}],"commits":[],"verified":"walk","findings":["walk"],"next":"walk","result_raw":"STATUS: done","reason":"walk"}`},
+		{ops.OpAttemptRecordUsage, http.MethodPost, "/attempts/{attempt}/record_usage", `{"input_tokens":12,"cost_usd":"0.10","turns":2,"usage_detail":{"walk":true},"reason":"walk"}`},
 		{ops.OpAdminRedact, http.MethodPost, "/admin/redact", `{"entity":"attachment","id":"{file}","field":"content","reason":"walk"}`},
 	}
 }

@@ -137,6 +137,82 @@ paths:
         "429": {$ref: '#/components/responses/TooManyRequests'}
         "503": {$ref: '#/components/responses/Unavailable'}
         default: {$ref: '#/components/responses/Internal'}
+  /actors/{actor}/hold:
+    post:
+      operationId: actor.hold
+      summary: 'Hold a borrowed worker with a reason: no claim is made for it and its open attempt is not late'
+      tags: [actor]
+      x-ergon-capability: [dispatch, admin]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+        - name: actor
+          in: path
+          required: true
+          schema:
+            type: string
+            description: The worker's actor handle.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ActorHold'}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Actor'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "404": {$ref: '#/components/responses/NotFound'}
+        "409": {$ref: '#/components/responses/Conflict'}
+        "413": {$ref: '#/components/responses/ContentTooLarge'}
+        "415": {$ref: '#/components/responses/UnsupportedMediaType'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
+  /actors/{actor}/unhold:
+    post:
+      operationId: actor.unhold
+      summary: 'Let a held worker go: it can claim again'
+      tags: [actor]
+      x-ergon-capability: [dispatch, admin]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+        - name: actor
+          in: path
+          required: true
+          schema:
+            type: string
+            description: The worker's actor handle.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ActorUnhold'}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Actor'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "404": {$ref: '#/components/responses/NotFound'}
+        "409": {$ref: '#/components/responses/Conflict'}
+        "413": {$ref: '#/components/responses/ContentTooLarge'}
+        "415": {$ref: '#/components/responses/UnsupportedMediaType'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
   /admin/redact:
     post:
       operationId: admin.redact
@@ -530,6 +606,45 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/AttemptAnswer'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "404": {$ref: '#/components/responses/NotFound'}
+        "409": {$ref: '#/components/responses/Conflict'}
+        "413": {$ref: '#/components/responses/ContentTooLarge'}
+        "415": {$ref: '#/components/responses/UnsupportedMediaType'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
+  /attempts/{attempt}/record_usage:
+    post:
+      operationId: attempt.record_usage
+      summary: 'Record what an attempt cost: tokens, cost, turns, tool calls, active time; open or ended, figures not sent stay empty'
+      tags: [attempt]
+      x-ergon-capability: [read]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+        - name: attempt
+          in: path
+          required: true
+          schema:
+            type: string
+            description: The attempt's id, as the claim answered it.
+            format: uuid
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AttemptRecordUsage'}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AttemptRecorded'}
         "400": {$ref: '#/components/responses/BadRequest'}
         "401": {$ref: '#/components/responses/Unauthenticated'}
         "403": {$ref: '#/components/responses/Forbidden'}
@@ -2848,6 +2963,14 @@ components:
         last_seen_at:
           type: [string, "null"]
           format: date-time
+        held_at:
+          type: [string, "null"]
+          format: date-time
+        held_by:
+          type: [string, "null"]
+          format: uuid
+        held_reason:
+          type: [string, "null"]
       description: An actor (domain model section 3).
       required: [id, handle, display_name, kind, capabilities, is_owner, created_at]
     ActorDisable:
@@ -2856,6 +2979,14 @@ components:
         reason:
           type: [string, "null"]
           description: 'Why: recorded on the event (OP-7).'
+      additionalProperties: false
+    ActorHold:
+      type: object
+      properties:
+        reason:
+          type: string
+          description: 'Why the worker is held: a claim for it is refused with this (C-18).'
+      required: [reason]
       additionalProperties: false
     ActorList:
       type: object
@@ -2893,6 +3024,14 @@ components:
               last_seen_at:
                 type: [string, "null"]
                 format: date-time
+              held_at:
+                type: [string, "null"]
+                format: date-time
+              held_by:
+                type: [string, "null"]
+                format: uuid
+              held_reason:
+                type: [string, "null"]
             description: An actor (domain model section 3).
             required: [id, handle, display_name, kind, capabilities, is_owner, created_at]
         next_cursor:
@@ -2933,6 +3072,14 @@ components:
             last_seen_at:
               type: [string, "null"]
               format: date-time
+            held_at:
+              type: [string, "null"]
+              format: date-time
+            held_by:
+              type: [string, "null"]
+              format: uuid
+            held_reason:
+              type: [string, "null"]
           description: An actor (domain model section 3).
           required: [id, handle, display_name, kind, capabilities, is_owner, created_at]
         credential:
@@ -2979,6 +3126,13 @@ components:
           type: [string, "null"]
           description: 'Why: recorded on the event (OP-7).'
       required: [display_name, kind, capabilities]
+      additionalProperties: false
+    ActorUnhold:
+      type: object
+      properties:
+        reason:
+          type: string
+          description: Why the hold ends (OP-7).
       additionalProperties: false
     AdminRedact:
       type: object
@@ -3813,6 +3967,225 @@ components:
           type: [string, "null"]
       description: A list or a page of it.
       required: [items]
+    AttemptRecordUsage:
+      type: object
+      properties:
+        input_tokens:
+          type: integer
+          description: Input tokens. Not negative.
+        output_tokens:
+          type: integer
+          description: Output tokens. Not negative.
+        cache_read_tokens:
+          type: integer
+          description: Tokens read from the cache. Not negative.
+        cache_write_tokens:
+          type: integer
+          description: Tokens written to the cache. Not negative.
+        cost_usd:
+          type: string
+          description: 'The cost in US dollars as a plain decimal string, such as "0.4120"; leave it out when the work ran on a subscription: it is never zero.'
+        tool_calls:
+          type: integer
+          description: Tool calls. Not negative.
+        turns:
+          type: integer
+          description: Turns. Not negative.
+        active_seconds:
+          type: integer
+          description: Seconds the agent spent working, as it reports them. Not negative.
+        usage_detail:
+          type: object
+          description: Anything else the agent kind reports, an object.
+        reason:
+          type: string
+          description: The event's reason (OP-7).
+      additionalProperties: false
+    AttemptRecorded:
+      type: object
+      properties:
+        attempt:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            task_id:
+              type: string
+              format: uuid
+            number:
+              type: integer
+            state:
+              type: string
+              enum: [claimed, running, waiting, ended]
+            outcome:
+              type: [string, "null"]
+              enum: [done, partial, blocked, failed, released, expired, cancelled, null]
+            holder:
+              type: string
+            claimed_by:
+              type: string
+            lane:
+              type: string
+            task_lane:
+              type: string
+            worker_label:
+              type: [string, "null"]
+            session_ref:
+              type: [string, "null"]
+            agent_kind:
+              type: [string, "null"]
+            model:
+              type: [string, "null"]
+            claimed_at:
+              type: string
+              format: date-time
+            started_at:
+              type: [string, "null"]
+              format: date-time
+            lease_expires_at:
+              type: [string, "null"]
+              format: date-time
+            lease_state:
+              type: string
+              enum: [live, late, expired, stopped, none]
+            heartbeat_seconds:
+              type: integer
+            last_heartbeat_at:
+              type: [string, "null"]
+              format: date-time
+            heartbeat_count:
+              type: integer
+            progress_note:
+              type: [string, "null"]
+            progress_at:
+              type: [string, "null"]
+              format: date-time
+            nudge_count:
+              type: integer
+            last_nudge_at:
+              type: [string, "null"]
+              format: date-time
+            ended_at:
+              type: [string, "null"]
+              format: date-time
+            ended_by:
+              type: [string, "null"]
+            end_note:
+              type: [string, "null"]
+            summary:
+              type: [string, "null"]
+            changed:
+              type: [array, "null"]
+              items:
+                type: object
+            commits:
+              type: [array, "null"]
+              items:
+                type: object
+            verified:
+              type: [string, "null"]
+            findings:
+              type: [array, "null"]
+              items:
+                type: string
+            next:
+              type: [string, "null"]
+            result_raw:
+              type: [string, "null"]
+            input_tokens:
+              type: [integer, "null"]
+            output_tokens:
+              type: [integer, "null"]
+            cache_read_tokens:
+              type: [integer, "null"]
+            cache_write_tokens:
+              type: [integer, "null"]
+            cost_usd:
+              type: [string, "null"]
+            tool_calls:
+              type: [integer, "null"]
+            turns:
+              type: [integer, "null"]
+            active_seconds:
+              type: [integer, "null"]
+            usage_detail:
+              type: [object, "null"]
+          description: 'An attempt: one consumer''s try at a task (02#10.1).'
+          required:
+            - id
+            - task_id
+            - number
+            - state
+            - holder
+            - claimed_by
+            - lane
+            - task_lane
+            - claimed_at
+            - lease_state
+            - heartbeat_seconds
+            - heartbeat_count
+            - nudge_count
+        task:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            key:
+              type: string
+            status:
+              type: string
+              enum: [inbox, ready, claimed, in_progress, needs_owner, blocked, in_review, done, dropped]
+            status_reason:
+              type: [string, "null"]
+              enum:
+                - unreadied
+                - approval_declined
+                - reopened
+                - released
+                - lease_expired
+                - changes_requested
+                - unblocked
+                - answered
+                - approved
+                - revived
+                - question
+                - approval
+                - manual
+                - no_response
+                - attempt_blocked
+                - attempt_partial
+                - attempt_failed
+                - attempts_exhausted
+                - null
+            version:
+              type: integer
+            last_event_seq:
+              type: integer
+          description: The task's identity and where it stands.
+          required: [id, key, status, version, last_event_seq]
+        lease:
+          type: [object, "null"]
+          properties:
+            expires_at:
+              type: string
+              format: date-time
+            heartbeat_seconds:
+              type: integer
+            late_after_seconds:
+              type: integer
+          description: The lease to keep (CL-4), null once the attempt has none.
+          required: [expires_at, heartbeat_seconds, late_after_seconds]
+        notices:
+          type: array
+          items:
+            type: object
+        revived:
+          type: boolean
+          description: The call revived an expired attempt (CL-10).
+      description: The attempt, its task and the lease.
+      required: [attempt, task, lease, notices, revived]
     AttemptRelease:
       type: object
       properties:

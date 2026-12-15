@@ -273,15 +273,10 @@ func (c *Core) holdAttempt(ctx context.Context, caller domain.Caller, op, ref st
 	if h.terms, err = c.leaseTerms(ctx, a.TaskLane); err != nil {
 		return nil, err
 	}
-	if !h.byActor && op != OpAttemptRelease {
-		return nil, &domain.RefusalError{Code: domain.CodeForbidden, Detail: op + " is for the attempt's holder or who claimed it"}
+	if err := c.mayCall(ctx, caller, op, h.byActor); err != nil {
+		return nil, err
 	}
-	if !h.byActor {
-		if err := c.mayForce(ctx, caller); err != nil {
-			return nil, err
-		}
-	}
-	if a.Open() {
+	if a.Open() || op == OpAttemptRecordUsage { // usage is recorded after the finish too (C-19)
 		return h, nil
 	}
 	if (op == OpAttemptHeartbeat || op == OpAttemptFinish) && h.byActor && a.Revivable(&t) {
@@ -291,14 +286,29 @@ func (c *Core) holdAttempt(ctx context.Context, caller domain.Caller, op, ref st
 	return nil, c.attemptEnded(ctx, &a, &t)
 }
 
+// mayCall is CL-9's who: an attempt's actors; release and record_usage also let a Producer in (F-1, C-19).
+func (c *Core) mayCall(ctx context.Context, caller domain.Caller, op string, byActor bool) error {
+	switch {
+	case byActor:
+		return nil
+	case op != OpAttemptRelease && op != OpAttemptRecordUsage:
+		return &domain.RefusalError{Code: domain.CodeForbidden, Detail: op + " is for the attempt's holder or who claimed it"}
+	}
+	return c.mayForce(ctx, caller, op)
+}
+
 // mayForce is F-1's caller: someone who is not the attempt's actor needs produce to take a task back.
-func (c *Core) mayForce(ctx context.Context, caller domain.Caller) error {
+func (c *Core) mayForce(ctx context.Context, caller domain.Caller, op string) error {
 	produce, err := c.may(ctx, caller, domain.CapProduce)
 	if err != nil {
 		return err
 	}
 	if !produce {
-		return &domain.RefusalError{Code: domain.CodeForbidden, Capability: domain.CapProduce, Detail: "taking back a task someone else holds needs the produce capability"}
+		detail := "taking back a task someone else holds needs the produce capability"
+		if op == OpAttemptRecordUsage {
+			detail = "recording usage on an attempt someone else holds needs the produce capability"
+		}
+		return &domain.RefusalError{Code: domain.CodeForbidden, Capability: domain.CapProduce, Detail: detail}
 	}
 	return nil
 }
@@ -324,10 +334,19 @@ func (c *Core) attemptView(ctx context.Context, a domain.Attempt, now time.Time,
 		Attempt: a, Holder: c.handleOf(ctx, a.Holder), ClaimedBy: c.handleOf(ctx, a.ClaimedBy),
 		LeaseState: a.LeaseStateAt(now, terms.lateAfter), HeartbeatSeconds: int64(terms.heartbeat / time.Second),
 	}
+	if v.LeaseState == domain.LeaseLate && c.holderHeld(ctx, a.Holder) {
+		v.LeaseState = domain.LeaseLive // C-18 criterion 2: the dispatcher keeps a borrowed worker's lease, so it is never listed as late
+	}
 	if a.EndedBy != nil {
 		v.EndedBy = new(c.handleOf(ctx, *a.EndedBy))
 	}
 	return v
+}
+
+// holderHeld says whether the actor is held (C-18); one that cannot be read is not.
+func (c *Core) holderHeld(ctx context.Context, id uuid.UUID) bool {
+	a, err := c.ports.Actors.Actor(ctx, id)
+	return err == nil && a.HeldAt != nil
 }
 
 // attemptEvent is the one event of a call that moves a task with its attempt (W4-01a): about the

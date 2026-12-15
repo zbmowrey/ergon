@@ -15,7 +15,7 @@ import (
 )
 
 const getActor = `-- name: GetActor :one
-SELECT id, handle, display_name, kind, agent_kind, capabilities, is_owner, created_at, disabled_at, last_seen_at FROM actors WHERE id = $1
+SELECT id, handle, display_name, kind, agent_kind, capabilities, is_owner, created_at, disabled_at, last_seen_at, held_at, held_by, held_reason FROM actors WHERE id = $1
 `
 
 func (q *Queries) GetActor(ctx context.Context, id uuid.UUID) (Actor, error) {
@@ -32,12 +32,15 @@ func (q *Queries) GetActor(ctx context.Context, id uuid.UUID) (Actor, error) {
 		&i.CreatedAt,
 		&i.DisabledAt,
 		&i.LastSeenAt,
+		&i.HeldAt,
+		&i.HeldBy,
+		&i.HeldReason,
 	)
 	return i, err
 }
 
 const getActorByHandle = `-- name: GetActorByHandle :one
-SELECT id, handle, display_name, kind, agent_kind, capabilities, is_owner, created_at, disabled_at, last_seen_at FROM actors WHERE handle = $1
+SELECT id, handle, display_name, kind, agent_kind, capabilities, is_owner, created_at, disabled_at, last_seen_at, held_at, held_by, held_reason FROM actors WHERE handle = $1
 `
 
 func (q *Queries) GetActorByHandle(ctx context.Context, handle string) (Actor, error) {
@@ -54,12 +57,15 @@ func (q *Queries) GetActorByHandle(ctx context.Context, handle string) (Actor, e
 		&i.CreatedAt,
 		&i.DisabledAt,
 		&i.LastSeenAt,
+		&i.HeldAt,
+		&i.HeldBy,
+		&i.HeldReason,
 	)
 	return i, err
 }
 
 const listActors = `-- name: ListActors :many
-SELECT id, handle, display_name, kind, agent_kind, capabilities, is_owner, created_at, disabled_at, last_seen_at FROM actors ORDER BY handle
+SELECT id, handle, display_name, kind, agent_kind, capabilities, is_owner, created_at, disabled_at, last_seen_at, held_at, held_by, held_reason FROM actors ORDER BY handle
 `
 
 func (q *Queries) ListActors(ctx context.Context) ([]Actor, error) {
@@ -82,6 +88,9 @@ func (q *Queries) ListActors(ctx context.Context) ([]Actor, error) {
 			&i.CreatedAt,
 			&i.DisabledAt,
 			&i.LastSeenAt,
+			&i.HeldAt,
+			&i.HeldBy,
+			&i.HeldReason,
 		); err != nil {
 			return nil, err
 		}
@@ -98,11 +107,13 @@ func (q *Queries) ListActors(ctx context.Context) ([]Actor, error) {
 
 const putActor = `-- name: PutActor :exec
 INSERT INTO actors (
-id, handle, display_name, kind, agent_kind, capabilities, is_owner, created_at, disabled_at, last_seen_at
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+id, handle, display_name, kind, agent_kind, capabilities, is_owner, created_at, disabled_at, last_seen_at,
+held_at, held_by, held_reason
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 ON CONFLICT (id) DO UPDATE SET
 display_name = excluded.display_name, kind = excluded.kind, agent_kind = excluded.agent_kind,
-capabilities = excluded.capabilities, disabled_at = excluded.disabled_at, last_seen_at = excluded.last_seen_at
+capabilities = excluded.capabilities, disabled_at = excluded.disabled_at, last_seen_at = excluded.last_seen_at,
+held_at = excluded.held_at, held_by = excluded.held_by, held_reason = excluded.held_reason
 `
 
 type PutActorParams struct {
@@ -116,6 +127,9 @@ type PutActorParams struct {
 	CreatedAt    time.Time
 	DisabledAt   sql.NullTime
 	LastSeenAt   sql.NullTime
+	HeldAt       sql.NullTime
+	HeldBy       uuid.NullUUID
+	HeldReason   sql.NullString
 }
 
 // The handle and is_owner are never changed once written.
@@ -131,6 +145,9 @@ func (q *Queries) PutActor(ctx context.Context, arg PutActorParams) error {
 		arg.CreatedAt,
 		arg.DisabledAt,
 		arg.LastSeenAt,
+		arg.HeldAt,
+		arg.HeldBy,
+		arg.HeldReason,
 	)
 	return err
 }

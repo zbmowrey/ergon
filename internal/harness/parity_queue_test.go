@@ -59,6 +59,19 @@ func queueRows() map[string]row {
 			accepted: post("/attempts/{held}/nudge", `{"kind":"probe","note":"TS-6"}`, map[string]any{"attempt": "{held}", "kind": "probe", "note": "TS-6"}, "parity-nudge-1"),
 			refused:  new(post("/attempts/{held}/nudge", `{"kind":"shout"}`, map[string]any{"attempt": "{held}", "kind": "shout"}, "parity-nudge-2")),
 		},
+		ops.OpAttemptRecordUsage: {
+			accepted: post("/attempts/{held}/record_usage", `{"input_tokens":120,"cost_usd":"0.4120","reason":"TS-6"}`, map[string]any{"attempt": "{held}", "input_tokens": 120, "cost_usd": "0.4120", "reason": "TS-6"}, "parity-usage-1"),
+			refused:  new(post("/attempts/{held}/record_usage", `{"input_tokens":-1}`, map[string]any{"attempt": "{held}", "input_tokens": -1}, "parity-usage-2")),
+		},
+		ops.OpActorHold: {
+			accepted: post("/actors/agent-0/hold", `{"reason":"TS-6"}`, map[string]any{"actor": "agent-0", "reason": "TS-6"}, "parity-hold-1"),
+			refused:  new(post("/actors/agent-0/hold", `{}`, map[string]any{"actor": "agent-0"}, "parity-hold-2")),
+		},
+		ops.OpActorUnhold: {
+			before:   &call{op: ops.OpActorHold, method: http.MethodPost, path: "/actors/agent-0/hold", body: `{"reason":"TS-6 before"}`, args: map[string]any{"actor": "agent-0", "reason": "TS-6 before"}, key: "parity-unhold-0"},
+			accepted: post("/actors/agent-0/unhold", `{"reason":"TS-6"}`, map[string]any{"actor": "agent-0", "reason": "TS-6"}, "parity-unhold-1"),
+			refused:  new(post("/actors/nobody/unhold", `{}`, map[string]any{"actor": "nobody"}, "parity-unhold-2")),
+		},
 		ops.OpAttemptRelease: {
 			accepted: post("/attempts/{held}/release", `{"reason":"TS-6"}`, map[string]any{"attempt": "{held}", "reason": "TS-6"}, "parity-release-1"),
 			refused:  new(post("/attempts/{held}/release", `{}`, map[string]any{"attempt": "{held}"}, "parity-release-2")),

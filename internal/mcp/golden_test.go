@@ -35,18 +35,18 @@ func TestToolsListIsTheGolden(t *testing.T) {
 	}
 }
 
-// TestToolsListIsWithinItsBudget: the serialized tools/list for the full set is within 152 KB
+// TestToolsListIsWithinItsBudget: the serialized tools/list for the full set is within 168 KB
 // (05#9.1), so the schemas an agent carries stay a number a test checks. The budget is friction, not
 // a stop (decision W2-24d): near it, trim first; if trims cannot keep it under, raise it with headroom.
 func TestToolsListIsWithinItsBudget(t *testing.T) {
-	if n := len(toolsList(t)); n > 152<<10 {
-		t.Errorf("tools/list is %d bytes, over the 152 KB budget of 05#9.1", n)
+	if n := len(toolsList(t)); n > 168<<10 {
+		t.Errorf("tools/list is %d bytes, over the 168 KB budget of 05#9.1", n)
 	}
 }
 
-// TestToolsListForAReadTokenIsWithinItsBudget: a read-only token's tools/list is within 80 KB
+// TestToolsListForAReadTokenIsWithinItsBudget: a read-only token's tools/list is within 96 KB
 // (05#9.1; decision W2-37b raised it from 28 KB, which comment_list had already crossed; W4-04c
-// from 64 KB, which attempt_finish crossed).
+// from 64 KB, which attempt_finish crossed; W4-11c from 80 KB, which attempt_record_usage crossed).
 func TestToolsListForAReadTokenIsWithinItsBudget(t *testing.T) {
 	h := harness.NewCore(t)
 	c := cfg
@@ -66,8 +66,8 @@ func TestToolsListForAReadTokenIsWithinItsBudget(t *testing.T) {
 		}
 		n += len(b) + 1
 	}
-	if n > 80<<10 {
-		t.Errorf("a read token's tools/list is %d bytes, over the 80 KB budget of 05#9.1", n)
+	if n > 96<<10 {
+		t.Errorf("a read token's tools/list is %d bytes, over the 96 KB budget of 05#9.1", n)
 	}
 }
 

@@ -26,12 +26,15 @@ const (
 
 // AttemptJSON is an attempt as 05#6's AttemptView: its claim and lease fields, the actors by handle,
 // the lease state the clock reads and, once attempt.finish wrote them, the result fields (05#6
-// FinishedAttempt). Usage comes with W4-11.
+// FinishedAttempt) and the usage once attempt.record_usage wrote it (C-19).
 func AttemptJSON(v ops.AttemptView) map[string]any {
 	a := v.Attempt
 	out := map[string]any{}
 	if a.Summary != nil { // every finish has a summary (R-1): only a finished attempt carries its result
 		out = resultJSON(a.Result)
+	}
+	if !a.Empty() { // usage is there once something was recorded (C-19)
+		maps.Copy(out, usageJSON(a.Usage))
 	}
 	maps.Copy(out, map[string]any{
 		"id": a.ID.String(), fieldTaskID: a.TaskID.String(), "number": a.Number, "state": string(a.State), "outcome": orNil(a.Outcome),
@@ -124,7 +127,7 @@ func ParseAttemptList(values func(string) []string) (ops.AttemptList, *ParamErro
 	if s := one(argLimit); s != "" {
 		n, err := strconv.ParseInt(s, 10, 32)
 		if err != nil {
-			return in, &ParamError{Name: argLimit, Code: domain.FieldWrongType, Problem: "must be a whole number"}
+			return in, &ParamError{Name: argLimit, Code: domain.FieldWrongType, Problem: mustBeWhole}
 		}
 		in.Limit = int(n)
 	}
@@ -140,7 +143,7 @@ func NoticesJSON(notices []ops.Notice) []any {
 	out := make([]any, 0, len(notices))
 	for _, n := range notices {
 		out = append(out, map[string]any{
-			"seq": n.Seq, "occurred_at": n.OccurredAt, "action": n.Action, "actor": n.Actor, fieldSummary: n.Summary, "fields": append([]string{}, n.Fields...),
+			"seq": n.Seq, "occurred_at": n.OccurredAt, "action": n.Action, fieldActor: n.Actor, fieldSummary: n.Summary, "fields": append([]string{}, n.Fields...),
 		})
 	}
 	return out
@@ -301,7 +304,7 @@ func ParseQueuePeek(get func(string) string) (ops.QueuePeek, *ParamError) {
 	if s := get(argLimit); s != "" {
 		n, err := strconv.ParseInt(s, 10, 32)
 		if err != nil {
-			return in, &ParamError{Name: argLimit, Code: domain.FieldWrongType, Problem: "must be a whole number"}
+			return in, &ParamError{Name: argLimit, Code: domain.FieldWrongType, Problem: mustBeWhole}
 		}
 		in.Limit = int(n)
 	}

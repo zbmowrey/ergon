@@ -130,10 +130,19 @@ func (c *consumerOn) peek(args map[string]any) map[string]any {
 // attempt calls an attempt operation on the attempt id as token.
 func (c *consumerOn) attempt(token, op, id string, args map[string]any) (outcome, map[string]any) {
 	c.t.Helper()
-	verb := op[strings.LastIndex(op, ".")+1:]
-	tool := map[string]any{"attempt": id}
+	return c.postOn(token, rowOp{op: op, param: "attempt", base: "/attempts/", id: id}, args)
+}
+
+// rowOp is an operation on one row: the row's id, named param on MCP and at base+id+"/"+verb on REST.
+type rowOp struct{ op, param, base, id string }
+
+// postOn posts the operation on the row.
+func (c *consumerOn) postOn(token string, r rowOp, args map[string]any) (outcome, map[string]any) {
+	c.t.Helper()
+	verb := r.op[strings.LastIndex(r.op, ".")+1:]
+	tool := map[string]any{r.param: r.id}
 	maps.Copy(tool, args)
-	return c.s.ask(c.t, token, call{op: op, method: http.MethodPost, path: "/attempts/" + id + "/" + verb, body: jsonBody(args), args: tool, key: c.key()})
+	return c.s.ask(c.t, token, call{op: r.op, method: http.MethodPost, path: r.base + r.id + "/" + verb, body: jsonBody(args), args: tool, key: c.key()})
 }
 
 // sweep runs lease.sweep as the tick does, long after a start.

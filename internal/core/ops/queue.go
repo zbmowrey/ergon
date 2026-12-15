@@ -163,7 +163,7 @@ func (c *Core) claimHolder(ctx context.Context, caller domain.Caller, handle *st
 				Code: domain.CodeForbidden, Capability: domain.CapConsume, Detail: "claiming for yourself needs the consume capability; a dispatcher names the holder (CL-5)",
 			}
 		}
-		return me, nil
+		return me, heldRefusal(me)
 	}
 	if !me.Can(domain.CapDispatch) || (caller.Scopes != nil && !slices.Contains(caller.Scopes, domain.CapDispatch)) {
 		return domain.Actor{}, &domain.RefusalError{
@@ -177,7 +177,19 @@ func (c *Core) claimHolder(ctx context.Context, caller domain.Caller, handle *st
 	if h.DisabledAt != nil {
 		return domain.Actor{}, claimField("holder", domain.FieldNoSuchRow, "names a disabled actor")
 	}
-	return *h, nil
+	return *h, heldRefusal(*h)
+}
+
+// heldRefusal is C-18 criterion 1: nothing is claimed for a held worker, and the refusal says why.
+func heldRefusal(a domain.Actor) error {
+	if a.HeldAt == nil {
+		return nil
+	}
+	reason := ""
+	if a.HeldReason != nil {
+		reason = *a.HeldReason
+	}
+	return &domain.RefusalError{Code: domain.CodeActorHeld, Detail: a.Handle + " is held: " + reason, HeldReason: reason}
 }
 
 // claimLane finds the lane asked for; a lane that does not exist or is archived is refused with

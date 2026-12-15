@@ -50,17 +50,17 @@ func (d doc) MarshalJSON() ([]byte, error) {
 // resultNames names each operation's REST answer among the components; operations that answer
 // the same row share its name.
 func resultNames() map[string]string {
-	const task, attachment, attemptAnswer, question = "Task", "Attachment", "AttemptAnswer", "Question"
+	const task, attachment, attemptAnswer, question, actor = "Task", "Attachment", "AttemptAnswer", "Question", "Actor"
 	return map[string]string{
 		ops.OpTaskCreate: "TaskCreated", ops.OpTaskCreateBatch: "TaskBatchCreated", ops.OpTaskUpdate: task, ops.OpTaskTag: task, ops.OpTaskUntag: task, ops.OpTaskReady: task, ops.OpTaskDecideApproval: task, ops.OpTaskUnready: task, ops.OpTaskBlock: task, ops.OpTaskUnblock: task, ops.OpTaskClose: task, ops.OpReviewAccept: task, ops.OpReviewRequestChanges: task, ops.OpTaskReopen: task, ops.OpTaskDrop: task, ops.OpTaskMove: task, ops.OpTaskGet: "TaskGot", ops.OpTaskList: "TaskPage", ops.OpTaskSearch: "SearchHits", ops.OpTaskBundle: "Bundle", ops.OpTaskHistory: "EventPage", ops.OpEventList: "EventPage",
 		ops.OpLinkAdd: "Link", ops.OpLinkRemove: "Link",
-		ops.OpActorSave: "Actor", ops.OpActorDisable: "Actor", ops.OpActorList: "ActorList", ops.OpActorMe: "ActorMe",
+		ops.OpActorSave: actor, ops.OpActorDisable: actor, ops.OpActorList: "ActorList", ops.OpActorMe: "ActorMe",
 		ops.OpLaneSave: "Lane", ops.OpLaneArchive: "Lane", ops.OpLaneList: "LaneList", ops.OpTagUpdate: "Tag",
 		ops.OpAttachmentAdd: attachment, ops.OpCommentAdd: "Comment", ops.OpCommentList: "CommentPage", ops.OpAttachmentList: "AttachmentPage", ops.OpAttachmentUpload: attachment, ops.OpAttachmentUpdate: attachment, ops.OpAttachmentRemove: attachment, ops.OpAttachmentGet: attachment, ops.OpTagList: "TagPage", ops.OpSettingSet: "Setting", ops.OpMetaDescribe: "Meta",
 		ops.OpCredentialIssue: "Credential", ops.OpCredentialList: "CredentialList", ops.OpCredentialRevoke: "Credential", ops.OpAdminRedact: "Redaction",
 		ops.OpQueueClaim: "Claim", ops.OpQueuePeek: "Peek", ops.OpAttemptStart: attemptAnswer, ops.OpAttemptHeartbeat: attemptAnswer, ops.OpAttemptRelease: attemptAnswer, ops.OpAttemptNudge: attemptAnswer,
-		ops.OpAttemptFinish: "AttemptFinished",
-		ops.OpAttemptGet:    "AttemptGot", ops.OpAttemptList: "AttemptPage",
+		ops.OpAttemptFinish: "AttemptFinished", ops.OpAttemptRecordUsage: "AttemptRecorded", ops.OpActorHold: actor, ops.OpActorUnhold: actor,
+		ops.OpAttemptGet: "AttemptGot", ops.OpAttemptList: "AttemptPage",
 		ops.OpQuestionAsk: question, ops.OpQuestionAnswer: question, ops.OpQuestionWithdraw: question, ops.OpQuestionList: "QuestionPage",
 	}
 }

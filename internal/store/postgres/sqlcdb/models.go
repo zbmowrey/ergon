@@ -24,6 +24,9 @@ type Actor struct {
 	CreatedAt    time.Time
 	DisabledAt   sql.NullTime
 	LastSeenAt   sql.NullTime
+	HeldAt       sql.NullTime
+	HeldBy       uuid.NullUUID
+	HeldReason   sql.NullString
 }
 
 type Attachment struct {
@@ -95,6 +98,15 @@ type Attempt struct {
 	Findings           *json.RawMessage
 	Next               sql.NullString
 	ResultRaw          sql.NullString
+	InputTokens        sql.NullInt64
+	OutputTokens       sql.NullInt64
+	CacheReadTokens    sql.NullInt64
+	CacheWriteTokens   sql.NullInt64
+	CostUsd            sql.NullString
+	ToolCalls          sql.NullInt64
+	Turns              sql.NullInt64
+	ActiveSeconds      sql.NullInt64
+	UsageDetail        *json.RawMessage
 }
 
 type Comment struct {

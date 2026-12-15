@@ -2,6 +2,7 @@ package ops_test
 
 import (
 	"context"
+	"reflect"
 	"slices"
 	"time"
 
@@ -283,6 +284,47 @@ func (m *model) nudge(rt *rapid.T) {
 		rt.Fatalf("attempt.nudge answered %+v after %d nudges", got, a.NudgeCount)
 	}
 	m.oneEvent(rt, before, ops.OpAttemptNudge, domain.EntityAttempt)
+	m.events[len(m.events)-1].task = a.TaskID
+	m.tasks[i].LastEventSeq = int64(len(m.events))
+}
+
+// recordUsage is attempt.record_usage (C-19): any figures sent are stored on the attempt, open or
+// ended, for its actors or a Producer; figures not sent stay as they were; the same figures again
+// write nothing; a negative or malformed one is refused.
+func (m *model) recordUsage(rt *rapid.T) {
+	c := caller(rt)
+	a, i := m.drawAttempt(rt)
+	count := func(label string) *int64 {
+		return rapid.SampledFrom([]*int64{nil, nil, new(int64(12)), new(int64(12)), new(int64(7)), new(int64(-1))}).Draw(rt, label)
+	}
+	in := ops.AttemptUsage{
+		Attempt: a.ID.String(), InputTokens: count("input"), OutputTokens: count("output"), Turns: count("turns"),
+		CostUSD: rapid.SampledFrom([]*string{nil, nil, new("0.4120"), new("0.412"), new("1"), new("-2"), new("abc")}).Draw(rt, "cost"),
+	}
+	var code domain.Code
+	switch {
+	case m.admits(rt, c, domain.CapRead) != "":
+		code = domain.CodeForbidden
+	case codeOf(domain.CheckUsage(in.Usage)) != "":
+		code = domain.CodeValidationFailed
+	case !a.IsActor(c.ActorID) && m.admits(rt, c, domain.CapProduce) != "":
+		code = domain.CodeForbidden
+	}
+	want := a
+	changed := code == "" && want.Record(in.Usage)
+	before := m.written()
+	got, err := m.h.RecordUsage(context.Background(), c, in)
+	if m.refusedMove(rt, ops.OpAttemptRecordUsage, before, code, err) {
+		return
+	}
+	if !reflect.DeepEqual(got.Attempt.Attempt.Usage, want.Usage) || got.Task.Version != m.tasks[i].Version {
+		rt.Fatalf("attempt.record_usage answered %+v; want the usage %+v", got.Attempt.Attempt.Usage, want.Usage)
+	}
+	if !changed {
+		m.nothingWritten(rt, before, "usage the attempt has")
+		return
+	}
+	m.oneEvent(rt, before, ops.OpAttemptRecordUsage, domain.EntityAttempt)
 	m.events[len(m.events)-1].task = a.TaskID
 	m.tasks[i].LastEventSeq = int64(len(m.events))
 }

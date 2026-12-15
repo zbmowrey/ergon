@@ -140,7 +140,7 @@ func (q *Queries) EligibleTasks(ctx context.Context, arg EligibleTasksParams) ([
 }
 
 const getAttempt = `-- name: GetAttempt :one
-SELECT id, task_id, number, state, outcome, claimed_by, holder, worker_label, session_ref, agent_kind, model, lane, task_lane, task_version_at_claim, contract_snapshot, claimed_at, started_at, lease_expires_at, last_heartbeat_at, heartbeat_count, progress_note, progress_at, nudge_count, last_nudge_at, notified_seq, ended_at, ended_by, end_note, stale_call_at, stale_call_count, summary, changed, commits, verified, findings, next, result_raw FROM attempts WHERE id = $1
+SELECT id, task_id, number, state, outcome, claimed_by, holder, worker_label, session_ref, agent_kind, model, lane, task_lane, task_version_at_claim, contract_snapshot, claimed_at, started_at, lease_expires_at, last_heartbeat_at, heartbeat_count, progress_note, progress_at, nudge_count, last_nudge_at, notified_seq, ended_at, ended_by, end_note, stale_call_at, stale_call_count, summary, changed, commits, verified, findings, next, result_raw, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_usd, tool_calls, turns, active_seconds, usage_detail FROM attempts WHERE id = $1
 `
 
 func (q *Queries) GetAttempt(ctx context.Context, id uuid.UUID) (Attempt, error) {
@@ -184,6 +184,15 @@ func (q *Queries) GetAttempt(ctx context.Context, id uuid.UUID) (Attempt, error)
 		&i.Findings,
 		&i.Next,
 		&i.ResultRaw,
+		&i.InputTokens,
+		&i.OutputTokens,
+		&i.CacheReadTokens,
+		&i.CacheWriteTokens,
+		&i.CostUsd,
+		&i.ToolCalls,
+		&i.Turns,
+		&i.ActiveSeconds,
+		&i.UsageDetail,
 	)
 	return i, err
 }
@@ -194,13 +203,15 @@ id, task_id, number, state, outcome, claimed_by, holder, worker_label, session_r
 lane, task_lane, task_version_at_claim, contract_snapshot, claimed_at, started_at, lease_expires_at,
 last_heartbeat_at, heartbeat_count, progress_note, progress_at, nudge_count, last_nudge_at, notified_seq,
 ended_at, ended_by, end_note, stale_call_at, stale_call_count, summary, changed, commits, verified,
-findings, next, result_raw
+findings, next, result_raw, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_usd,
+tool_calls, turns, active_seconds, usage_detail
 ) VALUES (
 $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
 $12, $13, $14, $15, $16, $17, $18,
 $19, $20, $21, $22, $23, $24, $25,
 $26, $27, $28, $29, $30, $31, $32, $33, $34,
-$35, $36, $37
+$35, $36, $37, $38, $39, $40, $41, $42,
+$43, $44, $45, $46
 )
 `
 
@@ -242,6 +253,15 @@ type InsertAttemptParams struct {
 	Findings           *json.RawMessage
 	Next               sql.NullString
 	ResultRaw          sql.NullString
+	InputTokens        sql.NullInt64
+	OutputTokens       sql.NullInt64
+	CacheReadTokens    sql.NullInt64
+	CacheWriteTokens   sql.NullInt64
+	CostUsd            sql.NullString
+	ToolCalls          sql.NullInt64
+	Turns              sql.NullInt64
+	ActiveSeconds      sql.NullInt64
+	UsageDetail        *json.RawMessage
 }
 
 func (q *Queries) InsertAttempt(ctx context.Context, arg InsertAttemptParams) error {
@@ -283,12 +303,21 @@ func (q *Queries) InsertAttempt(ctx context.Context, arg InsertAttemptParams) er
 		arg.Findings,
 		arg.Next,
 		arg.ResultRaw,
+		arg.InputTokens,
+		arg.OutputTokens,
+		arg.CacheReadTokens,
+		arg.CacheWriteTokens,
+		arg.CostUsd,
+		arg.ToolCalls,
+		arg.Turns,
+		arg.ActiveSeconds,
+		arg.UsageDetail,
 	)
 	return err
 }
 
 const listAttemptsBy = `-- name: ListAttemptsBy :many
-SELECT id, task_id, number, state, outcome, claimed_by, holder, worker_label, session_ref, agent_kind, model, lane, task_lane, task_version_at_claim, contract_snapshot, claimed_at, started_at, lease_expires_at, last_heartbeat_at, heartbeat_count, progress_note, progress_at, nudge_count, last_nudge_at, notified_seq, ended_at, ended_by, end_note, stale_call_at, stale_call_count, summary, changed, commits, verified, findings, next, result_raw FROM attempts
+SELECT id, task_id, number, state, outcome, claimed_by, holder, worker_label, session_ref, agent_kind, model, lane, task_lane, task_version_at_claim, contract_snapshot, claimed_at, started_at, lease_expires_at, last_heartbeat_at, heartbeat_count, progress_note, progress_at, nudge_count, last_nudge_at, notified_seq, ended_at, ended_by, end_note, stale_call_at, stale_call_count, summary, changed, commits, verified, findings, next, result_raw, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_usd, tool_calls, turns, active_seconds, usage_detail FROM attempts
 WHERE ($1::text IS NULL OR task_id = ANY(string_to_array($1::text, ',')::uuid[]))
 AND ($2::text IS NULL OR holder = ANY(string_to_array($2::text, ',')::uuid[]))
 AND ($3::text IS NULL OR claimed_by = ANY(string_to_array($3::text, ',')::uuid[]))
@@ -363,6 +392,15 @@ func (q *Queries) ListAttemptsBy(ctx context.Context, arg ListAttemptsByParams) 
 			&i.Findings,
 			&i.Next,
 			&i.ResultRaw,
+			&i.InputTokens,
+			&i.OutputTokens,
+			&i.CacheReadTokens,
+			&i.CacheWriteTokens,
+			&i.CostUsd,
+			&i.ToolCalls,
+			&i.Turns,
+			&i.ActiveSeconds,
+			&i.UsageDetail,
 		); err != nil {
 			return nil, err
 		}
@@ -378,7 +416,7 @@ func (q *Queries) ListAttemptsBy(ctx context.Context, arg ListAttemptsByParams) 
 }
 
 const listExpiredAttempts = `-- name: ListExpiredAttempts :many
-SELECT id, task_id, number, state, outcome, claimed_by, holder, worker_label, session_ref, agent_kind, model, lane, task_lane, task_version_at_claim, contract_snapshot, claimed_at, started_at, lease_expires_at, last_heartbeat_at, heartbeat_count, progress_note, progress_at, nudge_count, last_nudge_at, notified_seq, ended_at, ended_by, end_note, stale_call_at, stale_call_count, summary, changed, commits, verified, findings, next, result_raw FROM attempts
+SELECT id, task_id, number, state, outcome, claimed_by, holder, worker_label, session_ref, agent_kind, model, lane, task_lane, task_version_at_claim, contract_snapshot, claimed_at, started_at, lease_expires_at, last_heartbeat_at, heartbeat_count, progress_note, progress_at, nudge_count, last_nudge_at, notified_seq, ended_at, ended_by, end_note, stale_call_at, stale_call_count, summary, changed, commits, verified, findings, next, result_raw, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_usd, tool_calls, turns, active_seconds, usage_detail FROM attempts
 WHERE state IN ('claimed', 'running') AND lease_expires_at <= $1::timestamptz
 ORDER BY lease_expires_at, id
 LIMIT $2
@@ -438,6 +476,15 @@ func (q *Queries) ListExpiredAttempts(ctx context.Context, arg ListExpiredAttemp
 			&i.Findings,
 			&i.Next,
 			&i.ResultRaw,
+			&i.InputTokens,
+			&i.OutputTokens,
+			&i.CacheReadTokens,
+			&i.CacheWriteTokens,
+			&i.CostUsd,
+			&i.ToolCalls,
+			&i.Turns,
+			&i.ActiveSeconds,
+			&i.UsageDetail,
 		); err != nil {
 			return nil, err
 		}
@@ -453,7 +500,7 @@ func (q *Queries) ListExpiredAttempts(ctx context.Context, arg ListExpiredAttemp
 }
 
 const listOpenAttempts = `-- name: ListOpenAttempts :many
-SELECT id, task_id, number, state, outcome, claimed_by, holder, worker_label, session_ref, agent_kind, model, lane, task_lane, task_version_at_claim, contract_snapshot, claimed_at, started_at, lease_expires_at, last_heartbeat_at, heartbeat_count, progress_note, progress_at, nudge_count, last_nudge_at, notified_seq, ended_at, ended_by, end_note, stale_call_at, stale_call_count, summary, changed, commits, verified, findings, next, result_raw FROM attempts
+SELECT id, task_id, number, state, outcome, claimed_by, holder, worker_label, session_ref, agent_kind, model, lane, task_lane, task_version_at_claim, contract_snapshot, claimed_at, started_at, lease_expires_at, last_heartbeat_at, heartbeat_count, progress_note, progress_at, nudge_count, last_nudge_at, notified_seq, ended_at, ended_by, end_note, stale_call_at, stale_call_count, summary, changed, commits, verified, findings, next, result_raw, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_usd, tool_calls, turns, active_seconds, usage_detail FROM attempts
 WHERE state <> 'ended' AND ($1::text IS NULL OR lane = ANY(string_to_array($1::text, ',')))
 ORDER BY claimed_at, id
 `
@@ -506,6 +553,15 @@ func (q *Queries) ListOpenAttempts(ctx context.Context, lanes sql.NullString) ([
 			&i.Findings,
 			&i.Next,
 			&i.ResultRaw,
+			&i.InputTokens,
+			&i.OutputTokens,
+			&i.CacheReadTokens,
+			&i.CacheWriteTokens,
+			&i.CostUsd,
+			&i.ToolCalls,
+			&i.Turns,
+			&i.ActiveSeconds,
+			&i.UsageDetail,
 		); err != nil {
 			return nil, err
 		}
@@ -521,7 +577,7 @@ func (q *Queries) ListOpenAttempts(ctx context.Context, lanes sql.NullString) ([
 }
 
 const listTaskAttempts = `-- name: ListTaskAttempts :many
-SELECT id, task_id, number, state, outcome, claimed_by, holder, worker_label, session_ref, agent_kind, model, lane, task_lane, task_version_at_claim, contract_snapshot, claimed_at, started_at, lease_expires_at, last_heartbeat_at, heartbeat_count, progress_note, progress_at, nudge_count, last_nudge_at, notified_seq, ended_at, ended_by, end_note, stale_call_at, stale_call_count, summary, changed, commits, verified, findings, next, result_raw FROM attempts WHERE task_id = $1 ORDER BY number
+SELECT id, task_id, number, state, outcome, claimed_by, holder, worker_label, session_ref, agent_kind, model, lane, task_lane, task_version_at_claim, contract_snapshot, claimed_at, started_at, lease_expires_at, last_heartbeat_at, heartbeat_count, progress_note, progress_at, nudge_count, last_nudge_at, notified_seq, ended_at, ended_by, end_note, stale_call_at, stale_call_count, summary, changed, commits, verified, findings, next, result_raw, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_usd, tool_calls, turns, active_seconds, usage_detail FROM attempts WHERE task_id = $1 ORDER BY number
 `
 
 func (q *Queries) ListTaskAttempts(ctx context.Context, taskID uuid.UUID) ([]Attempt, error) {
@@ -571,6 +627,15 @@ func (q *Queries) ListTaskAttempts(ctx context.Context, taskID uuid.UUID) ([]Att
 			&i.Findings,
 			&i.Next,
 			&i.ResultRaw,
+			&i.InputTokens,
+			&i.OutputTokens,
+			&i.CacheReadTokens,
+			&i.CacheWriteTokens,
+			&i.CostUsd,
+			&i.ToolCalls,
+			&i.Turns,
+			&i.ActiveSeconds,
+			&i.UsageDetail,
 		); err != nil {
 			return nil, err
 		}
@@ -591,38 +656,48 @@ state = $2, outcome = $3, worker_label = $4, session_ref = $5, model = $6, start
 lease_expires_at = $8, last_heartbeat_at = $9, heartbeat_count = $10, progress_note = $11, progress_at = $12,
 nudge_count = $13, last_nudge_at = $14, notified_seq = $15, ended_at = $16, ended_by = $17, end_note = $18,
 stale_call_at = $19, stale_call_count = $20, summary = $21, changed = $22, commits = $23, verified = $24,
-findings = $25, next = $26, result_raw = $27
+findings = $25, next = $26, result_raw = $27, input_tokens = $28, output_tokens = $29, cache_read_tokens = $30,
+cache_write_tokens = $31, cost_usd = $32, tool_calls = $33, turns = $34, active_seconds = $35, usage_detail = $36
 WHERE id = $1
 `
 
 type UpdateAttemptParams struct {
-	ID              uuid.UUID
-	State           string
-	Outcome         sql.NullString
-	WorkerLabel     sql.NullString
-	SessionRef      sql.NullString
-	Model           sql.NullString
-	StartedAt       sql.NullTime
-	LeaseExpiresAt  sql.NullTime
-	LastHeartbeatAt sql.NullTime
-	HeartbeatCount  int64
-	ProgressNote    sql.NullString
-	ProgressAt      sql.NullTime
-	NudgeCount      int64
-	LastNudgeAt     sql.NullTime
-	NotifiedSeq     int64
-	EndedAt         sql.NullTime
-	EndedBy         uuid.NullUUID
-	EndNote         sql.NullString
-	StaleCallAt     sql.NullTime
-	StaleCallCount  int64
-	Summary         sql.NullString
-	Changed         *json.RawMessage
-	Commits         *json.RawMessage
-	Verified        sql.NullString
-	Findings        *json.RawMessage
-	Next            sql.NullString
-	ResultRaw       sql.NullString
+	ID               uuid.UUID
+	State            string
+	Outcome          sql.NullString
+	WorkerLabel      sql.NullString
+	SessionRef       sql.NullString
+	Model            sql.NullString
+	StartedAt        sql.NullTime
+	LeaseExpiresAt   sql.NullTime
+	LastHeartbeatAt  sql.NullTime
+	HeartbeatCount   int64
+	ProgressNote     sql.NullString
+	ProgressAt       sql.NullTime
+	NudgeCount       int64
+	LastNudgeAt      sql.NullTime
+	NotifiedSeq      int64
+	EndedAt          sql.NullTime
+	EndedBy          uuid.NullUUID
+	EndNote          sql.NullString
+	StaleCallAt      sql.NullTime
+	StaleCallCount   int64
+	Summary          sql.NullString
+	Changed          *json.RawMessage
+	Commits          *json.RawMessage
+	Verified         sql.NullString
+	Findings         *json.RawMessage
+	Next             sql.NullString
+	ResultRaw        sql.NullString
+	InputTokens      sql.NullInt64
+	OutputTokens     sql.NullInt64
+	CacheReadTokens  sql.NullInt64
+	CacheWriteTokens sql.NullInt64
+	CostUsd          sql.NullString
+	ToolCalls        sql.NullInt64
+	Turns            sql.NullInt64
+	ActiveSeconds    sql.NullInt64
+	UsageDetail      *json.RawMessage
 }
 
 // Writes what an attempt's life changes, its result included; who claimed it, for which task and
@@ -656,6 +731,15 @@ func (q *Queries) UpdateAttempt(ctx context.Context, arg UpdateAttemptParams) er
 		arg.Findings,
 		arg.Next,
 		arg.ResultRaw,
+		arg.InputTokens,
+		arg.OutputTokens,
+		arg.CacheReadTokens,
+		arg.CacheWriteTokens,
+		arg.CostUsd,
+		arg.ToolCalls,
+		arg.Turns,
+		arg.ActiveSeconds,
+		arg.UsageDetail,
 	)
 	return err
 }
