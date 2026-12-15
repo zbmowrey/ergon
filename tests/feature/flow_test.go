@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"fmt"
 	"net/url"
 	"slices"
 	"strings"
@@ -10,6 +11,9 @@ import (
 	"go.laravel.com/laraveltest"
 
 	"github.com/zbmowrey/ergon/database/factories"
+	"github.com/zbmowrey/ergon/internal/core/domain"
+	"github.com/zbmowrey/ergon/internal/core/ops"
+	"github.com/zbmowrey/ergon/services"
 	"github.com/zbmowrey/ergon/tests"
 )
 
@@ -44,9 +48,21 @@ func TestFlowPageNeedsASignInAndDoesNotFollowEverySignal(t *testing.T) {
 	client := tests.New(t)
 	client.WithoutRedirects().Get("/flow").AssertRedirect("/login")
 	user := client.Create(factories.User)
-	page := pageObject(t, client.ActingAs(&user).Get("/flow").AssertOK().AssertInertia("Flow").Body)
+	client = client.ActingAs(&user)
+	ctx := client.Context()
+	in := domain.Input{"title": "w608 tagged", "goal": "g", "lane": domain.LaneAny, "tags": []string{"w608-menu"}}
+	if _, err := services.From(ctx).Core.CreateTask(ctx, ownerCaller, ops.TaskInput{Fields: in}); err != nil {
+		t.Fatal(err)
+	}
+	page := pageObject(t, client.Get("/flow").AssertOK().AssertInertia("Flow").Body)
 	if got := at(t, page.Props, "flow", "period", "days"); got != float64(7) {
 		t.Errorf("the default period is %v days, want 7", got)
+	}
+	if _, ok := page.Props["lanes"]; !ok {
+		t.Error("no lanes for the filter bar")
+	}
+	if !strings.Contains(fmt.Sprint(page.Props["tags"]), "w608-menu") {
+		t.Errorf("the tag menu %v lacks the tag in use", page.Props["tags"])
 	}
 	if l := page.LiveProps["flow"].Listeners; len(l) != 0 {
 		t.Errorf("the numbers listen on %+v; 07#3.5 has them refresh at most once a minute, not on every signal", l)

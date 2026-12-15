@@ -14,6 +14,7 @@ export const VIEWS = [
     { id: 'list', label: 'List', href: '/tasks', ready: true },
     { id: 'board', label: 'Board', href: '/board', ready: true },
     { id: 'waiting', label: 'Waiting on me', href: '/waiting', ready: true },
+    { id: 'flow', label: 'Flow', href: '/flow', ready: true },
     { id: 'workers', label: 'Workers', href: '/workers', ready: true },
     { id: 'settings', label: 'Settings', href: '/settings', ready: true },
 ] as const;
