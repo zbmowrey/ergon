@@ -21,6 +21,7 @@ type Related struct {
 // LinkRow is one link of the task: its kind, whether it points here (inbound), the note and the
 // other task.
 type LinkRow struct {
+	ID      string  `json:"id"`
 	Kind    string  `json:"kind"`
 	Inbound bool    `json:"inbound"`
 	Note    *string `json:"note"`
@@ -118,7 +119,7 @@ func (rd *reader) relations(got ops.TaskWith) Relations {
 		if inbound {
 			other = l.From
 		}
-		out.Links = append(out.Links, LinkRow{Kind: l.Link.Kind, Inbound: inbound, Note: l.Link.Note, Other: related(other)})
+		out.Links = append(out.Links, LinkRow{ID: l.Link.ID.String(), Kind: l.Link.Kind, Inbound: inbound, Note: l.Link.Note, Other: related(other)})
 	}
 	return out
 }

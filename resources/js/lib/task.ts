@@ -13,6 +13,7 @@ export interface Related {
 }
 
 export interface LinkRow {
+    id: string;
     kind: string;
     inbound: boolean;
     note: string | null;
@@ -78,6 +79,16 @@ export interface TaskPageProps {
     brief?: string;
     /** The status operations the server offers for the task's status (W5-05). */
     menu?: string[];
+    /** The fields the page edits (W5-07) and the link kinds it offers. */
+    editable?: Editable[];
+    link_kinds?: string[];
+}
+
+/** A field the page edits: text, markdown or a choice of options. */
+export interface Editable {
+    name: string;
+    kind: 'text' | 'markdown' | 'choice';
+    options?: string[];
 }
 
 /** The work contract's fields, in 02#4.7's order, with their labels. */

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
 import TaskActions, { CommentBox } from './TaskActions';
+import TaskEdits from './TaskEdits';
 
 import type { Attachment, Entry, LinkRow, Related, Relations, TaskFields, TaskPageProps } from '../lib/task';
 import { CONTRACT, FACTS, changeWords, present, size, words } from '../lib/task';
@@ -140,6 +141,14 @@ function Details(props: TaskPageProps & { task: TaskFields }) {
             )}
             {empty.length > 0 && <p className="text-sm text-muted">Empty fields: {empty.join(', ')}</p>}
             <RelationsSection relations={props.relations} />
+            {props.editable && (
+                <TaskEdits
+                    task={task}
+                    editable={props.editable}
+                    linkKinds={props.link_kinds ?? []}
+                    links={props.relations?.links ?? []}
+                />
+            )}
             <CommentBox taskKey={task.key} />
             <TimelineSection entries={props.timeline?.entries ?? []} more={props.timeline?.more ?? false} />
             <AttachmentsSection attachments={props.attachments ?? []} />

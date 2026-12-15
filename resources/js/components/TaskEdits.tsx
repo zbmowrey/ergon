@@ -1,0 +1,244 @@
+import { Form } from '@inertiajs/react';
+import { useState } from 'react';
+
+import { Refusal } from './TaskActions';
+
+import type { Editable, LinkRow, TaskFields } from '../lib/task';
+import { CONTRACT, present, words } from '../lib/task';
+
+/** Field edits in the task page (W5-07): one field at a time with the version the page showed,
+ * tags, and links. A stale edit says so; the page reloads and the editor keeps the text, so
+ * saving again applies it to the task as it is now. */
+
+const LABELS: Record<string, string> = {
+    title: 'Title',
+    description: 'Description',
+    priority: 'Priority',
+    lane: 'Lane',
+    project: 'Project',
+    ...Object.fromEntries(CONTRACT),
+};
+
+const box = 'rounded-md border border-edge bg-panel px-2 py-1 text-sm';
+const button = 'rounded-md bg-accent px-3 py-1 text-sm font-medium text-accent-ink disabled:opacity-50';
+const plain = 'rounded-md border border-edge px-3 py-1 text-sm disabled:opacity-50';
+// Keep the page's state (the editor's text) when a refusal comes back (FT-n).
+const keep = { preserveScroll: true, preserveState: true };
+
+export function fieldText(v: unknown): string {
+    return present(v) ? words(v) : '';
+}
+
+export default function TaskEdits(p: {
+    task: TaskFields;
+    editable: Editable[];
+    linkKinds: string[];
+    links: LinkRow[];
+}) {
+    const version = typeof p.task.version === 'number' ? String(p.task.version) : '';
+    return (
+        <section aria-label="Edit" className="flex flex-col gap-3 rounded-md border border-line p-3">
+            <h2 className="text-base font-medium">Edit</h2>
+            <dl className="flex flex-col gap-2 text-sm">
+                {p.editable.map((f) => (
+                    <FieldEditor
+                        key={f.name}
+                        taskKey={p.task.key}
+                        field={f}
+                        current={fieldText(p.task[f.name])}
+                        version={version}
+                    />
+                ))}
+            </dl>
+            <TagsEditor taskKey={p.task.key} tags={Array.isArray(p.task.tags) ? (p.task.tags as string[]) : []} />
+            <LinksEditor taskKey={p.task.key} kinds={p.linkKinds} links={p.links} />
+        </section>
+    );
+}
+
+export function FieldEditor(p: { taskKey: string; field: Editable; current: string; version: string }) {
+    const [open, setOpen] = useState(false);
+    const [value, setValue] = useState(p.current);
+    const label = LABELS[p.field.name] ?? p.field.name;
+    const id = 'edit-' + p.field.name;
+    const errKey = 'edit_' + p.field.name;
+    if (!open) {
+        return (
+            <div className="flex flex-wrap items-baseline gap-2">
+                <dt className="min-w-32 text-muted">{label}</dt>
+                <dd className="flex-1 whitespace-pre-wrap">{p.current || <span className="text-muted">none</span>}</dd>
+                <button
+                    type="button"
+                    className={plain}
+                    aria-label={'Edit ' + label}
+                    onClick={() => {
+                        setValue(p.current);
+                        setOpen(true);
+                    }}
+                >
+                    Edit
+                </button>
+            </div>
+        );
+    }
+    return (
+        <Form
+            action={'/t/' + p.taskKey + '/fields'}
+            method="post"
+            options={keep}
+            onSuccess={() => setOpen(false)}
+            className="flex flex-col gap-1"
+        >
+            {({ errors, processing }) => (
+                <>
+                    <label htmlFor={id} className="font-medium">
+                        {label}
+                    </label>
+                    <input type="hidden" name="field" value={p.field.name} />
+                    <input type="hidden" name="version" value={p.version} />
+                    <Input
+                        id={id}
+                        field={p.field}
+                        value={value}
+                        onChange={setValue}
+                        described={errors[errKey] ? id + '-refused' : undefined}
+                    />
+                    {errors[errKey] && value !== p.current && <p className="text-muted">Now: {p.current || 'none'}</p>}
+                    <Refusal id={id + '-refused'} text={errors[errKey] ?? errors.field ?? errors.version} />
+                    <div className="flex gap-2">
+                        <button type="submit" disabled={processing} className={button}>
+                            {processing ? 'Saving…' : 'Save'}
+                        </button>
+                        <button type="button" className={plain} onClick={() => setOpen(false)}>
+                            Cancel
+                        </button>
+                    </div>
+                </>
+            )}
+        </Form>
+    );
+}
+
+function Input(p: { id: string; field: Editable; value: string; onChange: (v: string) => void; described?: string }) {
+    const common = { id: p.id, name: 'value', value: p.value, 'aria-describedby': p.described, className: box };
+    if (p.field.kind === 'markdown') {
+        return <textarea {...common} rows={4} onChange={(e) => p.onChange(e.target.value)} />;
+    }
+    if (p.field.kind === 'choice' && (p.field.options ?? []).length > 0) {
+        const options = p.field.options ?? [];
+        return (
+            <select {...common} onChange={(e) => p.onChange(e.target.value)}>
+                {!options.includes(p.value) && <option value={p.value}>{p.value || 'none'}</option>}
+                {options.map((o) => (
+                    <option key={o} value={o}>
+                        {o}
+                    </option>
+                ))}
+            </select>
+        );
+    }
+    return <input {...common} onChange={(e) => p.onChange(e.target.value)} />;
+}
+
+export function TagsEditor({ taskKey, tags }: { taskKey: string; tags: string[] }) {
+    return (
+        <div className="flex flex-col gap-2 text-sm">
+            <p>
+                <span className="font-medium">Tags</span>{' '}
+                {tags.length > 0 ? tags.join(', ') : <span className="text-muted">none</span>}
+            </p>
+            <Form
+                action={'/t/' + taskKey + '/tags'}
+                method="post"
+                options={keep}
+                resetOnSuccess
+                className="flex flex-wrap items-start gap-2"
+            >
+                {({ errors, processing }) => (
+                    <>
+                        <input
+                            name="names"
+                            aria-label="Tag names"
+                            placeholder="tag names, comma separated"
+                            required
+                            className={box}
+                        />
+                        <button type="submit" name="op" value="tag" disabled={processing} className={plain}>
+                            Add tags
+                        </button>
+                        <button type="submit" name="op" value="untag" disabled={processing} className={plain}>
+                            Remove tags
+                        </button>
+                        <Refusal id="tags-refused" text={errors.tags ?? errors.names ?? errors.op} />
+                    </>
+                )}
+            </Form>
+        </div>
+    );
+}
+
+export function LinksEditor({ taskKey, kinds, links }: { taskKey: string; kinds: string[]; links: LinkRow[] }) {
+    return (
+        <div className="flex flex-col gap-2 text-sm">
+            <span className="font-medium">Links</span>
+            <ul className="flex flex-col gap-1">
+                {links.map((l) => (
+                    <li key={l.id} className="flex items-center gap-2">
+                        <span>
+                            {l.inbound ? l.kind + ' (from)' : l.kind} {l.other.key} {l.other.title}
+                        </span>
+                        <Form action={'/t/' + taskKey + '/links/remove'} method="post" options={keep}>
+                            {({ processing }) => (
+                                <>
+                                    <input type="hidden" name="link" value={l.id} />
+                                    <button
+                                        type="submit"
+                                        disabled={processing}
+                                        className={plain}
+                                        aria-label={'Remove link to ' + l.other.key}
+                                    >
+                                        Remove
+                                    </button>
+                                </>
+                            )}
+                        </Form>
+                    </li>
+                ))}
+            </ul>
+            <Form
+                action={'/t/' + taskKey + '/links'}
+                method="post"
+                options={keep}
+                resetOnSuccess
+                className="flex flex-wrap items-start gap-2"
+            >
+                {({ errors, processing }) => (
+                    <>
+                        <select name="kind" aria-label="Link kind" className={box} defaultValue={kinds[0]}>
+                            {kinds.map((k) => (
+                                <option key={k} value={k}>
+                                    {k}
+                                </option>
+                            ))}
+                        </select>
+                        <input
+                            name="other"
+                            aria-label="Other task"
+                            placeholder="Other task, e.g. ERG-12"
+                            required
+                            className={box}
+                        />
+                        <input name="note" aria-label="Link note" placeholder="Note (optional)" className={box} />
+                        <label className="flex items-center gap-1">
+                            <input type="checkbox" name="inbound" value="1" /> points here
+                        </label>
+                        <button type="submit" disabled={processing} className={plain}>
+                            Add link
+                        </button>
+                        <Refusal id="link-refused" text={errors.link ?? errors.other ?? errors.kind} />
+                    </>
+                )}
+            </Form>
+        </div>
+    );
+}
