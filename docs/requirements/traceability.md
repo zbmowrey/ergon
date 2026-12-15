@@ -63,13 +63,13 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | O-07 | Watch work flow across a board | must | M | 07#3.2 |  | 5 |  |
 | O-08 | Spot stuck work at a glance | must | M | 02#15, 06#4.3, 07#7 |  | 6 |  |
 | O-09 | Spot slow work before it is stuck | should | S | 07#7.3, 07#7.4 |  | 6 |  |
-| O-10 | See what is waiting on me | must | S | 02#11, 07#3.3, 07#5, 08#8 | answered 2026-12-11 | 5 |  |
+| O-10 | See what is waiting on me | must | S | 02#11, 07#3.3, 07#5, 08#8 | answered 2026-12-11 | 5 | done |
 | O-11 | See priority changes as they happen | should | S | 07#6 |  | 5 |  |
 | O-12 | Save and reuse a view | should | M | 07#8 |  | 6 |  |
 | O-13 | Tune what counts as slow and stuck | should | S | 07#3.6, 07#11 |  | 6 |  |
 | O-14 | Comment on any task | must | S | 02#8, 07#5 | answered 2026-12-11 | 5 |  |
 | O-15 | Edit a task when it needs a human | must | M | 02#13.3, 02#13.7, 07#9 | answered 2026-12-11 | 5 |  |
-| O-16 | Reorder priorities by hand | should | M | 02#13.5, 07#9.3 |  | 5 |  |
+| O-16 | Reorder priorities by hand | should | M | 02#13.5, 07#9.3 |  | 5 | done |
 | O-17 | Take a task back from the agent holding it | should | S | 02#14, 07#9.1 |  | 6 |  |
 | O-18 | See who is working on what | should | S | 07#3.4 |  | 6 |  |
 | O-19 | Link straight to a task or a view | should | S | 07#8 |  | 6 (from 5) |  |
@@ -93,7 +93,7 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | S-13 | Realtime signals carry no content | must | S | 06#4 |  | 4 (from 2) | done |
 | S-14 | Only the owner's session may listen | must | S | 06#5 |  | 2 | done |
 | S-15 | Catch up after a gap or a reconnect | must | S | 06#6.3 |  | 5 |  |
-| S-16 | Every page works with the socket off | must | S | 06#6.5, 06#8, 03#2 |  | 5 (from 1) |  |
+| S-16 | Every page works with the socket off | must | S | 06#6.5, 06#8, 03#2 |  | 5 (from 1) | done |
 | S-17 | Clock-driven markers refresh with no event | should | S | 06#6.4, 07#6 |  | 6 |  |
 | S-18 | Back up continuously and prove a restore | must | M | 10#8, 01#8 |  | 4 (from 1) |  |
 | S-19 | Logs, metrics and alerts for the service | must | M | 10#7, 01#12 |  | 4 (from 1) | done |
@@ -103,7 +103,7 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | S-25 | The dispatcher reconciles before it pulls | must | S | 08#11.4 |  | 4 | done |
 | S-26 | A journalled write is replayed once and in order | must | S | 08#11.2, 04#4 |  | 4 (from 3) | done |
 | S-27 | A filing replayed after its key expired is refused as a duplicate | should | S | 08#11.2, 04#4, 02#4.1 |  | 4 | done |
-| S-30 | Every view is accessible | must | M | 07#12, 03#2 |  | 5 |  |
+| S-30 | Every view is accessible | must | M | 07#12, 03#2 |  | 5 | done |
 | S-31 | Review handed-in work before it is done | should | S | 02#13.3, 02#16.2 |  | 4 | done |
 | S-32 | Set up lanes, actors and tags | must | M | 02#3, 02#6, 08#2 |  | 2 | done |
 

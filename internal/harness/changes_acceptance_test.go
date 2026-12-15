@@ -135,7 +135,7 @@ func TestC14_AC3_AChangeWithTheCurrentVersionSucceeds(t *testing.T) {
 
 // C-14 criterion 4: the holder's own calls need no version, though the owner changed the task, and
 // their answers carry notices of what others did, each told once; the holder's own events are not.
-func TestC14_AC4_AttemptCallsCarryNotices(t *testing.T) {
+func TestC14_AC4_O15_AC4_AttemptCallsCarryNotices(t *testing.T) {
 	onBoth(t, func(t *testing.T, c *consumerOn) {
 		worker := c.worker()
 		task, id := c.held(worker, "work")

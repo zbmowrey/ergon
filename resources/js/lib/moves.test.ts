@@ -40,7 +40,7 @@ describe('moves', () => {
         expect(stepPlace(keys, 'E-3', 'down')).toBeNull();
     });
 
-    it('drops before the card under it, or after the last card on the column', () => {
+    it('O16_AC2 drops by its neighbours: before the card under it, or after the last card on the column', () => {
         const keys = ['E-1', 'E-2', 'E-3'];
         expect(dropPlace(keys, 'E-3', 'E-1')).toEqual({ before: 'E-1' });
         expect(dropPlace(keys, 'E-1', null)).toEqual({ after: 'E-3' });

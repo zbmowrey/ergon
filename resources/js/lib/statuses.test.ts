@@ -18,7 +18,7 @@ describe('openCount', () => {
 });
 
 describe('liveWord', () => {
-    it('says Live when connected, Reconnecting meanwhile, and Not live once too long', () => {
+    it('S16_AC2 says Live when connected, Reconnecting meanwhile, and Not live once too long', () => {
         expect(liveWord('connected', false)).toBe('Live');
         expect(liveWord('reconnecting', false)).toBe('Reconnecting');
         expect(liveWord('connecting', false)).toBe('Reconnecting');

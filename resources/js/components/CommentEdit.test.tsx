@@ -46,7 +46,7 @@ describe('the timeline', () => {
             body: 'Theirs',
         },
     ];
-    it('shows Edit on one own comment only, and says when it was edited', () => {
+    it('O14_AC5 shows Edit on one own comment only, and says when it was edited', () => {
         const html = renderToStaticMarkup(
             <TaskView {...(base as unknown as ComponentProps<typeof TaskView>)} timeline={{ entries, more: false }} />,
         );

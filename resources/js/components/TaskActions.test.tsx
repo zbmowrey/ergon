@@ -33,9 +33,14 @@ describe('TaskActions', () => {
         expect(renderToStaticMarkup(<Refusal id="x" />)).toBe('');
     });
 
-    it('has a labelled comment box', () => {
+    it('O14_AC2 O14_AC4 has a labelled comment box that takes a kind and no empty text', () => {
         const html = renderToStaticMarkup(<CommentBox taskKey="ERG-7" />);
         expect(html).toContain('action="/t/ERG-7/comments"');
         expect(html).toContain('<label for="comment-body"');
+        expect(html).toMatch(/<textarea[^>]*required/);
+        for (const kind of ['note', 'decision', 'tried', 'failed', 'worked', 'learned', 'next']) {
+            expect(html).toContain('>' + kind + '</option>');
+        }
+        expect(html).not.toContain('>question</option>');
     });
 });
