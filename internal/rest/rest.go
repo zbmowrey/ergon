@@ -355,6 +355,21 @@ func refusalMembers(ref *domain.RefusalError, m map[string]any) {
 		m["cycle"] = append([]string{}, ref.Cycle...)
 	case domain.CodeDuplicate:
 		m["existing"] = orNull(ref.Existing)
+	default:
+		attemptMembers(ref, m)
+	}
+}
+
+// attemptMembers adds the members of the queue's refusals (04#10, CL-3, CL-9).
+func attemptMembers(ref *domain.RefusalError, m map[string]any) {
+	switch ref.Code { //nolint:exhaustive // only the queue's codes
+	case domain.CodeNotEligible:
+		m["not_eligible_because"] = append([]string{}, ref.NotEligibleBecause...)
+	case domain.CodeTaskHeld:
+		m["holder"], m["attempt"], m["lease_expires_at"] = orNull(ref.Holder), orNull(ref.Attempt), ref.LeaseExpiresAt
+	case domain.CodeAttemptEnded:
+		m["outcome"], m["ended_by"], m["ended_at"] = orNull(ref.Outcome), orNull(ref.EndedBy), ref.EndedAt
+		m["end_note"], m["current_holder"] = ref.EndNote, orNull(ref.CurrentHolder)
 	}
 }
 

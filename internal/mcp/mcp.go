@@ -240,6 +240,21 @@ func refusalDetails(ref *domain.RefusalError) map[string]any {
 	case domain.CodeDuplicate:
 		return map[string]any{"existing": ref.Existing}
 	}
+	return attemptDetails(ref)
+}
+
+// attemptDetails is what the queue's refusals carry (05#13, CL-3, CL-9).
+func attemptDetails(ref *domain.RefusalError) map[string]any {
+	switch ref.Code { //nolint:exhaustive // only the queue's codes
+	case domain.CodeNotEligible:
+		return map[string]any{"not_eligible_because": append([]string{}, ref.NotEligibleBecause...)}
+	case domain.CodeTaskHeld:
+		return map[string]any{"holder": ref.Holder, "attempt": ref.Attempt, "lease_expires_at": ref.LeaseExpiresAt}
+	case domain.CodeAttemptEnded:
+		return map[string]any{
+			"outcome": ref.Outcome, "ended_by": ref.EndedBy, "ended_at": ref.EndedAt, "end_note": ref.EndNote, "current_holder": ref.CurrentHolder,
+		}
+	}
 	return nil
 }
 

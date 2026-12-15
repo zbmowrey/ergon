@@ -1,0 +1,75 @@
+package postgres_test
+
+import (
+	"context"
+	"fmt"
+	"sync"
+	"testing"
+
+	"github.com/zbmowrey/ergon/internal/core/domain"
+	"github.com/zbmowrey/ergon/internal/core/ops"
+)
+
+// TestNoTaskIsHandedOutTwice is E4.2's race (TS-4, C-01 criterion 2): each round 50 claims, on
+// their own connections at the same moment, pull from a lane of 20 ready tasks. Every round each
+// task is claimed exactly once and 30 claims answer that nothing is ready.
+func TestNoTaskIsHandedOutTwice(t *testing.T) {
+	const rounds, ready, claims = 100, 20, 50
+	core := newCore(t, scratchSchema(t))
+	ctx := context.Background()
+	c := domain.Caller{ActorID: actor, Surface: domain.SurfaceAPI}
+	if _, err := core.SaveLane(ctx, c, ops.LaneSaveInput{Lane: domain.LaneSave{Key: "race", Name: "race"}}); err != nil {
+		t.Fatal(err)
+	}
+	lane := "race"
+	for round := range rounds {
+		filed := map[string]bool{}
+		for i := range ready {
+			task, err := core.CreateTask(ctx, c, ops.TaskInput{Fields: domain.Input{"title": fmt.Sprintf("round %d task %d", round, i), "goal": "g", "lane": lane}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err = core.ReadyTask(ctx, c, ops.TaskReady{Task: task.Key}); err != nil {
+				t.Fatal(err)
+			}
+			filed[task.Key] = false
+		}
+		answers := make([]ops.ClaimAnswer, claims)
+		errs := make([]error, claims)
+		var wg sync.WaitGroup
+		for i := range claims {
+			wg.Go(func() { answers[i], errs[i] = core.ClaimTask(ctx, c, ops.QueueClaim{Lane: &lane}) })
+		}
+		wg.Wait()
+		claimedOnce(t, round, filed, answers, errs)
+	}
+}
+
+// claimedOnce holds one round: no claim failed, each filed task went to exactly one claim and the
+// rest found nothing ready.
+func claimedOnce(t *testing.T, round int, filed map[string]bool, answers []ops.ClaimAnswer, errs []error) {
+	t.Helper()
+	none := 0
+	for i, a := range answers {
+		switch {
+		case errs[i] != nil:
+			t.Fatalf("round %d: claim %d: %v", round, i, errs[i])
+		case !a.Claimed:
+			none++
+		default:
+			taken, ok := filed[a.Task.Key]
+			if !ok || taken {
+				t.Fatalf("round %d: %s was handed out twice, or not filed this round", round, a.Task.Key)
+			}
+			filed[a.Task.Key] = true
+		}
+	}
+	if want := len(answers) - len(filed); none != want {
+		t.Fatalf("round %d: %d claims found nothing ready; want %d", round, none, want)
+	}
+	for key, taken := range filed {
+		if !taken {
+			t.Fatalf("round %d: %s was never claimed", round, key)
+		}
+	}
+}
