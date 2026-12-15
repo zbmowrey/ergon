@@ -68,6 +68,8 @@ func Show(r *web.Request) *web.Response {
 	props["brief"] = text
 	props["version"] = live(got.Task)
 	props["menu"] = MenuFor(got.Task.Status)
+	props["editable"] = EditableFields(rd.laneKeys())
+	props["link_kinds"] = LinkKinds()
 	return inertia.Render("Task", props)
 }
 

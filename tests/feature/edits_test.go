@@ -1,0 +1,104 @@
+package feature_test
+
+import (
+	"net/url"
+	"slices"
+	"strconv"
+	"testing"
+
+	"github.com/zbmowrey/ergon/database/factories"
+	"github.com/zbmowrey/ergon/handlers/taskpage"
+	"github.com/zbmowrey/ergon/internal/core/domain"
+	"github.com/zbmowrey/ergon/internal/core/ops"
+	"github.com/zbmowrey/ergon/services"
+	"github.com/zbmowrey/ergon/tests"
+)
+
+// Field edits in the task page (roadmap row W5-07): a field with the version the page showed, a
+// stale edit refused in words, tags and links.
+
+func TestTheTaskPageEditsFields(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	client = client.ActingAs(&user)
+	ctx := client.Context()
+	core := services.From(ctx).Core
+	task, err := core.CreateTask(ctx, ownerCaller, ops.TaskInput{Fields: domain.Input{"title": "edit me", "goal": "old goal"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	props := pageObject(t, client.Get("/t/"+task.Key).AssertOK().Body).Props
+	if count(t, props["editable"]) == 0 || count(t, props["link_kinds"]) != len(taskpage.LinkKinds()) {
+		t.Fatalf("editable %v link_kinds %v", props["editable"], props["link_kinds"])
+	}
+
+	post := client.WithoutRedirects()
+	v := strconv.FormatInt(task.Version, 10)
+	post.Post("/t/"+task.Key+"/fields", url.Values{"field": {"goal"}, "value": {"new goal"}, "version": {v}}).AssertRedirect("/t/" + task.Key)
+	got, _ := core.GetTask(ctx, ownerCaller, task.Key)
+	if got.Goal == nil || *got.Goal != "new goal" || got.Version != task.Version+1 {
+		t.Fatalf("goal %v version %d", got.Goal, got.Version)
+	}
+	// The same version again is stale: refused, nothing written.
+	post.Post("/t/"+task.Key+"/fields", url.Values{"field": {"goal"}, "value": {"stale goal"}, "version": {v}}).AssertStatus(302)
+	// An empty value clears a field; a field the page does not edit and a bad version are refused.
+	next := strconv.FormatInt(got.Version, 10)
+	post.Post("/t/"+task.Key+"/fields", url.Values{"field": {"goal"}, "value": {"  "}, "version": {next}}).AssertRedirect("/t/" + task.Key)
+	post.Post("/t/"+task.Key+"/fields", url.Values{"field": {"status"}, "value": {"done"}, "version": {next}}).AssertStatus(302)
+	post.Post("/t/"+task.Key+"/fields", url.Values{"field": {"title"}, "value": {"x"}, "version": {"nope"}}).AssertStatus(302)
+	post.Post("/t/"+task.Key+"/fields", url.Values{"field": {"priority"}, "value": {"someday"}, "version": {strconv.FormatInt(got.Version+1, 10)}}).AssertStatus(302)
+	got, _ = core.GetTask(ctx, ownerCaller, task.Key)
+	if got.Goal != nil || got.Version != task.Version+2 || got.Priority != domain.PriorityNormal {
+		t.Errorf("after clear: goal %v version %d priority %s", got.Goal, got.Version, got.Priority)
+	}
+}
+
+func TestStaleEditSaysSo(t *testing.T) {
+	err := &domain.RefusalError{Code: domain.CodeVersionConflict}
+	if w, _ := taskpage.Words(err); w == taskpage.StaleEdit || len(taskpage.StaleEdit) == 0 {
+		t.Error("the stale edit has its own words")
+	}
+	if lane := taskpage.EditableFields([]string{"any"})[3]; lane.Name != "lane" || !slices.Equal(lane.Options, []string{"any"}) {
+		t.Errorf("lane editor %v", lane)
+	}
+}
+
+func TestTheTaskPageEditsTagsAndLinks(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	client = client.ActingAs(&user).WithoutRedirects()
+	ctx := client.Context()
+	core := services.From(ctx).Core
+	file := func(title string) domain.Task {
+		got, err := core.CreateTask(ctx, ownerCaller, ops.TaskInput{Fields: domain.Input{"title": title}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	a, b := file("tagged and linked"), file("the other end")
+
+	client.Post("/t/"+a.Key+"/tags", url.Values{"op": {"tag"}, "names": {"UI, w5 edits"}}).AssertRedirect("/t/" + a.Key)
+	client.Post("/t/"+a.Key+"/tags", url.Values{"op": {"untag"}, "names": {"w5"}}).AssertRedirect("/t/" + a.Key)
+	client.Post("/t/"+a.Key+"/tags", url.Values{"op": {"tag"}, "names": {"Not A Tag!"}}).AssertStatus(302)
+	if got, _ := core.GetTask(ctx, ownerCaller, a.Key); !slices.Equal(got.Tags, []string{"edits", "ui"}) {
+		t.Errorf("tags %v", got.Tags)
+	}
+
+	client.Post("/t/"+a.Key+"/links", url.Values{"other": {b.Key}, "kind": {"depends_on"}, "note": {"needs it"}}).AssertRedirect("/t/" + a.Key)
+	client.Post("/t/"+a.Key+"/links", url.Values{"other": {b.Key}, "kind": {"related_to"}, "inbound": {"1"}}).AssertRedirect("/t/" + a.Key)
+	client.Post("/t/"+a.Key+"/links", url.Values{"other": {a.Key}, "kind": {"related_to"}}).AssertStatus(302) // to itself: refused
+	client.Post("/t/"+a.Key+"/links", url.Values{"other": {b.Key}, "kind": {"sideways"}}).AssertStatus(302)
+	with, err := core.GetTaskWith(ctx, ownerCaller, a.Key, []string{ops.IncludeLinks})
+	if err != nil || len(with.Links) != 2 {
+		t.Fatalf("links %v %v", with.Links, err)
+	}
+	for _, l := range with.Links {
+		client.Post("/t/"+a.Key+"/links/remove", url.Values{"link": {l.Link.ID.String()}}).AssertRedirect("/t/" + a.Key)
+	}
+	client.Post("/t/"+a.Key+"/links/remove", url.Values{"link": {with.Links[0].Link.ID.String()}}).AssertStatus(302) // gone: refused
+	client.Post("/t/"+a.Key+"/links/remove", url.Values{}).AssertStatus(302)
+	if with, _ = core.GetTaskWith(ctx, ownerCaller, a.Key, []string{ops.IncludeLinks}); len(with.Links) != 0 {
+		t.Errorf("links left %v", with.Links)
+	}
+}

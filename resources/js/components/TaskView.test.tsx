@@ -29,6 +29,7 @@ const full: TaskPageProps = {
         children: [{ key: 'ERG-9', title: 'Brief tab', status: 'done' }],
         links: [
             {
+                id: 'l-1',
                 kind: 'depends_on',
                 inbound: false,
                 note: 'needs the frame',
