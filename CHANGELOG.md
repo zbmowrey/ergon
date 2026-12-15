@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.29.0](https://github.com/zbmowrey/ergon/compare/v0.28.0...v0.29.0) (2026-12-15)
+
+
+### Features
+
+* **api:** flow.summary on REST and MCP (W6-04, 5/5) ([#433](https://github.com/zbmowrey/ergon/issues/433)) ([7cefefa](https://github.com/zbmowrey/ergon/commit/7cefefa06d238341ec33761ca0bc9802bc9c3897))
+* **core:** adaptive slow thresholds (W6-04, 2/4) ([#428](https://github.com/zbmowrey/ergon/issues/428)) ([4e0165e](https://github.com/zbmowrey/ergon/commit/4e0165ebd86487d52b841dff7da363cc3545a99d))
+* **core:** flow.summary counts and attention (W6-04, 3/4) ([#431](https://github.com/zbmowrey/ergon/issues/431)) ([e0ecf5c](https://github.com/zbmowrey/ergon/commit/e0ecf5cab5bb8e51b65ad51bd0f1c33fec7f0c04))
+* **core:** flow.summary period numbers (W6-04, 4/5) ([#432](https://github.com/zbmowrey/ergon/issues/432)) ([767975f](https://github.com/zbmowrey/ergon/commit/767975f1de2effac24738abec40d88acba92c306))
+* **core:** task.delete and task.restore, soft delete (W5-17) ([#413](https://github.com/zbmowrey/ergon/issues/413)) ([898b206](https://github.com/zbmowrey/ergon/commit/898b206cc0d3cf09cfc454f11fcd33a7ef6ba041))
+* **store:** read the status moves of tasks (W6-04, 1/4) ([#427](https://github.com/zbmowrey/ergon/issues/427)) ([0d2f51a](https://github.com/zbmowrey/ergon/commit/0d2f51ad5b1b3e5d36e3b8e8df604f14bb2a5319))
+* **ui:** /settings saves thresholds (W6-06, part 2) ([#400](https://github.com/zbmowrey/ergon/issues/400)) ([23e9003](https://github.com/zbmowrey/ergon/commit/23e90037feae4e3e6f04426cfbda26c2d0516100))
+* **ui:** delete and restore a closed task from its page (W5-17) ([#414](https://github.com/zbmowrey/ergon/issues/414)) ([a4609d7](https://github.com/zbmowrey/ergon/commit/a4609d7ab37028687ef5ea00533ec5e7cd1f6aa4))
+* **ui:** link the Workers page; W6-05 done ([#435](https://github.com/zbmowrey/ergon/issues/435)) ([cd87e47](https://github.com/zbmowrey/ergon/commit/cd87e47a246afe9dbdd52936ae785b65381f3880))
+* **ui:** stuck and slow markers on three views (W6-07) ([#429](https://github.com/zbmowrey/ergon/issues/429)) ([3ab6dc3](https://github.com/zbmowrey/ergon/commit/3ab6dc371858775584222585231ff57e9c7b97df))
+* **ui:** take a task back from its page (W6-10) ([#436](https://github.com/zbmowrey/ergon/issues/436)) ([49af7df](https://github.com/zbmowrey/ergon/commit/49af7df891c7ddbc8ce81e9e714f4ede983ef31f))
+* **ui:** the Board grouped by holder (O-18, W6-05) ([#419](https://github.com/zbmowrey/ergon/issues/419)) ([caade0e](https://github.com/zbmowrey/ergon/commit/caade0eee37ccf6463c38fab71e0d1d4875b4c2d))
+* **ui:** the Workers page component (O-18, W6-05) ([#423](https://github.com/zbmowrey/ergon/issues/423)) ([235efd2](https://github.com/zbmowrey/ergon/commit/235efd24fc2eeccf2e72e5be0a43f64dc9d2ab9d))
+* **ui:** views menu, Save and Save as, modified (W6-09) ([#439](https://github.com/zbmowrey/ergon/issues/439)) ([1d85b1a](https://github.com/zbmowrey/ergon/commit/1d85b1a11f18e590fdc25d7575f8200911ebf04f))
+* **web:** delete a view and set the default (W6-03, part 5) ([#422](https://github.com/zbmowrey/ergon/issues/422)) ([268b26e](https://github.com/zbmowrey/ergon/commit/268b26eecccb74ad989a8c03fff975837fab8661))
+* **web:** move a view in the menu (W6-03, part 6) ([#430](https://github.com/zbmowrey/ergon/issues/430)) ([756bc36](https://github.com/zbmowrey/ergon/commit/756bc36737931e6516711d020aa29d3aeb1078b1))
+* **web:** open saved views, default at /, task= (W6-09) ([#437](https://github.com/zbmowrey/ergon/issues/437)) ([6e56b63](https://github.com/zbmowrey/ergon/commit/6e56b63121d422d56ff5f744156c463822c125c7))
+* **web:** the Workers read and hold handler (O-18, W6-05) ([#420](https://github.com/zbmowrey/ergon/issues/420)) ([2a6b3c1](https://github.com/zbmowrey/ergon/commit/2a6b3c1818f1e0bf0a9b94319adf93ef16ea6c04))
+
+
+### Performance Improvements
+
+* **core:** read a page's dependency links at once (W6-04) ([#434](https://github.com/zbmowrey/ergon/issues/434)) ([bbe4a8e](https://github.com/zbmowrey/ergon/commit/bbe4a8ebcf7ed137f0542c68a7993a8aaf5fe501))
+
 ## [0.28.0](https://github.com/zbmowrey/ergon/compare/v0.27.0...v0.28.0) (2026-12-15)
 
 
