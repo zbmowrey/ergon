@@ -223,6 +223,10 @@ W1-13 and W1-14 after W1-12.
 - **E1.10 No task code.** The repo holds no task table and no catalogue operation except
   `system.health`.
 
+**Status (2026-12-15): phase 1 is done.** Judged at the phase 1 line, main `4ed7e84` on 0.3.2
+(P2-a; scheduled run 49022750564, every job green), by the W1-19 review and its closing pass
+(decisions CP-a, CP-b).
+
 ## 5. Phases 2 to 7
 
 Each phase lists its stories, the operations that first ship in it (from traceability section 2),
