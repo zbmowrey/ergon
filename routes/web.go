@@ -26,6 +26,11 @@ func Web(route *routing.Router, _ *config.Config) {
 		route.Get("/tasks", tasks.Index).Name("dashboard")
 		route.Get("/live", live.Show)
 		route.Get("/t/{key}", taskpage.Show).Name("task")
+		route.Get("/new", taskpage.New)
+		route.Post("/tasks", taskpage.Create)
+		route.Post("/t/{key}/comments", taskpage.Comment)
+		route.Post("/t/{key}/status", taskpage.Status)
+		route.Post("/t/{key}/move", taskpage.Move)
 		route.Post("/logout", sessions.Destroy)
 	})
 
