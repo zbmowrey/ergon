@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.28.0](https://github.com/zbmowrey/ergon/compare/v0.27.0...v0.28.0) (2026-12-15)
+
+
+### Features
+
+* **api:** flags and attention on the wire (W6-01, 3/3) ([#417](https://github.com/zbmowrey/ergon/issues/417)) ([fcbc8ab](https://github.com/zbmowrey/ergon/commit/fcbc8abbe6d1973a1fa8d09c3fd58f7980baec51))
+* **api:** GET /views lists the saved views (W6-03, part 3) ([#416](https://github.com/zbmowrey/ergon/issues/416)) ([170357d](https://github.com/zbmowrey/ergon/commit/170357d8cb0fbf49a23a62850a1681fadbe193ce))
+* **core:** flags on task reads and attention filter (W6-01, 2/3) ([#408](https://github.com/zbmowrey/ergon/issues/408)) ([9e703f0](https://github.com/zbmowrey/ergon/commit/9e703f079351a958d857b096cc196ff2db5694b0))
+* **store:** views table and stores (W6-03, part 2) ([#409](https://github.com/zbmowrey/ergon/issues/409)) ([9063224](https://github.com/zbmowrey/ergon/commit/906322470810374b2b56c62acd6fb2d45a5a11f2))
+* **ui:** a failed read keeps the view, with Retry (W5-17) ([#402](https://github.com/zbmowrey/ergon/issues/402)) ([2a7de19](https://github.com/zbmowrey/ergon/commit/2a7de19b2c39b7e73ea718678098233a74c82d39))
+* **ui:** Board cards flash; moved rows say so (W5-17) ([#403](https://github.com/zbmowrey/ergon/issues/403)) ([bf598db](https://github.com/zbmowrey/ergon/commit/bf598db11cd9f5b4673ec6000af53131b3fd3a7c))
+* **ui:** history shows time in status, text diffs (W5-17) ([#405](https://github.com/zbmowrey/ergon/issues/405)) ([a1e4fb8](https://github.com/zbmowrey/ergon/commit/a1e4fb89960eb3e540decdf0a33c4c96a9f0c752))
+* **ui:** Settings page and threshold table (W6-06, part 1) ([#415](https://github.com/zbmowrey/ergon/issues/415)) ([d642cc6](https://github.com/zbmowrey/ergon/commit/d642cc65d9808bb9569e5ec2dc2d49c61296b683))
+* **ui:** task page keeps a gone task, closes on Esc (W5-17) ([#404](https://github.com/zbmowrey/ergon/issues/404)) ([857a127](https://github.com/zbmowrey/ergon/commit/857a127724acc585af5283118c056a5a2b1acbcf))
+* **ui:** the field editor prompts for a reason (W5-17) ([#411](https://github.com/zbmowrey/ergon/issues/411)) ([37202b4](https://github.com/zbmowrey/ergon/commit/37202b46e9a40fc78db3d8a443c8435dcaed611b))
+* **ui:** the Workers view component (O-18, W6-05) ([#421](https://github.com/zbmowrey/ergon/issues/421)) ([565b83d](https://github.com/zbmowrey/ergon/commit/565b83de69c47f91eec43ef47dd2df6eb14d5884))
+* **web:** Board filters, filtered counts, see more (W5-17) ([#410](https://github.com/zbmowrey/ergon/issues/410)) ([02c9a64](https://github.com/zbmowrey/ergon/commit/02c9a6465c122179d1d03bfd2484cf4ba031472f))
+* **web:** save a view from the dashboard (W6-03, part 4) ([#418](https://github.com/zbmowrey/ergon/issues/418)) ([3fda1b2](https://github.com/zbmowrey/ergon/commit/3fda1b29dd01684a8d7973650f04bb037ac8a21b))
+
 ## [0.27.0](https://github.com/zbmowrey/ergon/compare/v0.26.0...v0.27.0) (2026-12-15)
 
 
