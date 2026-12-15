@@ -355,4 +355,11 @@ func coreCount(t *testing.T, s Subject) {
 	if n := count(); n != 2 {
 		t.Errorf("want 2 tasks (a refused one is not counted), got %d", n)
 	}
+	byStatus, err := r.core.CountTasksByStatus(context.Background(), r.caller)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(byStatus) != 9 || byStatus[domain.StatusInbox] != 2 || byStatus[domain.StatusReady] != 0 {
+		t.Errorf("by status: want every status, inbox 2 and the rest 0, got %v", byStatus)
+	}
 }

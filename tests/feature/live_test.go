@@ -23,7 +23,7 @@ func TestAUserLogsInAndSeesTheLivePage(t *testing.T) {
 
 	client.Get("/login").AssertOK().AssertInertia("Login")
 	client.WithoutRedirects().Post("/login", url.Values{"email": {user.Email}, "password": {"password"}}).
-		AssertRedirect("/live").
+		AssertRedirect("/tasks").
 		AssertAuthenticatedAs(&user)
 
 	tasksOn(t, client.Get("/live").AssertOK().AssertInertia("Live").Body)

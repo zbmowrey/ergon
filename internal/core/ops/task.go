@@ -304,6 +304,25 @@ func (c *Core) CountTasks(ctx context.Context, caller domain.Caller) (int, error
 	return read(ctx, c, caller, OpTaskCount, c.ports.Tasks.CountTasks)
 }
 
+// CountTasksByStatus counts the tasks not deleted in each status: the frame's counts (07#2,
+// W5-01). It is task.count's question asked per status, so it needs no operation of its own (FT);
+// every status is present, 0 when it has none.
+func (c *Core) CountTasksByStatus(ctx context.Context, caller domain.Caller) (map[domain.Status]int, error) {
+	return read(ctx, c, caller, OpTaskCount, func(ctx context.Context) (map[domain.Status]int, error) {
+		counts, err := c.ports.Tasks.CountTasksByStatus(ctx)
+		if err != nil {
+			return nil, err
+		}
+		open, _ := domain.StatusesOf(domain.GroupOpen)
+		closed, _ := domain.StatusesOf(domain.GroupClosed)
+		out := make(map[domain.Status]int, len(open)+len(closed))
+		for _, s := range append(open, closed...) {
+			out[s] = counts[s]
+		}
+		return out, nil
+	})
+}
+
 // task reads the task ref names, with its key.
 func (c *Core) task(ctx context.Context, ref string) (domain.Task, error) {
 	id, err := uuid.Parse(ref)

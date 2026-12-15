@@ -106,8 +106,7 @@ type TaskStore interface {
 	// there is none). The core never changes a task's number, filer or creation time.
 	UpdateTask(ctx context.Context, t domain.Task) error
 	TaskFinder
-	// CountTasks is the number of tasks not deleted.
-	CountTasks(ctx context.Context) (int, error)
+	TaskCounter
 	// ListTasks reads at most q.Limit tasks that q.Query matches, in its order, after q.After when
 	// it is set, each with its tags; the key is left empty. The PostgreSQL store reads the page in
 	// one statement, whatever its size (04#7, 01#7.5).
@@ -115,6 +114,15 @@ type TaskStore interface {
 	// SearchTasks reads at most q.Limit tasks that q.Filter keeps and whose words hold q.Phrase,
 	// best first, then in the one order, each with its tags; the key is left empty (04#7.6).
 	SearchTasks(ctx context.Context, q TaskSearchQuery) ([]domain.SearchHit, error)
+}
+
+// TaskCounter counts task rows.
+type TaskCounter interface {
+	// CountTasks is the number of tasks not deleted.
+	CountTasks(ctx context.Context) (int, error)
+	// CountTasksByStatus is the number of tasks not deleted in each status; a status with none
+	// may be absent.
+	CountTasksByStatus(ctx context.Context) (map[domain.Status]int, error)
 }
 
 // TaskSearchQuery is a search: the phrase, the filters and how many hits at most.

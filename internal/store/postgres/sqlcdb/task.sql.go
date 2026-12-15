@@ -25,6 +25,38 @@ func (q *Queries) CountTasks(ctx context.Context) (int64, error) {
 	return column_1, err
 }
 
+const countTasksByStatus = `-- name: CountTasksByStatus :many
+SELECT status, count(*)::bigint AS tasks FROM tasks WHERE deleted_at IS NULL GROUP BY status
+`
+
+type CountTasksByStatusRow struct {
+	Status string
+	Tasks  int64
+}
+
+func (q *Queries) CountTasksByStatus(ctx context.Context) ([]CountTasksByStatusRow, error) {
+	rows, err := q.db.QueryContext(ctx, countTasksByStatus)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountTasksByStatusRow
+	for rows.Next() {
+		var i CountTasksByStatusRow
+		if err := rows.Scan(&i.Status, &i.Tasks); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const deleteTaskTags = `-- name: DeleteTaskTags :exec
 DELETE FROM task_tags WHERE task_id = $1
 `
