@@ -47,6 +47,8 @@ func Web(route *routing.Router, _ *config.Config) {
 		route.Post("/questions/{question}/answer", answers.Answer)
 		route.Post("/t/{key}/review", answers.Review)
 		route.Post("/views", views.Save)
+		route.Post("/views/{view}/delete", views.Delete)
+		route.Post("/views/{view}/default", views.Default)
 		route.Post("/logout", sessions.Destroy)
 	})
 

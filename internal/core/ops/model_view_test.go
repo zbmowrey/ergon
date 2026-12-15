@@ -93,6 +93,81 @@ func (m *model) viewSave(rt *rapid.T) {
 	}
 }
 
+func (m *model) viewDelete(rt *rapid.T) {
+	c := viewCaller(rt)
+	id := m.viewID(rt)
+	pre := m.written()
+	got, err := m.h.DeleteView(context.Background(), c, ops.ViewInput{ID: id})
+	code := m.admits(rt, c, domain.CapAdmin)
+	i := m.viewAt(id)
+	if code == "" && i < 0 {
+		code = domain.CodeNotFound
+	}
+	if code != "" {
+		refusedWith(rt, "view.delete", err, code)
+		m.nothingWritten(rt, pre, "a refused view.delete")
+		return
+	}
+	before := m.views[i]
+	if !before.Builtin {
+		if err != nil || !reflect.DeepEqual(got, ops.ViewDeleted{View: before}) {
+			rt.Fatalf("view.delete answered %+v (error %v); want %+v", got, err, before)
+		}
+		m.oneEvent(rt, pre, ops.OpViewDelete, domain.EntityView)
+		m.views = slices.Delete(m.views, i, i+1)
+		return
+	}
+	want, changed, _ := domain.HideView(before, m.h.Clock.Now())
+	switch {
+	case err != nil || !reflect.DeepEqual(got, ops.ViewDeleted{View: want, Hidden: true}):
+		rt.Fatalf("view.delete of a built-in view answered %+v (error %v); want it hidden (SV-4)", got, err)
+	case !changed:
+		m.nothingWritten(rt, pre, "hiding a hidden view")
+	default:
+		m.oneEvent(rt, pre, ops.OpViewDelete, domain.EntityView)
+		m.views[i] = want
+	}
+}
+
+func (m *model) viewSetDefault(rt *rapid.T) {
+	c := viewCaller(rt)
+	id := m.viewID(rt)
+	pre := m.written()
+	got, err := m.h.SetDefaultView(context.Background(), c, ops.ViewInput{ID: id})
+	code := m.admits(rt, c, domain.CapAdmin)
+	i := m.viewAt(id)
+	if code == "" && i < 0 {
+		code = domain.CodeNotFound
+	}
+	now := m.h.Clock.Now()
+	var want domain.View
+	changed := false
+	if code == "" {
+		var refusal error
+		want, changed, refusal = domain.MakeDefault(m.views[i], now)
+		code = codeOf(refusal)
+	}
+	switch {
+	case code != "":
+		refusedWith(rt, "view.set_default", err, code)
+		m.nothingWritten(rt, pre, "a refused view.set_default")
+	case err != nil || !reflect.DeepEqual(got, want):
+		rt.Fatalf("view.set_default answered %+v (error %v); want %+v", got, err, want)
+	case !changed:
+		m.nothingWritten(rt, pre, "making the default view the default")
+	default:
+		n := 1
+		for j, v := range m.views {
+			if v.IsDefault && j != i {
+				m.views[j], _ = domain.UnsetDefault(v, now)
+				n++
+			}
+		}
+		m.viewEvents(rt, pre, n, ops.OpViewSetDefault)
+		m.views[i] = want
+	}
+}
+
 func (m *model) viewList(rt *rapid.T) {
 	c := caller(rt)
 	pre := m.written()
@@ -108,5 +183,16 @@ func (m *model) viewList(rt *rapid.T) {
 	})
 	if err != nil || !reflect.DeepEqual(got, want) {
 		rt.Fatalf("view.list answered %+v (error %v); want %+v", got, err, want)
+	}
+}
+
+// events_ is oneEvent for a change of n rows: n events and n signals, each about a view.
+func (m *model) viewEvents(rt *rapid.T, before written, n int, action string) {
+	after := m.written()
+	if after.events != before.events+int64(n) || after.signals != before.signals+int64(n) || after.tasks != before.tasks {
+		rt.Fatalf("%s wrote %d events and %d signals; want %d of each", action, after.events-before.events, after.signals-before.signals, n)
+	}
+	for range n {
+		m.events = append(m.events, modelEvent{action: action, entity: domain.EntityView})
 	}
 }

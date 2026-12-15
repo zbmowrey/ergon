@@ -2,6 +2,7 @@ package feature_test
 
 import (
 	"net/url"
+	"reflect"
 	"testing"
 
 	"github.com/zbmowrey/ergon/database/factories"
@@ -48,5 +49,31 @@ func TestO12_AC4_TheDashboardSavesAndRefusesANameInUse(t *testing.T) {
 	client.Post("/views", url.Values{"id": {mine.ID.String()}, "expected_version": {"1"}, "name": {"Mine"}, "kind": {"board"}, "query": {"by=lane"}}).AssertStatus(302)
 	if got := list(); got[len(got)-1].Kind != domain.ViewBoard || got[len(got)-1].Query != "by=lane" {
 		t.Errorf("Save with the id did not replace Mine: %+v", got[len(got)-1])
+	}
+}
+
+// TestO12_AC2_TheDashboardDeletesAViewAndLeavesTheOthers: the delete and default forms call the
+// core: Mine becomes the default, deleting the other saved view leaves Mine and the built-in views
+// as they were, and an id that is no id or names no view changes nothing.
+func TestO12_AC2_TheDashboardDeletesAViewAndLeavesTheOthers(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	client = client.ActingAs(&user).WithoutRedirects()
+	ctx := client.Context()
+	core := services.From(ctx).Core
+	client.Post("/views", url.Values{"name": {"Mine"}, "kind": {"list"}}).AssertStatus(302)
+	client.Post("/views", url.Values{"name": {"Gone"}, "kind": {"list"}}).AssertStatus(302)
+	all, _ := core.ListViews(ctx, ownerCaller)
+	mine, gone := all[len(all)-2], all[len(all)-1]
+	client.Post("/views/"+mine.ID.String()+"/default", url.Values{}).AssertStatus(302)
+	before, _ := core.ListViews(ctx, ownerCaller)
+	client.Post("/views/"+gone.ID.String()+"/delete", url.Values{}).AssertStatus(302)
+	none := "00000000-0000-4000-8000-0000000002ff"
+	for _, path := range []string{"/views/nope/delete", "/views/" + none + "/delete", "/views/nope/default", "/views/" + none + "/default"} {
+		client.Post(path, url.Values{}).AssertStatus(302)
+	}
+	after, _ := core.ListViews(ctx, ownerCaller)
+	if len(after) != len(before)-1 || !reflect.DeepEqual(after, before[:len(before)-1]) || !after[len(after)-1].IsDefault {
+		t.Errorf("after deleting Gone:\n got %+v\nwant %+v with Mine the default", after, before[:len(before)-1])
 	}
 }

@@ -14,8 +14,10 @@ import (
 // The view family (07#8, 02#16.2): the writes on the dashboard only, the read on REST too, so a
 // caller can link to a view by name; none on MCP (F-04, MCP-16).
 const (
-	OpViewSave = "view.save"
-	OpViewList = "view.list"
+	OpViewSave       = "view.save"
+	OpViewDelete     = "view.delete"
+	OpViewSetDefault = "view.set_default"
+	OpViewList       = "view.list"
 )
 
 // ViewSaveInput is what view.save takes: the view's fields and the reason.
@@ -83,6 +85,93 @@ func (c *Core) replaceView(ctx context.Context, in ViewSaveInput, views []domain
 type ViewInput struct {
 	ID     uuid.UUID `json:"id"`
 	Reason *string   `json:"reason,omitempty"`
+}
+
+// ViewDeleted is view.delete's answer: the view as it was, and whether it is now hidden (a
+// built-in view) rather than gone.
+type ViewDeleted struct {
+	View   domain.View
+	Hidden bool
+}
+
+// DeleteView removes a saved view, and no other view changes (O-12 criterion 2). A built-in view
+// is hidden instead, never removed (SV-4); hiding a hidden one changes nothing.
+func (c *Core) DeleteView(ctx context.Context, caller domain.Caller, in ViewInput) (ViewDeleted, error) {
+	return write(ctx, c, caller, writeOp[ViewInput, ViewDeleted]{
+		op: OpViewDelete, in: in,
+		validate: func(in ViewInput) error { return domain.CheckReason(in.Reason) },
+		body: func(ctx context.Context, in ViewInput, now time.Time) (ViewDeleted, []effect, error) {
+			views, err := c.lockedViews(ctx)
+			if err != nil {
+				return ViewDeleted{}, nil, err
+			}
+			before, err := viewIn(views, in.ID)
+			if err != nil {
+				return ViewDeleted{}, nil, err
+			}
+			if before.Builtin {
+				after, changed, _ := domain.HideView(before, now)
+				if !changed {
+					return ViewDeleted{View: after, Hidden: true}, nil, nil
+				}
+				if err := c.ports.Views.PutView(ctx, after); err != nil {
+					return ViewDeleted{}, nil, err
+				}
+				return ViewDeleted{View: after, Hidden: true}, []effect{viewEvent(OpViewDelete, &before, &after, in.Reason)}, nil
+			}
+			if err := c.ports.Views.DeleteView(ctx, before.ID); err != nil {
+				return ViewDeleted{}, nil, err
+			}
+			return ViewDeleted{View: before}, []effect{viewEvent(OpViewDelete, &before, nil, in.Reason)}, nil
+		},
+	})
+}
+
+// SetDefaultView makes a view the one / opens (O-12 criterion 3). The view that was the default
+// stops being it, in the same unit, with an event of its own: at most one view is the default.
+func (c *Core) SetDefaultView(ctx context.Context, caller domain.Caller, in ViewInput) (domain.View, error) {
+	return write(ctx, c, caller, writeOp[ViewInput, domain.View]{
+		op: OpViewSetDefault, in: in,
+		validate: func(in ViewInput) error { return domain.CheckReason(in.Reason) },
+		body: func(ctx context.Context, in ViewInput, now time.Time) (domain.View, []effect, error) {
+			views, err := c.lockedViews(ctx)
+			if err != nil {
+				return domain.View{}, nil, err
+			}
+			before, err := viewIn(views, in.ID)
+			if err != nil {
+				return domain.View{}, nil, err
+			}
+			after, changed, err := domain.MakeDefault(before, now)
+			if err != nil || !changed {
+				return after, nil, err
+			}
+			effects, err := c.clearDefault(ctx, views, before.ID, now, in.Reason)
+			if err == nil {
+				err = c.ports.Views.PutView(ctx, after)
+			}
+			if err != nil {
+				return domain.View{}, nil, err
+			}
+			return after, append(effects, viewEvent(OpViewSetDefault, &before, &after, in.Reason)), nil
+		},
+	})
+}
+
+// clearDefault takes the default mark from any view but keep, with an event for each it changes.
+func (c *Core) clearDefault(ctx context.Context, views []domain.View, keep uuid.UUID, now time.Time, reason *string) ([]effect, error) {
+	var effects []effect
+	for _, old := range views {
+		if !old.IsDefault || old.ID == keep {
+			continue
+		}
+		cleared, _ := domain.UnsetDefault(old, now)
+		if err := c.ports.Views.PutView(ctx, cleared); err != nil {
+			return nil, err
+		}
+		effects = append(effects, viewEvent(OpViewSetDefault, &old, &cleared, reason))
+	}
+	return effects, nil
 }
 
 // ListViews reads the saved views and the built-in ones in menu order (07#8), hidden ones too,
