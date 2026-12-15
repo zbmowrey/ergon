@@ -115,7 +115,7 @@ func leakUICalls() map[string]func(l *leakRun) *webtest.Response {
 	return map[string]func(l *leakRun) *webtest.Response{
 		ops.OpTaskCount: func(l *leakRun) *webtest.Response {
 			user := l.client.Create(factories.User)
-			return l.client.ActingAs(&user).Get("/live")
+			return l.client.ActingAs(&user).Get("/tasks")
 		},
 	}
 }

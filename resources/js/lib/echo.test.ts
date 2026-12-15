@@ -6,7 +6,7 @@ const page = (json: string | null): PageSource => ({
     querySelector: (selector) =>
         selector === 'script[data-page="app"]' && json !== null ? { textContent: json } : null,
 });
-const withKey = (key: unknown) => page(JSON.stringify({ component: 'Live', props: { echo: { key } } }));
+const withKey = (key: unknown) => page(JSON.stringify({ component: 'Tasks', props: { echo: { key } } }));
 const deployed = { hostname: 'ergon.example.com', port: '', protocol: 'https:' };
 
 describe('sharedKey', () => {

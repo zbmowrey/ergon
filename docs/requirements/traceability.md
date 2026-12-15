@@ -98,7 +98,7 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | S-18 | Back up continuously and prove a restore | must | M | 10#8, 01#8 |  | 4 (from 1) |  |
 | S-19 | Logs, metrics and alerts for the service | must | M | 10#7, 01#12 |  | 4 (from 1) | done |
 | S-20 | No secret or owner content in logs, fixtures or diffs | must | S | 03#2, 10#7, 04#3.1 |  | 4 (from 1) | done |
-| S-22 | A deploy proves itself in a stability window, or rolls back | must | S | 10#9 |  | 5 (from 1) |  |
+| S-22 | A deploy proves itself in a stability window, or rolls back | must | S | 10#9 |  | 5 (from 1) | done |
 | S-23 | Only a signed release reaches the cluster | must | M | 10#6 |  | 1 | done |
 | S-25 | The dispatcher reconciles before it pulls | must | S | 08#11.4 |  | 4 | done |
 | S-26 | A journalled write is replayed once and in order | must | S | 08#11.2, 04#4 |  | 4 (from 3) | done |

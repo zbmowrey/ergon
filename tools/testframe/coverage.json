@@ -5,7 +5,6 @@
   "packageFloors": {
     "bootstrap": 89,
     "database/bridge": 99,
-    "handlers/live": 99,
     "handlers/sessions": 91,
     "internal/core/domain": 98,
     "internal/core/ops": 94,

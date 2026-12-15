@@ -22,7 +22,7 @@ import (
 
 // Every path a guest may open: the pages, a page's own query, the form's address and a path that
 // is no page.
-var guestPaths = []string{"/", "/login", "/live", "/live?task=0193b6c2-7a1e-7c3d-9a51-2f0c8e4d1b77", "/nowhere", "/tasks", "/tasks/ERG-1"}
+var guestPaths = []string{"/", "/login", "/nowhere", "/tasks", "/tasks/ERG-1"}
 
 // sharedProps are the props every page carries (bootstrap/app.go share, Inertia's own): no task,
 // count or name of anyone's work.
@@ -73,7 +73,7 @@ func TestS04_AC2_WrongPasswordsAreRefusedAndSlowed(t *testing.T) {
 		if msg, wait := signIn("wrong"); msg != sessions.Wrong || wait != 0 {
 			t.Fatalf("wrong password %d: got %q and a wait of %v, want %q and no wait", i+1, msg, wait, sessions.Wrong)
 		}
-		client.WithoutRedirects().Get("/live").AssertRedirect("/login")
+		client.WithoutRedirects().Get("/tasks").AssertRedirect("/login")
 	}
 	// The limit is reached: the right password is refused too, with the wait in the sentence and,
 	// as a number for the page to count down, in the flash.
@@ -81,7 +81,7 @@ func TestS04_AC2_WrongPasswordsAreRefusedAndSlowed(t *testing.T) {
 	if wait < 1 || wait > 60 || msg != strings.Replace(sessions.TooMany, ":seconds", strconv.Itoa(int(wait)), 1) {
 		t.Fatalf("after %d wrong passwords: got %q and a wait of %v, want the wait in both", sessions.WrongTries, msg, wait)
 	}
-	client.WithoutRedirects().Get("/live").AssertRedirect("/login")
+	client.WithoutRedirects().Get("/tasks").AssertRedirect("/login")
 
 	// Another address is not slowed by these tries.
 	client.WithIP("203.0.113.7").Post("/login", url.Values{"email": {user.Email}, "password": {"password"}}).AssertAuthenticated()
@@ -112,15 +112,15 @@ func TestS04_AC3_SessionRoutesRefuseCrossSiteAndRESTIgnoresTheCookie(t *testing.
 	// session survives it.
 	crossSite := client.WithoutRedirects().WithHeader("Sec-Fetch-Site", "cross-site")
 	crossSite.Post("/logout", nil).AssertForbidden().AssertHeader("X-CSRF-Error", "token-mismatch")
-	client.Get("/live").AssertOK().AssertInertia("Live")
+	client.Get("/tasks").AssertOK().AssertInertia("Tasks")
 	client.NewBrowser().WithHeader("Sec-Fetch-Site", "cross-site").
 		Post("/login", url.Values{"email": {user.Email}, "password": {"password"}}).AssertForbidden()
 
 	// REST takes bearer tokens only (API-03): the signed-in cookie opens nothing and writes nothing.
-	before := tasksOn(t, client.Get("/live").Body)
+	before := taskCount(t, client)
 	client.GetJSON("/api/v1/actors/me").AssertStatus(http.StatusUnauthorized)
 	client.PostJSON("/api/v1/tasks", map[string]any{"title": "by cookie"}).AssertStatus(http.StatusUnauthorized)
-	if after := tasksOn(t, client.Get("/live").Body); after != before {
+	if after := taskCount(t, client); after != before {
 		t.Errorf("a cookie-only REST write changed the task count from %d to %d", before, after)
 	}
 }
@@ -137,7 +137,7 @@ func TestS04_AC4_SignOutEndsTheSessionOnTheServer(t *testing.T) {
 			}
 			user := client.Create(factories.User)
 			name, old := signedIn(t, client, &user)
-			client.NewBrowser().WithCookie(name, old).Get("/live").AssertOK()
+			client.NewBrowser().WithCookie(name, old).Get("/tasks").AssertOK()
 
 			client.WithoutRedirects().Post("/logout", nil).AssertRedirect("/login").AssertGuest()
 			// The sign-in page says so once.
@@ -147,8 +147,8 @@ func TestS04_AC4_SignOutEndsTheSessionOnTheServer(t *testing.T) {
 				}
 			}
 
-			client.NewBrowser().WithCookie(name, old).WithoutRedirects().Get("/live").AssertRedirect("/login")
-			client.WithoutRedirects().Get("/live").AssertRedirect("/login")
+			client.NewBrowser().WithCookie(name, old).WithoutRedirects().Get("/tasks").AssertRedirect("/login")
+			client.WithoutRedirects().Get("/tasks").AssertRedirect("/login")
 		})
 	}
 }

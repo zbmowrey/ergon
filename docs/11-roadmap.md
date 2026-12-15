@@ -693,7 +693,7 @@ are gates every one of these passes; their stories close last.
 - **E5.6 Looked at.** The owner's views were checked once on the running build, on a desktop and
   in a narrow window (DOD-P-7).
 - **E5.7 The skeleton page is gone;** the deploy smoke and the stability window use the List, and
-  S-22 is done.
+  S-22 is done. **Done** (W5-12, W5-12a to W5-12c).
 
 **Status (2026-12-15): E5 accepted except the named criterion tests and E5.7** (decision W5-15b). E5.2 met (W5-10, #356); E5.3, E5.4 and E5.5 accepted by the owner on the local evidence plus their own look on the cluster; E5.6 passes (the owner). Still open: 44 criteria of 14 phase 5 stories have no named test (row W5-16), and E5.7 lands with #362 (W5-12b). Phase 5 is marked `done` once both are in.
 
@@ -735,6 +735,7 @@ merge the release pull request outside a pin-poller window (FT-k).
 | **W5-10** | opus/medium | W5-01 to W5-09 | Phase 5's exit: what FT-h and FT-m deferred (audit, keyboard walk, speed, the browser path, drag, BG-2, LV-5, comment.edit, O-story tests), the skeleton page retired, E5, then the phase 5 review (FT-c) | |
 | **W5-16** | sonnet/medium | W5-15 | Name the tests of the phase 5 criteria still without one (W5-15b: O01_AC4-5, O02_AC4, O03_AC3-5, O04_AC2-3/5-6, O06_AC2-3, O07_AC2-6, O10_AC3, O11_AC1-2, O14_AC2-5, O15_AC4-6, O16_AC1-4, S15_AC1-3, S16_AC1-3, S30_AC1-4), writing a test where none proves the criterion, then mark the stories and phase 5 `done` (with #362 merged) | the pages and REST (yes) |
 | **W5-13** | opus/medium | W5-10 | FT-m's full forms: a Board card moves by drag, by Alt+Up and Alt+Down, or by its "Move…" menu (07#3.2, 07#9.3; refused columns dimmed, a refusal in words); a stale field edit shows field by field what changed beside the owner's text, with "apply mine on top" or "discard mine" (BG-2); a reconnect reads the events after the view's seq and refetches, or reloads past 500 (LV-5; "Not live" stays at 2.5 s for E5.4) | task.move, task.ready, unready, block, unblock, drop, reopen, review.accept, review.request_changes, task.decide_approval, attempt.release with force, event.list (yes) |
+| **W5-12** | opus/medium | W5-01, W4-16 | Retire `/live` (E5.7, S-22): the page, its handler and tests go; the deploy smoke checks the List behind sign-in and, with the smoke agent credential, that the smoke task's changes reach an open List live (metrics), and the window checks the 5xx rate. The poller's scripts ConfigMap in k8s follows (ergon namespace only) | system.health (yes). **Done** (W5-12a to W5-12c) |
 
 **Phase 4 rows that start now** (the rest are cut by W4-00, FT-l):
 

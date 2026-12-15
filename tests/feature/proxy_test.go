@@ -17,7 +17,7 @@ import (
 func TestRedirectsKeepHTTPSBehindTheLoopbackProxy(t *testing.T) {
 	client := tests.New(t)
 
-	res := client.WithIP("127.0.0.1").WithHeader("X-Forwarded-Proto", "https").WithoutRedirects().Get("/live")
+	res := client.WithIP("127.0.0.1").WithHeader("X-Forwarded-Proto", "https").WithoutRedirects().Get("/tasks")
 	res.AssertRedirect("/login")
 	if got := res.Header.Get("Location"); !strings.HasPrefix(got, "https://") {
 		t.Errorf("Location = %q, want an https URL", got)
@@ -27,7 +27,7 @@ func TestRedirectsKeepHTTPSBehindTheLoopbackProxy(t *testing.T) {
 func TestForwardedHeadersFromAnyOtherCallerAreIgnored(t *testing.T) {
 	client := tests.New(t)
 
-	res := client.WithIP("203.0.113.7").WithHeader("X-Forwarded-Proto", "https").WithoutRedirects().Get("/live")
+	res := client.WithIP("203.0.113.7").WithHeader("X-Forwarded-Proto", "https").WithoutRedirects().Get("/tasks")
 	res.AssertRedirect("/login")
 	if got := res.Header.Get("Location"); strings.HasPrefix(got, "https://") {
 		t.Errorf("Location = %q: a forwarded header from an untrusted caller was believed", got)
@@ -44,7 +44,7 @@ func TestEveryPageSharesTheReverbKeyAndNeverTheSecret(t *testing.T) {
 	user := client.Create(factories.User)
 
 	login := client.Get("/login").AssertOK().AssertProp("echo.key", "public-key")
-	live := client.ActingAs(&user).Get("/live").AssertOK().AssertProp("echo.key", "public-key")
+	live := client.ActingAs(&user).Get("/tasks").AssertOK().AssertProp("echo.key", "public-key")
 	for _, res := range []*webtest.Response{login, live} {
 		if strings.Contains(res.Body, "never-shared") {
 			t.Error("a page carries the Reverb secret")
