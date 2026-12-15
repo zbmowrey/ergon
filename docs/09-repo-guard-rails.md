@@ -336,7 +336,7 @@ PS-g).
 | Control | Pick | Stage |
 |---|---|---|
 | G1 commit message format | section 2.1 | cm, ci, mn |
-| G2 commit content rules | conflict markers, large files, private keys (lefthook + ls-lint); E3 on staged files; the D-19 check; a DCO `Signed-off-by` on every commit (OSPS LE-01.01, from Level 2) | cm, ci |
+| G2 commit content rules | conflict markers, large files, private keys (lefthook + ls-lint); E3 on staged files; the D-19 check; a DCO `Signed-off-by` on every commit (OSPS LE-01.01, from Level 2; `tools/dco/dco.sh` in `commit-format`, W7-08a) | cm, ci |
 | G3 history shape | section 2.2 | host |
 | G4 merge protection | section 2.2; empty bypass list | host |
 | G5 pull request rules | the PR title is the commit (G1); PR template (what, why, how verified, risk); a diff-size budget script against the merge base, 400 changed lines excluding generated files and lockfiles, waivable only by a `size-exception` label that the check records | ci |

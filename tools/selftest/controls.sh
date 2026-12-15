@@ -347,5 +347,10 @@ expect D19-private-noreply-name bad 1 '/identity:1: private string' -- psjust sc
 # shellcheck disable=SC1091 # releaseonly.sh is a script of its own; shell-lint checks it there
 . "$here/tools/selftest/releaseonly.sh"
 
+# The DCO sign-off on every commit and pull request description (W7-08, OSPS LE-01.01).
+# shellcheck source=tools/selftest/dco.sh
+# shellcheck disable=SC1091 # dco.sh is a script of its own; shell-lint checks it there
+. "$here/tools/selftest/dco.sh"
+
 if [ "$fail" -eq 0 ]; then echo "gates-selftest-controls: every canary behaved"; else echo "gates-selftest-controls: a gate did not behave as its canary says"; fi
 exit $fail
