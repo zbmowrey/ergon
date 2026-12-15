@@ -17,7 +17,7 @@ export const OPS: Record<string, { label: string; reason: boolean }> = {
     'task.reopen': { label: 'Reopen', reason: false },
 };
 
-const RESOLUTIONS = [
+export const RESOLUTIONS = [
     ['wont_do', "Won't do"],
     ['obsolete', 'Obsolete'],
     ['duplicate', 'Duplicate of…'],
