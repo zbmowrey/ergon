@@ -22,13 +22,13 @@ export default function FilterBar({ filters, lanes, tags, onChange }: Props) {
     const active = chips(filters);
 
     const select = (name: FilterName, label: string, options: readonly { value: string; label: string }[]) => (
-        <label className="flex flex-col text-xs">
+        <label className="flex flex-col gap-0.5 text-xs font-medium text-ink2">
             {label}
             <select
                 name={name}
                 value={filters[name] ?? ''}
                 onChange={(e) => set(name, e.target.value)}
-                className="rounded border border-gray-300 px-1 py-0.5 text-sm"
+                className="field h-8"
             >
                 {options.map((o) => (
                     <option key={o.value} value={o.value}>
@@ -47,9 +47,9 @@ export default function FilterBar({ filters, lanes, tags, onChange }: Props) {
         value && !words.includes(value) ? [...words, value] : words;
 
     return (
-        <section aria-label="Filters" className="mb-4 flex flex-col gap-2">
+        <section aria-label="Filters" className="mb-3 flex flex-col gap-2">
             <form onSubmit={submit} role="search" className="flex flex-wrap items-end gap-3">
-                <label className="flex flex-col text-xs">
+                <label className="flex flex-col gap-0.5 text-xs font-medium text-ink2">
                     Search
                     <input
                         type="search"
@@ -57,7 +57,7 @@ export default function FilterBar({ filters, lanes, tags, onChange }: Props) {
                         value={q}
                         onChange={(e) => setQ(e.target.value)}
                         placeholder="Words in title, description, comments"
-                        className="w-64 rounded border border-gray-300 px-1 py-0.5 text-sm"
+                        className="field h-8 w-64 max-w-full"
                     />
                 </label>
                 {select('status', 'Status', [
@@ -67,17 +67,17 @@ export default function FilterBar({ filters, lanes, tags, onChange }: Props) {
                 {select('priority', 'Priority', any(PRIORITIES))}
                 {select('lane', 'Lane', any(keep(lanes, filters.lane)))}
                 {select('tag', 'Tag', any(keep(tags, filters.tag)))}
-                <label className="flex flex-col text-xs">
+                <label className="flex flex-col gap-0.5 text-xs font-medium text-ink2">
                     Project
                     <input
                         name="project"
                         value={project}
                         onChange={(e) => setProject(e.target.value)}
-                        className="w-32 rounded border border-gray-300 px-1 py-0.5 text-sm"
+                        className="field h-8 w-32"
                     />
                 </label>
                 {select('sort', 'Sort', SORTS)}
-                <label className="flex items-center gap-1 text-xs">
+                <label className="flex h-8 items-center gap-1.5 text-sm">
                     <input
                         type="checkbox"
                         name="include_closed"
@@ -86,26 +86,26 @@ export default function FilterBar({ filters, lanes, tags, onChange }: Props) {
                     />
                     Closed too
                 </label>
-                <button type="submit" className="rounded border border-gray-300 px-2 py-0.5 text-sm">
+                <button type="submit" className="btn h-8">
                     Apply
                 </button>
             </form>
             {active.length > 0 && (
-                <ul data-testid="chips" className="flex flex-wrap gap-2 text-xs">
+                <ul data-testid="chips" className="flex flex-wrap items-center gap-2 text-xs">
                     {active.map((c) => (
                         <li key={c.name}>
                             <button
                                 type="button"
                                 onClick={() => set(c.name, '')}
                                 aria-label={`Remove ${c.text}`}
-                                className="rounded-full border border-gray-300 px-2"
+                                className="chip"
                             >
                                 {c.text} ✕
                             </button>
                         </li>
                     ))}
                     <li>
-                        <button type="button" onClick={() => onChange({})} className="underline">
+                        <button type="button" onClick={() => onChange({})} className="link min-h-6 cursor-pointer">
                             Clear all
                         </button>
                     </li>
