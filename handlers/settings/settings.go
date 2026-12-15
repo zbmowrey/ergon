@@ -124,16 +124,15 @@ func measuredStatus(key string) domain.Status {
 // measure is the stays of the last 30 days by status, from flow.summary.
 func measure(ctx context.Context, core *ops.Core, caller domain.Caller) (map[domain.Status]Measured, error) {
 	s, err := core.SummarizeFlow(ctx, caller, ops.FlowQuery{Attention: 1, Days: measureDays})
-	if err != nil || s.Period == nil {
-		return nil, err
-	}
 	out := map[domain.Status]Measured{}
-	for status, st := range s.Period.TimeInStatus {
-		out[status] = Measured{
-			Status: string(status), N: st.N, TooFew: st.TooFew, Median: st.Median.Seconds(), P85: st.P85.Seconds(),
+	if s.Period != nil {
+		for status, st := range s.Period.TimeInStatus {
+			out[status] = Measured{
+				Status: string(status), N: st.N, TooFew: st.TooFew, Median: st.Median.Seconds(), P85: st.P85.Seconds(),
+			}
 		}
 	}
-	return out, nil
+	return out, err
 }
 
 // Section is the page's list: its rows, or the sentence shown instead when the read was refused.
@@ -156,6 +155,10 @@ func Index(r *web.Request) *web.Response {
 
 func read(ctx context.Context, core *ops.Core, caller domain.Caller) (Section, error) {
 	meta, err := core.DescribeMeta(ctx, caller)
+	var stays map[domain.Status]Measured
+	if err == nil {
+		stays, err = measure(ctx, core, caller)
+	}
 	if err != nil {
 		problem, ok := services.Problem(err)
 		if !ok {
@@ -166,14 +169,6 @@ func read(ctx context.Context, core *ops.Core, caller domain.Caller) (Section, e
 	values := map[string]ops.SettingValue{}
 	for _, s := range meta.Settings {
 		values[s.Key] = s
-	}
-	stays, err := measure(ctx, core, caller)
-	if err != nil {
-		problem, ok := services.Problem(err)
-		if !ok {
-			return Section{}, err
-		}
-		return Section{Items: []Row{}, Problem: problem}, nil
 	}
 	out := Section{Items: []Row{}}
 	for _, t := range thresholds() {

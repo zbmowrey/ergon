@@ -53,6 +53,35 @@ func TestSettingsShowsTheMeasuredStayBesideItsThreshold(t *testing.T) {
 	}
 }
 
+// W6-08: a stay that ended in the last 30 days is counted (one, under flow.min_samples: too few).
+func TestSettingsMeasuresTheStaysOfTheLastThirtyDays(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	client = client.ActingAs(&user)
+	ctx := client.Context()
+	core := services.From(ctx).Core
+	task, err := core.CreateTask(ctx, ownerCaller, ops.TaskInput{Fields: domain.Input{"title": "w608 stay", "goal": "g", "lane": domain.LaneAny}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = core.ReadyTask(ctx, ownerCaller, ops.TaskReady{Task: task.Key}); err != nil { // ends a stay in inbox
+		t.Fatal(err)
+	}
+	page := pageObject(t, client.Get("/settings").AssertOK().Body)
+	items := at(t, page.Props, "thresholds", "items")
+	for i := range count(t, items) {
+		if at(t, items, i, "key") != "flow.aging.inbox.slow_seconds" {
+			continue
+		}
+		m := at(t, items, i, "measured")
+		if n, _ := at(t, m, "n").(float64); at(t, m, "status") != "inbox" || at(t, m, "too_few") != true || n < 1 {
+			t.Errorf("inbox measured %v; want at least one stay, too few", m)
+		}
+		return
+	}
+	t.Error("no inbox threshold on the page")
+}
+
 func TestSettingsListsEveryThresholdInMinutesAndLivesOnTheInstanceChannel(t *testing.T) {
 	client := tests.New(t)
 	client.WithoutRedirects().Get("/settings").AssertRedirect("/login")
