@@ -7,6 +7,7 @@ import (
 
 	"github.com/zbmowrey/ergon/handlers/answers"
 	"github.com/zbmowrey/ergon/handlers/board"
+	"github.com/zbmowrey/ergon/handlers/flow"
 	"github.com/zbmowrey/ergon/handlers/frame"
 	"github.com/zbmowrey/ergon/handlers/sessions"
 	"github.com/zbmowrey/ergon/handlers/settings"
@@ -45,6 +46,7 @@ func Web(route *routing.Router, _ *config.Config) {
 		route.Post("/t/{key}/links", taskpage.Link)
 		route.Post("/t/{key}/links/remove", taskpage.Unlink)
 		route.Get("/waiting", waiting.Index).Name("waiting")
+		route.Get("/flow", flow.Show).Name("flow")
 		route.Get("/workers", workers.Show).Name("workers")
 		route.Post("/workers/{handle}/hold", workers.Place)
 		route.Post("/workers/{handle}/unhold", workers.Release)
