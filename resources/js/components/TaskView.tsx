@@ -14,17 +14,39 @@ import { holdWords } from '../lib/lease';
 
 /** The task page's body (07#5): header, owner's words, contract, facts, relations, timeline,
  * attachments, and the Brief tab. Plain links, no Inertia, so it renders anywhere (tests too). */
-export default function TaskView(props: TaskPageProps) {
-    const { requested, task, missing, problems } = props;
+export default function TaskView(props: TaskPageProps & { onClose?: () => void }) {
+    const { requested, task, missing, problems, onClose } = props;
     if (missing) return <Missing taskKey={requested} closest={missing.closest} />;
     return (
         <>
             <TopBar />
             <main className="mx-auto flex max-w-4xl flex-col gap-4 p-4 text-ink">
+                <CloseLink onClose={onClose} />
                 {problems.length > 0 && <Problems problems={problems} />}
                 {task && <Body {...props} task={task} />}
             </main>
         </>
+    );
+}
+
+/** Close: back to the view as it was left (O-03 criterion 5); Escape does the same. Without a
+ * handler (a test, no script) it is a plain link to the List. */
+export function CloseLink({ onClose }: { onClose?: () => void }) {
+    return (
+        <a
+            href="/tasks"
+            data-testid="close"
+            aria-keyshortcuts="Escape"
+            className="btn btn-small self-end"
+            onClick={(e) => {
+                if (onClose) {
+                    e.preventDefault();
+                    onClose();
+                }
+            }}
+        >
+            Close <span className="text-xs text-muted">(Esc)</span>
+        </a>
     );
 }
 

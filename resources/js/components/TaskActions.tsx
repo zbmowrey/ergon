@@ -159,13 +159,36 @@ export function MoveButtons({ taskKey, version }: { taskKey: string; version: st
     );
 }
 
+/** What the comment box says when a post did not reach the server; the text stays in the box (O-14 criterion 3). */
+export function postFailure(kind: 'unreachable' | 'server'): string {
+    return kind === 'unreachable'
+        ? 'Not posted: the connection was lost. Your text is kept here; post again when Ergon is back.'
+        : 'Not posted: Ergon answered with an error. Your text is kept here; try again.';
+}
+
+/** The post's failure callbacks: say it in words and keep Inertia's error page away, so the box and its text stay. */
+export function postHandlers(set: (why: string) => void) {
+    return {
+        onStart: () => set(''),
+        onNetworkError: () => {
+            set(postFailure('unreachable'));
+            return false;
+        },
+        onHttpException: () => {
+            set(postFailure('server'));
+            return false;
+        },
+    };
+}
+
 export function CommentBox({ taskKey }: { taskKey: string }) {
+    const [lost, setLost] = useState('');
     return (
         <Form
             action={'/t/' + taskKey + '/comments'}
             method="post"
             resetOnSuccess
-            options={{ preserveScroll: true }}
+            options={{ preserveScroll: true, ...postHandlers(setLost) }}
             className="panel flex flex-col gap-2 p-4"
         >
             {({ errors, processing }) => (
@@ -190,6 +213,7 @@ export function CommentBox({ taskKey }: { taskKey: string }) {
                         </button>
                     </div>
                     <Refusal id="comment-refused" text={errors.comment ?? errors.body} />
+                    <Refusal id="comment-lost" text={lost} />
                 </>
             )}
         </Form>
