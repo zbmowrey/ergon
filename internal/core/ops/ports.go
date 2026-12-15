@@ -351,3 +351,15 @@ type SettingStore interface {
 	// PutSetting stores a setting's value as of at.
 	PutSetting(ctx context.Context, key string, value json.RawMessage, at time.Time) error
 }
+
+// MediaTypes names a file's media type from its first bytes (01#4's media sniffer). The standard
+// library's detector lives in net/http, so the composition root passes it in.
+type MediaTypes interface {
+	MediaType(head []byte) string
+}
+
+// MediaTypeFunc is a function as MediaTypes.
+type MediaTypeFunc func(head []byte) string
+
+// MediaType calls f.
+func (f MediaTypeFunc) MediaType(head []byte) string { return f(head) }

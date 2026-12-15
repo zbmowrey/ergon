@@ -71,6 +71,8 @@ func Ports() ops.Ports {
 		Lanes:       store,
 		Tags:        store,
 		Attachments: store,
+		Blobs:       store,
+		Media:       ops.MediaTypeFunc(http.DetectContentType),
 		Links:       store,
 		Comments:    store,
 		Events:      store,

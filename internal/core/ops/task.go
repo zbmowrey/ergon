@@ -248,8 +248,7 @@ func (c *Core) GetTaskWith(ctx context.Context, caller domain.Caller, ref string
 		t, err := c.taskOrClosest(ctx, ref)
 		out := TaskWith{Task: t}
 		if err == nil && slices.Contains(include, IncludeAttachments) {
-			all, aerr := c.ports.Attachments.TaskAttachments(ctx, t.ID)
-			out.Attachments, err = all[:min(len(all), IncludeMax)], aerr
+			out.Attachments, err = c.ports.Attachments.ListAttachments(ctx, AttachmentQuery{Task: t.ID, Limit: IncludeMax}) // removed ones hidden (02#9)
 		}
 		if err == nil && slices.Contains(include, IncludeLinks) {
 			out.Links, err = c.taskLinks(ctx, t)
