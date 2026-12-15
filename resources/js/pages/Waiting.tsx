@@ -2,6 +2,7 @@ import { Head, router, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 
 import Frame from '../components/Frame';
+import type { Questions } from '../components/Answering';
 import WaitingLists, { type Decide, type Section } from '../components/WaitingLists';
 import { useLive } from '../lib/live';
 import type { Counts } from '../lib/statuses';
@@ -10,13 +11,14 @@ interface Props {
     counts: Counts;
     approvals: Section;
     review: Section;
+    questions: Questions;
 }
 
 // Relative times are re-rendered from the timestamps the page holds (07 V-3).
 const TICK_MS = 30_000;
 
-/** Waiting on me at /waiting (07#3.3, W5-06). */
-export default function Waiting({ counts, approvals, review }: Props) {
+/** Waiting on me at /waiting (07#3.3, W5-06, W5-09). */
+export default function Waiting({ counts, approvals, review, questions }: Props) {
     const live = useLive();
     const { flash } = usePage();
     const [now, setNow] = useState(() => new Date());
@@ -50,7 +52,14 @@ export default function Waiting({ counts, approvals, review }: Props) {
                         ⚠ {problem}
                     </p>
                 )}
-                <WaitingLists approvals={approvals} review={review} now={now} onDecide={decide} busy={busy} />
+                <WaitingLists
+                    approvals={approvals}
+                    review={review}
+                    questions={questions}
+                    now={now}
+                    onDecide={decide}
+                    busy={busy}
+                />
             </Frame>
         </>
     );

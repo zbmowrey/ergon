@@ -1,0 +1,168 @@
+// Package answers is the owner's answers from the dashboard (roadmap row W5-09; O-10, E5.5): the
+// workers' questions with an answer form, on Waiting on me and in the task page (question.list,
+// question.answer), and accept or request changes on a task in review (review.accept,
+// review.request_changes). Every call is the catalogue operation's core function (V-1). A refusal
+// comes back in words under the key of the form that sent it, so the page shows it beside that form.
+package answers
+
+import (
+	"context"
+	"strings"
+
+	"go.laravel.com/inertia"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+
+	"github.com/zbmowrey/ergon/handlers/frame"
+	"github.com/zbmowrey/ergon/internal/core/domain"
+	"github.com/zbmowrey/ergon/internal/core/ops"
+	"github.com/zbmowrey/ergon/services"
+)
+
+// Where a form goes back to after its call: Waiting on me, or the task's page.
+const (
+	BackWaiting = "waiting"
+	BackTask    = "task"
+)
+
+// The review decisions the review form offers.
+const (
+	Accept         = "accept"
+	RequestChanges = "request_changes"
+)
+
+// Questions is a list of questions: their rows, each with its task's key and title, whether more
+// wait than one page shows, and the sentence shown instead of rows when the read was refused.
+type Questions struct {
+	Items   []map[string]any `json:"items"`
+	More    bool             `json:"more"`
+	Problem string           `json:"problem"`
+}
+
+// List reads one page of questions (question.list): the open ones when states is empty, of the
+// given tasks only when tasks is not. A refusal becomes the list's problem.
+func List(ctx context.Context, core *ops.Core, caller domain.Caller, tasks, states []string) (Questions, error) {
+	out := Questions{Items: []map[string]any{}}
+	page, err := core.ListQuestions(ctx, caller, ops.QuestionList{States: states, Tasks: tasks, Limit: ops.PageMax})
+	if err != nil {
+		problem, ok := services.Problem(err)
+		if !ok {
+			return Questions{}, err
+		}
+		out.Problem = problem
+		return out, nil
+	}
+	seen := map[string]map[string]any{}
+	for _, v := range page.Questions {
+		row := services.QuestionRow(v)
+		id := v.Question.TaskID.String()
+		if _, ok := seen[id]; !ok {
+			seen[id] = taskOf(ctx, core, caller, id)
+		}
+		row["task"] = seen[id]
+		out.Items = append(out.Items, row)
+	}
+	out.More = page.More
+	return out, nil
+}
+
+// taskOf is a question's task as the row names it: its key, title and status.
+func taskOf(ctx context.Context, core *ops.Core, caller domain.Caller, id string) map[string]any {
+	t, _ := core.GetTask(ctx, caller, id) // a task it cannot read names nothing; the row still shows
+	return map[string]any{"key": t.Key, "title": t.Title, "status": string(t.Status)}
+}
+
+// AnswerForm is the answer form under one question: the owner's words, the option chosen (none
+// when empty), whether it replaces an earlier answer, and where to go back to.
+type AnswerForm struct {
+	Answer       string `json:"answer"`
+	ChosenOption string `json:"chosen_option"`
+	Revision     string `json:"revision"` // a checkbox: any value is on
+	Back         string `json:"back"`
+}
+
+// Rules requires a known place to go back to; the core checks the answer itself (Q-3).
+func (f *AnswerForm) Rules() validation.Rules {
+	return validation.For(f, rule.Field(&f.Back, rule.Required, rule.In(BackWaiting, BackTask)))
+}
+
+// Answer records the owner's answer to one question (question.answer) and goes back to the page
+// that sent it. A refusal is the form's error, under the key answer_<question key>.
+func Answer(r *web.Request) *web.Response {
+	form, err := r.Validate[AnswerForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	ref := r.PathValue("question")
+	in := ops.QuestionAnswer{Question: ref, Revision: form.Revision != ""}
+	if strings.TrimSpace(form.Answer) != "" {
+		in.Answer = &form.Answer // verbatim (Q-3)
+	}
+	if c := strings.TrimSpace(form.ChosenOption); c != "" {
+		in.ChosenOption = &c
+	}
+	got, err := services.From(r).Core.AnswerQuestion(r.Context(), frame.Caller(r), in)
+	if err != nil {
+		return refused("answer_"+strings.ToUpper(ref), err)
+	}
+	inertia.Flash(r, "done", got.Question.Question.Key+" answered.")
+	return back(form.Back, got.Task.Key)
+}
+
+// ReviewForm is the review form on a task in review: accept or request changes, the note (which
+// request_changes requires) and where to go back to.
+type ReviewForm struct {
+	Decision string `json:"decision"`
+	Note     string `json:"note"`
+	Back     string `json:"back"`
+}
+
+// Rules requires one of the two decisions and a known place to go back to.
+func (f *ReviewForm) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Decision, rule.Required, rule.In(Accept, RequestChanges)),
+		rule.Field(&f.Back, rule.Required, rule.In(BackWaiting, BackTask)),
+	)
+}
+
+// Review accepts the task's work (review.accept) or sends it back with the note
+// (review.request_changes). A refusal is the form's error, under the key review_<task key>.
+func Review(r *web.Request) *web.Response {
+	form, err := r.Validate[ReviewForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	core, caller, key := services.From(r).Core, frame.Caller(r), r.PathValue("key")
+	in := ops.ReviewNote{Task: key}
+	if n := strings.TrimSpace(form.Note); n != "" {
+		in.Note = &n
+	}
+	var t domain.Task
+	if form.Decision == Accept {
+		t, err = core.AcceptReview(r.Context(), caller, in)
+	} else {
+		t, err = core.RequestChanges(r.Context(), caller, in)
+	}
+	if err != nil {
+		return refused("review_"+key, err)
+	}
+	done := map[string]string{Accept: " accepted.", RequestChanges: " sent back for changes."}[form.Decision]
+	inertia.Flash(r, "done", t.Key+done)
+	return back(form.Back, t.Key)
+}
+
+func back(to, key string) *web.Response {
+	if to == BackTask {
+		return web.Redirect("/t/" + key)
+	}
+	return web.Redirect("/waiting")
+}
+
+// refused is a refusal of one form, in words, as the page's validation errors.
+func refused(key string, err error) *web.Response {
+	if problem, ok := services.Problem(err); ok {
+		err = &web.InputError{Fields: validation.Errors{{Field: key, Messages: []string{problem}}}}
+	}
+	return web.Fail(err)
+}

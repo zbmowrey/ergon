@@ -27,6 +27,11 @@ func TaskRow(t domain.Task) map[string]any {
 	return transport.TaskSummaryJSON(t)
 }
 
+// QuestionRow is a question as a page lists it: the same fields as question.list's (04#7).
+func QuestionRow(v ops.QuestionView) map[string]any {
+	return transport.QuestionJSON(v)
+}
+
 // Problem is the sentence a page shows for a refusal or an argument it could not read, and false
 // for any other error (the page then fails as a whole).
 func Problem(err error) (string, bool) {

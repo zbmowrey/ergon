@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"github.com/zbmowrey/ergon/handlers/answers"
 	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
 	"github.com/zbmowrey/ergon/models"
@@ -58,7 +59,8 @@ func Show(r *web.Request) *web.Response {
 	text, err := rd.brief() // first: it reads the parent chain relations shows
 	timeline, terr := rd.timeline()
 	attachments, aerr := rd.attachments()
-	if err = errors.Join(err, terr, aerr); err != nil {
+	questions, qerr := answers.List(r.Context(), core, caller, []string{got.Task.Key}, questionStates())
+	if err = errors.Join(err, terr, aerr, qerr); err != nil {
 		return web.Abort(http.StatusInternalServerError) // task.get passed, so a later read failing is not a refusal
 	}
 	props["task"] = taskJSON(got.Task, got.Children)
@@ -70,7 +72,15 @@ func Show(r *web.Request) *web.Response {
 	props["menu"] = MenuFor(got.Task.Status)
 	props["editable"] = EditableFields(rd.laneKeys())
 	props["link_kinds"] = LinkKinds()
+	props["questions"] = questions
+	props["review"] = got.Task.Status == domain.StatusInReview
 	return inertia.Render("Task", props)
+}
+
+// questionStates are every state a question can be in: the page shows a task's questions open,
+// answered and withdrawn.
+func questionStates() []string {
+	return []string{string(domain.QuestionOpen), string(domain.QuestionAnswered), string(domain.QuestionWithdrawn)}
 }
 
 // live is the page's live prop (W5-04): the task's version, listening on the task's own channel.

@@ -1,3 +1,5 @@
+import type { Questions } from './questions';
+
 /** The task page's props (handlers/taskpage): one task, its relations, timeline, attachments and brief. */
 
 export type TaskFields = Record<string, unknown> & {
@@ -82,6 +84,9 @@ export interface TaskPageProps {
     /** The fields the page edits (W5-07) and the link kinds it offers. */
     editable?: Editable[];
     link_kinds?: string[];
+    /** The task's questions, open, answered and withdrawn, and whether it waits in review (W5-09). */
+    questions?: Questions;
+    review?: boolean;
 }
 
 /** A field the page edits: text, markdown or a choice of options. */

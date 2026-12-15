@@ -1,6 +1,7 @@
-// Package waiting is Waiting on me at /waiting (07#3.3, roadmap row W5-06): the approvals the
-// owner may approve or decline with a note (task.decide_approval), the tasks in review listed, and
-// a placeholder for workers' questions until phase 4 brings question.list (W5-09).
+// Package waiting is Waiting on me at /waiting (07#3.3, roadmap rows W5-06 and W5-09): the
+// approvals the owner may approve or decline with a note (task.decide_approval), the workers' open
+// questions with an answer form, and the tasks in review with accept or request changes (package
+// answers).
 package waiting
 
 import (
@@ -14,6 +15,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"github.com/zbmowrey/ergon/handlers/answers"
 	"github.com/zbmowrey/ergon/handlers/frame"
 	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
@@ -29,7 +31,7 @@ type Section struct {
 	Problem string           `json:"problem"`
 }
 
-// Index renders the page inside the frame. Both lists reload on every signal, as the counts do.
+// Index renders the page inside the frame. Every list reloads on every signal, as the counts do.
 func Index(r *web.Request) *web.Response {
 	core, caller := services.From(r).Core, frame.Caller(r)
 	props := inertia.Props{
@@ -38,6 +40,9 @@ func Index(r *web.Request) *web.Response {
 		}).LiveOn(realtime.Instance, realtime.Signal{}),
 		"review": inertia.Lazy(func(ctx context.Context) (Section, error) {
 			return read(ctx, core, caller, domain.StatusInReview, "")
+		}).LiveOn(realtime.Instance, realtime.Signal{}),
+		"questions": inertia.Lazy(func(ctx context.Context) (answers.Questions, error) {
+			return answers.List(ctx, core, caller, nil, nil)
 		}).LiveOn(realtime.Instance, realtime.Signal{}),
 	}
 	return inertia.Render("Waiting", frame.With(r, props))
