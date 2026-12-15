@@ -1,3 +1,4 @@
+import type { SavedView } from '../lib/views';
 import { Head, router, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 
@@ -8,6 +9,7 @@ import type { Counts } from '../lib/statuses';
 import type { WorkersPage } from '../lib/workers';
 
 interface Props {
+    views?: SavedView[];
     counts: Counts;
     workers: WorkersPage;
 }
@@ -15,7 +17,7 @@ interface Props {
 const TICK_MS = 30_000;
 
 /** Workers at /workers (07#3.4, O-18, W6-05). */
-export default function Workers({ counts, workers }: Props) {
+export default function Workers({ views, counts, workers }: Props) {
     const live = useLive();
     const { flash } = usePage();
     const [now, setNow] = useState(() => new Date());
@@ -35,7 +37,7 @@ export default function Workers({ counts, workers }: Props) {
     return (
         <>
             <Head title="Workers" />
-            <Frame view="workers" counts={counts} live={live}>
+            <Frame view="workers" views={views} counts={counts} live={live}>
                 <h1 className="mb-4 text-xl font-semibold">Workers</h1>
                 {done && (
                     <p

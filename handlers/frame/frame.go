@@ -56,7 +56,7 @@ func With(r *web.Request, props inertia.Props) inertia.Props {
 		for _, v := range all {
 			if !v.Hidden {
 				out = append(out, map[string]any{
-					"id": v.ID, "slug": v.Slug, "name": v.Name, "kind": v.Kind, "query": v.Query,
+					"id": v.ID, "position": v.Position, "slug": v.Slug, "name": v.Name, "kind": v.Kind, "query": v.Query,
 					"is_default": v.IsDefault, "builtin": v.Builtin, "version": v.Version,
 				})
 			}

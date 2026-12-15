@@ -4,8 +4,10 @@ import type { ReactNode } from 'react';
 import { stuckWords } from '../lib/flags';
 import { type Counts, liveWord, openCount, STATUSES, waitingCount } from '../lib/statuses';
 import type { Trouble as T } from '../lib/trouble';
+import type { SavedView } from '../lib/views';
 import NotLive from './NotLive';
 import Trouble from './Trouble';
+import ViewsBar from './ViewsBar';
 
 /** The views of the dashboard (07#3); one not built yet shows its name without a link. */
 export const VIEWS = [
@@ -25,6 +27,8 @@ interface Props {
     stuck?: number;
     /** Echo's connection state and whether the page has been not live for too long (lib/live). */
     live: { status: string; notLive: boolean; updatedAt?: Date; trouble?: T | null; retry?: () => void };
+    /** The saved views (07#8); the menu is shown when the page passes them. */
+    views?: SavedView[];
     children?: ReactNode;
 }
 
@@ -37,7 +41,7 @@ function countClass(status: string, n: number): string {
 }
 
 /** The frame every view sits in (07#2): views, counts by status, the live indicator, Sign out. */
-export default function Frame({ view, counts, stuck, live, children }: Props) {
+export default function Frame({ view, counts, stuck, live, views, children }: Props) {
     const word = liveWord(live.status, live.notLive);
     const isLive = word === 'Live';
     // A page that is not live or could not read the server shows what it has greyed, with the time
@@ -138,6 +142,7 @@ export default function Frame({ view, counts, stuck, live, children }: Props) {
                 data-stale={stale ? 'true' : undefined}
                 className={'mx-auto w-full max-w-[1600px] flex-1 px-4 py-4' + (stale ? ' stale' : '')}
             >
+                {views && <ViewsBar views={views} />}
                 {children}
             </main>
         </div>
