@@ -3,7 +3,10 @@ import { describe, expect, it } from 'vite-plus/test';
 
 import Frame from './Frame';
 
-const render = (counts: Record<string, number>, live = { status: 'connected', notLive: false }) =>
+const render = (
+    counts: Record<string, number>,
+    live: { status: string; notLive: boolean; updatedAt?: Date } = { status: 'connected', notLive: false },
+) =>
     renderToStaticMarkup(
         <Frame view="list" counts={counts} live={live}>
             <p>body</p>
@@ -31,5 +34,13 @@ describe('Frame', () => {
     it('says Live in words, and Not live when the socket is gone', () => {
         expect(render({})).toMatch(/data-testid="live"[^>]*>.*Live<\/p>/);
         expect(render({}, { status: 'failed', notLive: true })).toContain('Not live: reload to refresh');
+    });
+
+    it('shows the not-live banner only when the page is not live (W5-04)', () => {
+        expect(render({})).not.toContain('data-testid="not-live"');
+        const at = new Date(2026, 11, 15, 9, 30, 5);
+        const html = render({}, { status: 'failed', notLive: true, updatedAt: at });
+        expect(html).toContain('data-testid="not-live"');
+        expect(html).toContain('Last update ' + at.toLocaleTimeString());
     });
 });

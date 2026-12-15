@@ -16,7 +16,7 @@ interface Props {
 }
 
 export default function Live({ tasks, task }: Props) {
-    const { status, notLive, reloadLive } = useLive();
+    const { status, notLive, reloadLive } = useLive({ refetch: null });
     const [updatedAt, setUpdatedAt] = useState(() => new Date());
 
     useEffect(() => setUpdatedAt(new Date()), [tasks, task?.id]);

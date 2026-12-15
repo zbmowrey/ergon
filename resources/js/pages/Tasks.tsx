@@ -6,7 +6,7 @@ import Frame from '../components/Frame';
 import TaskTable, { type TaskRow } from '../components/TaskTable';
 import { useLive } from '../lib/live';
 import type { Counts } from '../lib/statuses';
-import { type Filters, filtersFrom } from '../lib/task-query';
+import { type Filters, filtersFrom, refetchData } from '../lib/task-query';
 
 interface Props {
     counts: Counts;
@@ -19,7 +19,16 @@ interface Props {
 const TICK_MS = 30_000;
 
 export default function Tasks({ counts, page, lanes, tags }: Props) {
-    const live = useLive();
+    // A live refetch replaces the rows instead of appending them, keeping as many as are shown (W5-04).
+    const live = useLive({
+        refetch: () =>
+            router.reload({
+                only: ['page', 'counts'],
+                reset: ['page'],
+                data: refetchData(page.items.length),
+                preserveUrl: true,
+            }),
+    });
     const { url } = usePage();
     const filters = filtersFrom(url.includes('?') ? url.slice(url.indexOf('?')) : '');
     const [now, setNow] = useState(() => new Date());

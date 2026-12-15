@@ -1,6 +1,8 @@
 import { router, usePage } from '@inertiajs/react';
 import { echo, useConnectionStatus } from '@laravel/echo-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+import { browserTimers, REFETCH_EVERY_MS, Settler } from './settle';
 
 // How long the socket may be down before the page says it is not live (06#6.5, provisional).
 export const NOT_LIVE_AFTER_MS = 3000;
@@ -10,17 +12,36 @@ export interface LiveState {
     status: string;
     /** True once the socket has been down for longer than NOT_LIVE_AFTER_MS. */
     notLive: boolean;
+    /** When the page's props last arrived from the server. */
+    updatedAt: Date;
     /** The socket id Inertia sends with each request, or null with no socket. */
     socketId: () => string | null;
     /** Reloads every live prop of the page now (R3; the resync of 06#6.3 uses it). */
     reloadLive: () => void;
 }
 
-/** The client hook of 06#6: connection state, the not-live marker and a reload of all live props. */
-export function useLive(): LiveState {
+export interface LiveOptions {
+    /**
+     * The view's refetch (07#6, W5-04). Given, a signal on any of the page's live channels runs it
+     * once the signals settle (LV-3), instead of reloading the live props alone; it runs every 30
+     * seconds while the tab is shown (LV-4), once when a hidden tab is shown again (LV-7), and on
+     * a reconnect (LV-5 in its v0 form: the whole view, FT-m). Null keeps Inertia's own reload of
+     * the live props, as the /live skeleton page wants.
+     */
+    refetch?: (() => void) | null;
+}
+
+/** Reloads every prop of the page, keeping its scroll and state. */
+export const reloadView = (): void => router.reload();
+
+/** The client hook of 06#6 and 07#6: connection state, the not-live marker and the view's refetch. */
+export function useLive({ refetch = reloadView }: LiveOptions = {}): LiveState {
     const status = useConnectionStatus();
     const page = usePage();
     const [notLive, setNotLive] = useState(false);
+    const [updatedAt, setUpdatedAt] = useState(() => new Date());
+
+    useEffect(() => setUpdatedAt(new Date()), [page.props]);
 
     useEffect(() => {
         if (status === 'connected') {
@@ -31,6 +52,46 @@ export function useLive(): LiveState {
         return () => window.clearTimeout(timer);
     }, [status]);
 
+    // The latest refetch, so the timers set once below always call the view's current one.
+    const refetchRef = useRef(refetch);
+    refetchRef.current = refetch;
+    const viewIsLive = refetch !== null;
+
+    useEffect(() => {
+        if (!viewIsLive) {
+            return;
+        }
+        const run = () => {
+            if (!document.hidden) {
+                refetchRef.current?.();
+            }
+        };
+        const settler = new Settler(run, browserTimers);
+        const off = router.on('live', (event) => {
+            event.preventDefault();
+            settler.signal();
+        });
+        const clock = window.setInterval(run, REFETCH_EVERY_MS);
+        const shown = () => run();
+        document.addEventListener('visibilitychange', shown);
+        return () => {
+            off();
+            settler.cancel();
+            window.clearInterval(clock);
+            document.removeEventListener('visibilitychange', shown);
+        };
+    }, [viewIsLive]);
+
+    // A reconnect refetches the whole view (FT-m: no event replay in v0).
+    const wasConnected = useRef<boolean | null>(null);
+    useEffect(() => {
+        const connected = status === 'connected';
+        if (connected && wasConnected.current === false && viewIsLive) {
+            refetchRef.current?.();
+        }
+        wasConnected.current = connected;
+    }, [status, viewIsLive]);
+
     const liveProps = Object.keys(page.liveProps ?? {});
     const reloadLive = useCallback(() => {
         if (liveProps.length > 0) {
@@ -40,5 +101,5 @@ export function useLive(): LiveState {
 
     const socketId = useCallback(() => echo().socketId() ?? null, []);
 
-    return { status, notLive, socketId, reloadLive };
+    return { status, notLive, updatedAt, socketId, reloadLive };
 }

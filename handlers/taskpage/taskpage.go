@@ -15,6 +15,7 @@ import (
 	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
 	"github.com/zbmowrey/ergon/models"
+	"github.com/zbmowrey/ergon/realtime"
 	"github.com/zbmowrey/ergon/services"
 )
 
@@ -65,7 +66,16 @@ func Show(r *web.Request) *web.Response {
 	props["timeline"] = timeline
 	props["attachments"] = attachments
 	props["brief"] = text
+	props["version"] = live(got.Task)
 	return inertia.Render("Task", props)
+}
+
+// live is the page's live prop (W5-04): the task's version, listening on the task's own channel.
+// The page does not wait for Inertia to reload it: any signal there refetches the whole page.
+func live(t domain.Task) *inertia.Prop {
+	version := t.Version
+	return inertia.Lazy(func(context.Context) (int64, error) { return version, nil }).
+		LiveOn(realtime.TaskChannel(t.ID.String()), realtime.Signal{})
 }
 
 // reader reads the page's sections for one task.

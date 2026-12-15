@@ -1,11 +1,20 @@
 import { describe, expect, it } from 'vite-plus/test';
 
-import { ago, chips, filtersFrom, withFilter } from './task-query';
+import { ago, chips, filtersFrom, refetchData, withFilter } from './task-query';
 
 describe('filtersFrom', () => {
     it('reads the names the bar sets and leaves out the rest and the empty ones', () => {
         expect(filtersFrom('?status=ready&lane=&cursor=abc&q=deploy')).toEqual({ status: 'ready', q: 'deploy' });
         expect(filtersFrom('')).toEqual({});
+    });
+});
+
+describe('refetchData', () => {
+    it('asks for the rows on screen once Load more passed the first page, at most one full page', () => {
+        expect(refetchData(0)).toEqual({});
+        expect(refetchData(50)).toEqual({});
+        expect(refetchData(75)).toEqual({ limit: 75 });
+        expect(refetchData(400)).toEqual({ limit: 200 });
     });
 });
 
