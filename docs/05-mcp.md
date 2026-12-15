@@ -475,8 +475,9 @@ for parity.
 | `ergon://questions/open` | static | `question_list` with no filter |
 | `ergon://meta` | static | `meta_describe`, `part: index` |
 
-As built (W3-11a, W3-11b): the task, bundle and meta resources; the attachment resource comes with
-`attachment_download` (W3-05), the open questions with `question_list` (phase 4). The lists are
+As built (W3-11a, W3-11b, W3-05): the task, bundle, attachment and meta resources; the open
+questions come with `question_list` (phase 4). The attachment resource is the file's bytes, as
+`attachment_download` carries them with no offset (text or a base64 blob, its own media type). The lists are
 filtered by the caller's capabilities like `tools/list`, and a refusal is a JSON-RPC error
 (not_found is "Resource not found"; another refusal carries the ToolError as `data`). Tool
 outputs do not carry resource links yet.
@@ -609,7 +610,7 @@ rules, `expected_version` and `force`, the bundle's cut order, and every error c
 | `comment.list` | `comment_list` | read | yes | 20 rows by default, 100 at most (REST: 50 and 200); `kinds` is a list where REST repeats `kind` |
 | `attachment.list` | `attachment_list` | read | yes |  |
 | `attachment.get` | `attachment_get` | read | yes |  |
-| `attachment.download` | none yet (W3-05: the tool comes in the next part) | read | yes | MCP: 256 KB of text a call, 1 MB of bytes (MCP-14) |
+| `attachment.download` | `attachment_download` | read | yes | MCP: 256 KB of text a call, 1 MB of bytes (MCP-14) |
 | `event.list` | `event_list` | read | yes |  |
 | `flow.summary` | `flow_summary` | read | yes |  |
 | `lane.list` | `lane_list` | read | yes |  |

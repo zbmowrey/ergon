@@ -113,7 +113,7 @@ func TestE3_3AWorkerTokenListsOnlyWhatAWorkerMayUse(t *testing.T) {
 		t.Errorf("the owner's prompts: %v", names)
 	}
 	for _, s := range []*sdk.ClientSession{cs, owner} {
-		if uris := resourceURIs(t, s); !slices.Equal(uris, []string{"ergon://meta", "ergon://tasks/{task}", "ergon://tasks/{task}/bundle"}) {
+		if uris := resourceURIs(t, s); !slices.Equal(uris, []string{"ergon://attachments/{id}", "ergon://meta", "ergon://tasks/{task}", "ergon://tasks/{task}/bundle"}) {
 			t.Errorf("resources: %v", uris)
 		}
 	}
