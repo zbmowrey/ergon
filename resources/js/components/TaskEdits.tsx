@@ -32,6 +32,17 @@ export function sentVersion(opened: string, current: string, refused: boolean): 
     return refused || opened === '' ? current : opened;
 }
 
+/** The break-glass reason the editor prompts for (O-15 criterion 5): asked, never required for a
+ * field edit; left blank it is recorded empty. It shows in the history with the edit. */
+export function ReasonBox({ id }: { id: string }) {
+    return (
+        <label htmlFor={id} className="flex flex-col gap-0.5 text-xs font-medium text-ink2">
+            Reason (optional, shown in the history)
+            <input id={id} name="reason" className="field" placeholder="Why this change?" />
+        </label>
+    );
+}
+
 export function fieldText(v: unknown): string {
     return present(v) ? words(v) : '';
 }
@@ -134,6 +145,7 @@ export function FieldEditor(p: {
                                 onChange={setValue}
                                 described={errors[errKey] ? id + '-refused' : undefined}
                             />
+                            <ReasonBox id={id + '-reason'} />
                             <Refusal id={id + '-refused'} text={errors[errKey] ?? errors.field ?? errors.version} />
                             {errors[errKey] && (
                                 <Conflict

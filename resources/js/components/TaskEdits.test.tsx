@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vite-plus/test';
 
-import TaskEdits, { changedFields, Conflict, FieldEditor, fieldText, sentVersion } from './TaskEdits';
+import TaskEdits, { ReasonBox, changedFields, Conflict, FieldEditor, fieldText, sentVersion } from './TaskEdits';
 
 // FT-h: the editors with data, with no tags or links (empty); refusals use TaskActions' Refusal.
 
@@ -83,5 +83,14 @@ describe('the conflict view (BG-2, W5-13)', () => {
         expect(html).toContain('Now: their goal');
         expect(html).toContain('Yours: my goal');
         expect(html).toContain('Now: New title');
+    });
+});
+
+describe('ReasonBox', () => {
+    it('O15_AC5 the field editor prompts for a reason and never requires one', () => {
+        const html = renderToStaticMarkup(<ReasonBox id="edit-title-reason" />);
+        expect(html).toContain('name="reason"');
+        expect(html).toContain('Reason (optional, shown in the history)');
+        expect(html).not.toContain('required');
     });
 });
