@@ -12,7 +12,7 @@ describe('replayAction', () => {
 });
 
 describe('readGap', () => {
-    it('reads the gap after the seq, and null when the server cannot be read', async () => {
+    it('S15_AC2 reads the gap after the seq, and null when the server cannot be read', async () => {
         const urls: string[] = [];
         const ok = (async (url: string) => {
             urls.push(url);

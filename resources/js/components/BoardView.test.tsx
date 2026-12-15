@@ -22,11 +22,12 @@ const props = {
 };
 
 describe('BoardView', () => {
-    it('O07_AC1 heads each status column with the server count, not the cards drawn', () => {
+    it('O07_AC1 O07_AC4 heads each status column with the server count, not the cards drawn, over a list that scrolls', () => {
         const columns = [{ ...empty[0], items: [row] }, ...empty.slice(1)];
         const html = renderToStaticMarkup(<BoardView {...props} columns={columns} by="none" />);
         expect(html).toContain('<span data-testid="column-count">12</span>');
         expect(html.match(/data-testid="card"/g)).toHaveLength(1);
+        expect(html).toContain('overflow-y-auto');
         expect(html).toContain('last 7 days shown');
         expect(html).toContain('none');
     });
@@ -46,7 +47,7 @@ describe('BoardView', () => {
         expect(html).toContain('>sonnet<');
     });
 
-    it('gives a card a Move menu with the columns it may go to, and none without targets (W5-13)', () => {
+    it('O16_AC4 S30_AC2 gives a card a Move menu and Alt+Up/Down, the keyboard way of every drag, and none without targets (W5-13)', () => {
         const columns = [{ ...empty[0], items: [row] }, ...empty.slice(1)];
         const targets = { inbox: ['ready', 'blocked', 'dropped'] };
         const html = renderToStaticMarkup(<BoardView {...props} columns={columns} by="none" targets={targets} />);
@@ -55,6 +56,7 @@ describe('BoardView', () => {
         expect(html).toContain('Ready (Ready)');
         expect(html).toContain('Blocked (Block)');
         expect(html).toContain('Move E-1 up');
+        expect(html).toContain('aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"');
         const still = renderToStaticMarkup(<BoardView {...props} columns={columns} by="none" />);
         expect(still).not.toContain('data-testid="move-menu"');
     });

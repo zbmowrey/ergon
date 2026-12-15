@@ -42,11 +42,16 @@ describe('TaskTable', () => {
         expect(html.match(/data-testid="holder"><\/td>/g)).toHaveLength(1);
     });
 
-    it('says why it is empty: no tasks at all, or none for these filters', () => {
+    it('O01_AC4 says why it is empty: no tasks at all, or none for these filters', () => {
         expect(renderToStaticMarkup(<TaskTable rows={[]} filtered={false} now={now} />)).toContain('No tasks yet.');
         expect(renderToStaticMarkup(<TaskTable rows={[]} filtered now={now} />)).toContain(
             'No tasks match these filters.',
         );
+    });
+
+    it('O16_AC3 offers no drag on the List, whatever its sort: reordering by hand is the Board', () => {
+        const html = renderToStaticMarkup(<TaskTable rows={[row(1), row(2)]} filtered={false} now={now} />);
+        expect(html).not.toContain('draggable');
     });
 
     it('shows the problem instead of rows when the address could not be read', () => {

@@ -108,7 +108,7 @@ func TestTheTaskPageEditsTagsAndLinks(t *testing.T) {
 // W5-14: the page edits the owner's own comment with the comment's version: the words change, the
 // old words stay in the history, a stale version is refused in words and writes nothing, and the
 // timeline offers the edit on the owner's comments only.
-func TestTheTaskPageEditsOwnComments(t *testing.T) {
+func TestO14_AC5_TheTaskPageEditsOwnComments(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
 	client = client.ActingAs(&user)
