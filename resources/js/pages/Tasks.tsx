@@ -21,12 +21,13 @@ const TICK_MS = 30_000;
 export default function Tasks({ counts, page, lanes, tags }: Props) {
     // A live refetch replaces the rows instead of appending them, keeping as many as are shown (W5-04).
     const live = useLive({
-        refetch: () =>
+        refetch: (h) =>
             router.reload({
                 only: ['page', 'counts'],
                 reset: ['page'],
                 data: refetchData(page.items.length),
                 preserveUrl: true,
+                ...h,
             }),
     });
     const { url } = usePage();

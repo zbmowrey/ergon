@@ -8,10 +8,12 @@ export interface Gap {
     reload: boolean;
 }
 
-/** What the page does after a reconnect: nothing missed, refetch the view, or reload the whole page
- * (a gap over 500 events, or an answer it could not read). */
-export function replayAction(gap: Gap | null): 'none' | 'refetch' | 'reload' {
-    if (gap === null || gap.reload) return 'reload';
+/** What the page does after a reconnect: nothing missed, refetch the view, reload the whole page
+ * (a gap over 500 events), or say it is behind when the answer could not be read (S-15 criterion 3:
+ * the page says it is not current and offers the reload, instead of a reload that may fail too). */
+export function replayAction(gap: Gap | null): 'none' | 'refetch' | 'reload' | 'behind' {
+    if (gap === null) return 'behind';
+    if (gap.reload) return 'reload';
     return gap.events > 0 ? 'refetch' : 'none';
 }
 

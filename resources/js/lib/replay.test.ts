@@ -7,7 +7,10 @@ describe('replayAction', () => {
         expect(replayAction({ events: 0, high: 9, reload: false })).toBe('none');
         expect(replayAction({ events: 20, high: 29, reload: false })).toBe('refetch');
         expect(replayAction({ events: 501, high: 900, reload: true })).toBe('reload');
-        expect(replayAction(null)).toBe('reload');
+    });
+
+    it('S15_AC3 says the page is behind when the catch-up read fails, instead of reloading blind', () => {
+        expect(replayAction(null)).toBe('behind');
     });
 });
 
