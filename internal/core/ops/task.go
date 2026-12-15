@@ -15,10 +15,12 @@ import (
 )
 
 // TaskInput is what task.create takes: the task's fields by name and the reason stored on the
-// event (OP-7). ready, inherit, links and attachments come with the tasks that build them.
+// event (OP-7), and inherit, the groups of the parent's fields to copy (PC-6). ready, links and
+// attachments come with the tasks that build them.
 type TaskInput struct {
-	Fields domain.Input `json:"fields"`
-	Reason *string      `json:"reason,omitempty"`
+	Fields  domain.Input `json:"fields"`
+	Inherit []string     `json:"inherit,omitempty"`
+	Reason  *string      `json:"reason,omitempty"`
 }
 
 // CreateTask files one task (T-01) and returns it as stored, with its key, version 1 and the
@@ -35,6 +37,9 @@ func (c *Core) CreateTask(ctx context.Context, caller domain.Caller, in TaskInpu
 
 func checkTaskInput(in TaskInput) error {
 	if err := domain.CheckNewTask(in.Fields, domain.WriterProducer); err != nil {
+		return err
+	}
+	if err := checkInherit(in); err != nil {
 		return err
 	}
 	return domain.CheckReason(in.Reason)
@@ -75,8 +80,8 @@ func (c *Core) createTask(by uuid.UUID) func(context.Context, TaskInput, time.Ti
 	}
 }
 
-// childFields is a new task's fields, once a parent it names is found able to take a child (PC-1,
-// PC-3).
+// childFields is a new task's fields: as given, and for a child the groups of its parent's fields
+// inherit asks for (PC-6), once the parent is found able to take a child (PC-1, PC-3).
 func (c *Core) childFields(ctx context.Context, in TaskInput) (domain.Input, error) {
 	id, ok := in.Fields[fieldParentID].(uuid.UUID)
 	if !ok {
@@ -89,7 +94,7 @@ func (c *Core) childFields(ctx context.Context, in TaskInput) (domain.Input, err
 	if err != nil {
 		return nil, err
 	}
-	return in.Fields, nil
+	return inherit(in.Fields, &parent, in.Inherit), nil
 }
 
 // taskInvalid is the detail of a validation_failed that names the task's fields.
