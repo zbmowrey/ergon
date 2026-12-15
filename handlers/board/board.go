@@ -72,11 +72,7 @@ func read(ctx context.Context, core *ops.Core, caller domain.Caller, now time.Ti
 		}
 		page, err := core.ListTasks(ctx, caller, ops.TaskList{Query: domain.TaskQuery{Filter: f}, Limit: columnLimit})
 		if err != nil {
-			problem, ok := services.Problem(err)
-			if !ok {
-				return Page{}, err
-			}
-			return Page{Columns: []Column{}, Problem: problem, Days: closedWindowDays}, nil
+			return Page{}, err
 		}
 		col := Column{Status: string(s), Items: []map[string]any{}, More: page.More}
 		for _, t := range page.Tasks {
