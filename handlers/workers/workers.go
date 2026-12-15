@@ -26,7 +26,6 @@ import (
 // when it ended one inside it, and "not seen recently" otherwise.
 const idleWindow = 24 * time.Hour
 
-// endedPages bounds how many pages of ended attempts the idle test reads.
 const endedPages = 5
 
 // The groups of a worker, in the order the page lists them.
@@ -44,7 +43,6 @@ type Page struct {
 	Problem string           `json:"problem"`
 }
 
-// Show renders the page inside the frame; it reloads on every signal on the instance channel.
 func Show(r *web.Request) *web.Response {
 	core, caller := services.From(r).Core, frame.Caller(r)
 	props := inertia.Props{
@@ -54,13 +52,11 @@ func Show(r *web.Request) *web.Response {
 	return inertia.Render("Workers", frame.With(r, props))
 }
 
-// reader is who reads: the core and the caller it reads as.
 type reader struct {
 	core   *ops.Core
 	caller domain.Caller
 }
 
-// sets are the attempts by holder handle: the open ones and the ended ones.
 type sets struct{ open, ended map[string][]ops.AttemptView }
 
 func read(ctx context.Context, core *ops.Core, caller domain.Caller, now time.Time) (Page, error) {
@@ -211,15 +207,12 @@ type Hold struct {
 	Reason string `json:"reason"`
 }
 
-// Rules requires a reason; the core checks its length.
 func (f *Hold) Rules() validation.Rules {
 	return validation.For(f, rule.Field(&f.Reason, rule.Required))
 }
 
-// Place holds a worker (actor.hold): its claims are refused and its open attempt is not late.
 func Place(r *web.Request) *web.Response { return change(r, true) }
 
-// Release lets a held worker claim again (actor.unhold).
 func Release(r *web.Request) *web.Response { return change(r, false) }
 
 func change(r *web.Request, hold bool) *web.Response {
