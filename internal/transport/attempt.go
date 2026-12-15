@@ -216,11 +216,11 @@ func ParseQueuePeek(get func(string) string) (ops.QueuePeek, *ParamError) {
 		return in, &ParamError{Name: "include_accepted", Code: domain.FieldWrongType, Problem: "must be true or false"}
 	}
 	if s := get(argLimit); s != "" {
-		n, err := strconv.Atoi(s)
+		n, err := strconv.ParseInt(s, 10, 32)
 		if err != nil {
 			return in, &ParamError{Name: argLimit, Code: domain.FieldWrongType, Problem: "must be a whole number"}
 		}
-		in.Limit = n
+		in.Limit = int(n)
 	}
 	return in, nil
 }
