@@ -56,8 +56,9 @@ func (c *Core) flagThresholds(ctx context.Context) (domain.FlagThresholds, error
 
 func hasSetting(key string) bool { _, ok := domain.SettingNamed(key); return ok }
 
-// flagsOf is each task's flags at the clock (02#15, P6-a): the attempts of every task in one read,
-// then each open task's dependencies and, for a late lease, whether its holder is held (C-18).
+// flagsOf is each task's flags at the clock (02#15, P6-a): the attempts and the depends_on links of
+// every task in one read each (W6-04), then the tasks those links name and, for a late lease,
+// whether its holder is held (C-18).
 func (c *Core) flagsOf(ctx context.Context, tasks []domain.Task) ([]domain.FlagSet, error) {
 	out := make([]domain.FlagSet, len(tasks))
 	if len(tasks) == 0 {
@@ -79,9 +80,17 @@ func (c *Core) flagsOf(ctx context.Context, tasks []domain.Task) ([]domain.FlagS
 	for _, a := range attempts {
 		byTask[a.TaskID] = append(byTask[a.TaskID], a)
 	}
+	links, err := c.ports.Links.DependsOnOf(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	byFrom := map[uuid.UUID][]domain.Link{}
+	for _, l := range links {
+		byFrom[l.From] = append(byFrom[l.From], l)
+	}
 	now := c.now()
 	for i, t := range tasks {
-		f, err := c.flagFacts(ctx, t, byTask[t.ID], th.LateAfter, now)
+		f, err := c.flagFacts(ctx, domain.FlagFacts{Task: t, Attempts: byTask[t.ID]}, byFrom[t.ID], th.LateAfter, now)
 		if err != nil {
 			return nil, err
 		}
@@ -90,10 +99,11 @@ func (c *Core) flagsOf(ctx context.Context, tasks []domain.Task) ([]domain.FlagS
 	return out, nil
 }
 
-// flagFacts are what t's flags read: its attempts by number and, while it is open, the tasks it
-// depends on and whether a late lease's holder is held (C-18).
-func (c *Core) flagFacts(ctx context.Context, t domain.Task, attempts []domain.Attempt, lateAfter time.Duration, now time.Time) (domain.FlagFacts, error) {
-	f := domain.FlagFacts{Task: t, Attempts: attempts}
+// flagFacts are what a task's flags read, given the task and its attempts: the attempts by number
+// and, while it is open, the tasks its depends_on links name and whether a late lease's holder is
+// held (C-18).
+func (c *Core) flagFacts(ctx context.Context, f domain.FlagFacts, links []domain.Link, lateAfter time.Duration, now time.Time) (domain.FlagFacts, error) {
+	t := f.Task
 	slices.SortFunc(f.Attempts, func(a, b domain.Attempt) int { return int(a.Number - b.Number) })
 	if t.Status == domain.StatusDone || t.Status == domain.StatusDropped {
 		return f, nil
@@ -104,7 +114,7 @@ func (c *Core) flagFacts(ctx context.Context, t domain.Task, attempts []domain.A
 		}
 	}
 	var err error
-	f.Dependencies, err = c.dependencies(ctx, t.ID)
+	f.Dependencies, err = c.linkedTasks(ctx, links)
 	return f, err
 }
 
@@ -117,12 +127,8 @@ func (c *Core) flagOf(ctx context.Context, t domain.Task) (domain.FlagSet, error
 	return sets[0], nil
 }
 
-// dependencies are the tasks the task depends_on, each with its key.
-func (c *Core) dependencies(ctx context.Context, task uuid.UUID) ([]domain.Task, error) {
-	links, err := c.ports.Links.DependsOn(ctx, task)
-	if err != nil {
-		return nil, err
-	}
+// linkedTasks are the tasks the links point at, each with its key.
+func (c *Core) linkedTasks(ctx context.Context, links []domain.Link) ([]domain.Task, error) {
 	out := make([]domain.Task, 0, len(links))
 	for _, l := range links {
 		d, err := c.task(ctx, l.To.String())

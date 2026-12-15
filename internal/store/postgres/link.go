@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 
 	"github.com/google/uuid"
 
@@ -44,6 +45,15 @@ func (s *Store) TaskLinks(ctx context.Context, task uuid.UUID) ([]domain.Link, e
 // DependsOn reads the depends_on links out of one task.
 func (s *Store) DependsOn(ctx context.Context, task uuid.UUID) ([]domain.Link, error) {
 	return manyLinks(s.q(ctx).ListDependsOn(ctx, task))
+}
+
+// DependsOnOf reads the depends_on links out of any of tasks.
+func (s *Store) DependsOnOf(ctx context.Context, tasks []uuid.UUID) ([]domain.Link, error) {
+	ids := make([]string, len(tasks))
+	for i, id := range tasks {
+		ids[i] = id.String()
+	}
+	return manyLinks(s.q(ctx).ListDependsOnOf(ctx, strings.Join(ids, ",")))
 }
 
 // LockGraph takes the instance's graph lock until the transaction ends.

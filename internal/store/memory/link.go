@@ -63,6 +63,16 @@ func (s *Store) DependsOn(_ context.Context, task uuid.UUID) ([]domain.Link, err
 	return out, nil
 }
 
+// DependsOnOf returns the depends_on links out of any of tasks, by the task they leave, then the
+// task they point at.
+func (s *Store) DependsOnOf(_ context.Context, tasks []uuid.UUID) ([]domain.Link, error) {
+	out := s.links(func(l domain.Link) bool { return slices.Contains(tasks, l.From) && l.Kind == domain.LinkDependsOn })
+	slices.SortFunc(out, func(a, b domain.Link) int {
+		return cmp.Or(bytes.Compare(a.From[:], b.From[:]), bytes.Compare(a.To[:], b.To[:]))
+	})
+	return out, nil
+}
+
 // LockGraph does nothing: units of this store run one at a time.
 func (s *Store) LockGraph(context.Context) error { return nil }
 

@@ -1,6 +1,7 @@
 package storetest
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"reflect"
@@ -19,6 +20,34 @@ var linkCases = []struct { //nolint:gochecknoglobals // a read-only table of the
 }{
 	{"LinksAreFoundFromEitherEndAndRemoved", linksBothEnds},
 	{"ALinkIsOncePerPairAndKind", linkOnce},
+	{"DependsOnOfReadsManyTasksLinksInOneRead", dependsOnOf},
+}
+
+// dependsOnOf: the depends_on links out of any of the tasks named, by the task they leave (W6-04).
+func dependsOnOf(t *testing.T, s Subject) {
+	ctx := context.Background()
+	tk := linkRig(t, s)
+	links := []domain.Link{
+		newLink(tk[1].ID, tk[0].ID, domain.LinkDependsOn, at), newLink(tk[0].ID, tk[2].ID, domain.LinkDependsOn, at),
+		newLink(tk[2].ID, tk[1].ID, domain.LinkFollowUpOf, at),
+	}
+	if err := unit(t, s, func(ctx context.Context) error {
+		for _, l := range links {
+			if err := s.Links.InsertLink(ctx, l); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatalf("InsertLink: %v", err)
+	}
+	got, err := s.Links.DependsOnOf(ctx, []uuid.UUID{tk[2].ID, tk[1].ID, tk[0].ID})
+	if err != nil || len(got) != 2 || bytes.Compare(got[0].From[:], got[1].From[:]) > 0 || got[0].Kind != domain.LinkDependsOn {
+		t.Fatalf("DependsOnOf: %+v %v; want both depends_on links, by the task they leave", got, err)
+	}
+	if got, err := s.Links.DependsOnOf(ctx, nil); err != nil || len(got) != 0 {
+		t.Fatalf("DependsOnOf of none: %+v %v", got, err)
+	}
 }
 
 // linkRig files three tasks and returns them.

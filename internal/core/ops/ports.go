@@ -359,6 +359,9 @@ type LinkStore interface {
 	TaskLinks(ctx context.Context, task uuid.UUID) ([]domain.Link, error)
 	// DependsOn reads the depends_on links out of one task.
 	DependsOn(ctx context.Context, task uuid.UUID) ([]domain.Link, error)
+	// DependsOnOf reads the depends_on links out of any of tasks, by the task they leave, then the
+	// task they point at: one read for a page of flags (W6-04).
+	DependsOnOf(ctx context.Context, tasks []uuid.UUID) ([]domain.Link, error)
 	// LockGraph takes the instance's graph lock until the unit of work ends (01#7.3), so two
 	// graph edits cannot each pass the cycle check and together close a loop (I-13).
 	LockGraph(ctx context.Context) error
