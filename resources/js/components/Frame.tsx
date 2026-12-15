@@ -6,7 +6,7 @@ import { type Counts, liveWord, openCount, STATUSES } from '../lib/statuses';
 /** The views of the dashboard (07#3); one not built yet shows its name without a link. */
 export const VIEWS = [
     { id: 'list', label: 'List', href: '/tasks', ready: true },
-    { id: 'board', label: 'Board', href: '/board', ready: false },
+    { id: 'board', label: 'Board', href: '/board', ready: true },
     { id: 'waiting', label: 'Waiting on me', href: '/waiting', ready: false },
 ] as const;
 
