@@ -1,9 +1,18 @@
 # Git hooks (G7). Run through `go tool lefthook`, pinned in go.mod, so hooks and CI share one
 # version. Hooks are a convenience; CI is the binding check.
+# W7-08: every commit is signed off (DCO, OSPS LE-01.01) with the committer's git identity, so an
+# agent's commit path needs no flag; commit-msg then refuses a message without a sign-off.
+prepare-commit-msg:
+  commands:
+    signoff:
+      run: bash tools/dco/dco.sh signoff {1}
+
 commit-msg:
   commands:
     commitlint:
       run: pnpm exec commitlint --edit {1}
+    dco:
+      run: bash tools/dco/dco.sh message {1}
 
 pre-commit:
   parallel: true

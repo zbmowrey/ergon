@@ -36,6 +36,10 @@ This is a full-stack Laravel for Go application with an Inertia + React + TypeSc
 - Write expressive, direct, idiomatic Go. Favor clear domain names, short cohesive functions, and shallow structure over layers of indirection (no speculative repositories or abstract wrappers). Use comments sparingly—only for a non-obvious *why*, never to narrate what the code does.
 - Keep tests straightforward and focused on app behavior. Write HTTP feature tests (`client.Get`, `client.Post`, etc.) with subsystem fakes (`queuetest.New`, `mailtest.New`, etc.), and test jobs, listeners, and scheduled logic directly in their own test files. Verify changes with real tests rather than throwaway scripts, and do not test framework behavior itself.
 
+## Commits and pull requests
+
+- Every commit carries a DCO `Signed-off-by` matching its author (the `prepare-commit-msg` hook adds it; without hooks use `git commit -s`), and every pull request description ends with a `Signed-off-by: Name <email>` line, since it becomes the squash commit. CI's `commit-format` check refuses either without one (`tools/dco/dco.sh`, CONTRIBUTING.md).
+
 ## Skills
 
 Load the relevant skill under `.agents/skills/` when working on these areas:

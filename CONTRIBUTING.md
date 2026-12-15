@@ -35,8 +35,17 @@ docs: explain the stability window
 ```
 
 The `commit-msg` hook checks this locally; CI checks it again and is the one that counts.
-Sign off every commit (`git commit -s`) to certify the
-[Developer Certificate of Origin](https://developercertificate.org/).
+
+### Sign-off (DCO)
+
+Every commit certifies the [Developer Certificate of Origin](https://developercertificate.org/)
+with a `Signed-off-by: Name <email>` trailer whose address is the commit's author. The
+`prepare-commit-msg` hook adds it from your git identity (`git commit -s` does the same without
+the hooks). The pull request's description ends with the same line too, because the description
+becomes the squash commit on `main`. The `commit-format` check refuses a pull request with an
+unsigned commit or an unsigned description; fix one with `git rebase --signoff origin/main` and a
+force push. Dependabot's and the release App's own pull requests are exempt. Commits before
+2026-12-15 were made before the rule and are not rewritten.
 
 ## Pull requests
 

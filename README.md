@@ -111,6 +111,11 @@ produced from the commits by automation, and release artifacts are signed. The f
 Code-Review and Branch-Protection low, on purpose: the project has one human maintainer, agents
 merge on green checks, and an AI review is not counted as a review.
 
+Every commit to `main` since 2026-12-15 carries a Developer Certificate of Origin sign-off
+(OSPS LE-01.01): the `commit-format` check refuses a pull request whose commits or description lack
+one. The history before that date has no sign-offs and is not rewritten; Dependabot's and the
+release App's commits are exempt.
+
 ## Contributing, security and licence
 
 - How to build, test and propose a change: [CONTRIBUTING.md](CONTRIBUTING.md).
