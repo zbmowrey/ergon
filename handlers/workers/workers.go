@@ -54,16 +54,26 @@ func Show(r *web.Request) *web.Response {
 	return inertia.Render("Workers", frame.With(r, props))
 }
 
+// reader is who reads: the core and the caller it reads as.
+type reader struct {
+	core   *ops.Core
+	caller domain.Caller
+}
+
+// sets are the attempts by holder handle: the open ones and the ended ones.
+type sets struct{ open, ended map[string][]ops.AttemptView }
+
 func read(ctx context.Context, core *ops.Core, caller domain.Caller, now time.Time) (Page, error) {
+	rd := reader{core, caller}
 	out := Page{Workers: []map[string]any{}, Lanes: []map[string]any{}}
 	actors, err := core.ListActors(ctx, caller)
 	if err == nil {
-		var open, ended map[string][]ops.AttemptView
-		if open, err = attempts(ctx, core, caller, []string{"claimed", "running", "waiting"}, 0); err == nil {
-			ended, err = attempts(ctx, core, caller, []string{"ended"}, endedPages)
+		var s sets
+		if s.open, err = attempts(ctx, core, caller, []string{"claimed", "running", "waiting"}, 0); err == nil {
+			s.ended, err = attempts(ctx, core, caller, []string{"ended"}, endedPages)
 		}
 		if err == nil {
-			out.Workers, err = workersTable(ctx, core, caller, actors, open, ended, now)
+			out.Workers, err = rd.workersTable(ctx, actors, s, now)
 		}
 	}
 	if err == nil {
@@ -99,7 +109,7 @@ func attempts(ctx context.Context, core *ops.Core, caller domain.Caller, states 
 }
 
 // workersTable is one row per enabled agent (07#3.4), in handle order as actor.list gives them.
-func workersTable(ctx context.Context, core *ops.Core, caller domain.Caller, actors []domain.Actor, open, ended map[string][]ops.AttemptView, now time.Time) ([]map[string]any, error) {
+func (rd reader) workersTable(ctx context.Context, actors []domain.Actor, s sets, now time.Time) ([]map[string]any, error) {
 	rows := []map[string]any{}
 	for _, a := range actors {
 		if a.Kind != domain.ActorAgent || a.DisabledAt != nil {
@@ -114,8 +124,8 @@ func workersTable(ctx context.Context, core *ops.Core, caller domain.Caller, act
 		}
 		list := []map[string]any{}
 		live := false
-		for _, v := range open[a.Handle] {
-			t, err := core.GetTask(ctx, caller, v.Attempt.TaskID.String())
+		for _, v := range s.open[a.Handle] {
+			t, err := rd.core.GetTask(ctx, rd.caller, v.Attempt.TaskID.String())
 			if err != nil {
 				return nil, err
 			}
@@ -125,8 +135,8 @@ func workersTable(ctx context.Context, core *ops.Core, caller domain.Caller, act
 			live = live || v.LeaseState == domain.LeaseLive
 		}
 		row["attempts"] = list
-		row["worker_label"] = label(open[a.Handle], ended[a.Handle])
-		row["group"] = group(len(list) > 0, live, ended[a.Handle], now)
+		row["worker_label"] = label(s.open[a.Handle], s.ended[a.Handle])
+		row["group"] = group(len(list) > 0, live, s.ended[a.Handle], now)
 		rows = append(rows, row)
 	}
 	return rows, nil

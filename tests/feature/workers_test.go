@@ -19,9 +19,19 @@ func workerRows(t *testing.T, props map[string]any) map[string]map[string]any {
 	list := at(t, props, "workers", "workers")
 	for i := range count(t, list) {
 		row, _ := at(t, list, i).(map[string]any)
-		out[row["handle"].(string)] = row
+		handle, _ := row["handle"].(string)
+		out[handle] = row
 	}
 	return out
+}
+
+func eligible(t *testing.T, v any) float64 {
+	t.Helper()
+	n, ok := v.(float64)
+	if !ok {
+		t.Fatalf("eligible is not a number: %v", v)
+	}
+	return n
 }
 
 func TestGuestsAreSentFromWorkersToLogin(t *testing.T) {
@@ -62,7 +72,7 @@ func TestO18_AC2_ALaneWithReadyWorkAndNoOpenAttemptIsWaitingNobodyPulling(t *tes
 	for i := range count(t, lanes) {
 		if at(t, lanes, i, "key") == "any" {
 			found = true
-			if at(t, lanes, i, "nobody_pulling") != true || at(t, lanes, i, "eligible").(float64) < 1 {
+			if at(t, lanes, i, "nobody_pulling") != true || eligible(t, at(t, lanes, i, "eligible")) < 1 {
 				t.Errorf("the any lane: %v", at(t, lanes, i))
 			}
 		}
