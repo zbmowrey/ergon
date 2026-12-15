@@ -14,7 +14,7 @@ import (
 )
 
 // S-10: MCP shows each caller only its tools and keeps answers small. S10_AC3 (a file over 1 MB
-// is answered with where to fetch it) is owed to W3-05's attachment_download over MCP.
+// is answered with where to fetch it) is TestS10_AC3_AFileOver1MBIsFetchedOverREST in p11_test.go.
 
 // servedVersions are the protocol versions Ergon serves (MCP-02).
 var servedVersions = []string{"2026-07-28", "2025-11-25"}
