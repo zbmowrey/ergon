@@ -618,6 +618,42 @@ drill (S-18), the lease series and alert (S-19), the smoke task in the stability
 
 **Gate G2** follows (section 6).
 
+### 5.3.1 Phase 4 cut into tasks
+
+Cut on 2026-12-15 (know task 20261215-14, row W4-00) under the fast-track decisions FT-a to FT-n of
+5.4.1, while W4-01 to W4-03 run (FT-l). Columns as 5.1.1, without "Start" (FT-i: every row merges when
+green). `P4-x` is a decision of this cut. Every operation row keeps what 5.4.1 kept: both surfaces,
+black-box acceptance, the generated refusal and no-leak suites, its property-model action, append-only
+migrations, and the 400-line budget (FT-b): plan a row's pull requests at under 400 lines each, as
+W3-05 and W3-08 did. **Start now** marks a row whose true dependencies are already on main.
+
+| Task | Lane | After | Covers | Goal | Done when |
+|---|---|---|---|---|---|
+| **W4-04** | opus/high | W4-01 | C-08, C-09; S-31 criterion 1; F-05 | Results: `attempt.finish` with the result fields of 08#7.2 (outcome, summary, changed, commits, verified, findings, next, REASON), each outcome to its status (`done`, `in_review` when `review_required`, `blocked` with `attempt_partial`, `attempt_blocked` or `attempt_failed`); progress notes only by the holder; a heartbeat's short note (CL-6) | `C08_AC1` to `C08_AC4`, `C09_AC1` to `C09_AC5`, `S31_AC1` pass |
+| **W4-05** | sonnet/medium | W4-01 | O-05 reads; C-13 criteria 1 and 4; F-13 | `attempt.get` and `attempt.list` with F-13's filters (task, holder, lease state `late`, oldest first) | Both reads on both surfaces; `C13_AC1` and `C13_AC4` pass |
+| **W4-06** | opus/high | W4-01 | C-10, C-11, P-19; rule Q-7 | Questions: `question.ask` (options, recommendation; approval = approve/decline), `question.answer` (verbatim, relayed-by, revision), `question.list`, `question.withdraw`; `needs_owner` holds the lease and is never late; a heartbeat or read says an answer arrived; a claim released while waiting makes the task ready with the Q&A in the next bundle | `C10_AC1` to `C10_AC5`, `C11_AC1` to `C11_AC4`, `P19_AC1` to `P19_AC3` and a Q-7 test pass |
+| **W4-07** | sonnet/medium | W4-04 | S-31 | Review: `review.accept` and `review.request_changes` (the note goes into the next attempt's context; the holder may not accept its own work) | `S31_AC1` to `S31_AC4` pass |
+| **W4-08** | opus/medium | W4-04 | C-14, S-28; P-18 criterion 4 | Changes under a worker: `force` on block, close, drop and unready of a held task ends the attempt; attempt calls answer `attempt_ended` (who, why) and carry notices of what others changed; refused calls counted, the first an `attempt.stale_call` event | `C14_AC1` to `C14_AC4`, `S28_AC1`, `S28_AC2`, `P18_AC4` pass |
+| **W4-09** | sonnet/medium | W4-05 | C-13; S-13 criterion 2; F-02 | Stuck as data: `attempt.nudge` records probes and nudges with a count; give-up is the dispatcher's `task.block` with `no_response` (CL-12); one beat when a lease goes late to live, no other heartbeat signal | `C13_AC1` to `C13_AC4`, `S13_AC2` pass |
+| **W4-10** | sonnet/medium | W4-01 | C-12, C-17 | Lanes and queue: a claim for another lane records both lanes; `fable` refused without the owner's consent (LN-3); `queue.peek` counts per lane (ready, waiting, claimed, needs owner, oldest ready age; zeros for an empty lane) and the head in pull order with priority | `C12_AC1` to `C12_AC3`, `C17_AC1` to `C17_AC5` pass; AC3's timing on 1,000 tasks recorded |
+| **W4-11** | sonnet/medium | W4-04, W4-09 | C-18, C-19 ("could") | `actor.hold` and `actor.unhold` (a held worker is refused claims; its open attempt is not late); `attempt.record_usage` (empty stays empty, idempotent) | `C18_AC1` to `C18_AC3`, `C19_AC1` to `C19_AC3` pass |
+| **W4-12** | sonnet/low | | S-27 | **Start now.** The refusal is on main (`refFree`, `ops/task.go`); this row adds `S27_AC1` and `S27_AC2` on both surfaces, a filing replayed past its key's expiry included (fake clock) | Both pass; S-27 marked done |
+| **W4-13** | sonnet/medium | W4-04, W4-06, W4-03 | C-15, C-16, S-20 | Retries, identity and logs across phase 4's writes: claim, note, question and result replayed by key; same key with another body refused; unreachable told apart from refused; actor and session on every claim and result; no token or owner text in phase 4's log lines | `C15_AC1` to `C15_AC4`, `C16_AC1` to `C16_AC3`, `S20_AC1` to `S20_AC3` pass |
+| **W4-14** | opus/high | W4-01, W4-04 (rehearsal only) | S-25, S-26; 08#13 stage 2, part 1 | **Start now** in the dispatcher's repository (rule 8), against `openapi-draft.yaml` and a fake: `crew pull` per lane behind the switch `pull` (per-lane pilot), reconcile before pull (08#11.4), heartbeats in the watch loop, the result file handed in as `attempt.finish`, the journal for attempt writes (a claim never journalled) | Rehearsed on a scratch instance once W4-01 and W4-04 are on main: `S25_AC1` to `S25_AC3`, `S26_AC1` to `S26_AC4` hold |
+| **W4-15** | opus/medium | W4-06, W4-08, W4-09, W4-11, W4-14 | 08#13 stage 2, part 2; E4.4 | crew's event follower, `resume` (the answer pointer), `giveup`, probes and holds through Ergon, usage from the transcript; the `conduct` skill's stage 2 lines (08#13) | E4.4 passes on a scratch instance |
+| **W4-16** | opus/medium | W4-04, W4-13 | E4.7; S-22 criteria 1, 3 and the Consumer half of 2 | The deploy smoke pulls, claims and completes a smoke task over MCP in the stability window; a failed window rolls the pin back | A deploy's window shows the smoke task done; an induced failure rolls back |
+| **W4-17** | opus/medium | W4-01 to W4-16 | E4.1 to E4.8; DOD-P-1 to DOD-P-9 | Phase 4's exit as one Opus row (FT-c): the exit release on the cluster, E4.3's whole path over MCP, one green `property-long` on the exit commit (FT-j), E4.8 from stage 1's real work, evidence and review, `decisions.md` swept (FT-d), phase 4 `done` in traceability | A verdict per E4 line; G2 put to the owner |
+
+**Decisions of this cut** (worker defaults under FT-a to FT-n; the owner may overrule):
+
+| Id | Decision | Reason |
+|---|---|---|
+| P4-a | `attempt.get` and `attempt.list` are their own row (W4-05), not W4-01's; W5-08 waits on W4-05 too | W4-01's goal names neither read; W5-08 needs both, and a small read row lands faster than a wider W4-01 |
+| P4-b | W4-12 (S-27) is test-only: the duplicate refusal by `external_ref` has been on main since phase 2 | The rule needs proof on both surfaces, not new code |
+| P4-c | The dispatcher's stage 2 (W4-14) is built now against the draft contract; only its rehearsal waits for W4-01 and W4-04 | Another repository, low coupling (FT-a); a contract change shows up at rehearsal |
+| P4-d | W5-09 waits on W4-06 and W4-07 by name | "Phase 4's question and review rows" are now cut |
+| P4-e | E4.8 (stage 1 on real work) is gathered by W4-17 from the work that runs after W3-13 sets `register` | It needs no row of its own; it runs while phase 4 is built |
+
 ### 5.4 Phase 5: dashboard
 
 **Goal.** The Observer watches every task, opens any of them, and steps in.
@@ -685,8 +721,8 @@ merge the release pull request outside a pin-poller window (FT-k).
 | **W5-05** | opus/medium | W5-02 | Actions (O-14, O-15 core): new task, comment, a status menu with a reason box, move up or down; refusals in words (BG-5) | task.create, comment.add, task.ready, unready, block, unblock, close, drop, reopen, move (yes); `available_operations` (no: derived on the server from the transition table until task.get carries it) |
 | **W5-06** | sonnet/medium | W5-01's frame | Waiting on me `/waiting` and its count (O-10 core): approvals with approve or decline and a note; tasks in review listed | task.list, task.decide_approval (yes); question.*, review.* (no: W5-09) |
 | **W5-07** | sonnet/medium | W5-05 | Field edits in the task page (O-15): fields, tags, links, with `expected_version`; a stale edit says so and reloads, keeping the text | task.update, task.tag, task.untag, link.add, link.remove (yes); comment.edit (no: W5-10) |
-| **W5-08** | opus/medium | W4-01 | Holder and lease state on rows and cards; the Attempts section of the task page (O-05) | attempt.list, attempt.get (no: W4-01) |
-| **W5-09** | sonnet/medium | phase 4's question and review rows | The answer form on Waiting on me and in the task page; accept and request changes (O-10, E5.5) | question.list, question.answer, review.accept, review.request_changes (no: phase 4) |
+| **W5-08** | opus/medium | W4-01, W4-05 | Holder and lease state on rows and cards; the Attempts section of the task page (O-05) | attempt.list, attempt.get (no: W4-05) |
+| **W5-09** | sonnet/medium | W4-06, W4-07 | The answer form on Waiting on me and in the task page; accept and request changes (O-10, E5.5) | question.list, question.answer, review.accept, review.request_changes (no: phase 4) |
 | **W5-10** | opus/medium | W5-01 to W5-09 | Phase 5's exit: what FT-h and FT-m deferred (audit, keyboard walk, speed, the browser path, drag, BG-2, LV-5, comment.edit, O-story tests), the skeleton page retired, E5, then the phase 5 review (FT-c) | |
 
 **Phase 4 rows that start now** (the rest are cut by W4-00, FT-l):
