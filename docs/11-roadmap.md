@@ -34,6 +34,9 @@ The order is the draft's (`../plan.md` section 7) with two changes, both decided
 the owner to confirm with the roadmap: MCP is built with REST from phase 2 (PH-05), and Ergon
 becomes the source of truth for work in motion after phase 4, not in phase 7 (PH-06).
 
+**Fast track (2026-12-15, FT-a):** phase 3's tail, phase 4 and phase 5's core (the dashboard) now
+run side by side, and several rules below are lightened; see section 5.4.1.
+
 ## 2. Rules for every phase
 
 1. **Standing exit conditions.** Every phase from 1 on must also meet DOD-P-1 to DOD-P-9
@@ -564,6 +567,9 @@ overrule; copied to `decisions.md`):
 | P3-c | Rule 7's cap of three counts tasks that merge code into Ergon's main. A `cut` task waiting to merge, the dispatcher's side (W3-03, W3-12) and the exit chain's cluster and evidence work (W2-46, W2-47, W2-48) do not count | The cap exists because each merge makes open pull requests run again; work that does not merge causes none |
 | P3-d | E2.3's three runs keep counting on main after phase 3 operations merge, as long as each brings its model action; a red run caused by a phase 3 change resets the count and is fixed first | P2-k counts runs after the last phase 2 operation merged; a run that drives more operations still drives every phase 2 one |
 
+**Recut 2026-12-15 (5.4.1):** W3-10 starts now; W3-14 and W3-15 are one Opus row (FT-c); start
+classes are retired (FT-i).
+
 ### 5.3 Phase 4: queue and dispatch
 
 **Goal.** A Consumer can pull, hold, report, ask and finish; the dispatcher's loop runs on
@@ -647,6 +653,72 @@ are gates every one of these passes; their stories close last.
   in a narrow window (DOD-P-7).
 - **E5.7 The skeleton page is gone;** the deploy smoke and the stability window use the List, and
   S-22 is done.
+
+### 5.4.1 Fast track: the dashboard beside phases 3 and 4
+
+Cut on 2026-12-15 (know task 20261215-09) at the owner's word: "I'd rather have a functioning product
+than a perfect one" and "I don't mind ... working on multiple phases in parallel if there's minimal
+coupling between the systems being built." Phase 5's core is pulled forward as rows `W5-nn` and runs
+beside phase 3's tail and phase 4. `FT-x` are the decisions of this cut (the owner approved them
+ahead of time); they overrule the rules of 5.1.1 and 5.2.1 where they differ. Plan and the owner's
+page: know `projects/ergon/plan-visible-ui.md`.
+
+**Three tracks, side by side; only a true dependency orders work** (FT-a):
+
+- **A, phase 3's tail:** W3-05, then W3-09; W3-10 starts now and adds the file-limit line when W3-05
+  merges; W3-13 (exit release and G1) after them; W3-14 and W3-15 are one Opus row (FT-c).
+- **B, dashboard:** W5-01 and W5-02 now; W5-03 to W5-06 as their "After" merges; W5-07; W5-08 and
+  W5-09 as phase 4's data lands; W5-10 closes phase 5 (E5).
+- **C, phase 4:** W4-00 to W4-03 now (table below); the rows W4-00 cuts follow; then E4 and G2.
+  Phase 6 may start when W4-01 has merged (stuck and slow need heartbeats).
+
+**Dashboard rows.** Pages call the core in process (V-1). "On main" names what each slice reads or
+calls; a "no" shows a placeholder that names the row that brings it. Every row: merge when green, then
+merge the release pull request outside a pin-poller window (FT-k).
+
+| Task | Lane | After | Goal | Uses (on main 2026-12-15?) |
+|---|---|---|---|---|
+| **W5-01** | opus/medium | | The frame (views, counts by status, live indicator) as its own first pull request, then the List at `/tasks` (O-01, O-02 core): filters, sort, search, load more; `/` opens `/tasks`; `/live` stays for the deploy smoke | task.list, task.search, lane.list, tag.list, task.count (yes); a count by status for the page, a store read with no new operation (no) |
+| **W5-02** | opus/medium | | The task page `/t/{key}` (O-03, O-04 core): header, owner's words, contract, facts, relations, comments and history as one timeline, attachments, the brief | task.get with include, task.history, comment.list, attachment.list, task.bundle `format=brief` (yes); attachment download (no: W3-05); attempts (no: W5-08) |
+| **W5-03** | sonnet/medium | W5-01's frame | The Board `/board` (O-07 core): a column per status with the server's counts, done and dropped for 7 days, swimlanes by lane; no drag yet | task.list, lane.list (yes); count by status (W5-01) |
+| **W5-04** | opus/medium | W5-01, W5-02 | Live List, Board and task page (O-06 core): refetch on signals with a 500 ms settle, the 30 s refetch, the not-live banner; a reconnect reloads the view | instance and task channels, live props (yes) |
+| **W5-05** | opus/medium | W5-02 | Actions (O-14, O-15 core): new task, comment, a status menu with a reason box, move up or down; refusals in words (BG-5) | task.create, comment.add, task.ready, unready, block, unblock, close, drop, reopen, move (yes); `available_operations` (no: derived on the server from the transition table until task.get carries it) |
+| **W5-06** | sonnet/medium | W5-01's frame | Waiting on me `/waiting` and its count (O-10 core): approvals with approve or decline and a note; tasks in review listed | task.list, task.decide_approval (yes); question.*, review.* (no: W5-09) |
+| **W5-07** | sonnet/medium | W5-05 | Field edits in the task page (O-15): fields, tags, links, with `expected_version`; a stale edit says so and reloads, keeping the text | task.update, task.tag, task.untag, link.add, link.remove (yes); comment.edit (no: W5-10) |
+| **W5-08** | opus/medium | W4-01 | Holder and lease state on rows and cards; the Attempts section of the task page (O-05) | attempt.list, attempt.get (no: W4-01) |
+| **W5-09** | sonnet/medium | phase 4's question and review rows | The answer form on Waiting on me and in the task page; accept and request changes (O-10, E5.5) | question.list, question.answer, review.accept, review.request_changes (no: phase 4) |
+| **W5-10** | opus/medium | W5-01 to W5-09 | Phase 5's exit: what FT-h and FT-m deferred (audit, keyboard walk, speed, the browser path, drag, BG-2, LV-5, comment.edit, O-story tests), the skeleton page retired, E5, then the phase 5 review (FT-c) | |
+
+**Phase 4 rows that start now** (the rest are cut by W4-00, FT-l):
+
+| Task | Lane | After | Covers | Goal | Done when |
+|---|---|---|---|---|---|
+| **W4-00** | opus/medium | | Phase 4's other stories | Cut the rest of phase 4 into rows under FT-a to FT-n: results, questions, review, changes under a worker, stuck as data, C-12 and C-15 to C-19, P-18, the dispatcher's stage 2 | Section 5.3.1 merged |
+| **W4-01** | opus/high | | C-01 to C-05, S-11; E4.2 | Claim and lease: the attempts table, `queue.claim`, `queue.peek`, `attempt.start`, `attempt.heartbeat`, `attempt.release`, `lease.sweep` on both surfaces | Their acceptance criteria pass; E4.2's race test is green |
+| **W4-02** | sonnet/medium | | S-18; E4.5 | The restore drill on scratch storage; no Ergon code | The drill is on record within 10#8's targets, or a decision changes them |
+| **W4-03** | sonnet/medium | | S-19 (the lease alert comes with W4-01) | Logs, metrics and alerts of 10#7 | Each alert has fired once from an induced condition or a rule test |
+
+**Decisions of this cut.** Kept unchanged: CI green on every required check before a merge; a
+security review of every workflow change; release-please and the 15-minute stability window; both
+surfaces, black-box acceptance and the generated refusal and no-leak suites for every new operation;
+append-only migrations; E4.2's race test.
+
+| Id | Decision | Was |
+|---|---|---|
+| FT-a | Phase 3's tail, phase 4 and phase 5's core run side by side; only a true dependency orders rows. A phase may be cut while the one before runs, and a row that needs no cut starts before it | PH-13, P3-a |
+| FT-b | The diff budget stays 400 lines for operation rows; dashboard rows and test-only diffs may carry `size-exception` up to 800 lines without a split | Rule 8 |
+| FT-c | One Opus task per phase gathers the evidence and reviews the exit (W3-14 and W3-15 become one row); it runs beside the next phase and blocks nothing else | W2-47 and W2-48 as two rows; Fable |
+| FT-d | A decision goes in the pull request body and know's log; `decisions.md` is brought up to date once, at the phase's exit. A decision that changes a doc's contract is written into that doc in its own pull request | A decisions.md row per pull request |
+| FT-e | Evidence and control-state rows are written at the phase's exit, not per row | Per row |
+| FT-f | No Fable review until v1; reviews run on Opus | Fable exit reviews |
+| FT-g | No cap on tasks in flight; a branch is rebased and merged when green (P3-e, P3-f) | Rule 7 |
+| FT-h | A dashboard row ships a component test (data, empty, error) and a page handler test, with labelled controls and markers that are not colour alone. The criterion tests of O-stories, the WCAG audit, the keyboard walk, the speed numbers and the browser path (E5.1 to E5.3) are W5-10's | CT-1 per row |
+| FT-i | Start classes (now, cut, line) are retired: every row merges when green | P2-a, P3-b |
+| FT-j | A phase's exit needs one green `property-long` run on its exit commit; the nightly run goes on and a red night is fixed first. Operation rows still add their model action | E2.3's three consecutive runs |
+| FT-k | The worker who merges a dashboard row merges the release pull request outside a pin-poller window, so the slice reaches the cluster within the hour | Rule 5 |
+| FT-l | W4-01 to W4-03 start before W4-00's cut; W4-00 cuts the rest | PH-13 |
+| FT-m | The dashboard's first versions use menus not drag, a reload not the field-by-field conflict view (BG-2), a full reload on reconnect (LV-5) and a server-derived action menu (V-2); the full forms land by W5-10 | 07#3.2, 07#6, 07#9 in full from the first row |
+| FT-n | A workflow change merges after one independent subagent security review (owner grant 2026-12-13); no owner-merged batches | Rule 4 |
 
 ### 5.5 Phase 6: flow observability
 
