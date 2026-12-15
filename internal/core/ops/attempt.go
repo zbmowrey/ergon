@@ -1,0 +1,343 @@
+package ops
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/zbmowrey/ergon/internal/core/domain"
+)
+
+// An attempt's operations (02#16.2): the attempt's actors start it (T-06), keep its lease alive
+// (CL-6, reviving an expired one, CL-10) and give the task back (T-07).
+const (
+	OpAttemptStart     = domain.OpAttemptStart
+	OpAttemptHeartbeat = domain.OpAttemptHeartbeat
+	OpAttemptRelease   = domain.OpAttemptRelease
+)
+
+// AttemptCall is what attempt.start and attempt.heartbeat take: the attempt by id; start's session
+// fields; heartbeat's progress note (at most 500 characters).
+type AttemptCall struct {
+	Attempt      string  `json:"attempt"`
+	WorkerLabel  *string `json:"worker_label,omitempty"`
+	SessionRef   *string `json:"session_ref,omitempty"`
+	Model        *string `json:"model,omitempty"`
+	ProgressNote *string `json:"progress_note,omitempty"`
+}
+
+// AttemptRelease is what attempt.release takes: the attempt, the reason (required, T-07) and force,
+// which lets a Producer take back a task another holds (F-1).
+type AttemptRelease struct {
+	Attempt string  `json:"attempt"`
+	Reason  *string `json:"reason,omitempty"`
+	Force   bool    `json:"force,omitempty"`
+}
+
+// AttemptAnswer is an attempt operation's answer (04#6.1): the attempt, its task, the lease (nil
+// once the attempt is waiting or ended) and whether the call revived it (CL-10). Notices (CL-6)
+// come with the changes a worker is told of (C-14).
+type AttemptAnswer struct {
+	Attempt AttemptView  `json:"attempt"`
+	Task    *domain.Task `json:"task"`
+	Lease   *LeaseTerms  `json:"lease,omitempty"`
+	Revived bool         `json:"revived,omitempty"`
+}
+
+// StartAttempt is attempt.start (T-06): a claimed task goes to in_progress and its attempt runs, with
+// a fresh lease. Starting a running attempt again changes nothing (E-2).
+func (c *Core) StartAttempt(ctx context.Context, caller domain.Caller, in AttemptCall) (AttemptAnswer, error) {
+	return attemptWrite(ctx, c, caller, OpAttemptStart, in, in.Attempt, checkAttemptCall,
+		func(ctx context.Context, h *held, now time.Time) ([]effect, error) {
+			if h.attempt.State != domain.AttemptClaimed {
+				return nil, nil
+			}
+			h.attempt.State, h.attempt.StartedAt = domain.AttemptRunning, new(domain.StorageTime(now))
+			for _, s := range []struct {
+				body   *string
+				header string
+				field  **string
+			}{{in.WorkerLabel, caller.WorkerLabel, &h.attempt.WorkerLabel}, {in.SessionRef, caller.SessionRef, &h.attempt.SessionRef}, {in.Model, "", &h.attempt.Model}} {
+				if v := sessionValue(s.body, s.header); v != nil {
+					*s.field = v
+				}
+			}
+			h.attempt.Renew(now, h.terms.lease)
+			return h.move(ctx, c, domain.Move{Op: OpAttemptStart, ByHolder: true}, now)
+		})
+}
+
+// Heartbeat is attempt.heartbeat (CL-6): the lease moves to now plus its length. It writes an event
+// only for a progress note (E-5) or a revival (CL-10, T-10).
+func (c *Core) Heartbeat(ctx context.Context, caller domain.Caller, in AttemptCall) (AttemptAnswer, error) {
+	return attemptWrite(ctx, c, caller, OpAttemptHeartbeat, in, in.Attempt, checkAttemptCall,
+		func(ctx context.Context, h *held, now time.Time) ([]effect, error) {
+			before := h.attempt
+			if h.attempt.State == domain.AttemptWaiting {
+				return nil, nil // CL-7: no lease to keep
+			}
+			if in.ProgressNote != nil {
+				h.attempt.ProgressNote, h.attempt.ProgressAt = in.ProgressNote, new(domain.StorageTime(now))
+			}
+			if h.revive {
+				h.attempt.Revive(now, h.terms.lease)
+				return h.move(ctx, c, domain.Move{Op: OpAttemptHeartbeat, Started: h.attempt.StartedAt != nil}, now)
+			}
+			h.attempt.Renew(now, h.terms.lease)
+			if err := c.ports.Attempts.UpdateAttempt(ctx, h.attempt); err != nil || in.ProgressNote == nil {
+				return nil, err
+			}
+			e := &domain.Event{
+				Action: OpAttemptHeartbeat, Entity: domain.EntityAttempt, EntityID: h.attempt.ID, AttemptID: &h.attempt.ID,
+				Changes: domain.AttemptChanges(&before, &h.attempt),
+			}
+			return []effect{{event: e, task: &h.task}}, nil
+		})
+}
+
+// ReleaseAttempt is attempt.release (T-07, CL-11): the task is ready again in its old place (OR-4).
+// The attempt's actors release it (outcome released); a Producer only with force (outcome
+// cancelled, F-1).
+func (c *Core) ReleaseAttempt(ctx context.Context, caller domain.Caller, in AttemptRelease) (AttemptAnswer, error) {
+	call := AttemptCall{Attempt: in.Attempt}
+	return attemptWrite(ctx, c, caller, OpAttemptRelease, in, in.Attempt,
+		func(AttemptRelease) error { return errors.Join(checkAttemptCall(call), checkRelease(in)) },
+		func(ctx context.Context, h *held, now time.Time) ([]effect, error) {
+			outcome := domain.OutcomeReleased
+			if !h.byActor {
+				outcome = domain.OutcomeCancelled
+			}
+			effects, err := h.move(ctx, c, domain.Move{Op: OpAttemptRelease, Note: in.Reason, ByHolder: h.byActor, Force: in.Force}, now)
+			if err != nil {
+				return nil, err
+			}
+			h.attempt.End(outcome, caller.ActorID, in.Reason, now)
+			return effects, c.ports.Attempts.UpdateAttempt(ctx, h.attempt)
+		})
+}
+
+func checkRelease(in AttemptRelease) error {
+	if in.Reason == nil {
+		return &domain.RefusalError{Code: domain.CodeValidationFailed, Detail: "the release is not valid", Fields: []domain.FieldProblem{
+			{Field: argReason, Code: domain.FieldRequired, Problem: "is required: why the task goes back (T-07)"},
+		}}
+	}
+	return domain.CheckReason(in.Reason)
+}
+
+func checkAttemptCall(in AttemptCall) error {
+	var p []domain.FieldProblem
+	if _, err := uuid.Parse(in.Attempt); err != nil {
+		p = append(p, domain.FieldProblem{Field: "attempt", Code: domain.FieldMalformed, Problem: "must be an attempt's id"})
+	}
+	if in.ProgressNote != nil && (len([]rune(*in.ProgressNote)) > domain.LineMax || *in.ProgressNote == "") {
+		p = append(p, domain.FieldProblem{Field: "progress_note", Code: domain.FieldTooLong, Problem: "must be 1 to 500 characters", Max: domain.LineMax})
+	}
+	if len(p) == 0 {
+		return checkClaim(QueueClaim{Lane: new(""), WorkerLabel: in.WorkerLabel, SessionRef: in.SessionRef, Model: in.Model})
+	}
+	return &domain.RefusalError{Code: domain.CodeValidationFailed, Detail: "the call is not valid", Fields: p}
+}
+
+// held is an attempt operation's rows, locked: the task, the attempt, the lease terms of its lane,
+// whether the caller is one of the attempt's actors and whether the call revives it (CL-10).
+type held struct {
+	task    domain.Task
+	attempt domain.Attempt
+	terms   leaseTerms
+	byActor bool
+	revive  bool
+	before  domain.Task
+}
+
+// move takes the task through the table by m, writes it and the attempt, and returns its event.
+func (h *held) move(ctx context.Context, c *Core, m domain.Move, now time.Time) ([]effect, error) {
+	step, err := domain.Transit(&h.task, m)
+	if err != nil {
+		return nil, err
+	}
+	domain.ApplyStep(&h.task, step, now)
+	h.task.CurrentAttemptID = nil
+	if step.To == domain.StatusClaimed || step.To == domain.StatusInProgress {
+		h.task.CurrentAttemptID = &h.attempt.ID
+	}
+	h.task.Version, h.task.UpdatedAt, h.task.LastActivityAt = h.before.Version+1, now, now
+	if err := c.ports.Tasks.UpdateTask(ctx, h.task); err != nil {
+		return nil, err
+	}
+	if err := c.ports.Attempts.UpdateAttempt(ctx, h.attempt); err != nil {
+		return nil, err
+	}
+	return []effect{{event: attemptEvent(m.Op, &h.before, &h.task, h.attempt.ID, m.Note), task: &h.task}}, nil
+}
+
+// attemptWrite runs an attempt operation through the pipeline: the attempt and its task locked,
+// the caller one of its actors (or a Producer, for release with force), an ended attempt refused
+// attempt_ended unless the heartbeat revives it (CL-9, CL-10), then body.
+func attemptWrite[I any](ctx context.Context, c *Core, caller domain.Caller, op string, in I, ref string, validate func(I) error,
+	body func(context.Context, *held, time.Time) ([]effect, error),
+) (AttemptAnswer, error) {
+	return write(ctx, c, caller, writeOp[I, AttemptAnswer]{
+		op: op, in: in, validate: validate,
+		body: func(ctx context.Context, _ I, now time.Time) (AttemptAnswer, []effect, error) {
+			h, err := c.holdAttempt(ctx, caller, op, ref)
+			if err != nil {
+				return AttemptAnswer{}, nil, err
+			}
+			effects, err := body(ctx, h, now)
+			if err != nil {
+				return AttemptAnswer{}, nil, err
+			}
+			if h.task.Key, err = c.taskKey(ctx, h.task.Number); err != nil {
+				return AttemptAnswer{}, nil, err
+			}
+			ans := AttemptAnswer{Attempt: c.attemptView(ctx, h.attempt, now, h.terms), Task: &h.task, Revived: h.revive}
+			if h.attempt.LeaseExpiresAt != nil {
+				ans.Lease = h.terms.wire(h.attempt.LeaseExpiresAt)
+			}
+			return ans, effects, nil
+		},
+	})
+}
+
+// holdAttempt reads and locks an attempt operation's rows and decides who may go on (CL-9).
+func (c *Core) holdAttempt(ctx context.Context, caller domain.Caller, op, ref string) (*held, error) {
+	id := uuid.MustParse(ref) // validated
+	a, err := c.ports.Attempts.Attempt(ctx, id)
+	if errors.Is(err, ErrNotFound) {
+		return nil, &domain.RefusalError{Code: domain.CodeNotFound, Entity: domain.EntityAttempt, Detail: "no attempt " + ref}
+	}
+	if err != nil {
+		return nil, err
+	}
+	t, err := c.ports.Tasks.TaskForUpdate(ctx, a.TaskID)
+	if err == nil {
+		a, err = c.ports.Attempts.Attempt(ctx, id) // as it is under the task's lock
+	}
+	if err != nil {
+		return nil, err
+	}
+	h := &held{task: t, attempt: a, before: t, byActor: a.IsActor(caller.ActorID)}
+	if h.terms, err = c.leaseTerms(ctx, a.TaskLane); err != nil {
+		return nil, err
+	}
+	if !h.byActor && op != OpAttemptRelease {
+		return nil, &domain.RefusalError{Code: domain.CodeForbidden, Detail: op + " is for the attempt's holder or who claimed it"}
+	}
+	if !h.byActor {
+		if err := c.mayForce(ctx, caller); err != nil {
+			return nil, err
+		}
+	}
+	if a.Open() {
+		return h, nil
+	}
+	if op == OpAttemptHeartbeat && h.byActor && a.Revivable(&t) {
+		h.revive = true
+		return h, nil
+	}
+	return nil, c.attemptEnded(ctx, &a, &t)
+}
+
+// mayForce is F-1's caller: someone who is not the attempt's actor needs produce to take a task back.
+func (c *Core) mayForce(ctx context.Context, caller domain.Caller) error {
+	me, err := c.ports.Actors.Actor(ctx, caller.ActorID)
+	if err != nil {
+		return err
+	}
+	if !me.Can(domain.CapProduce) || (caller.Scopes != nil && !containsCap(caller.Scopes, domain.CapProduce)) {
+		return &domain.RefusalError{Code: domain.CodeForbidden, Capability: domain.CapProduce, Detail: "taking back a task someone else holds needs the produce capability"}
+	}
+	return nil
+}
+
+// attemptEnded is CL-9's refusal, naming who holds the task now.
+func (c *Core) attemptEnded(ctx context.Context, a *domain.Attempt, t *domain.Task) error {
+	now := ""
+	if t.CurrentAttemptID != nil {
+		if cur, err := c.ports.Attempts.Attempt(ctx, *t.CurrentAttemptID); err == nil {
+			now = c.handleOf(ctx, cur.Holder)
+		}
+	}
+	by := ""
+	if a.EndedBy != nil {
+		by = c.handleOf(ctx, *a.EndedBy)
+	}
+	return domain.AttemptEndedError(a, by, now)
+}
+
+// attemptView is a as the surfaces show it at now.
+func (c *Core) attemptView(ctx context.Context, a domain.Attempt, now time.Time, terms leaseTerms) AttemptView {
+	v := AttemptView{
+		Attempt: a, Holder: c.handleOf(ctx, a.Holder), ClaimedBy: c.handleOf(ctx, a.ClaimedBy),
+		LeaseState: a.LeaseStateAt(now, terms.lateAfter), HeartbeatSeconds: int64(terms.heartbeat / time.Second),
+	}
+	if a.EndedBy != nil {
+		v.EndedBy = new(c.handleOf(ctx, *a.EndedBy))
+	}
+	return v
+}
+
+// attemptEvent is the one event of a call that moves a task with its attempt (W4-01a): about the
+// task, carrying the attempt.
+func attemptEvent(op string, before, after *domain.Task, attempt uuid.UUID, reason *string) *domain.Event {
+	from, to := before.Status, after.Status
+	return &domain.Event{
+		Action: op, Entity: domain.EntityTask, EntityID: after.ID, AttemptID: &attempt,
+		Changes: domain.TaskChanges(before, after), FromStatus: &from, ToStatus: &to, Reason: reason,
+	}
+}
+
+// leaseTerms are the lease settings of 02#18 for a lane: its own lease length, or the setting.
+type leaseTerms struct {
+	lease, heartbeat, lateAfter time.Duration
+	maxExpired                  int64
+}
+
+func (t leaseTerms) wire(expires *time.Time) *LeaseTerms {
+	return &LeaseTerms{ExpiresAt: expires, HeartbeatSeconds: int64(t.heartbeat / time.Second), LateAfterSeconds: int64(t.lateAfter / time.Second)}
+}
+
+func (c *Core) leaseTerms(ctx context.Context, lane string) (leaseTerms, error) {
+	set, err := c.storedSettings(ctx)
+	if err != nil {
+		return leaseTerms{}, err
+	}
+	n := func(key string) int64 {
+		def, _ := domain.SettingNamed(key)
+		var v float64
+		_ = json.Unmarshal(settingValue(def, set).Value, &v) // a stored setting passed CheckSetting
+		return int64(v)
+	}
+	sec := func(key string) time.Duration { return time.Duration(n(key)) * time.Second }
+	t := leaseTerms{
+		lease: sec("lease.seconds"), heartbeat: sec("lease.heartbeat_seconds"), lateAfter: sec("lease.late_after_seconds"),
+		maxExpired: n("lease.max_expired_attempts"),
+	}
+	lanes, err := c.ports.Lanes.Lanes(ctx)
+	for _, l := range lanes {
+		if l.Key == lane && l.LeaseSeconds != nil {
+			t.lease = time.Duration(*l.LeaseSeconds) * time.Second
+		}
+	}
+	return t, err
+}
+
+func sessionValue(body *string, header string) *string {
+	if body != nil {
+		return body
+	}
+	return text(header)
+}
+
+func containsCap(caps []domain.Capability, c domain.Capability) bool {
+	for _, x := range caps {
+		if x == c {
+			return true
+		}
+	}
+	return false
+}

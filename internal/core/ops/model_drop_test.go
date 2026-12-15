@@ -64,6 +64,8 @@ func (m *model) expectDrop(rt *rapid.T, c domain.Caller, in ops.TaskDrop, i int)
 	switch {
 	case !t.Status.Open():
 		return domain.CodeInvalidTransition
+	case t.CurrentAttemptID != nil:
+		return domain.CodeTaskHeld
 	case slices.ContainsFunc(m.tasks, func(k domain.Task) bool { return k.ParentID != nil && *k.ParentID == t.ID && k.Status.Open() }):
 		return domain.CodeOpenChildren
 	case in.Drop.OtherTask != nil && other == nil:

@@ -58,6 +58,7 @@ func resultNames() map[string]string {
 		ops.OpLaneSave: "Lane", ops.OpLaneArchive: "Lane", ops.OpLaneList: "LaneList", ops.OpTagUpdate: "Tag",
 		ops.OpAttachmentAdd: attachment, ops.OpCommentAdd: "Comment", ops.OpCommentList: "CommentPage", ops.OpAttachmentList: "AttachmentPage", ops.OpAttachmentUpload: attachment, ops.OpAttachmentUpdate: attachment, ops.OpAttachmentGet: attachment, ops.OpTagList: "TagPage", ops.OpSettingSet: "Setting", ops.OpMetaDescribe: "Meta",
 		ops.OpCredentialIssue: "Credential", ops.OpCredentialList: "CredentialList", ops.OpCredentialRevoke: "Credential",
+		ops.OpQueueClaim: "Claim", ops.OpQueuePeek: "Peek", ops.OpAttemptStart: "AttemptAnswer", ops.OpAttemptHeartbeat: "AttemptAnswer", ops.OpAttemptRelease: "AttemptAnswer",
 	}
 }
 

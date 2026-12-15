@@ -140,6 +140,26 @@ var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is
 	// every actor holds, and the row rule is the operation's (decision W2-14d).
 	{Name: OpCredentialList, Kind: KindRead, Needs: domain.CapRead, Surfaces: apiUI, Summary: "Read the credentials, newest first and without secrets: all for an admin, else the caller's own"},
 	{Name: OpCredentialRevoke, Kind: KindWrite, Needs: domain.CapRead, Surfaces: apiUI, Summary: "Revoke a credential with a reason: the next call with it is refused, and its row stays"},
+	{
+		Name: OpQueueClaim, Kind: KindWrite, Needs: domain.CapConsume, Surfaces: apiMCP,
+		Summary: "Claim the next ready task of a lane, or one by id, with a lease to keep by heartbeat; nothing ready is an answer, not an error",
+	},
+	{
+		Name: OpQueuePeek, Kind: KindRead, Needs: domain.CapRead, Surfaces: apiMCP,
+		Summary: "See what a claim would take in a lane, or every lane: how many are eligible, the next ones, the open attempts",
+	},
+	{
+		Name: OpAttemptStart, Kind: KindWrite, Needs: domain.CapRead, Surfaces: apiMCP,
+		Summary: "Start a claimed attempt: the task goes to in_progress; for the attempt's holder or who claimed it",
+	},
+	{
+		Name: OpAttemptHeartbeat, Kind: KindWrite, Needs: domain.CapRead, Surfaces: apiMCP,
+		Summary: "Keep an attempt's lease alive, with an optional progress note; revives an expired attempt nobody took",
+	},
+	{
+		Name: OpAttemptRelease, Kind: KindWrite, Needs: domain.CapRead, Surfaces: apiMCP,
+		Summary: "Give a claimed task back with a reason: it is ready again in its old place; another's only with force",
+	},
 }
 
 // Catalogue returns every operation the core offers, in a stable order.

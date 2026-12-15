@@ -45,6 +45,8 @@ func (m *model) expectClose(rt *rapid.T, c domain.Caller, in ops.TaskClose, i in
 		return domain.CodeNotFound
 	case !m.tasks[i].Status.Open() || m.tasks[i].Status == domain.StatusInReview:
 		return domain.CodeInvalidTransition
+	case m.tasks[i].CurrentAttemptID != nil:
+		return domain.CodeTaskHeld
 	case m.hasChild(m.tasks[i].ID, true):
 		return domain.CodeOpenChildren
 	}

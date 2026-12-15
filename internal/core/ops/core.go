@@ -21,6 +21,8 @@ type Ports struct {
 	Blobs       Blobs
 	Media       MediaTypes
 	Comments    CommentStore
+	Attempts    AttemptStore
+	Queue       Queue
 	Links       LinkStore
 	Events      EventStore
 	Idempotency IdempotencyStore
@@ -41,7 +43,7 @@ func New(p Ports) (*Core, error) {
 		"Clock": p.Clock != nil, "IDs": p.IDs != nil, "Unit": p.Unit != nil,
 		"Signals": p.Signals != nil, "Tasks": p.Tasks != nil, "Events": p.Events != nil,
 		"Actors": p.Actors != nil, "Lanes": p.Lanes != nil, "Tags": p.Tags != nil, "Attachments": p.Attachments != nil, "Blobs": p.Blobs != nil, "Media": p.Media != nil, "Links": p.Links != nil,
-		"Comments": p.Comments != nil, "Idempotency": p.Idempotency != nil, "Settings": p.Settings != nil,
+		"Comments": p.Comments != nil, "Attempts": p.Attempts != nil, "Queue": p.Queue != nil, "Idempotency": p.Idempotency != nil, "Settings": p.Settings != nil,
 		"Credentials": p.Credentials != nil, "Secrets": p.Secrets != nil,
 	} {
 		if !set {

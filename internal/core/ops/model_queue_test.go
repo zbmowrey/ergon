@@ -1,0 +1,275 @@
+package ops_test
+
+import (
+	"context"
+	"slices"
+
+	"github.com/google/uuid"
+	"pgregory.net/rapid"
+
+	"github.com/zbmowrey/ergon/internal/core/domain"
+	"github.com/zbmowrey/ergon/internal/core/ops"
+)
+
+// The model's queue and attempts (TS-2, W4-01): queue.claim takes the first eligible task of the
+// one order (CL-1, CL-2) or the task named (CL-3); attempt.start, attempt.heartbeat and
+// attempt.release are for the attempt's actors (CL-9), a heartbeat revives an expired attempt
+// nobody took (CL-10), and a release by another needs force (F-1). queue.peek writes nothing.
+
+// claimable are the model's tasks a claim for lanes may take at now, in pull order.
+func (m *model) claimable(rt *rapid.T, lanes []string, kind *string, anyKind bool) []domain.Task {
+	var out []domain.Task
+	for _, t := range m.tasks {
+		if t.Lane != nil && slices.Contains(lanes, *t.Lane) && (anyKind || domain.AgentKindFits(&t, kind)) &&
+			len(domain.NotEligibleBecause(&t, m.eligibility(t), m.h.Clock.Now())) == 0 {
+			out = append(out, t)
+		}
+	}
+	order := domain.TaskSort{Key: domain.SortOrder}
+	slices.SortFunc(out, func(a, b domain.Task) int { return order.Compare(order.PositionOf(a), order.PositionOf(b)) })
+	return out
+}
+
+func (m *model) eligibility(t domain.Task) domain.EligibilityFacts {
+	r := m.readyFacts(t)
+	f := domain.EligibilityFacts{HasChildren: r.HasChildren, LaneArchived: r.LaneArchived}
+	for _, l := range m.links {
+		if l.From == t.ID && l.Kind == domain.LinkDependsOn {
+			f.Dependencies = append(f.Dependencies, m.tasks[m.taskIndex(l.To)].Status)
+		}
+	}
+	return f
+}
+
+func (m *model) taskIndex(id uuid.UUID) int {
+	return slices.IndexFunc(m.tasks, func(t domain.Task) bool { return t.ID == id })
+}
+
+func (m *model) agentKind(rt *rapid.T, c domain.Caller) *string {
+	for _, a := range m.actorsKnown(rt) {
+		if a.ID == c.ActorID {
+			return a.AgentKind
+		}
+	}
+	return nil
+}
+
+func (m *model) laneOpen(key string) (domain.Lane, bool) {
+	l, ok := m.lanes[key]
+	return l, ok && l.ArchivedAt == nil
+}
+
+// claimableTask files a task of lane any that meets the ready rule and readies it, so claims and
+// attempts get drawn often (a drawn task.create rarely makes one).
+func (m *model) claimableTask(rt *rapid.T) {
+	c := domain.Caller{ActorID: actorA, Surface: domain.SurfaceAPI, RequestID: "r"}
+	n := len(m.tasks)
+	m.send(rt, c, ops.TaskInput{Fields: domain.Input{"title": "work", "goal": "the goal", "lane": domain.LaneAny}})
+	if len(m.tasks) != n+1 {
+		rt.Skip("the agent may not file")
+	}
+	before := m.written()
+	got, err := m.h.ReadyTask(context.Background(), c, ops.TaskReady{Task: m.tasks[n].Key})
+	if err != nil {
+		rt.Skip("the agent may not ready it")
+	}
+	m.moved(rt, before, ops.OpTaskReady, n, got)
+}
+
+func (m *model) claim(rt *rapid.T) {
+	c := caller(rt)
+	in := ops.QueueClaim{Lane: rapid.SampledFrom([]*string{new(domain.LaneAny), new("opus"), nil}).Draw(rt, "lane")}
+	i := -2
+	if in.Lane == nil || sometimes(rt, 4, "claim by id") {
+		var ref string
+		i, ref = m.drawTask(rt)
+		in.Task = &ref
+	}
+	want, code := m.expectClaim(rt, c, in, i)
+	before := m.written()
+	got, err := m.h.ClaimTask(context.Background(), c, in)
+	if m.refusedMove(rt, ops.OpQueueClaim, before, code, err) {
+		return
+	}
+	if want < 0 {
+		if got.Claimed {
+			rt.Fatalf("queue.claim %+v claimed %s; the model has nothing eligible", in, got.Task.Key)
+		}
+		m.nothingWritten(rt, before, "a claim of nothing")
+		return
+	}
+	if !got.Claimed || got.Task.ID != m.tasks[want].ID || got.Task.Status != domain.StatusClaimed || got.Attempt.Attempt.Number != m.tasks[want].AttemptCount+1 {
+		rt.Fatalf("queue.claim %+v answered %+v; want %s claimed", in, got, m.tasks[want].Key)
+	}
+	m.moved(rt, before, ops.OpQueueClaim, want, *got.Task)
+	m.attempts = append(m.attempts, got.Attempt.Attempt.ID)
+}
+
+// expectClaim is the task the model expects a claim to take (-1: none), or the refusal's code.
+func (m *model) expectClaim(rt *rapid.T, c domain.Caller, in ops.QueueClaim, i int) (int, domain.Code) {
+	if code := m.admits(rt, c, domain.CapConsume); code != "" {
+		return 0, code
+	}
+	kind := m.agentKind(rt, c)
+	var lane domain.Lane
+	if in.Lane != nil {
+		var ok bool
+		if lane, ok = m.laneOpen(*in.Lane); !ok {
+			return 0, domain.CodeValidationFailed
+		}
+	}
+	if in.Task == nil {
+		next := m.claimable(rt, []string{lane.Key, domain.LaneAny}, kind, false)
+		if len(next) == 0 {
+			return -1, ""
+		}
+		return m.taskIndex(next[0].ID), ""
+	}
+	if i < 0 {
+		return 0, domain.CodeNotFound
+	}
+	t := m.tasks[i]
+	if t.CurrentAttemptID != nil {
+		return 0, domain.CodeTaskHeld
+	}
+	because := domain.NotEligibleBecause(&t, m.eligibility(t), m.h.Clock.Now())
+	if fits, _ := domain.LaneFits(t.Lane, lane, false); in.Lane != nil && !fits {
+		because = append(because, domain.NotEligibleLane)
+	}
+	if len(because) > 0 || !domain.AgentKindFits(&t, kind) {
+		return 0, domain.CodeNotEligible
+	}
+	return i, ""
+}
+
+func (m *model) peek(rt *rapid.T) {
+	c := caller(rt)
+	in := ops.QueuePeek{Lane: rapid.SampledFrom([]*string{new(domain.LaneAny), new("no-such-lane"), nil}).Draw(rt, "lane")}
+	before := m.written()
+	got, err := m.h.PeekQueue(context.Background(), c, in)
+	m.nothingWritten(rt, before, ops.OpQueuePeek)
+	code := m.admits(rt, c, domain.CapRead)
+	if _, ok := m.laneOpen(deref(in.Lane)); code == "" && in.Lane != nil && !ok {
+		code = domain.CodeValidationFailed
+	}
+	if code != "" {
+		refusedWith(rt, ops.OpQueuePeek, err, code)
+		return
+	}
+	if err != nil || len(got) == 0 {
+		rt.Fatalf("queue.peek %+v answered %+v (error %v)", in, got, err)
+	}
+	for _, p := range got {
+		if want := len(m.claimable(rt, []string{p.Lane, domain.LaneAny}, nil, true)); p.EligibleCount != want {
+			rt.Fatalf("queue.peek of %s counts %d eligible; the model %d", p.Lane, p.EligibleCount, want)
+		}
+	}
+}
+
+// drawAttempt is one of the attempts claims made, with its row and its task's place in the model.
+func (m *model) drawAttempt(rt *rapid.T) (domain.Attempt, int) {
+	if len(m.attempts) == 0 {
+		rt.Skip("no attempt yet")
+	}
+	id := rapid.SampledFrom(m.attempts).Draw(rt, "attempt")
+	a, err := m.h.Store.Attempt(context.Background(), id)
+	if err != nil {
+		rt.Fatalf("attempt %s: %v", id, err)
+	}
+	return a, m.taskIndex(a.TaskID)
+}
+
+// attemptCode is the code an attempt call is refused with before its own rules, or "".
+func (m *model) attemptCode(rt *rapid.T, c domain.Caller, a domain.Attempt, i int, revives bool) domain.Code {
+	switch {
+	case m.admits(rt, c, domain.CapRead) != "", !a.IsActor(c.ActorID):
+		return domain.CodeForbidden
+	case !a.Open() && !(revives && a.Revivable(&m.tasks[i])):
+		return domain.CodeAttemptEnded
+	}
+	return ""
+}
+
+func (m *model) attemptStart(rt *rapid.T) {
+	c := caller(rt)
+	a, i := m.drawAttempt(rt)
+	code := m.attemptCode(rt, c, a, i, false)
+	before := m.written()
+	got, err := m.h.StartAttempt(context.Background(), c, ops.AttemptCall{Attempt: a.ID.String()})
+	if m.refusedMove(rt, ops.OpAttemptStart, before, code, err) {
+		return
+	}
+	if a.State != domain.AttemptClaimed {
+		m.nothingWritten(rt, before, "starting a running attempt")
+		return
+	}
+	if got.Task.Status != domain.StatusInProgress || got.Attempt.Attempt.State != domain.AttemptRunning {
+		rt.Fatalf("attempt.start answered %+v", got)
+	}
+	m.moved(rt, before, ops.OpAttemptStart, i, *got.Task)
+}
+
+func (m *model) heartbeat(rt *rapid.T) {
+	c := caller(rt)
+	a, i := m.drawAttempt(rt)
+	in := ops.AttemptCall{Attempt: a.ID.String(), ProgressNote: rapid.SampledFrom([]*string{nil, new("half way")}).Draw(rt, "note")}
+	code := m.attemptCode(rt, c, a, i, true)
+	before := m.written()
+	got, err := m.h.Heartbeat(context.Background(), c, in)
+	if m.refusedMove(rt, ops.OpAttemptHeartbeat, before, code, err) {
+		return
+	}
+	switch {
+	case !a.Open():
+		if !got.Revived || got.Task.CurrentAttemptID == nil || *got.Task.CurrentAttemptID != a.ID {
+			rt.Fatalf("a heartbeat on an expired attempt nobody took answered %+v; want it revived (CL-10)", got)
+		}
+		m.moved(rt, before, ops.OpAttemptHeartbeat, i, *got.Task)
+	case in.ProgressNote != nil:
+		m.oneEvent(rt, before, ops.OpAttemptHeartbeat, domain.EntityAttempt)
+		m.events[len(m.events)-1].task = a.TaskID
+		m.tasks[i].LastEventSeq = int64(len(m.events))
+	default:
+		m.nothingWritten(rt, before, "a heartbeat with no note (E-5)")
+	}
+}
+
+func (m *model) release(rt *rapid.T) {
+	c := caller(rt)
+	a, i := m.drawAttempt(rt)
+	in := ops.AttemptRelease{Attempt: a.ID.String(), Reason: m.reasonDraw(rt), Force: rapid.Bool().Draw(rt, "force")}
+	code := m.expectRelease(rt, c, a, i, in)
+	before := m.written()
+	got, err := m.h.ReleaseAttempt(context.Background(), c, in)
+	if m.refusedMove(rt, ops.OpAttemptRelease, before, code, err) {
+		return
+	}
+	if got.Task.Status != domain.StatusReady || got.Task.CurrentAttemptID != nil || got.Attempt.Attempt.Open() {
+		rt.Fatalf("attempt.release answered %+v", got)
+	}
+	m.moved(rt, before, ops.OpAttemptRelease, i, *got.Task)
+}
+
+func (m *model) expectRelease(rt *rapid.T, c domain.Caller, a domain.Attempt, i int, in ops.AttemptRelease) domain.Code {
+	switch {
+	case m.admits(rt, c, domain.CapRead) != "":
+		return domain.CodeForbidden
+	case in.Reason == nil || codeOf(domain.CheckReason(in.Reason)) != "":
+		return domain.CodeValidationFailed
+	case !a.IsActor(c.ActorID) && m.admits(rt, c, domain.CapProduce) != "":
+		return domain.CodeForbidden
+	case !a.Open():
+		return domain.CodeAttemptEnded
+	case !a.IsActor(c.ActorID) && !in.Force:
+		return domain.CodeTaskHeld
+	}
+	return ""
+}
+
+func deref[T any](p *T) T {
+	var zero T
+	if p == nil {
+		return zero
+	}
+	return *p
+}

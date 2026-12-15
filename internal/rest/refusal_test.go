@@ -22,7 +22,7 @@ import (
 // fails the suite until it is added.
 var pathValues = map[string]string{
 	"task": "ERG-1", "actor": "agent-1", "lane": "any", "tag": "bug", "credential": harness.CountingID(1).String(), "key": "lease.seconds",
-	"link": harness.CountingID(1).String(), "attachment": harness.CountingID(1).String(),
+	"link": harness.CountingID(1).String(), "attachment": harness.CountingID(1).String(), "attempt": harness.CountingID(1).String(),
 }
 
 var param = regexp.MustCompile(`\{([a-z]+)\}`)
