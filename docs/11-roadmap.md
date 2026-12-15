@@ -849,8 +849,44 @@ record. No new story; S-18 (backups and a proven restore) moved here from phase 
 - **E7.6 The upgrade drill (B8)** has passed at least once (PH-09).
 - **E7.7 Stage 3 measured.** The stage 3 entry measurement of 08#12 is done and its result is
   recorded as go or stay. Stage 3 itself is not part of v1.
-- **E7.8 `1.0.0`** is tagged after E7.1 to E7.7, as a deliberate release, with the owner's yes
+- **E7.8 `1.0.0`** is tagged after E7.1 to E7.7 and E7.9, as a deliberate release, with the owner's yes
   (PH-11).
+- **E7.9 Branch-Protection floor restored.** `.github/scorecard-floor.json` holds Branch-Protection at
+  its v1 target of 09#2.4 again (4), lowered to 3 until v1 by ERG-1039, and the published score meets it.
+
+### 5.6.1 Phase 7 cut into tasks
+
+Cut on 2026-12-15 (know task 20261215-98, Ergon ERG-1239) under FT-a to FT-n of 5.4.1. Columns as
+5.3.1; `W7-nn` is a phase 7 task, `P7-x` a decision of this cut. Every row merges when green (FT-i).
+**Start now** marks a row whose true dependencies are already on main. Rows marked *(know)* work in
+the dispatcher's repository (rule 8), as W4-14 did. E7.1's soak runs on the calendar after G2; every
+other row is built beside it, so the two weeks cost no extra time (section 6).
+
+| Task | Lane | After | Covers | Goal | Done when |
+|---|---|---|---|---|---|
+| **W7-01** | sonnet/medium | | M4 and M5 baselines; E7.1, E7.2 | **Start now** *(know)*. Freeze the baselines of section 8 before G2 changes how tasks run: turns per task (M4) and the share of attempts ending without QUESTION or BLOCKED (M5) over the last 50 tasks dispatched from files, read from their result files and Conductor's log, with the script that read them | Baselines and the script stored in know's ergon project; the script reruns to the same numbers |
+| **W7-02** | sonnet/medium | W7-01 | E7.1, E7.2; M3 to M5 | **Start now** *(know)*. The stage 2 report as a script: over a period it reads Ergon (`attempt.list`, `event.list`) and the task folders and reports each exit condition of 08#12 (tasks worked twice; results or answers lost; outages replayed and entries refused, by reason; late while alive per 50 attempts; turns per task), M3 (hand-written briefs in `pull`) and M5 beside its baseline | Runs on a scratch instance's history with a planted case of each failure and names it |
+| **W7-03** | opus/medium | W4-17 (E4 passed, ERG-1238) | G2; 08#12 "the day of the switch" | The switch to stage 2: the four steps of 08#12 on a quiet day, lane `sonnet` first (the pilot), the other lanes when it has finished 10 tasks with none worked twice and no result lost (section 6). The owner is told the day (section 11) | Every lane on `pull`; the day recorded in the chronicle; the date starts E7.1's clock |
+| **W7-04** | opus/medium | W7-02, W7-03, 50 tasks and two weeks on `pull` | E7.1, E7.2 | Read the stage 2 period with W7-02's report; any failed condition is fixed and the period restarts from the fix (08#12); a drop in M5 of more than 15 points opens the bundle investigation (C-06) first | A verdict on E7.1 and E7.2 with the report stored in evidence |
+| **W7-05** | opus/medium | owner credential (W4-02), ERG-1140 | E7.3; S-18; 10#8 | The restore drill as a script (10#8 steps 1 to 4: point-in-time recovery to scratch storage, the current image on it, counts compared, RPO and RTO recorded, scratch deleted), run once now as a rehearsal so the final run in W7-12 is routine | One recorded drill within the targets of 10#8 (or the targets changed by decision); S-18 criteria pass |
+| **W7-06** | sonnet/medium | | E7.4; 10#10 | **Start now.** Each row of 10#10 not yet a full entry in 10.1 (Agents report 401, Board does not update live, Leases expiring, Signals late, 400 on every request, Migrate failed) becomes one, and is run once on a scratch instance by inducing it (a revoked token, Reverb stopped, a late lease, a wrong host, a failing migration). "Restore needed" is run by W7-05 | Every row of 10#10 is a full entry with the date it was run |
+| **W7-07** | sonnet/medium | | E7.5; OSPS L2 GV-01.01/02, GV-03.02, SA-03.01, VM-01.01, VM-03.01, VM-04.01 | **Start now.** The Level 2 documents of 09#2.4 checked against the stored OSPS report and completed: `MAINTAINERS.md` (on main) and `SECURITY.md` (on main) re-read for GV-01 and VM-01/03; the contributor guide gains its acceptance rules; a security assessment (SA-03.01, none yet); how advisories are published | Each control met in the OSPS report or named in the README as ruled out by Q5 = A |
+| **W7-08** | sonnet/medium | | E7.5; OSPS L2 LE-01.01 (DCO, CO-b; 09#7) | **Start now.** A sign-off on every commit: the DCO check as a required status, the agents' commit path signing off, and history before the cut-in date named in the README. A workflow change: one independent subagent security review first (FT-n) | A pull request without sign-off is refused; LE-01.01 met in the report |
+| **W7-09** | sonnet/medium | W7-07, W7-08 | E7.5, E7.9; 09#2.4; ERG-1039 | Scorecard at v1: the OSPS report (already stored by `scheduled.yml`) run at Level 2; `scorecard-floor.json` raised to every v1 target of 09#2.4 (Branch-Protection back to 4, E7.9; CII-Best-Practices 5 once the owner has registered the badge, an outward act; Maintained under P7-b) | `just scorecard-floor` green at the v1 targets; the stored report shows Level 2 less what Q5 = A rules out |
+| **W7-10** | sonnet/medium | a Laravel Go release after the pinned one | E7.6; B8; S-29 criterion 2; PH-09 | The upgrade drill: bump the framework pin by the documented steps (D-26); no file under `internal/` changes and the suites pass. If no release exists by W7-12, PH-09 applies and the verdict says so | B8 passed and recorded, S-29 done, or PH-09 recorded in W7-12's verdict |
+| **W7-11** | opus/medium | W7-03 | E7.7; 08#12 stage 3 entry | *(know)* The stage 3 measurement: the tokens the Ergon tools add to a worker's context, prompt-cache sharing across workers started at different times, and a 10-task trial in which every result arrives as the worker's own call or through the fallback | The result recorded as go or stay, with the token number the owner is asked to accept |
+| **W7-12** | opus/medium | W7-04 to W7-11 | E7.1 to E7.9; DOD-P-1 to DOD-P-9; FT-c, FT-j | Phase 7's exit as the final UAT: the restore drill run (E7.3, no older than 90 days at `1.0.0`), one green `property-long` on the exit commit, `decisions.md` swept (FT-d), S-18 and phase 7 `done` in traceability, evidence and review | A verdict per E7 line; the owner's yes for `1.0.0` asked (section 11) |
+| **W7-13** | sonnet/low | W7-12 and the owner's yes | E7.8; PH-11 | Release `1.0.0` (release-please `Release-As`), outside a pin-poller window (FT-k); the deploy's stability window passes | `v1.0.0` tagged, signed and running on the cluster |
+
+**Decisions of this cut** (worker defaults the owner may overrule):
+
+| Id | Decision | Reason |
+|---|---|---|
+| P7-a | E7.9 is added to the exit test: the Branch-Protection floor goes back to 4 before `1.0.0` (W7-09) | ERG-1039 lowered it to 3 "until v1"; without an exit line the restore has no owner |
+| P7-b | Scorecard's Maintained check scores 0 until the repository is 90 days old (09#2.4), about 2027-03-11. If `1.0.0` comes before then, its floor stays 0 and the README says why; it is raised to 10 at the first floor run after that date | A calendar wait must not hold v1; the floor moves only up, so raising it later is in the rules |
+| P7-c | The rest of 07#3.6 (lanes, tag colours, deleted tasks, agents and tokens on Settings; P6-c) is not on phase 7's exit path; it goes after v1 (section 12) | Phase 7 has no new story (5.6) |
+| P7-d | Baselines (W7-01) and the report (W7-02) start before G2 | The baselines are "before G2"; frozen now, they cannot be read off a changed process |
+| P7-e | The restore drill runs twice: a rehearsal in W7-05 and the recorded final in W7-12 | E7.3 wants it in the final UAT and under 90 days old; a first run as the UAT is the riskiest place to find a broken step |
 
 ## 6. Cut-over gates
 
