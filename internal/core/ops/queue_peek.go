@@ -2,6 +2,7 @@ package ops
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
@@ -102,11 +103,7 @@ func (c *Core) peekLane(ctx context.Context, l domain.Lane, includeAccepted bool
 	if err != nil {
 		return LanePeek{}, err
 	}
-	counts, err := c.laneCounts(ctx, q, n)
-	if err != nil {
-		return LanePeek{}, err
-	}
-	p := LanePeek{Lane: l.Key, EligibleCount: n, Counts: counts, Next: []domain.Task{}, OpenAttempts: []AttemptView{}}
+	p := LanePeek{Lane: l.Key, EligibleCount: n, Next: []domain.Task{}, OpenAttempts: []AttemptView{}}
 	for _, id := range ids {
 		t, terr := c.task(ctx, id.String())
 		if terr != nil {
@@ -122,5 +119,7 @@ func (c *Core) peekLane(ctx context.Context, l domain.Lane, includeAccepted bool
 	for _, a := range open {
 		p.OpenAttempts = append(p.OpenAttempts, c.attemptView(ctx, a, now, terms))
 	}
-	return p, err
+	var cerr error
+	p.Counts, cerr = c.laneCounts(ctx, q, n)
+	return p, errors.Join(err, cerr)
 }

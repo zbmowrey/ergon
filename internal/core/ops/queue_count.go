@@ -5,6 +5,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/zbmowrey/ergon/internal/core/domain"
 )
 
@@ -13,22 +15,17 @@ import (
 // read from the eligible ready tasks only, so a task waiting on a dependency never sets it.
 func (c *Core) laneCounts(ctx context.Context, q ClaimQuery, eligible int) (LaneCounts, error) {
 	out := LaneCounts{Ready: eligible}
-	rows, err := c.queueRows(ctx, q.Lanes)
-	if err != nil {
-		return out, err
-	}
+	rows, err := c.queueRows(ctx, q.Lanes) // on a failure rows holds what was read; the error is returned last
 	out.Claimed = len(rows[domain.StatusClaimed]) + len(rows[domain.StatusInProgress])
 	out.NeedsOwner = len(rows[domain.StatusNeedsOwner])
 	ready := rows[domain.StatusReady]
 	out.Waiting = max(len(ready)-eligible, 0)
-	if eligible == 0 {
-		return out, nil
+	if eligible == 0 || err != nil {
+		return out, err
 	}
 	if out.Waiting > 0 { // some ready rows cannot be claimed: only the eligible ones set the age
-		ids, _, err := c.ports.Queue.EligibleTasks(ctx, q, eligible)
-		if err != nil {
-			return out, err
-		}
+		var ids []uuid.UUID
+		ids, _, err = c.ports.Queue.EligibleTasks(ctx, q, eligible)
 		ready = slices.DeleteFunc(ready, func(t domain.Task) bool { return !slices.Contains(ids, t.ID) })
 	}
 	var oldest *time.Time
@@ -41,7 +38,7 @@ func (c *Core) laneCounts(ctx context.Context, q ClaimQuery, eligible int) (Lane
 		age := int64(q.Now.Sub(*oldest) / time.Second)
 		out.OldestReadySecs = &age
 	}
-	return out, nil
+	return out, err
 }
 
 // queueRows reads every ready, claimed, in-progress and needs-owner task of the lanes, by status.
@@ -56,14 +53,11 @@ func (c *Core) queueRows(ctx context.Context, lanes []string) (map[domain.Status
 	rows := map[domain.Status][]domain.Task{}
 	for {
 		page, err := c.ports.Tasks.ListTasks(ctx, q)
-		if err != nil {
-			return nil, err
-		}
 		for _, t := range page {
 			rows[t.Status] = append(rows[t.Status], t)
 		}
-		if len(page) < q.Limit {
-			return rows, nil
+		if err != nil || len(page) < q.Limit {
+			return rows, err
 		}
 		after := sort.PositionOf(page[len(page)-1])
 		q.After = &after
