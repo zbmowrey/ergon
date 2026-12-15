@@ -46,7 +46,11 @@ func (c *Core) createTask(by uuid.UUID) func(context.Context, TaskInput, time.Ti
 		if err != nil {
 			return nil, nil, err
 		}
-		t, err := domain.NewTask(domain.Filing{ID: c.ports.IDs.New(), Number: number, By: by}, in.Fields, domain.WriterProducer, now)
+		fields, err := c.childFields(ctx, in)
+		if err != nil {
+			return nil, nil, err
+		}
+		t, err := domain.NewTask(domain.Filing{ID: c.ports.IDs.New(), Number: number, By: by}, fields, domain.WriterProducer, now)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -70,6 +74,26 @@ func (c *Core) createTask(by uuid.UUID) func(context.Context, TaskInput, time.Ti
 		return &t, []effect{{event: e, task: &t}}, nil
 	}
 }
+
+// childFields is a new task's fields, once a parent it names is found able to take a child (PC-1,
+// PC-3).
+func (c *Core) childFields(ctx context.Context, in TaskInput) (domain.Input, error) {
+	id, ok := in.Fields[fieldParentID].(uuid.UUID)
+	if !ok {
+		return in.Fields, nil
+	}
+	parent, err := c.parentOf(ctx, id)
+	if err == nil {
+		err = c.placeUnder(ctx, uuid.Nil, parent, 0)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return in.Fields, nil
+}
+
+// taskInvalid is the detail of a validation_failed that names the task's fields.
+const taskInvalid = "the task is not valid"
 
 // bandEnd is the ordinal at the end of band p, under the order's lock (OR-1, OR-3): one past
 // the band's last, so a task filed or moved there by another write in the meantime never shares it.
@@ -137,7 +161,7 @@ func (c *Core) routable(ctx context.Context, key *string) (domain.Lane, error) {
 		}
 	}
 	return domain.Lane{}, &domain.RefusalError{
-		Code: domain.CodeValidationFailed, Detail: "the task is not valid",
+		Code: domain.CodeValidationFailed, Detail: taskInvalid,
 		Fields: []domain.FieldProblem{{Field: "lane", Code: domain.FieldNoSuchRow, Problem: problem + ": one of " + strings.Join(open, ", ")}},
 	}
 }
@@ -168,7 +192,7 @@ func (c *Core) knownAgentKind(ctx context.Context, kind *string) error {
 		problem = "is no agent's kind: no enabled agent has a kind yet"
 	}
 	return &domain.RefusalError{
-		Code: domain.CodeValidationFailed, Detail: "the task is not valid",
+		Code: domain.CodeValidationFailed, Detail: taskInvalid,
 		Fields: []domain.FieldProblem{{Field: "agent_kind", Code: domain.FieldNotAllowed, Problem: problem}},
 	}
 }
