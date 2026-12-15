@@ -178,12 +178,9 @@ func group(hasOpen, live bool, ended []ops.AttemptView, now time.Time) string {
 // lanesTable is one row per lane that is not archived, in position order: queue.peek's numbers, the
 // next task, the open attempts by lease state, and the marker for work nobody is pulling.
 func lanesTable(ctx context.Context, core *ops.Core, caller domain.Caller) ([]map[string]any, error) {
-	lanes, err := core.ListLanes(ctx, caller, false)
-	if err != nil {
-		return nil, err
-	}
-	peeks, err := core.PeekQueue(ctx, caller, ops.QueuePeek{Limit: 1})
-	if err != nil {
+	lanes, lerr := core.ListLanes(ctx, caller, false)
+	peeks, perr := core.PeekQueue(ctx, caller, ops.QueuePeek{Limit: 1})
+	if err := errors.Join(lerr, perr); err != nil {
 		return nil, err
 	}
 	byKey := map[string]ops.LanePeek{}
