@@ -71,6 +71,13 @@ export default function FilterBar({ filters, lanes, tags, onChange, board = fals
                 ])}
                 {select('priority', 'Priority', any(PRIORITIES))}
                 {select('lane', 'Lane', any(keep(lanes, filters.lane), lanes))}
+                {!board &&
+                    select('attention', 'Attention', [
+                        { value: '', label: 'Any' },
+                        { value: 'stuck', label: 'Stuck' },
+                        { value: 'slow', label: 'Slow' },
+                        { value: 'slow,stuck', label: 'Slow or stuck' },
+                    ])}
                 {select('tag', 'Tag', any(keep(tags, filters.tag), tags))}
                 <label className="flex flex-col gap-0.5 text-xs font-medium text-ink2">
                     Project

@@ -10,6 +10,7 @@ export const FILTERS = [
     'lane',
     'project',
     'tag',
+    'attention',
     'sort',
     'q',
 ] as const;
@@ -37,6 +38,7 @@ const LABELS: Record<FilterName, string> = {
     lane: 'Lane',
     project: 'Project',
     tag: 'Tag',
+    attention: 'Attention',
     sort: 'Sort',
     q: 'Search',
 };

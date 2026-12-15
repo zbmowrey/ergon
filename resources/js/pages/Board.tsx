@@ -12,6 +12,7 @@ import { type Filters, filtersFrom } from '../lib/task-query';
 
 interface Props {
     counts: Counts;
+    stuck?: number;
     board: { columns: BoardColumn[]; problem: string; closed_window_days: number; filtered?: boolean };
     lanes: string[];
     tags?: string[];
@@ -23,7 +24,7 @@ const TICK_MS = 30_000;
 /** The List's filters the Board honours (O-07 criterion 5). */
 const BOARD_FILTERS = ['status', 'priority', 'lane', 'project', 'tag'] as const;
 
-export default function Board({ counts, board, lanes, tags = [], targets }: Props) {
+export default function Board({ counts, stuck, board, lanes, tags = [], targets }: Props) {
     const live = useLive();
     const { url } = usePage();
     const search = url.includes('?') ? url.slice(url.indexOf('?')) : '';
@@ -42,7 +43,7 @@ export default function Board({ counts, board, lanes, tags = [], targets }: Prop
     return (
         <>
             <Head title="Board" />
-            <Frame view="board" counts={counts} live={live}>
+            <Frame view="board" counts={counts} stuck={stuck} live={live}>
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                     <h1 className="text-xl font-semibold">Board</h1>
                     <label className="flex items-center gap-2 text-sm text-ink2">

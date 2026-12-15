@@ -10,6 +10,7 @@ import { type Filters, filtersFrom, refetchData } from '../lib/task-query';
 
 interface Props {
     counts: Counts;
+    stuck?: number;
     page: { items: TaskRow[]; next_cursor: string; problem: string };
     lanes: string[];
     tags: string[];
@@ -18,12 +19,12 @@ interface Props {
 // Relative times are re-rendered from the timestamps the page holds (07 V-3).
 const TICK_MS = 30_000;
 
-export default function Tasks({ counts, page, lanes, tags }: Props) {
+export default function Tasks({ counts, stuck, page, lanes, tags }: Props) {
     // A live refetch replaces the rows instead of appending them, keeping as many as are shown (W5-04).
     const live = useLive({
         refetch: (h) =>
             router.reload({
-                only: ['page', 'counts'],
+                only: ['page', 'counts', 'stuck'],
                 reset: ['page'],
                 data: refetchData(page.items.length),
                 preserveUrl: true,
@@ -45,7 +46,7 @@ export default function Tasks({ counts, page, lanes, tags }: Props) {
     return (
         <>
             <Head title="Tasks" />
-            <Frame view="list" counts={counts} live={live}>
+            <Frame view="list" counts={counts} stuck={stuck} live={live}>
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                     <h1 className="text-xl font-semibold">Tasks</h1>
                     <a href="/new" className="btn btn-primary">

@@ -1,6 +1,7 @@
 import { Form, Link } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 
+import { stuckWords } from '../lib/flags';
 import { type Counts, liveWord, openCount, STATUSES, waitingCount } from '../lib/statuses';
 import type { Trouble as T } from '../lib/trouble';
 import NotLive from './NotLive';
@@ -19,6 +20,8 @@ export type ViewId = (typeof VIEWS)[number]['id'];
 interface Props {
     view: ViewId;
     counts: Counts;
+    /** How many tasks are stuck, from every view (O-08 criterion 4); absent until the page has read it. */
+    stuck?: number;
     /** Echo's connection state and whether the page has been not live for too long (lib/live). */
     live: { status: string; notLive: boolean; updatedAt?: Date; trouble?: T | null; retry?: () => void };
     children?: ReactNode;
@@ -33,7 +36,7 @@ function countClass(status: string, n: number): string {
 }
 
 /** The frame every view sits in (07#2): views, counts by status, the live indicator, Sign out. */
-export default function Frame({ view, counts, live, children }: Props) {
+export default function Frame({ view, counts, stuck, live, children }: Props) {
     const word = liveWord(live.status, live.notLive);
     const isLive = word === 'Live';
     // A page that is not live or could not read the server shows what it has greyed, with the time
@@ -106,9 +109,20 @@ export default function Frame({ view, counts, live, children }: Props) {
                             </Link>
                         </li>
                     ))}
+                    {stuck !== undefined && (
+                        <li>
+                            <Link
+                                href="/tasks?attention=stuck"
+                                data-testid="stuck-count"
+                                className={'pill hover:border-stuck' + (stuck > 0 ? ' pill-stuck' : ' text-muted')}
+                            >
+                                <span aria-hidden="true">▲</span> Stuck <strong>{stuckWords(stuck)}</strong>
+                            </Link>
+                        </li>
+                    )}
                     {stale && (
                         <li className="self-center text-xs text-ink2" data-testid="counts-stale">
-                            counts as of {asOf.toLocaleTimeString()}, not current
+                            counts and markers as of {asOf.toLocaleTimeString()}, not current
                         </li>
                     )}
                 </ul>

@@ -65,7 +65,7 @@ func Show(r *web.Request) *web.Response {
 	if err = errors.Join(err, terr, aerr, qerr, perr); err != nil {
 		return web.Abort(http.StatusInternalServerError) // task.get passed, so a later read failing is not a refusal
 	}
-	props["task"] = taskJSON(got.Task, got.Children)
+	props["task"] = services.WithFlags(taskJSON(got.Task, got.Children), got.Flags)
 	props["relations"] = rd.relations(got)
 	props["timeline"] = timeline
 	props["attachments"] = attachments
