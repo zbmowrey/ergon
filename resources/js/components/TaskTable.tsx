@@ -1,8 +1,10 @@
 import { useMemo } from 'react';
 
+import type { Flag } from '../lib/flags';
 import { useFresh } from '../lib/fresh';
 import { movedWords, useMoved } from '../lib/moved';
 import { ago } from '../lib/task-query';
+import FlagMarks from './FlagMarks';
 import { HoldMark, PriorityMark, StatusMark } from './Marks';
 
 /** A task as the List shows it: task.list's summary view (04#7.3). */
@@ -21,11 +23,14 @@ export interface TaskRow {
     holder?: string | null;
     lease_state?: string | null;
     last_heartbeat_at?: string | null;
+    /** Stuck and slow flags with their sentences, and the task's attention (W6-01). */
+    flags?: Flag[] | null;
+    attention?: string | null;
 }
 
 /** What a reader would notice changing in a row or card; a live refresh that changes it marks it briefly. */
 export function rowSignature(t: TaskRow): string {
-    return [t.title, t.status, t.status_reason, t.priority, t.lane, t.holder, t.lease_state].join('|');
+    return [t.title, t.status, t.status_reason, t.priority, t.lane, t.holder, t.lease_state, t.attention].join('|');
 }
 
 /** A row's or card's moved up or down marker, for a minute after a reorder (O-11 criterion 1). */
@@ -102,7 +107,8 @@ export default function TaskTable({ rows, problem, filtered, now }: Props) {
                                 </td>
                                 <td className="font-medium">{t.title}</td>
                                 <td>
-                                    <StatusMark status={t.status} reason={t.status_reason} />
+                                    <StatusMark status={t.status} reason={t.status_reason} />{' '}
+                                    <FlagMarks flags={t.flags} />
                                 </td>
                                 <td>
                                     <PriorityMark priority={t.priority} />

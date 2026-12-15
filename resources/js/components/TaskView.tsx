@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 import { QuestionList, ReviewForm } from './Answering';
 import AttemptsSection, { openAttempt } from './AttemptsSection';
 import CommentEdit from './CommentEdit';
+import FlagMarks from './FlagMarks';
+import type { Flag } from '../lib/flags';
 import TaskActions, { CommentBox } from './TaskActions';
 import TaskEdits from './TaskEdits';
 import TopBar from './TopBar';
@@ -151,6 +153,7 @@ function Header({ task, attempts }: { task: TaskFields; attempts: Attempt[] }) {
                 {present(task.priority) && <> · Priority {words(task.priority)}</>}
                 {present(task.lane) && <> · Lane {words(task.lane)}</>}
             </p>
+            <FlagMarks flags={task.flags as Flag[] | undefined} detail />
             {held && (
                 <p className={'text-sm ls-' + (held.lease_state ?? 'none')} data-testid="task-holder">
                     Held by {holdWords(held.holder, held.lease_state)}

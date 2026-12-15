@@ -7,11 +7,12 @@ import type { Counts } from '../lib/statuses';
 
 interface Props {
     counts: Counts;
+    stuck?: number;
     thresholds: ThresholdSection;
 }
 
 /** Settings at /settings (07#3.6, W6-06): the slow and stuck thresholds only in phase 6 (P6-c). */
-export default function Settings({ counts, thresholds }: Props) {
+export default function Settings({ counts, stuck, thresholds }: Props) {
     const live = useLive();
     const { flash } = usePage();
     const done = typeof flash.done === 'string' ? flash.done : '';
@@ -20,7 +21,7 @@ export default function Settings({ counts, thresholds }: Props) {
     return (
         <>
             <Head title="Settings" />
-            <Frame view="settings" counts={counts} live={live}>
+            <Frame view="settings" counts={counts} stuck={stuck} live={live}>
                 <h1 className="mb-2 text-xl font-semibold">Settings</h1>
                 <p className="mb-4 text-sm text-muted">
                     When a task counts as slow or stuck. Each change is recorded with who, when and why, and every open

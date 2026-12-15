@@ -179,6 +179,19 @@
         @apply text-muted;
     }
 
+    /* A stuck or slow marker: a shape and a word beside the colour (O-08 criterion 6, V-6). */
+    .fl {
+        @apply inline-flex items-center gap-1 rounded-full border px-2 text-xs font-semibold whitespace-nowrap;
+    }
+
+    .fl-stuck {
+        @apply border-stuck-line bg-stuck-bg text-stuck;
+    }
+
+    .fl-slow {
+        @apply border-wait-line bg-wait-bg text-wait;
+    }
+
     .ls-live {
         @apply text-ok;
     }

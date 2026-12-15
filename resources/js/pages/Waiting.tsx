@@ -9,6 +9,7 @@ import type { Counts } from '../lib/statuses';
 
 interface Props {
     counts: Counts;
+    stuck?: number;
     approvals: Section;
     review: Section;
     questions: Questions;
@@ -18,7 +19,7 @@ interface Props {
 const TICK_MS = 30_000;
 
 /** Waiting on me at /waiting (07#3.3, W5-06, W5-09). */
-export default function Waiting({ counts, approvals, review, questions }: Props) {
+export default function Waiting({ counts, stuck, approvals, review, questions }: Props) {
     const live = useLive();
     const { flash } = usePage();
     const [now, setNow] = useState(() => new Date());
@@ -40,7 +41,7 @@ export default function Waiting({ counts, approvals, review, questions }: Props)
     return (
         <>
             <Head title="Waiting on me" />
-            <Frame view="waiting" counts={counts} live={live}>
+            <Frame view="waiting" counts={counts} stuck={stuck} live={live}>
                 <h1 className="mb-4 text-xl font-semibold">Waiting on me</h1>
                 {done && (
                     <p
