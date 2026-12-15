@@ -100,6 +100,7 @@ var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is
 		Summary: "Point a task at something outside Ergon: a web address, a path, a commit, a pull request or a knowledge-base id; nothing is fetched",
 	},
 	{Name: OpAttachmentUpload, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP, Summary: "Store a file of up to 25 MB on a task; the same file twice on one task is stored once"},
+	{Name: OpAttachmentUpdate, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP, Summary: "Change an attachment's title, description or role; for the actor who added it or an admin"},
 	{Name: OpAttachmentList, Kind: KindRead, Needs: domain.CapRead, Surfaces: apiMCP, Summary: "Read a page of one task's attachments, oldest first, of a kind or role; removed ones only when asked"},
 	{Name: OpAttachmentGet, Kind: KindRead, Needs: domain.CapRead, Surfaces: apiMCP, Summary: "Read one attachment's fields by its id; never its bytes"},
 	{Name: OpAttachmentDownload, Kind: KindRead, Needs: domain.CapRead, Surfaces: apiMCP, Summary: "Read a file's bytes: REST streams them; MCP gives text 256 KB a call, other bytes up to 1 MB"},

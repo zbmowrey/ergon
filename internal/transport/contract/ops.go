@@ -206,7 +206,7 @@ func operations() []Operation {
 		}, page()...), Result: EventPage(), Status: ok},
 		attachmentAddOp(),
 		commentAddOp(),
-		commentListOp(), attachmentListOp(), attachmentGetOp(), attachmentUploadOp(), attachmentDownloadOp(),
+		commentListOp(), attachmentListOp(), attachmentGetOp(), attachmentUploadOp(), attachmentDownloadOp(), attachmentUpdateOp(),
 		{Name: ops.OpLinkAdd, args: []member{
 			req("from", described(str(), "The task that depends on, duplicates, supersedes, follows up or relates to the other: its id or key.")),
 			req("to", described(str(), "The other task: its id or key.")), req("kind", enumOf("link_kind")),
@@ -423,6 +423,14 @@ func attachmentDownloadOp() Operation {
 		"A text file's slice; for other bytes, the file's fields beside an embedded resource that holds them.",
 		req("attachment", Attachment()), req("offset", integer()), req("length", described(integer(), "How many bytes were read.")),
 		req("total_bytes", integer()), opt("text", described(str(), "The bytes read, for a text file.")))}
+}
+
+// attachmentUpdateOp is attachment.update's contract: the fields given change, null clears a title
+// or description; MCP answers the attachment and its task.
+func attachmentUpdateOp() Operation {
+	return Operation{Name: ops.OpAttachmentUpdate, args: []member{
+		attachmentArg(), opt("title", nullable(str())), opt("description", nullable(str())), opt("role", enumOf("attachment_role")), reason(),
+	}, Result: Attachment(), Tool: object("The attachment and the task it is on.", req("attachment", Attachment()), req("task", TaskRef())), Status: http.StatusOK}
 }
 
 // attachmentGetOp is attachment.get's contract: one attachment's fields, never its bytes.

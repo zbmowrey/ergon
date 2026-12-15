@@ -25,6 +25,10 @@ func attachmentRows() map[string]row {
 			accepted: get("/tasks/ERG-1/attachments?kind=link&limit=1", map[string]any{"task": "ERG-1", "kind": "link", "limit": 1}),
 			refused:  new(get("/tasks/ERG-1/attachments?kind=diary", map[string]any{"task": "ERG-1", "kind": "diary"})),
 		},
+		ops.OpAttachmentUpdate: {
+			accepted: call{method: http.MethodPatch, path: "/attachments/{attachment}", body: `{"title":"Parity","description":null,"reason":"TS-6"}`, args: map[string]any{"attachment": "{attachment}", "title": "Parity", "description": nil, "reason": "TS-6"}, key: "parity-update-1"},
+			refused:  &call{method: http.MethodPatch, path: "/attachments/{attachment}", body: `{"role":"boss"}`, args: map[string]any{"attachment": "{attachment}", "role": "boss"}, key: "parity-update-2"},
+		},
 		ops.OpAttachmentDownload: {
 			accepted: get("/attachments/{file}/content", map[string]any{"attachment": "{file}"}),
 			refused:  new(get("/attachments/{attachment}/content", map[string]any{"attachment": "{attachment}"})),
