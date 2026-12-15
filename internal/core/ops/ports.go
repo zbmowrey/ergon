@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
+	"github.com/zbmowrey/ergon/internal/core/domain/flow"
 )
 
 // The ports the core declares (docs/01-architecture.md section 6, rule PK-2). The composition
@@ -377,6 +378,24 @@ type EventStore interface {
 	// RedactEvents replaces every value of field with domain.RedactedMarker in the events about
 	// the row of entity with id (E-7), a null value left null: the one change an event takes.
 	RedactEvents(ctx context.Context, entity domain.Entity, id uuid.UUID, field string) error
+	// StatusMoves are the status events of the live tasks q selects, by task id, each task's
+	// oldest first (07#10, E-6), each task marked Parent when it is a group or has live children
+	// (DV-10). The event that files a task moves from domain.StatusNew.
+	StatusMoves(ctx context.Context, q MoveQuery) ([]TaskMoves, error)
+}
+
+// MoveQuery selects the tasks whose status moves are read: those with a move out of a status at
+// or after ExitedSince (zero: any), and of Tasks (nil: any).
+type MoveQuery struct {
+	ExitedSince time.Time
+	Tasks       []uuid.UUID
+}
+
+// TaskMoves is one task's status moves, oldest first.
+type TaskMoves struct {
+	Task   uuid.UUID
+	Parent bool
+	Moves  []flow.Move
 }
 
 // EventQuery selects events: seq above After and at most Through, and the filters that are set.
