@@ -18,6 +18,21 @@ func (a *api) attachmentUpdate(w http.ResponseWriter, r *http.Request) {
 	}, a.core.UpdateAttachment)
 }
 
+// attachmentRemove is POST /attachments/{attachment}/remove: an optional reason. It answers 200 with
+// the attachment, removed_at set; a second removal changes nothing.
+func (a *api) attachmentRemove(w http.ResponseWriter, r *http.Request) {
+	reason, ok := optionalReason(w, r)
+	if !ok {
+		return
+	}
+	got, err := a.core.RemoveAttachment(r.Context(), transport.Caller(r, domain.SurfaceAPI), ops.AttachmentRemove{Attachment: r.PathValue("attachment"), Reason: reason})
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, transport.AttachmentJSON(got.Attachment))
+}
+
 // attachmentWrite reads a JSON body of named fields, decodes it and answers the attachment the
 // write returns, with status.
 func attachmentWrite[I any](w http.ResponseWriter, r *http.Request, status int, decode func(map[string]json.RawMessage) (I, error),

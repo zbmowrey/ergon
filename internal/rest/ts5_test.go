@@ -42,6 +42,7 @@ func TestTS5_EveryRouteAnswersAsTheContractSays(t *testing.T) {
 		{ops.OpAttachmentGet, http.MethodGet, "/attachments/{attachment}", ""},
 		{ops.OpAttachmentDownload, http.MethodGet, "/attachments/{file}/content", ""},
 		{ops.OpAttachmentUpdate, http.MethodPatch, "/attachments/{attachment}", `{"title":"walk two","role":"evidence","reason":"walk"}`},
+		{ops.OpAttachmentRemove, http.MethodPost, "/attachments/{attachment}/remove", `{"reason":"walk"}`},
 		{ops.OpCommentAdd, http.MethodPost, "/tasks/{task}/comments", `{"kind":"decision","body":"walk","reason":"walk"}`},
 		{ops.OpCommentList, http.MethodGet, "/tasks/{task}/comments?kind=decision,note&limit=1", ""},
 		{ops.OpTaskGet, http.MethodGet, "/tasks/{task}", ""},

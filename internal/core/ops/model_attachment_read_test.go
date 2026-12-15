@@ -76,7 +76,8 @@ func (m *model) attachmentList(rt *rapid.T) {
 }
 
 // attachmentDownload opens one of the model's attachments, or an id that is none: a file's bytes
-// are those it was uploaded with (their size and checksum); a pointer has none (AT-3).
+// are those it was uploaded with (their size and checksum), a removed one's for admin only; a
+// pointer has none (AT-3).
 func (m *model) attachmentDownload(rt *rapid.T) {
 	c := caller(rt)
 	ref, want := "nope", (*domain.Attachment)(nil)
@@ -100,16 +101,19 @@ func (m *model) attachmentDownload(rt *rapid.T) {
 		refusedWith(rt, "attachment.download "+ref, err, domain.CodeNotFound)
 	case want.Kind != domain.AttachmentFile:
 		refusedWith(rt, "attachment.download of a "+want.Kind, err, domain.CodeValidationFailed)
+	case want.RemovedAt != nil && m.admits(rt, c, domain.CapAdmin) != "":
+		refusedWith(rt, "attachment.download of a removed file", err, domain.CodeForbidden)
 	case err != nil || int64(len(body)) != *want.SizeBytes || hex.EncodeToString(sum[:]) != *want.SHA256:
 		rt.Fatalf("attachment.download %s read %d bytes (error %v); want %+v", ref, len(body), err, *want)
 	}
 }
 
-// attachmentsOf are the model's attachments on task, of kind (all when nil), in the order added.
+// attachmentsOf are the model's attachments on task not removed, of kind (all when nil), in the
+// order added.
 func (m *model) attachmentsOf(task [16]byte, kind *string) []domain.Attachment {
 	out := []domain.Attachment{}
 	for _, a := range m.attachments {
-		if a.TaskID == task && (kind == nil || *kind == a.Kind) {
+		if a.TaskID == task && (kind == nil || *kind == a.Kind) && a.RemovedAt == nil {
 			out = append(out, a)
 		}
 	}

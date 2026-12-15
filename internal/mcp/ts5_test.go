@@ -39,9 +39,11 @@ func ts5Walk(t *testing.T, version string) {
 	pointer, _ := ts5Call(t, cs, ops.OpAttachmentAdd, map[string]any{"task": task["key"], "kind": "link", "url": "https://example.com/walk", "title": "walk"})["attachment"].(map[string]any)
 	ts5Call(t, cs, ops.OpAttachmentGet, map[string]any{"attachment": pointer["id"]})
 	ts5Call(t, cs, ops.OpAttachmentUpdate, map[string]any{"attachment": pointer["id"], "title": "walk two", "description": nil, "reason": "walk"})
+	ts5Call(t, cs, ops.OpAttachmentRemove, map[string]any{"attachment": pointer["id"], "reason": "walk"})
 	stored, _ := ts5Call(t, cs, ops.OpAttachmentUpload, map[string]any{"task": task["key"], "file_name": "walk.txt", "text": "walk"})["attachment"].(map[string]any)
 	ts5Call(t, cs, ops.OpAttachmentDownload, map[string]any{"attachment": stored["id"], "offset": 1, "length": 2})
-	called[ops.OpAttachmentAdd], called[ops.OpAttachmentGet], called[ops.OpAttachmentUpload], called[ops.OpAttachmentDownload], called[ops.OpAttachmentUpdate] = true, true, true, true, true
+	called[ops.OpAttachmentAdd], called[ops.OpAttachmentGet], called[ops.OpAttachmentUpload], called[ops.OpAttachmentDownload] = true, true, true, true
+	called[ops.OpAttachmentUpdate], called[ops.OpAttachmentRemove] = true, true
 	for op, args := range map[string]map[string]any{
 		ops.OpTaskGet: {"task": task["key"]},
 		ops.OpTaskCreateBatch: {"items": []any{
