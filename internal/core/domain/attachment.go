@@ -69,6 +69,8 @@ type Attachment struct {
 	// RemovedAt and RemovedBy are set by attachment.remove; the row and the bytes stay.
 	RemovedAt *time.Time
 	RemovedBy *uuid.UUID
+	// RedactedAt is set when admin.redact destroyed a file's bytes (E-7): download answers 410.
+	RedactedAt *time.Time
 }
 
 // AttachmentInput is what attachment.add takes: the kind, the fields that kind needs and the
@@ -232,8 +234,8 @@ func NewAttachment(id, task, by uuid.UUID, in AttachmentInput, now time.Time) At
 func AttachmentChanges(a Attachment) []Change {
 	return rowChanges(nil, row{
 		names: []string{
-			fieldKind, fieldRole, fieldTitle, "description", fieldURL, fieldRepo, fieldPath, fieldRef, fieldLocator, fieldExternalSystem, fieldExternalID,
-			"file_name", "media_type", "size_bytes", "sha256",
+			fieldKind, fieldRole, fieldTitle, fieldDescription, fieldURL, fieldRepo, fieldPath, fieldRef, fieldLocator, fieldExternalSystem, fieldExternalID,
+			fieldFileName, "media_type", "size_bytes", "sha256",
 		},
 		values: map[string]any{
 			fieldKind: a.Kind, fieldRole: a.Role, fieldTitle: optional(a.Title), "description": optional(a.Description),

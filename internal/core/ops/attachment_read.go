@@ -48,6 +48,9 @@ func (c *Core) DownloadAttachment(ctx context.Context, caller domain.Caller, ref
 				return AttachmentContent{}, aerr
 			}
 		}
+		if a.RedactedAt != nil {
+			return AttachmentContent{Attachment: a}, ErrRedacted
+		}
 		body, err := c.ports.Blobs.OpenBlob(ctx, a.ID)
 		return AttachmentContent{Attachment: a, Body: body}, err
 	})

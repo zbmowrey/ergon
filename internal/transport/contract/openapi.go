@@ -57,8 +57,9 @@ func resultNames() map[string]string {
 		ops.OpActorSave: "Actor", ops.OpActorDisable: "Actor", ops.OpActorList: "ActorList", ops.OpActorMe: "ActorMe",
 		ops.OpLaneSave: "Lane", ops.OpLaneArchive: "Lane", ops.OpLaneList: "LaneList", ops.OpTagUpdate: "Tag",
 		ops.OpAttachmentAdd: attachment, ops.OpCommentAdd: "Comment", ops.OpCommentList: "CommentPage", ops.OpAttachmentList: "AttachmentPage", ops.OpAttachmentUpload: attachment, ops.OpAttachmentUpdate: attachment, ops.OpAttachmentRemove: attachment, ops.OpAttachmentGet: attachment, ops.OpTagList: "TagPage", ops.OpSettingSet: "Setting", ops.OpMetaDescribe: "Meta",
-		ops.OpCredentialIssue: "Credential", ops.OpCredentialList: "CredentialList", ops.OpCredentialRevoke: "Credential",
+		ops.OpCredentialIssue: "Credential", ops.OpCredentialList: "CredentialList", ops.OpCredentialRevoke: "Credential", ops.OpAdminRedact: "Redaction",
 		ops.OpQueueClaim: "Claim", ops.OpQueuePeek: "Peek", ops.OpAttemptStart: attemptAnswer, ops.OpAttemptHeartbeat: attemptAnswer, ops.OpAttemptRelease: attemptAnswer,
+		ops.OpAttemptFinish: "AttemptFinished",
 	}
 }
 
@@ -170,7 +171,7 @@ func operation(rt Route, o Operation, e ops.Entry, result string, schemas map[st
 		{"operationId", o.Name},
 		{"summary", e.Summary},
 		{keyTags, []string{tag}},
-		{"x-ergon-capability", []string{string(e.Needs)}},
+		{"x-ergon-capability", capabilities(e)},
 		{"parameters", params},
 	}
 	if o.Raw {
@@ -341,4 +342,13 @@ func plain(n *yaml.Node) {
 	if leaf && (n.Kind == yaml.SequenceNode || n.Kind == yaml.MappingNode && n.Content[0].Value == "$ref") {
 		n.Style = yaml.FlowStyle
 	}
+}
+
+// capabilities are the capabilities that let a call of e through step 2: what it needs, and its
+// Also (comment.add: consume, on a task the caller holds).
+func capabilities(e ops.Entry) []string {
+	if e.Also == "" {
+		return []string{string(e.Needs)}
+	}
+	return []string{string(e.Needs), string(e.Also)}
 }

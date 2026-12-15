@@ -19,6 +19,9 @@ type Entry struct {
 	Surfaces []domain.Surface
 	// Needs is the capability a caller's actor must hold (02#16.2, Who).
 	Needs domain.Capability
+	// Also is a second capability that lets a call through step 2; the operation then decides by
+	// the row (comment.add: consume only on a task the caller holds, C-08 criterion 4).
+	Also domain.Capability
 	// Relay says the operation lists relay (OP-8): a caller with relay may make it on_behalf_of
 	// the owner, and for an operation that needs admin, relay so stands in for it (A-3).
 	Relay   bool
@@ -114,8 +117,8 @@ var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is
 	{Name: OpTaskBlock, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP, Summary: "Stop an inbox or ready task with a reason and what it waits for (T-20)"},
 	{Name: OpTaskUnblock, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP, Summary: "Let a blocked task go on: back to inbox, or to ready while the ready rule holds (T-21)"},
 	{
-		Name: OpCommentAdd, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP, Relay: true,
-		Summary: "Add a note of a kind to a task, open or closed; a correction is a new note that replies to the old one",
+		Name: OpCommentAdd, Kind: KindWrite, Needs: domain.CapProduce, Also: domain.CapConsume, Surfaces: apiMCP, Relay: true,
+		Summary: "Add a note of a kind to a task, open or closed; a correction replies to the old one; without produce, only on a task you hold",
 	},
 	{Name: OpCommentList, Kind: KindRead, Needs: domain.CapRead, Surfaces: apiMCP, Summary: "Read a page of one task's comments, oldest first, of the kinds asked for"},
 	{Name: OpTaskClose, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP, Summary: "Mark a task done by hand, without an attempt's result, with a reason (T-23)"},
@@ -128,6 +131,7 @@ var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is
 	{Name: OpActorDisable, Kind: KindWrite, Needs: domain.CapAdmin, Surfaces: api, Summary: "Disable an actor: it can no longer call Ergon, and its history stays"},
 	{Name: OpActorList, Kind: KindRead, Needs: domain.CapRead, Surfaces: apiMCP, Summary: "Read every actor, by handle"},
 	{Name: OpActorMe, Kind: KindRead, Needs: domain.CapRead, Surfaces: apiMCP, Summary: "Read the caller's own actor: who it is and what it may do"},
+	{Name: OpAdminRedact, Kind: KindWrite, Needs: domain.CapAdmin, Surfaces: api, Summary: "Replace private content stored by mistake with a marker in its row and every event that held it; a file's content is deleted (E-7)"},
 	{Name: OpLaneSave, Kind: KindWrite, Needs: domain.CapAdmin, Surfaces: api, Summary: "Create a lane by its key, or change it; a guarded lane is never accepted from (LN-3)"},
 	{Name: OpLaneArchive, Kind: KindWrite, Needs: domain.CapAdmin, Surfaces: api, Summary: "Archive a lane: it takes no new task, and its tasks stay readable"},
 	{Name: OpLaneList, Kind: KindRead, Needs: domain.CapRead, Surfaces: apiMCP, Summary: "Read the lanes by position, archived ones when asked"},
@@ -156,6 +160,10 @@ var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is
 	{
 		Name: OpAttemptHeartbeat, Kind: KindWrite, Needs: domain.CapRead, Surfaces: apiMCP,
 		Summary: "Keep an attempt's lease alive, with an optional progress note; revives an expired attempt nobody took",
+	},
+	{
+		Name: OpAttemptFinish, Kind: KindWrite, Needs: domain.CapRead, Surfaces: apiMCP,
+		Summary: "Hand in an attempt's result: done ends the task (or sends it to review), partial, blocked and failed block it for a Producer",
 	},
 	{
 		Name: OpAttemptRelease, Kind: KindWrite, Needs: domain.CapRead, Surfaces: apiMCP,

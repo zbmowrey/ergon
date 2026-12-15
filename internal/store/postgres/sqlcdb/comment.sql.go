@@ -170,3 +170,21 @@ func (q *Queries) ListTaskComments(ctx context.Context, arg ListTaskCommentsPara
 	}
 	return items, nil
 }
+
+const redactComment = `-- name: RedactComment :execrows
+UPDATE comments SET body = $2 WHERE id = $1
+`
+
+type RedactCommentParams struct {
+	ID   uuid.UUID
+	Body string
+}
+
+// E-7: the one change of a comment's body (CM-3 keeps the row).
+func (q *Queries) RedactComment(ctx context.Context, arg RedactCommentParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, redactComment, arg.ID, arg.Body)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}

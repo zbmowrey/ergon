@@ -3,22 +3,25 @@ INSERT INTO attempts (
 id, task_id, number, state, outcome, claimed_by, holder, worker_label, session_ref, agent_kind, model,
 lane, task_lane, task_version_at_claim, contract_snapshot, claimed_at, started_at, lease_expires_at,
 last_heartbeat_at, heartbeat_count, progress_note, progress_at, nudge_count, last_nudge_at, notified_seq,
-ended_at, ended_by, end_note, stale_call_at, stale_call_count
+ended_at, ended_by, end_note, stale_call_at, stale_call_count, summary, changed, commits, verified,
+findings, next, result_raw
 ) VALUES (
 $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
 $12, $13, $14, $15, $16, $17, $18,
 $19, $20, $21, $22, $23, $24, $25,
-$26, $27, $28, $29, $30
+$26, $27, $28, $29, $30, $31, $32, $33, $34,
+$35, $36, $37
 );
 
 -- name: UpdateAttempt :exec
--- Writes what an attempt's life changes; who claimed it, for which task and lane, and what it was
--- told stay as the claim wrote them.
+-- Writes what an attempt's life changes, its result included; who claimed it, for which task and
+-- lane, and what it was told stay as the claim wrote them.
 UPDATE attempts SET
 state = $2, outcome = $3, worker_label = $4, session_ref = $5, model = $6, started_at = $7,
 lease_expires_at = $8, last_heartbeat_at = $9, heartbeat_count = $10, progress_note = $11, progress_at = $12,
 nudge_count = $13, last_nudge_at = $14, notified_seq = $15, ended_at = $16, ended_by = $17, end_note = $18,
-stale_call_at = $19, stale_call_count = $20
+stale_call_at = $19, stale_call_count = $20, summary = $21, changed = $22, commits = $23, verified = $24,
+findings = $25, next = $26, result_raw = $27
 WHERE id = $1;
 
 -- name: GetAttempt :one

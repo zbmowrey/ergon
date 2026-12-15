@@ -251,7 +251,7 @@ func (c *Core) holdAttempt(ctx context.Context, caller domain.Caller, op, ref st
 	if a.Open() {
 		return h, nil
 	}
-	if op == OpAttemptHeartbeat && h.byActor && a.Revivable(&t) {
+	if (op == OpAttemptHeartbeat || op == OpAttemptFinish) && h.byActor && a.Revivable(&t) {
 		h.revive = true
 		return h, nil
 	}
@@ -260,11 +260,11 @@ func (c *Core) holdAttempt(ctx context.Context, caller domain.Caller, op, ref st
 
 // mayForce is F-1's caller: someone who is not the attempt's actor needs produce to take a task back.
 func (c *Core) mayForce(ctx context.Context, caller domain.Caller) error {
-	me, err := c.ports.Actors.Actor(ctx, caller.ActorID)
+	produce, err := c.may(ctx, caller, domain.CapProduce)
 	if err != nil {
 		return err
 	}
-	if !me.Can(domain.CapProduce) || (caller.Scopes != nil && !containsCap(caller.Scopes, domain.CapProduce)) {
+	if !produce {
 		return &domain.RefusalError{Code: domain.CodeForbidden, Capability: domain.CapProduce, Detail: "taking back a task someone else holds needs the produce capability"}
 	}
 	return nil

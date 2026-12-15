@@ -28,3 +28,21 @@ AND (sqlc.narg(action)::text IS NULL OR action = sqlc.narg(action)::text)
 AND (sqlc.narg(entity)::text IS NULL OR entity = sqlc.narg(entity)::text)
 ORDER BY seq
 LIMIT sqlc.arg(max_rows)::bigint;
+
+-- name: AllowRedaction :exec
+-- E-7: lets this transaction rewrite events' changes (schema 0019); nothing else of an event.
+SELECT set_config('ergon.redaction', 'on', true);
+
+-- name: RedactEventChanges :execrows
+-- E-7: in every event about the row that holds the field, its values become the marker; a null
+-- value stays null.
+UPDATE events SET changes = (
+SELECT jsonb_agg(CASE WHEN c.item ->> 'field' = sqlc.arg(field)::text THEN jsonb_build_object(
+'field', c.item -> 'field',
+'before', CASE WHEN c.item -> 'before' = 'null'::jsonb THEN c.item -> 'before' ELSE sqlc.arg(marker)::jsonb END,
+'after', CASE WHEN c.item -> 'after' = 'null'::jsonb THEN c.item -> 'after' ELSE sqlc.arg(marker)::jsonb END
+) ELSE c.item END ORDER BY c.n)
+FROM jsonb_array_elements(events.changes) WITH ORDINALITY AS c (item, n)
+)
+WHERE entity = sqlc.arg(entity)::text AND entity_id = sqlc.arg(entity_id)::uuid
+AND changes @> jsonb_build_array(jsonb_build_object('field', sqlc.arg(field)::text));

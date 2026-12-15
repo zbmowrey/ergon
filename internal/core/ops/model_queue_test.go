@@ -266,6 +266,77 @@ func (m *model) expectRelease(rt *rapid.T, c domain.Caller, a domain.Attempt, _ 
 	return ""
 }
 
+// finish is attempt.finish (W4-04): the attempt's actors hand in an outcome and a summary; the task
+// goes to done (in_review when review is required) or blocked (T-15 to T-17), a claimed attempt
+// starting by itself and an expired one nobody took reviving (CL-10).
+func (m *model) finish(rt *rapid.T) {
+	c := caller(rt)
+	a, i := m.drawAttempt(rt)
+	in := ops.AttemptFinish{
+		Attempt: a.ID.String(), Outcome: rapid.SampledFrom([]*string{new("done"), new("partial"), new("blocked"), new("failed"), new("released"), nil}).Draw(rt, "outcome"),
+		Summary:  rapid.SampledFrom([]*string{new("it works"), new("it works"), nil}).Draw(rt, "summary"),
+		Verified: rapid.SampledFrom([]*string{nil, new("go test ./...: ok")}).Draw(rt, "verified"), Reason: m.reasonDraw(rt),
+	}
+	code := m.expectFinish(rt, c, a, i, in)
+	before := m.written()
+	got, err := m.h.FinishAttempt(context.Background(), c, in)
+	if m.refusedMove(rt, ops.OpAttemptFinish, before, code, err) {
+		return
+	}
+	want := domain.StatusBlocked
+	if *in.Outcome == "done" {
+		want = domain.StatusDone
+		if m.tasks[i].ReviewRequired {
+			want = domain.StatusInReview
+		}
+	}
+	if got.Task.Status != want || got.Task.CurrentAttemptID != nil || got.Attempt.Attempt.Open() || *got.Attempt.Attempt.Summary != *in.Summary {
+		rt.Fatalf("attempt.finish %s answered %+v; want the task %s and the attempt ended with its summary", *in.Outcome, got, want)
+	}
+	m.finished(rt, before, a, i, *got.Task)
+}
+
+// finished holds a finish to its events, one per row the task took (W4-04a): a revival
+// (attempt.heartbeat, T-10) when the attempt had expired, a start (T-06) when it had not started,
+// then the finish, each at the task's next version.
+func (m *model) finished(rt *rapid.T, before written, a domain.Attempt, i int, got domain.Task) {
+	var steps []string
+	if !a.Open() {
+		steps = append(steps, ops.OpAttemptHeartbeat)
+	}
+	if a.StartedAt == nil {
+		steps = append(steps, ops.OpAttemptStart)
+	}
+	steps = append(steps, ops.OpAttemptFinish)
+	n := int64(len(steps))
+	if after := m.written(); after.events != before.events+n || after.signals != before.signals+n || after.tasks != before.tasks {
+		rt.Fatalf("attempt.finish wrote %d events and %d signals; want %v", after.events-before.events, after.signals-before.signals, steps)
+	}
+	for _, s := range steps {
+		m.events = append(m.events, modelEvent{action: s, entity: domain.EntityTask, task: got.ID})
+	}
+	if was := m.tasks[i]; got.Version != was.Version+n || got.LastEventSeq != int64(len(m.events)) {
+		rt.Fatalf("attempt.finish answered version %d, last_event_seq %d; want %d, %d", got.Version, got.LastEventSeq, was.Version+n, len(m.events))
+	}
+	m.tasks[i] = got
+}
+
+func (m *model) expectFinish(rt *rapid.T, c domain.Caller, a domain.Attempt, i int, in ops.AttemptFinish) domain.Code {
+	switch {
+	case m.admits(rt, c, domain.CapRead) != "":
+		return domain.CodeForbidden
+	case codeOf(domain.CheckResult(in.Outcome, domain.Result{Summary: in.Summary, Verified: in.Verified}, nil, in.Reason)) != "":
+		return domain.CodeValidationFailed
+	}
+	if code := m.attemptCode(rt, c, a, i, true); code != "" {
+		return code
+	}
+	if *in.Outcome == "done" && m.tasks[i].Verification != nil && in.Verified == nil {
+		return domain.CodeEvidenceRequired
+	}
+	return ""
+}
+
 func deref[T any](p *T) T {
 	var zero T
 	if p == nil {

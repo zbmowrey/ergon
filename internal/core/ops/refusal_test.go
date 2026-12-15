@@ -21,7 +21,7 @@ func TestS03_AC4_EveryOperationRefusesNoIdentityAndAMissingCapability(t *testing
 	for _, e := range ops.Catalogue() {
 		saved, err := h.SaveActor(ctx, ownerOnUI, ops.ActorSaveInput{Actor: domain.ActorSave{
 			Handle: "lacks-" + strings.NewReplacer(".", "-", "_", "-").Replace(e.Name), DisplayName: "x", Kind: domain.ActorAgent,
-			AgentKind: new("test"), Capabilities: harness.Without(e.Needs),
+			AgentKind: new("test"), Capabilities: harness.Without(e.Needs, e.Also),
 		}})
 		if err != nil {
 			t.Fatal(err)
@@ -29,7 +29,7 @@ func TestS03_AC4_EveryOperationRefusesNoIdentityAndAMissingCapability(t *testing
 		for what, c := range map[string]domain.Caller{
 			"no identity":           {ActorID: uuid.Nil, Surface: domain.SurfaceAPI},
 			"an actor without it":   {ActorID: saved.Actor.ID, Surface: domain.SurfaceAPI},
-			"a token's scopes lack": {ActorID: domain.OwnerActorID(), Surface: domain.SurfaceAPI, Scopes: harness.Without(e.Needs)},
+			"a token's scopes lack": {ActorID: domain.OwnerActorID(), Surface: domain.SurfaceAPI, Scopes: harness.Without(e.Needs, e.Also)},
 		} {
 			err := ops.Authorize(ctx, h.Core, c, e.Name)
 			r, ok := domain.RefusalOf(err)

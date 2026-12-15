@@ -38,10 +38,33 @@ func queueOperations() []Operation {
 		{Name: ops.OpAttemptHeartbeat, args: []member{
 			attempt(), text("progress_note", "How it is going, one line of at most 500 characters."), why("The event's reason, when the call writes one (OP-7)."),
 		}, Result: AttemptAnswer(), Status: ok},
+		{Name: ops.OpAttemptFinish, args: finishArgs(attempt(), text), Result: FinishAnswer(), Status: ok},
 		{Name: ops.OpAttemptRelease, args: []member{
 			attempt(), req("reason", described(str(), "Why the task goes back (T-07).")),
 			opt("force", described(boolean(), "Take back a task another holds (F-1); needs produce.")),
 		}, Result: AttemptAnswer(), Status: ok},
+	}
+}
+
+// finishArgs are attempt.finish's members (04#6.1): the outcome, the result fields of 02#10.2, what
+// a blocked task waits for and the reason (08#7.2 REASON).
+func finishArgs(attempt member, text func(name, about string) member) []member {
+	line := func(about string) *Schema { return described(str(), about) }
+	file := object("A file the work touched.", maybe("repo", str()), req("path", line("The file's path in its repository.")), maybe("note", str()))
+	commit := object("A commit the work made.", maybe("repo", str()), req("sha", line("The commit's id.")), maybe("url", str()), maybe("title", str()))
+	return []member{
+		attempt,
+		req("outcome", described(oneOfWords(string(domain.OutcomeDone), string(domain.OutcomePartial), string(domain.OutcomeBlocked), string(domain.OutcomeFailed)),
+			"done: done, or in_review when review is required; partial, blocked, failed: blocked (T-15 to T-17).")),
+		req("summary", line("What is now true, in a sentence or two (R-1).")),
+		opt("changed", described(nullable(listOf(file)), "Files touched; [] says none, left out: not reported.")),
+		opt("commits", described(nullable(listOf(commit)), "The commits made; [] says none.")),
+		text("verified", "The commands run and what they showed; done needs it when the task names a verification (R-2)."),
+		opt("findings", described(nullable(listOf(str())), "What the next reader should know, one item each.")),
+		text("next", "The recommended next task, if any."),
+		text("result_raw", "The result file exactly as written (08#7.2)."),
+		text("blocked_on", "What a blocked task waits for; not with done."),
+		text("reason", "Why (08#7.2 REASON): the task's status_note, one line."),
 	}
 }
 
@@ -51,17 +74,23 @@ const (
 	transportBrief = "brief"
 )
 
-// AttemptView is an attempt as 05#6 shows it, without the result fields that come with attempt.finish.
-func AttemptView() *Schema {
+// AttemptView is an attempt as 05#6 shows it, without the result fields: only attempt.finish's
+// answer carries them (FinishedAttempt), so the other tools' schemas stay within 05#9.1's budget.
+func AttemptView() *Schema { return attemptView() }
+
+// attemptView is AttemptView with more members after its own.
+func attemptView(more ...member) *Schema {
 	s, t := func(name string) member { return maybe(name, str()) }, func(name string) member { return maybe(name, when()) }
-	return object("An attempt: one consumer's try at a task (02#10.1).",
+	members := []member{
 		req("id", id()), req("task_id", id()), req("number", integer()), req("state", enumOf("attempt_state")),
 		maybe("outcome", enumOf("attempt_outcome")), req("holder", str()), req("claimed_by", str()), req("lane", str()),
 		req("task_lane", str()), s("worker_label"), s("session_ref"), s("agent_kind"), s("model"), req("claimed_at", when()),
 		t("started_at"), t("lease_expires_at"), req("lease_state", oneOfWords(string(domain.LeaseLive), string(domain.LeaseLate),
 			string(domain.LeaseExpired), string(domain.LeaseStopped), string(domain.LeaseNone))),
 		req("heartbeat_seconds", integer()), t("last_heartbeat_at"), req("heartbeat_count", integer()), s("progress_note"),
-		t("progress_at"), req("nudge_count", integer()), t("ended_at"), s("ended_by"), s("end_note"))
+		t("progress_at"), req("nudge_count", integer()), t("ended_at"), s("ended_by"), s("end_note"),
+	}
+	return object("An attempt: one consumer's try at a task (02#10.1).", append(members, more...)...)
 }
 
 func lease() *Schema {
@@ -83,6 +112,21 @@ func Claim() *Schema {
 		opt("accepted", boolean()), opt("attempt", AttemptView()), opt("task", taskStanding()), opt("lease", lease()),
 		opt("notices", listOf(&Schema{Type: typeObject})), opt("bundle", described(&Schema{Type: typeObject}, "The context bundle (task.bundle).")),
 		opt("brief", described(str(), "The Markdown brief, with format brief.")))
+}
+
+// FinishedAttempt is an attempt with the result attempt.finish stored (02#10.2): a list is null
+// when it was not reported.
+func FinishedAttempt() *Schema {
+	s := func(name string) member { return maybe(name, str()) }
+	return attemptView(req("summary", str()), maybe("changed", listOf(&Schema{Type: typeObject})),
+		maybe("commits", listOf(&Schema{Type: typeObject})), s("verified"), maybe("findings", listOf(str())), s("next"), s("result_raw"))
+}
+
+// FinishAnswer is attempt.finish's answer: the attempt answer with the result on the attempt.
+func FinishAnswer() *Schema {
+	s := AttemptAnswer()
+	s.Properties["attempt"] = FinishedAttempt()
+	return s
 }
 
 // AttemptAnswer is an attempt operation's answer (04#6.1).

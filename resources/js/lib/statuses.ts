@@ -28,6 +28,11 @@ export function openCount(counts: Counts): number {
     return OPEN.reduce((n, s) => n + (counts[s] ?? 0), 0);
 }
 
+/** The frame's count for Waiting on me (07#3.3): tasks needing the owner and tasks in review. */
+export function waitingCount(counts: Counts): number {
+    return (counts.needs_owner ?? 0) + (counts.in_review ?? 0);
+}
+
 /** What the live indicator says (07#2, 06#6): Live, Reconnecting, or Not live once the socket has been down too long. */
 export function liveWord(status: string, notLive: boolean): string {
     if (notLive) {

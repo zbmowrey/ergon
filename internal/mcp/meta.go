@@ -70,9 +70,13 @@ func toolsPart() []map[string]any {
 	var out []map[string]any
 	for _, e := range ops.Catalogue() {
 		if onMCP(e) {
-			out = append(out, map[string]any{
+			t := map[string]any{
 				"name": ToolName(e.Name), "operation": e.Name, "kind": string(e.Kind), "needs": string(e.Needs), "description": e.Summary,
-			})
+			}
+			if e.Also != "" { // a second capability that lets the call through (comment_add: consume on a held task)
+				t["also"] = string(e.Also)
+			}
+			out = append(out, t)
 		}
 	}
 	return out

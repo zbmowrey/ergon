@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"io"
 	"reflect"
 
@@ -103,6 +104,10 @@ func (m *model) attachmentDownload(rt *rapid.T) {
 		refusedWith(rt, "attachment.download of a "+want.Kind, err, domain.CodeValidationFailed)
 	case want.RemovedAt != nil && m.admits(rt, c, domain.CapAdmin) != "":
 		refusedWith(rt, "attachment.download of a removed file", err, domain.CodeForbidden)
+	case want.RedactedAt != nil:
+		if !errors.Is(err, ops.ErrRedacted) {
+			rt.Fatalf("attachment.download of a redacted file: %v; want ops.ErrRedacted", err)
+		}
 	case err != nil || int64(len(body)) != *want.SizeBytes || hex.EncodeToString(sum[:]) != *want.SHA256:
 		rt.Fatalf("attachment.download %s read %d bytes (error %v); want %+v", ref, len(body), err, *want)
 	}

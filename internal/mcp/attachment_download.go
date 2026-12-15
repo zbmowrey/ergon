@@ -62,6 +62,9 @@ func attachmentDownload(core *ops.Core) handler[AttachmentDownloadInput, Attachm
 // up to MCPBytesMax. A larger file is refused, naming REST's route.
 func fetchFile(ctx context.Context, core *ops.Core, c domain.Caller, in AttachmentDownloadInput) (AttachmentDownloaded, *sdk.ResourceContents, error) {
 	got, err := core.DownloadAttachment(ctx, c, in.Attachment)
+	if errors.Is(err, ops.ErrRedacted) {
+		return AttachmentDownloaded{}, nil, &domain.RefusalError{Code: domain.CodeNotFound, Entity: domain.EntityAttachment, Detail: "the file's bytes were redacted by the owner (E-7)"}
+	}
 	if err != nil {
 		return AttachmentDownloaded{}, nil, err
 	}

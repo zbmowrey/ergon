@@ -13,11 +13,22 @@ import (
 	"github.com/google/uuid"
 )
 
+const deleteAttachmentChunks = `-- name: DeleteAttachmentChunks :exec
+DELETE FROM attachment_chunks WHERE attachment_id = $1
+`
+
+// E-7: a redacted file's bytes (01#8).
+func (q *Queries) DeleteAttachmentChunks(ctx context.Context, attachmentID uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, deleteAttachmentChunks, attachmentID)
+	return err
+}
+
 const fileBytes = `-- name: FileBytes :one
-SELECT coalesce(sum(size_bytes), 0)::bigint AS total FROM attachments WHERE kind = 'file'
+SELECT coalesce(sum(size_bytes), 0)::bigint AS total FROM attachments WHERE kind = 'file' AND redacted_at IS NULL
 `
 
 // Every stored file's bytes, removed ones included: their chunks stay (attachments.max_total_bytes).
+// A redacted file's chunks are gone.
 func (q *Queries) FileBytes(ctx context.Context) (int64, error) {
 	row := q.db.QueryRowContext(ctx, fileBytes)
 	var total int64
@@ -26,7 +37,7 @@ func (q *Queries) FileBytes(ctx context.Context) (int64, error) {
 }
 
 const getAttachment = `-- name: GetAttachment :one
-SELECT id, task_id, kind, role, title, description, url, repo, path, ref, locator, external_system, external_id, added_by, created_at, file_name, media_type, size_bytes, sha256, removed_at, removed_by FROM attachments WHERE id = $1
+SELECT id, task_id, kind, role, title, description, url, repo, path, ref, locator, external_system, external_id, added_by, created_at, file_name, media_type, size_bytes, sha256, removed_at, removed_by, redacted_at FROM attachments WHERE id = $1
 `
 
 func (q *Queries) GetAttachment(ctx context.Context, id uuid.UUID) (Attachment, error) {
@@ -54,6 +65,7 @@ func (q *Queries) GetAttachment(ctx context.Context, id uuid.UUID) (Attachment, 
 		&i.Sha256,
 		&i.RemovedAt,
 		&i.RemovedBy,
+		&i.RedactedAt,
 	)
 	return i, err
 }
@@ -75,7 +87,7 @@ func (q *Queries) GetAttachmentChunk(ctx context.Context, arg GetAttachmentChunk
 }
 
 const getTaskFile = `-- name: GetTaskFile :one
-SELECT id, task_id, kind, role, title, description, url, repo, path, ref, locator, external_system, external_id, added_by, created_at, file_name, media_type, size_bytes, sha256, removed_at, removed_by FROM attachments WHERE task_id = $1 AND kind = 'file' AND sha256 = $2
+SELECT id, task_id, kind, role, title, description, url, repo, path, ref, locator, external_system, external_id, added_by, created_at, file_name, media_type, size_bytes, sha256, removed_at, removed_by, redacted_at FROM attachments WHERE task_id = $1 AND kind = 'file' AND sha256 = $2
 `
 
 type GetTaskFileParams struct {
@@ -109,6 +121,7 @@ func (q *Queries) GetTaskFile(ctx context.Context, arg GetTaskFileParams) (Attac
 		&i.Sha256,
 		&i.RemovedAt,
 		&i.RemovedBy,
+		&i.RedactedAt,
 	)
 	return i, err
 }
@@ -186,7 +199,7 @@ func (q *Queries) InsertAttachmentChunk(ctx context.Context, arg InsertAttachmen
 }
 
 const listTaskAttachments = `-- name: ListTaskAttachments :many
-SELECT id, task_id, kind, role, title, description, url, repo, path, ref, locator, external_system, external_id, added_by, created_at, file_name, media_type, size_bytes, sha256, removed_at, removed_by FROM attachments WHERE task_id = $1 ORDER BY created_at, id
+SELECT id, task_id, kind, role, title, description, url, repo, path, ref, locator, external_system, external_id, added_by, created_at, file_name, media_type, size_bytes, sha256, removed_at, removed_by, redacted_at FROM attachments WHERE task_id = $1 ORDER BY created_at, id
 `
 
 // One task's attachments, oldest first.
@@ -221,6 +234,7 @@ func (q *Queries) ListTaskAttachments(ctx context.Context, taskID uuid.UUID) ([]
 			&i.Sha256,
 			&i.RemovedAt,
 			&i.RemovedBy,
+			&i.RedactedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -236,7 +250,7 @@ func (q *Queries) ListTaskAttachments(ctx context.Context, taskID uuid.UUID) ([]
 }
 
 const pageTaskAttachments = `-- name: PageTaskAttachments :many
-SELECT id, task_id, kind, role, title, description, url, repo, path, ref, locator, external_system, external_id, added_by, created_at, file_name, media_type, size_bytes, sha256, removed_at, removed_by FROM attachments
+SELECT id, task_id, kind, role, title, description, url, repo, path, ref, locator, external_system, external_id, added_by, created_at, file_name, media_type, size_bytes, sha256, removed_at, removed_by, redacted_at FROM attachments
 WHERE task_id = $1
 AND ($2::text IS NULL OR kind = $2::text)
 AND ($3::text IS NULL OR role = $3::text)
@@ -297,6 +311,7 @@ func (q *Queries) PageTaskAttachments(ctx context.Context, arg PageTaskAttachmen
 			&i.Sha256,
 			&i.RemovedAt,
 			&i.RemovedBy,
+			&i.RedactedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -309,6 +324,49 @@ func (q *Queries) PageTaskAttachments(ctx context.Context, arg PageTaskAttachmen
 		return nil, err
 	}
 	return items, nil
+}
+
+const redactAttachment = `-- name: RedactAttachment :execrows
+UPDATE attachments SET title = $2, description = $3, url = $4, repo = $5, path = $6, ref = $7,
+locator = $8, external_system = $9, external_id = $10, file_name = $11, redacted_at = $12
+WHERE id = $1
+`
+
+type RedactAttachmentParams struct {
+	ID             uuid.UUID
+	Title          sql.NullString
+	Description    sql.NullString
+	Url            sql.NullString
+	Repo           sql.NullString
+	Path           sql.NullString
+	Ref            sql.NullString
+	Locator        sql.NullString
+	ExternalSystem sql.NullString
+	ExternalID     sql.NullString
+	FileName       sql.NullString
+	RedactedAt     sql.NullTime
+}
+
+// E-7: an attachment's text fields as redacted, and when its bytes were destroyed.
+func (q *Queries) RedactAttachment(ctx context.Context, arg RedactAttachmentParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, redactAttachment,
+		arg.ID,
+		arg.Title,
+		arg.Description,
+		arg.Url,
+		arg.Repo,
+		arg.Path,
+		arg.Ref,
+		arg.Locator,
+		arg.ExternalSystem,
+		arg.ExternalID,
+		arg.FileName,
+		arg.RedactedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const updateAttachment = `-- name: UpdateAttachment :execrows

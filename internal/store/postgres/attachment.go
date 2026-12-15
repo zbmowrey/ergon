@@ -102,5 +102,9 @@ func attachmentOf(r sqlcdb.Attachment) domain.Attachment {
 		u := t.UTC()
 		a.RemovedAt = &u
 	}
+	if t := ptime(r.RedactedAt); t != nil {
+		u := t.UTC()
+		a.RedactedAt = &u
+	}
 	return a
 }

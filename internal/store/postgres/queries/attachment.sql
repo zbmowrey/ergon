@@ -37,10 +37,21 @@ SELECT * FROM attachments WHERE task_id = $1 AND kind = 'file' AND sha256 = $2;
 
 -- name: FileBytes :one
 -- Every stored file's bytes, removed ones included: their chunks stay (attachments.max_total_bytes).
-SELECT coalesce(sum(size_bytes), 0)::bigint AS total FROM attachments WHERE kind = 'file';
+-- A redacted file's chunks are gone.
+SELECT coalesce(sum(size_bytes), 0)::bigint AS total FROM attachments WHERE kind = 'file' AND redacted_at IS NULL;
 
 -- name: InsertAttachmentChunk :exec
 INSERT INTO attachment_chunks (attachment_id, n, data) VALUES ($1, $2, $3);
 
 -- name: GetAttachmentChunk :one
 SELECT data FROM attachment_chunks WHERE attachment_id = $1 AND n = $2;
+
+-- name: RedactAttachment :execrows
+-- E-7: an attachment's text fields as redacted, and when its bytes were destroyed.
+UPDATE attachments SET title = $2, description = $3, url = $4, repo = $5, path = $6, ref = $7,
+locator = $8, external_system = $9, external_id = $10, file_name = $11, redacted_at = $12
+WHERE id = $1;
+
+-- name: DeleteAttachmentChunks :exec
+-- E-7: a redacted file's bytes (01#8).
+DELETE FROM attachment_chunks WHERE attachment_id = $1;

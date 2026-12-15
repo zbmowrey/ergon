@@ -137,7 +137,7 @@ func MetaPart() *Schema {
 		members = append(members, opt(m.name, m.schema))
 	}
 	tool := object("A tool: its operation, whether it reads or writes, and the capability it needs.",
-		req("name", str()), req("operation", str()), req("kind", oneOfWords("read", "write")), req("needs", enumOf("capability")),
+		req("name", str()), req("operation", str()), req("kind", oneOfWords("read", "write")), req("needs", enumOf("capability")), opt("also", described(enumOf("capability"), "A second capability that lets the call through; the operation decides by the row.")),
 		req("description", str()))
 	members = append(members, opt("tools", listOf(tool)))
 	return object("The index of meta.describe's parts, or the one part asked for.", members...)

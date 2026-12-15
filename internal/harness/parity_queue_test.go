@@ -9,7 +9,7 @@ import (
 // queueRows are the queue's and an attempt's rows (W4-01): ERG-4 is claimed by name; the seeded
 // attempt on ERG-5 ({held}) is started, kept and released. A claim names neither lane nor task, a
 // peek asks for too many, an attempt id is no id, a progress note is empty and a release gives
-// no reason.
+// no reason, and a finish gives no summary.
 func queueRows() map[string]row {
 	post := func(path, body string, args map[string]any, key string) call {
 		return call{method: http.MethodPost, path: path, body: body, args: args, key: key}
@@ -33,6 +33,11 @@ func queueRows() map[string]row {
 		ops.OpAttemptHeartbeat: {
 			accepted: post("/attempts/{held}/heartbeat", `{"progress_note":"TS-6"}`, map[string]any{"attempt": "{held}", "progress_note": "TS-6"}, "parity-heartbeat-1"),
 			refused:  new(post("/attempts/{held}/heartbeat", `{"progress_note":""}`, map[string]any{"attempt": "{held}", "progress_note": ""}, "parity-heartbeat-2")),
+		},
+		ops.OpAttemptFinish: {
+			accepted: post("/attempts/{held}/finish", `{"outcome":"partial","summary":"TS-6","changed":[],"commits":[{"sha":"abc1234"}],"findings":["TS-6"],"blocked_on":"TS-6","reason":"TS-6"}`,
+				map[string]any{"attempt": "{held}", "outcome": "partial", "summary": "TS-6", "changed": []any{}, "commits": []any{map[string]any{"sha": "abc1234"}}, "findings": []any{"TS-6"}, "blocked_on": "TS-6", "reason": "TS-6"}, "parity-finish-1"),
+			refused: new(post("/attempts/{held}/finish", `{"outcome":"done"}`, map[string]any{"attempt": "{held}", "outcome": "done"}, "parity-finish-2")),
 		},
 		ops.OpAttemptRelease: {
 			accepted: post("/attempts/{held}/release", `{"reason":"TS-6"}`, map[string]any{"attempt": "{held}", "reason": "TS-6"}, "parity-release-1"),
