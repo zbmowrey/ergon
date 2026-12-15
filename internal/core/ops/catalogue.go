@@ -222,6 +222,10 @@ var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is
 		Name: OpQuestionList, Kind: KindRead, Needs: domain.CapRead, Surfaces: apiMCP,
 		Summary: "Read a page of questions by state, task and blocking, oldest first; with no filter, the open ones: what waits for the owner",
 	},
+	{
+		Name: OpFlowSummary, Kind: KindRead, Needs: domain.CapRead, Surfaces: []domain.Surface{domain.SurfaceUI},
+		Summary: "Count the open tasks by status, lane, group and flag, the slow, stuck and waiting on the owner, the tasks that need attention, and with a period the flow numbers",
+	},
 }
 
 // Catalogue returns every operation the core offers, in a stable order.
