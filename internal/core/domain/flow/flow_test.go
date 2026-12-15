@@ -141,3 +141,26 @@ func stat(x flow.Stat) string {
 	}
 	return fmt.Sprintf("n %d, median %s, p85 %s (%s)", x.N, x.Median, x.P85, keys)
 }
+
+// W6-08: WIPKeys names the leaf tasks WIPNow counts, by status, so the Flow page links each count to
+// exactly its tasks (O-20 criterion 3); a parent is in neither.
+func TestWIPKeysAreTheTasksWIPNowCounts(t *testing.T) {
+	now := at("2026-12-10 12:00")
+	tasks := []flow.Task{
+		{Key: "A-1", Status: domain.StatusInProgress, CreatedAt: now.Add(-time.Hour)},
+		{Key: "A-2", Status: domain.StatusInProgress, CreatedAt: now.Add(-time.Hour)},
+		{Key: "A-3", Status: domain.StatusReady, CreatedAt: now.Add(-time.Hour)},
+		{Key: "A-4", Status: domain.StatusInProgress, CreatedAt: now.Add(-time.Hour), Parent: true},
+		{Key: "A-5", Status: domain.StatusDone, CreatedAt: now.Add(-time.Hour)},
+	}
+	s := flow.Summarize(tasks, flow.Period{First: now, Days: 1, Location: toronto}, now, 5)
+	if got := strings.Join(s.WIPKeys[domain.StatusInProgress], ","); got != "A-1,A-2" || s.WIPNow[domain.StatusInProgress] != 2 {
+		t.Errorf("in progress: keys %q, count %d; want A-1,A-2 and 2 (the parent is not counted)", got, s.WIPNow[domain.StatusInProgress])
+	}
+	if got := s.WIPKeys[domain.StatusReady]; len(got) != 1 || got[0] != "A-3" {
+		t.Errorf("ready keys %v, want [A-3]", got)
+	}
+	if _, ok := s.WIPKeys[domain.StatusDone]; ok {
+		t.Error("a closed task is not work in progress")
+	}
+}

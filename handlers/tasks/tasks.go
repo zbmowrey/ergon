@@ -63,6 +63,9 @@ func Index(r *web.Request) *web.Response {
 // read answers the address: a search when q is set (no sort and no later page), else a page of
 // task.list. A refusal or an argument it cannot read becomes the page's problem.
 func read(ctx context.Context, core *ops.Core, caller domain.Caller, query url.Values) (Page, error) {
+	if keys := strings.TrimSpace(query.Get(KeysParam)); keys != "" {
+		return readKeys(ctx, core, caller, keys)
+	}
 	phrase := strings.TrimSpace(query.Get("q"))
 	rest := url.Values{}
 	for name, v := range query {
@@ -92,11 +95,7 @@ func read(ctx context.Context, core *ops.Core, caller domain.Caller, query url.V
 		out.NextCursor = page.NextCursor()
 	}
 	if err != nil {
-		problem, ok := services.Problem(err)
-		if !ok {
-			return Page{}, err
-		}
-		return Page{Items: []map[string]any{}, Problem: problem}, nil
+		return failed(err)
 	}
 	if out.Items == nil {
 		out.Items = []map[string]any{}

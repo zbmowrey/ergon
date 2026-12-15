@@ -71,6 +71,7 @@ type Summary struct {
 	Lead, Cycle, Wait    Stat
 	TimeInStatus         map[domain.Status]Stat
 	WIPNow               map[domain.Status]int
+	WIPKeys              map[domain.Status][]string // the tasks WIPNow counts, by status (W6-08)
 	ActiveWIP            int
 }
 
@@ -110,7 +111,7 @@ func TimeIn(t Task, s domain.Status, now time.Time) time.Duration {
 func Summarize(tasks []Task, p Period, now time.Time, minSamples int) Summary {
 	start, end := p.day(0), p.day(p.Days)
 	w := work{start: start, end: end, doneAt: map[string]time.Time{}, stays: map[domain.Status]*samples{}}
-	w.s = Summary{TimeInStatus: map[domain.Status]Stat{}, WIPNow: map[domain.Status]int{}}
+	w.s = Summary{TimeInStatus: map[domain.Status]Stat{}, WIPNow: map[domain.Status]int{}, WIPKeys: map[domain.Status][]string{}}
 	var leaves []Task
 	for _, t := range tasks {
 		if !t.Parent {
@@ -142,6 +143,7 @@ type work struct {
 func (w *work) count(t Task) {
 	if t.Status.Open() {
 		w.s.WIPNow[t.Status]++
+		w.s.WIPKeys[t.Status] = append(w.s.WIPKeys[t.Status], t.Key)
 	}
 	if at, ok := closedIn(t, domain.StatusDone, w.start, w.end); ok {
 		w.s.Done, w.doneAt[t.Key] = append(w.s.Done, t.Key), at
