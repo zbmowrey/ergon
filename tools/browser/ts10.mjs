@@ -86,6 +86,31 @@ async function main() {
         await page.goto(base + '/board?project=' + project);
         await page.getByText(key).first().waitFor();
         await audit(page, 'Board');
+
+        // W6-09 (E6.4, first half): save the List's filters and sort as a view, reopen it from its
+        // address, see it read the same screen, and delete it.
+        const viewName = 'TS-10 view ' + Date.now();
+        await page.goto(base + '/tasks?project=' + project + '&sort=-created_at&priority=high');
+        await page.getByLabel('View name').fill(viewName);
+        await page.getByRole('button', { name: 'Save as' }).click();
+        await page.getByRole('link', { name: viewName }).waitFor();
+        await audit(page, 'List with the views menu');
+        const slug = viewName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+        await page.goto(base + '/views/' + slug);
+        await page.waitForURL('**/tasks?*');
+        const reopened = new URL(page.url()).searchParams;
+        if (reopened.get('project') === project && reopened.get('sort') === '-created_at' && reopened.get('priority') === 'high') {
+            pass('a saved view reopens its filters and sort from its address');
+        } else fail('saved view', 'reopened at ' + page.url());
+        await page.goto(base + '/tasks?task=' + key);
+        await page.waitForURL('**/t/' + key);
+        pass('task=<key> opens the task');
+        await page.goto(base + '/tasks?project=' + project);
+        await page.getByRole('button', { name: 'Delete ' + viewName }).click();
+        await page.getByRole('link', { name: viewName }).waitFor({ state: 'detached' });
+        await page.goto(base + '/views/' + slug);
+        await page.getByText('No saved view named').waitFor();
+        pass('a deleted view is the "No saved view" page');
         await page.goto(base + '/waiting');
         await audit(page, 'Waiting on me');
         await page.goto(base + '/settings');

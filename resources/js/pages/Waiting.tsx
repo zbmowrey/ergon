@@ -1,3 +1,4 @@
+import type { SavedView } from '../lib/views';
 import { Head, router, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 
@@ -8,6 +9,7 @@ import { useLive } from '../lib/live';
 import type { Counts } from '../lib/statuses';
 
 interface Props {
+    views?: SavedView[];
     counts: Counts;
     stuck?: number;
     approvals: Section;
@@ -19,7 +21,7 @@ interface Props {
 const TICK_MS = 30_000;
 
 /** Waiting on me at /waiting (07#3.3, W5-06, W5-09). */
-export default function Waiting({ counts, stuck, approvals, review, questions }: Props) {
+export default function Waiting({ views, counts, stuck, approvals, review, questions }: Props) {
     const live = useLive();
     const { flash } = usePage();
     const [now, setNow] = useState(() => new Date());
@@ -41,7 +43,7 @@ export default function Waiting({ counts, stuck, approvals, review, questions }:
     return (
         <>
             <Head title="Waiting on me" />
-            <Frame view="waiting" counts={counts} stuck={stuck} live={live}>
+            <Frame view="waiting" views={views} counts={counts} stuck={stuck} live={live}>
                 <h1 className="mb-4 text-xl font-semibold">Waiting on me</h1>
                 {done && (
                     <p
