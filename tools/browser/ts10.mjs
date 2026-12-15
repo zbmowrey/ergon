@@ -88,6 +88,8 @@ async function main() {
         await audit(page, 'Board');
         await page.goto(base + '/waiting');
         await audit(page, 'Waiting on me');
+        await page.goto(base + '/settings');
+        await audit(page, 'Settings');
         await page.goto(base + '/new');
         await audit(page, 'New task');
 
