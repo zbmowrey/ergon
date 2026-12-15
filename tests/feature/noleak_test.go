@@ -10,8 +10,10 @@ import (
 	"net/http/httptest"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/web"
@@ -73,6 +75,7 @@ func leakBodies() map[string]map[string]any {
 		ops.OpQuestionAsk:      {"body": ownersWords, "recommendation": ownersWords, "blocking": false},
 		ops.OpQuestionAnswer:   {"answer": ownersWords, "revision": true},
 		ops.OpQuestionWithdraw: {"note": ownersWords},
+		ops.OpAttemptNudge:     {"kind": "nudge", "note": ownersWords},
 	}
 }
 
@@ -379,7 +382,27 @@ func (l *leakRun) logsHoldNothing() {
 	}
 }
 
+// waitRe finds how long the owner's rate says to wait.
+var waitRe = regexp.MustCompile(`rate_limited.*?retry_after_seconds\\?":(\d+)`)
+
+// send calls once. The owner's calls in a run fill most of its 300 writes a minute (S-08), so a call
+// the owner makes over the rate waits as told and goes again: the suite keeps under the production
+// rate and takes a window's wait when it is full (W4-09d).
 func (l *leakRun) send(method, path, bearer string, body []byte) *webtest.Response {
+	res := l.sendOnce(method, path, bearer, body)
+	for range 2 {
+		m := waitRe.FindStringSubmatch(res.Body)
+		if bearer != l.owner || m == nil || !strings.Contains(res.Body, "write") {
+			break
+		}
+		secs, _ := strconv.Atoi(m[1])
+		time.Sleep(time.Duration(secs+1) * time.Second)
+		res = l.sendOnce(method, path, bearer, body)
+	}
+	return res
+}
+
+func (l *leakRun) sendOnce(method, path, bearer string, body []byte) *webtest.Response {
 	req := httptest.NewRequest(method, path, bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json, text/event-stream")

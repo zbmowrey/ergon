@@ -47,7 +47,7 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | C-10 | Ask the owner a question and wait without losing the task | must | M | 02#11, 08#8 |  | 4 | done |
 | C-11 | Pick up the owner's answer and carry on | must | M | 02#11, 08#8 | answered 2026-12-11 | 4 | done |
 | C-12 | Run a task in a different lane, inside the routing rules | should | S | 02#6, 08#4.3 |  | 4 | done |
-| C-13 | See stuck claims as data | must | M | 02#14, 02#15, 07#7.2, 08#9.2 |  | 4 |  |
+| C-13 | See stuck claims as data | must | M | 02#14, 02#15, 07#7.2, 08#9.2 |  | 4 | done |
 | C-14 | Learn at once when the task changed under me | must | M | 02#14, 04#5, 08#10 |  | 4 | done |
 | C-15 | Retry safely after a lost connection | must | S | 04#4, 05#5.5, 08#11 |  | 4 |  |
 | C-16 | Act under my own identity | must | S | 02#3, 04#3, 08#2.1 |  | 4 (from 2) |  |
@@ -90,7 +90,7 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | S-11 | Expired leases end on their own, but not because Ergon restarted | must | S | 02#14, 01#3 |  | 4 | done |
 | S-28 | A forced stop reaches the holder within one heartbeat interval | must | S | 02#14, 08#10 |  | 4 | done |
 | S-12 | Read the events after a sequence number, with no gaps | must | S | 04#7.5, 01#7.4, 06#6.3 |  | 2 | done |
-| S-13 | Realtime signals carry no content | must | S | 06#4 |  | 4 (from 2) |  |
+| S-13 | Realtime signals carry no content | must | S | 06#4 |  | 4 (from 2) | done |
 | S-14 | Only the owner's session may listen | must | S | 06#5 |  | 2 | done |
 | S-15 | Catch up after a gap or a reconnect | must | S | 06#6.3 |  | 5 |  |
 | S-16 | Every page works with the socket off | must | S | 06#6.5, 06#8, 03#2 |  | 5 (from 1) |  |

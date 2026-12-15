@@ -55,6 +55,10 @@ func queueRows() map[string]row {
 			accepted: get("/attempts?lane=any&state=claimed&lease_state=live&limit=1", map[string]any{"lane": []string{"any"}, "state": []string{"claimed"}, "lease_state": []string{"live"}, "limit": 1}),
 			refused:  new(get("/attempts?state=bad", map[string]any{"state": []string{"bad"}})),
 		},
+		ops.OpAttemptNudge: {
+			accepted: post("/attempts/{held}/nudge", `{"kind":"probe","note":"TS-6"}`, map[string]any{"attempt": "{held}", "kind": "probe", "note": "TS-6"}, "parity-nudge-1"),
+			refused:  new(post("/attempts/{held}/nudge", `{"kind":"shout"}`, map[string]any{"attempt": "{held}", "kind": "shout"}, "parity-nudge-2")),
+		},
 		ops.OpAttemptRelease: {
 			accepted: post("/attempts/{held}/release", `{"reason":"TS-6"}`, map[string]any{"attempt": "{held}", "reason": "TS-6"}, "parity-release-1"),
 			refused:  new(post("/attempts/{held}/release", `{}`, map[string]any{"attempt": "{held}"}, "parity-release-2")),

@@ -110,6 +110,7 @@ func ts5Queue(t *testing.T, cs *sdk.ClientSession, called map[string]bool) {
 	held, _ := ts5Call(t, cs, ops.OpQueueClaim, claim)["attempt"].(map[string]any)
 	ts5Call(t, cs, ops.OpAttemptStart, map[string]any{"attempt": held["id"], "session_ref": "walk", "reason": "walk"})
 	ts5Call(t, cs, ops.OpAttemptHeartbeat, map[string]any{"attempt": held["id"], "progress_note": "walk"})
+	ts5Call(t, cs, ops.OpAttemptNudge, map[string]any{"attempt": held["id"], "kind": "probe", "note": "walk"})
 	ts5Call(t, cs, ops.OpAttemptGet, map[string]any{"attempt": held["id"]})
 	ts5Call(t, cs, ops.OpAttemptList, map[string]any{"task": []string{fmt.Sprint(claimable["key"])}, "state": []string{"running"}, "lease_state": []string{"live"}, "limit": 1})
 	ts5Call(t, cs, ops.OpAttemptRelease, map[string]any{"attempt": held["id"], "reason": "walk"})
@@ -126,7 +127,7 @@ func ts5Queue(t *testing.T, cs *sdk.ClientSession, called map[string]bool) {
 		ts5Call(t, cs, review, map[string]any{"task": task["key"], "note": "walk"})
 		called[review] = true
 	}
-	for _, op := range []string{ops.OpQueuePeek, ops.OpQueueClaim, ops.OpAttemptStart, ops.OpAttemptHeartbeat, ops.OpAttemptRelease, ops.OpAttemptFinish, ops.OpAttemptGet, ops.OpAttemptList} {
+	for _, op := range []string{ops.OpQueuePeek, ops.OpQueueClaim, ops.OpAttemptStart, ops.OpAttemptHeartbeat, ops.OpAttemptRelease, ops.OpAttemptNudge, ops.OpAttemptFinish, ops.OpAttemptGet, ops.OpAttemptList} {
 		called[op] = true
 	}
 }

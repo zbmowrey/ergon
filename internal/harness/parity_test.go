@@ -248,6 +248,18 @@ type step struct {
 	nothing bool
 }
 
+// grantDispatch gives the environment token's actor the dispatch capability.
+func grantDispatch(t *testing.T, h harness.Core) {
+	t.Helper()
+	caps := []domain.Capability{domain.CapRead, domain.CapProduce, domain.CapConsume, domain.CapDispatch}
+	_, err := h.SaveActor(context.Background(), acceptOwner, ops.ActorSaveInput{Actor: domain.ActorSave{
+		Handle: "agent-0", DisplayName: "Test agent", Kind: domain.ActorAgent, AgentKind: new("test"), Capabilities: caps,
+	}})
+	if err != nil {
+		t.Fatalf("TS-6: grant dispatch: %v", err)
+	}
+}
+
 // compare runs one row on a fresh pair of cores and compares them after each call.
 func compare(t *testing.T, e ops.Entry, r row) {
 	t.Helper()
@@ -258,6 +270,9 @@ func compare(t *testing.T, e ops.Entry, r row) {
 		tokens[i] = harness.Token(t, s.h, "parity-lacks", domain.AllCapabilities(), harness.Without(e.Needs, e.Also))
 		if e.Needs == domain.CapAdmin { // the owner's operations: the environment token's actor may produce, not decide
 			admins[i] = harness.Token(t, s.h, domain.OwnerHandle, nil, domain.AllCapabilities())
+		}
+		if e.Needs == domain.CapDispatch { // the dispatcher's operations: the environment token's actor may dispatch too
+			grantDispatch(t, s.h)
 		}
 	}
 	token := cfg.Token

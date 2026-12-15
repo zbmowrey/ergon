@@ -62,6 +62,9 @@ func queueTools(core *ops.Core) map[string]func(*sdk.Server, ops.Entry) {
 		ops.OpAttemptRelease: func(s *sdk.Server, e ops.Entry) {
 			addTool(s, e, write, attemptHandler(transport.DecodeAttemptRelease, core.ReleaseAttempt))
 		},
+		ops.OpAttemptNudge: func(s *sdk.Server, e ops.Entry) {
+			addTool(s, e, write, attemptHandler(transport.DecodeAttemptNudge, core.NudgeAttempt))
+		},
 		ops.OpAttemptFinish: func(s *sdk.Server, e ops.Entry) {
 			addTool(s, e, write, attemptHandler(transport.DecodeAttemptFinish, core.FinishAttempt))
 		},
