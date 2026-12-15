@@ -3,6 +3,7 @@ package ops_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 
 	"github.com/google/uuid"
@@ -12,7 +13,12 @@ import (
 	"github.com/zbmowrey/ergon/internal/harness"
 )
 
-// Saved views at the core (roadmap row W6-03, 07#8): save and replace.
+// Saved views at the core (roadmap row W6-03, 07#8): save, replace, delete, make default and move.
+
+var (
+	stuckView  = uuid.MustParse("00000000-0000-4000-8000-000000000201")
+	activeView = uuid.MustParse("00000000-0000-4000-8000-000000000202")
+)
 
 func saveView(t *testing.T, h harness.Core, in domain.ViewSave) ops.ViewSaved {
 	t.Helper()
@@ -34,6 +40,39 @@ func viewsByID(t *testing.T, h harness.Core) map[uuid.UUID]domain.View {
 		out[v.ID] = v
 	}
 	return out
+}
+
+// TestO12_AC2_ChangeOrDeleteLeavesOtherViewsUnchanged: replacing a view at the version read, or
+// deleting it, takes effect, and every other view reads as before.
+func TestO12_AC2_ChangeOrDeleteLeavesOtherViewsUnchanged(t *testing.T) {
+	h := harness.NewCore(t)
+	ctx := context.Background()
+	mine := saveView(t, h, domain.ViewSave{Name: "Opus board", Kind: domain.ViewBoard, Query: "lane=opus"}).View
+	other := saveView(t, h, domain.ViewSave{Name: "Mine", Kind: domain.ViewList, Query: "sort=-updated_at"}).View
+	before := viewsByID(t, h)
+
+	version := mine.Version
+	changed := saveView(t, h, domain.ViewSave{ID: &mine.ID, ExpectedVersion: &version, Name: "Opus board", Kind: domain.ViewBoard, Query: "lane=opus&priority=high"})
+	if changed.Created || changed.View.Query != "lane=opus&priority=high" || changed.View.Version != version+1 {
+		t.Fatalf("replace answered %+v; want the new query at version %d", changed, version+1)
+	}
+	if _, err := h.SaveView(ctx, ownerCaller, ops.ViewSaveInput{View: domain.ViewSave{ID: &mine.ID, ExpectedVersion: &version, Name: "x", Kind: domain.ViewList}}); !isCode(err, domain.CodeVersionConflict) {
+		t.Errorf("a replace at a stale version: %v; want version_conflict", err)
+	}
+	if _, err := h.DeleteView(ctx, ownerCaller, ops.ViewInput{ID: mine.ID}); err != nil {
+		t.Fatalf("view.delete: %v", err)
+	}
+	after := viewsByID(t, h)
+	if _, ok := after[mine.ID]; ok {
+		t.Errorf("the deleted view is still listed")
+	}
+	delete(before, mine.ID)
+	if !reflect.DeepEqual(after, before) {
+		t.Errorf("the other views changed:\n got %+v\nwant %+v", after, before)
+	}
+	if after[other.ID] != other {
+		t.Errorf("Mine is %+v; want %+v", after[other.ID], other)
+	}
 }
 
 // TestO12_AC4_ANameInUseIsRefusedDuplicate: a new view under a name in use (any case, any
@@ -64,5 +103,32 @@ func TestO19_AC2_ASavedViewKeepsItsQueryExactly(t *testing.T) {
 		if got := viewsByID(t, h)[saved.ID].Query; got != q {
 			t.Errorf("query %q came back as %q", q, got)
 		}
+	}
+}
+
+// TestSV4_BuiltInViewsAreHiddenNeverDeleted: deleting a built-in view hides it, and a hidden view
+// cannot be the default; set_default moves the mark.
+func TestSV4_BuiltInViewsAreHiddenNeverDeleted(t *testing.T) {
+	h := harness.NewCore(t)
+	ctx := context.Background()
+	if got, err := h.SetDefaultView(ctx, ownerCaller, ops.ViewInput{ID: stuckView}); err != nil || !got.IsDefault {
+		t.Fatalf("set_default Stuck: %+v, %v", got, err)
+	}
+	if got, err := h.SetDefaultView(ctx, ownerCaller, ops.ViewInput{ID: activeView}); err != nil || !got.IsDefault {
+		t.Fatalf("set_default Active: %+v, %v", got, err)
+	}
+	if viewsByID(t, h)[stuckView].IsDefault {
+		t.Errorf("Stuck is still the default after Active took it")
+	}
+	got, err := h.DeleteView(ctx, ownerCaller, ops.ViewInput{ID: activeView})
+	if err != nil || !got.Hidden || !got.View.Hidden || got.View.IsDefault {
+		t.Fatalf("deleting Active: %+v, %v; want it hidden and no longer the default", got, err)
+	}
+	views := viewsByID(t, h)
+	if len(views) != 3 || !views[activeView].Hidden || !views[activeView].Builtin {
+		t.Errorf("views after deleting a built-in one: %+v", views)
+	}
+	if _, err := h.SetDefaultView(ctx, ownerCaller, ops.ViewInput{ID: activeView}); !isCode(err, domain.CodeValidationFailed) {
+		t.Errorf("a hidden view as default: %v; want validation_failed", err)
 	}
 }

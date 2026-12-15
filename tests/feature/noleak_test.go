@@ -118,9 +118,16 @@ func leakUICalls() map[string]func(l *leakRun) *webtest.Response {
 			user := l.client.Create(factories.User)
 			return l.client.ActingAs(&user).Get("/live")
 		},
-		// The views' writes (W6-03): the owner's words are the view's name and query.
+		// The views' writes (W6-03): the owner's words are the view's name, and each write takes a
+		// different built-in view so the order the suite calls them in does not matter.
 		ops.OpViewSave: func(l *leakRun) *webtest.Response {
 			return l.dashboard("/views", url.Values{"name": {ownersWords}, "kind": {"list"}, "query": {"q=" + url.QueryEscape(ownersWords)}})
+		},
+		ops.OpViewDelete: func(l *leakRun) *webtest.Response {
+			return l.dashboard("/views/00000000-0000-4000-8000-000000000201/delete", url.Values{})
+		},
+		ops.OpViewSetDefault: func(l *leakRun) *webtest.Response {
+			return l.dashboard("/views/00000000-0000-4000-8000-000000000202/default", url.Values{})
 		},
 	}
 }
