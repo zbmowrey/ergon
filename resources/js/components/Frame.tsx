@@ -1,14 +1,14 @@
 import { Form, Link } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 
-import { type Counts, liveWord, openCount, STATUSES } from '../lib/statuses';
+import { type Counts, liveWord, openCount, STATUSES, waitingCount } from '../lib/statuses';
 import NotLive from './NotLive';
 
 /** The views of the dashboard (07#3); one not built yet shows its name without a link. */
 export const VIEWS = [
     { id: 'list', label: 'List', href: '/tasks', ready: true },
     { id: 'board', label: 'Board', href: '/board', ready: true },
-    { id: 'waiting', label: 'Waiting on me', href: '/waiting', ready: false },
+    { id: 'waiting', label: 'Waiting on me', href: '/waiting', ready: true },
 ] as const;
 
 export type ViewId = (typeof VIEWS)[number]['id'];
@@ -41,6 +41,12 @@ export default function Frame({ view, counts, live, children }: Props) {
                                         className={v.id === view ? 'font-semibold underline' : 'underline'}
                                     >
                                         {v.label}
+                                        {v.id === 'waiting' && (
+                                            <>
+                                                {' '}
+                                                <strong data-testid="waiting-count">{waitingCount(counts)}</strong>
+                                            </>
+                                        )}
                                     </Link>
                                 ) : (
                                     <span className="text-gray-400" title="Coming soon">

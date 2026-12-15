@@ -10,6 +10,7 @@ import (
 	"github.com/zbmowrey/ergon/handlers/sessions"
 	"github.com/zbmowrey/ergon/handlers/taskpage"
 	"github.com/zbmowrey/ergon/handlers/tasks"
+	"github.com/zbmowrey/ergon/handlers/waiting"
 )
 
 // Web registers the pages: sign-in and sign-out, the dashboard's views and the live page the
@@ -33,6 +34,8 @@ func Web(route *routing.Router, _ *config.Config) {
 		route.Post("/t/{key}/comments", taskpage.Comment)
 		route.Post("/t/{key}/status", taskpage.Status)
 		route.Post("/t/{key}/move", taskpage.Move)
+		route.Get("/waiting", waiting.Index).Name("waiting")
+		route.Post("/waiting/{key}/decide", waiting.Decide)
 		route.Post("/logout", sessions.Destroy)
 	})
 
