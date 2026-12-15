@@ -31,7 +31,7 @@ func (c *Core) GetAttachment(ctx context.Context, caller domain.Caller, ref stri
 }
 
 // DownloadAttachment opens a file's bytes (AT-3), read chunk by chunk as Body is read. Only a file
-// has bytes.
+// has bytes; a removed file's bytes are for admin only (04#9).
 func (c *Core) DownloadAttachment(ctx context.Context, caller domain.Caller, ref string) (AttachmentContent, error) {
 	return read(ctx, c, caller, OpAttachmentDownload, func(ctx context.Context) (AttachmentContent, error) {
 		a, err := c.attachment(ctx, ref)
@@ -42,6 +42,11 @@ func (c *Core) DownloadAttachment(ctx context.Context, caller domain.Caller, ref
 			return AttachmentContent{}, &domain.RefusalError{Code: domain.CodeValidationFailed, Detail: "the attachment has no bytes in Ergon", Fields: []domain.FieldProblem{{
 				Field: "attachment", Code: domain.FieldNotAllowed, Problem: "is a " + a.Kind + ", not a file: its own fields say where it points",
 			}}}
+		}
+		if a.RemovedAt != nil {
+			if aerr := c.adminOnly(ctx, caller, "a removed file's bytes are for admin only"); aerr != nil {
+				return AttachmentContent{}, aerr
+			}
 		}
 		body, err := c.ports.Blobs.OpenBlob(ctx, a.ID)
 		return AttachmentContent{Attachment: a, Body: body}, err

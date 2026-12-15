@@ -11,8 +11,11 @@ import (
 	"github.com/zbmowrey/ergon/internal/transport"
 )
 
-// argTask names the task an attachment goes on.
-const argTask = "task"
+// argTask names the task an attachment goes on; argAttachment the attachment a write changes.
+const (
+	argTask       = "task"
+	argAttachment = "attachment"
+)
 
 // attachmentWriter is how one attachment write reads its arguments: the argument naming the row
 // it acts on and what its absence says, the decoder of the rest, and the core's call.

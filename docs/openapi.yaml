@@ -238,6 +238,45 @@ paths:
         "429": {$ref: '#/components/responses/TooManyRequests'}
         "503": {$ref: '#/components/responses/Unavailable'}
         default: {$ref: '#/components/responses/Internal'}
+  /attachments/{attachment}/remove:
+    post:
+      operationId: attachment.remove
+      summary: Hide an attachment from the bundle and the default lists; its row and bytes stay; for the actor who added it or an admin
+      tags: [attachment]
+      x-ergon-capability: [produce]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+        - name: attachment
+          in: path
+          required: true
+          schema:
+            type: string
+            description: The attachment's id.
+            format: uuid
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AttachmentRemove'}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Attachment'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "404": {$ref: '#/components/responses/NotFound'}
+        "409": {$ref: '#/components/responses/Conflict'}
+        "413": {$ref: '#/components/responses/ContentTooLarge'}
+        "415": {$ref: '#/components/responses/UnsupportedMediaType'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
   /credentials:
     post:
       operationId: credential.issue
@@ -2454,6 +2493,13 @@ components:
           type: [string, "null"]
       description: A list or a page of it.
       required: [items]
+    AttachmentRemove:
+      type: object
+      properties:
+        reason:
+          type: [string, "null"]
+          description: 'Why: recorded on the event (OP-7).'
+      additionalProperties: false
     AttachmentUpdate:
       type: object
       properties:

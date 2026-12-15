@@ -206,7 +206,7 @@ func operations() []Operation {
 		}, page()...), Result: EventPage(), Status: ok},
 		attachmentAddOp(),
 		commentAddOp(),
-		commentListOp(), attachmentListOp(), attachmentGetOp(), attachmentUploadOp(), attachmentDownloadOp(), attachmentUpdateOp(),
+		commentListOp(), attachmentListOp(), attachmentGetOp(), attachmentUploadOp(), attachmentDownloadOp(), attachmentUpdateOp(), attachmentRemoveOp(),
 		{Name: ops.OpLinkAdd, args: []member{
 			req("from", described(str(), "The task that depends on, duplicates, supersedes, follows up or relates to the other: its id or key.")),
 			req("to", described(str(), "The other task: its id or key.")), req("kind", enumOf("link_kind")),
@@ -431,6 +431,15 @@ func attachmentUpdateOp() Operation {
 	return Operation{Name: ops.OpAttachmentUpdate, args: []member{
 		attachmentArg(), opt("title", nullable(str())), opt("description", nullable(str())), opt("role", enumOf("attachment_role")), reason(),
 	}, Result: Attachment(), Tool: object("The attachment and the task it is on.", req("attachment", Attachment()), req("task", TaskRef())), Status: http.StatusOK}
+}
+
+// attachmentRemoveOp is attachment.remove's contract: the attachment, hidden; MCP answers it and
+// its task.
+func attachmentRemoveOp() Operation {
+	return Operation{
+		Name: ops.OpAttachmentRemove, args: []member{attachmentArg(), reason()}, Result: Attachment(),
+		Tool: object("The attachment and the task it is on.", req("attachment", Attachment()), req("task", TaskRef())), Status: http.StatusOK,
+	}
 }
 
 // attachmentGetOp is attachment.get's contract: one attachment's fields, never its bytes.
