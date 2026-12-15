@@ -54,6 +54,7 @@ export default function TaskEdits(p: {
                         field={f}
                         current={fieldText(p.task[f.name])}
                         version={version}
+                        nowOf={(name) => fieldText(p.task[name])}
                     />
                 ))}
             </dl>
@@ -63,10 +64,17 @@ export default function TaskEdits(p: {
     );
 }
 
-export function FieldEditor(p: { taskKey: string; field: Editable; current: string; version: string }) {
+export function FieldEditor(p: {
+    taskKey: string;
+    field: Editable;
+    current: string;
+    version: string;
+    nowOf?: (name: string) => string;
+}) {
     const [open, setOpen] = useState(false);
     const [value, setValue] = useState(p.current);
     const [opened, setOpened] = useState('');
+    const [openedText, setOpenedText] = useState('');
     const label = LABELS[p.field.name] ?? p.field.name;
     const id = 'edit-' + p.field.name;
     const errKey = 'edit_' + p.field.name;
@@ -84,6 +92,7 @@ export function FieldEditor(p: { taskKey: string; field: Editable; current: stri
                         aria-label={'Edit ' + label}
                         onClick={() => {
                             setValue(p.current);
+                            setOpenedText(p.current);
                             setOpened(p.version);
                             setOpen(true);
                         }}
@@ -120,19 +129,74 @@ export function FieldEditor(p: { taskKey: string; field: Editable; current: stri
                         onChange={setValue}
                         described={errors[errKey] ? id + '-refused' : undefined}
                     />
-                    {errors[errKey] && value !== p.current && <p className="text-muted">Now: {p.current || 'none'}</p>}
                     <Refusal id={id + '-refused'} text={errors[errKey] ?? errors.field ?? errors.version} />
+                    {errors[errKey] && (
+                        <Conflict
+                            field={p.field.name}
+                            changed={changedFields(errors[errKey + '_changed'], p.field.name)}
+                            opened={openedText}
+                            now={p.current}
+                            mine={value}
+                            nowOf={p.nowOf ?? (() => '')}
+                        />
+                    )}
                     <div className="flex gap-2">
                         <button type="submit" disabled={processing} className={button}>
-                            {processing ? 'Saving…' : 'Save'}
+                            {processing ? 'Saving…' : errors[errKey] ? 'Apply mine on top' : 'Save'}
                         </button>
-                        <button type="button" className={plain} onClick={() => setOpen(false)}>
-                            Cancel
+                        <button
+                            type="button"
+                            className={plain}
+                            onClick={() => {
+                                setValue(p.current);
+                                setOpen(false);
+                            }}
+                        >
+                            {errors[errKey] ? 'Discard mine' : 'Cancel'}
                         </button>
                     </div>
                 </>
             )}
         </Form>
+    );
+}
+
+/** The fields a stale edit names (BG-2), the editor's own first; with none named, the editor's own. */
+export function changedFields(list: string | undefined, own: string): string[] {
+    const names = (list ?? '').split(',').filter((n) => n !== '');
+    return [own, ...names.filter((n) => n !== own)];
+}
+
+/** The conflict view of BG-2: field by field what changed since the editor opened, beside the
+ * owner's own text, which stays in the box until "apply mine on top" or "discard mine". */
+export function Conflict(p: {
+    field: string;
+    changed: string[];
+    opened: string;
+    now: string;
+    mine: string;
+    nowOf: (name: string) => string;
+}) {
+    return (
+        <div data-testid="conflict" className="rounded-md border border-edge p-2">
+            <p className="font-medium">Changed since you opened it</p>
+            <dl className="flex flex-col gap-1">
+                {p.changed.map((name) => (
+                    <div key={name} data-testid="conflict-field">
+                        <dt className="font-medium">{LABELS[name] ?? name}</dt>
+                        {name === p.field ? (
+                            <dd className="flex flex-col">
+                                <span>When you opened it: {p.opened || 'none'}</span>
+                                <span>Now: {p.now || 'none'}</span>
+                                <span>Yours: {p.mine || 'none'}</span>
+                            </dd>
+                        ) : (
+                            <dd>Now: {p.nowOf(name) || 'none'}</dd>
+                        )}
+                    </div>
+                ))}
+            </dl>
+        </div>
     );
 }
 

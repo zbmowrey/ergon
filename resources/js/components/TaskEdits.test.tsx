@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vite-plus/test';
 
-import TaskEdits, { FieldEditor, fieldText, sentVersion } from './TaskEdits';
+import TaskEdits, { changedFields, Conflict, FieldEditor, fieldText, sentVersion } from './TaskEdits';
 
 // FT-h: the editors with data, with no tags or links (empty); refusals use TaskActions' Refusal.
 
@@ -57,5 +57,31 @@ describe('TaskEdits', () => {
         const html = renderToStaticMarkup(<FieldEditor taskKey="ERG-7" field={editable[0]} current="x" version="4" />);
         expect(html).not.toContain('action="/t/ERG-7/fields"');
         expect(html).toContain('Edit');
+    });
+});
+
+describe('the conflict view (BG-2, W5-13)', () => {
+    it('names the editor own field first, then the others the server named', () => {
+        expect(changedFields('title,goal', 'goal')).toEqual(['goal', 'title']);
+        expect(changedFields(undefined, 'goal')).toEqual(['goal']);
+        expect(changedFields('', 'goal')).toEqual(['goal']);
+    });
+
+    it('shows field by field what changed beside the owner text', () => {
+        const html = renderToStaticMarkup(
+            <Conflict
+                field="goal"
+                changed={['goal', 'title']}
+                opened="old goal"
+                now="their goal"
+                mine="my goal"
+                nowOf={(n) => (n === 'title' ? 'New title' : '')}
+            />,
+        );
+        expect(html.match(/data-testid="conflict-field"/g)).toHaveLength(2);
+        expect(html).toContain('When you opened it: old goal');
+        expect(html).toContain('Now: their goal');
+        expect(html).toContain('Yours: my goal');
+        expect(html).toContain('Now: New title');
     });
 });
