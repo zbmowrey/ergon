@@ -3,6 +3,7 @@ package domain_test
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -321,4 +322,27 @@ func deref[T ~string](p *T) T {
 		return ""
 	}
 	return *p
+}
+
+// ERG-1330: every move writes its note to status_note, which holds LineMax characters, so a longer
+// note is refused validation_failed naming the field the call sent it in; LineMax characters pass.
+func TestTransitRefusesANoteLongerThanStatusNote(t *testing.T) {
+	for _, c := range []struct {
+		op, field string
+		task      domain.Task
+	}{
+		{op: "task.close", field: "reason", task: domain.Task{Status: "inbox"}},
+		{op: "task.block", field: "reason", task: domain.Task{Status: "ready"}},
+		{op: "review.accept", field: "note", task: domain.Task{Status: "in_review"}},
+	} {
+		long := strings.Repeat("é", domain.LineMax+1)
+		_, err := domain.Transit(&c.task, domain.Move{Op: c.op, Note: &long})
+		if r, ok := domain.RefusalOf(err); !ok || r.Code != domain.CodeValidationFailed || len(r.Fields) != 1 || r.Fields[0].Field != c.field {
+			t.Errorf("%s with a %d-character note: %v; want validation_failed on %s", c.op, domain.LineMax+1, err, c.field)
+		}
+		fits := long[:len(long)-len("é")]
+		if _, err := domain.Transit(&c.task, domain.Move{Op: c.op, Note: &fits, BlockedOn: new("x")}); err != nil {
+			t.Errorf("%s with a %d-character note: %v", c.op, domain.LineMax, err)
+		}
+	}
 }
