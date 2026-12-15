@@ -23,7 +23,7 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | P-08 | Estimate effort, impact, confidence and reversibility | should | S | 02#4.5 |  | 2 | done |
 | P-09 | Write the work contract on a task | must | M | 02#4.7, 02#19, 08#6 |  | 3 (from 2) | done |
 | P-10 | Add a note while the work is discussed | must | S | 02#8 |  | 2 | done |
-| P-11 | Attach a file | must | M | 02#9, 01#8, 04#9, 05#10 | answered 2026-12-11 | 3 |  |
+| P-11 | Attach a file | must | M | 02#9, 01#8, 04#9, 05#10 | answered 2026-12-11 | 3 | done |
 | P-12 | Link a task to things outside Ergon | must | S | 02#9 |  | 2 | done |
 | P-13 | Update a task as details emerge, without overwriting someone else | must | M | 02#12, 04#5, 05#5.4 |  | 2 | done |
 | P-14 | Relate tasks to each other | must | M | 02#7 |  | 2 | done |
