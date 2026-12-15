@@ -1034,6 +1034,15 @@ gates-selftest:
     fg "a raised floor" pass "$t/fg-up.json"
     fg "a lowered floor" "lowered from $v to $((v - 1))" "$t/fg-down.json"
     fg "a removed check" "removed (was $v)" "$t/fg-gone.json"
+    # Waiver: a lowered floor passes only with an added decisions row naming the check.
+    printf '+| FL-9 | 2026-12-15 | owner | **%s lowered** | x |\n' "$k" > "$t/fg-rows.txt"
+    printf '+| FL-9 | 2026-12-15 | owner | **other check lowered** | x |\n' > "$t/fg-rows-other.txt"
+    out="$(FLOORGUARD_ADDED_DECISIONS="$t/fg-rows.txt" bash tools/floorguard/floorguard.sh "$t/fg-down.json" .github/scorecard-floor.json 2>&1)"; rc=$?
+    if [ "$rc" -eq 0 ]; then echo "ok    G10-floor: a lowered floor with a decisions row naming it is waived"; else echo "FAIL  G10-floor: waiver gave exit $rc: $out"; fail=1; fi
+    out="$(FLOORGUARD_ADDED_DECISIONS="$t/fg-rows-other.txt" bash tools/floorguard/floorguard.sh "$t/fg-down.json" .github/scorecard-floor.json 2>&1)"; rc=$?
+    if [ "$rc" -eq 1 ]; then echo "ok    G10-floor: a decisions row naming another check does not waive"; else echo "FAIL  G10-floor: wrong-row waiver gave exit $rc: $out"; fail=1; fi
+    out="$(FLOORGUARD_ADDED_DECISIONS="$t/fg-rows.txt" bash tools/floorguard/floorguard.sh "$t/fg-gone.json" .github/scorecard-floor.json 2>&1)"; rc=$?
+    if [ "$rc" -eq 1 ]; then echo "ok    G10-floor: a removed check is never waived"; else echo "FAIL  G10-floor: removal waived, exit $rc"; fail=1; fi
     echo '{"floor": "none"}' > "$t/fg-bad.json"
     bash tools/floorguard/floorguard.sh "$t/fg-bad.json" .github/scorecard-floor.json >/dev/null 2>&1; rc=$?
     if [ "$rc" -eq 2 ]; then echo "ok    G10-floor: an unreadable floor file is 'scan failed' (exit 2)"; else echo "FAIL  G10-floor: an unreadable floor file gave exit $rc, want 2"; fail=1; fi
