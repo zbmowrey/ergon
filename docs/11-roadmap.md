@@ -577,8 +577,8 @@ classes are retired (FT-i).
 **Goal.** A Consumer can pull, hold, report, ask and finish; the dispatcher's loop runs on
 Ergon; and Ergon is fit to be the source of truth for work in motion.
 
-**Stories (29).** Consumer: C-01 to C-05, C-08 to C-19. Producer: P-18, P-19. System: S-11, S-13,
-S-28, S-31, S-25, S-26, S-27, S-18, S-19, S-20.
+**Stories (28).** Consumer: C-01 to C-05, C-08 to C-19. Producer: P-18, P-19. System: S-11, S-13,
+S-28, S-31, S-25, S-26, S-27, S-19, S-20. (S-18, the restore drill, moved to phase 7 by W4-17d.)
 
 **Operations.** `queue.claim`, `queue.peek`, `attempt.start`, `attempt.heartbeat`, `attempt.nudge`, `attempt.release`, `attempt.finish`, `attempt.record_usage`, `attempt.get`, `attempt.list`, `question.ask`, `question.answer`, `question.list`, `question.withdraw`, `review.accept`, `review.request_changes`, `actor.hold`, `actor.unhold`, `lease.sweep`.
 
@@ -586,8 +586,8 @@ S-28, S-31, S-25, S-26, S-27, S-18, S-19, S-20.
 C-09, S-31), questions (C-10, P-19, C-11), changes under a worker (C-14, S-28), stuck as data
 (C-13, the beat of S-13), then C-12, C-15, C-16, C-17, and last the "could" stories C-18 and
 C-19. (b) Dispatcher (08#13, stage 2 rows): pull, reconcile, heartbeats in the watch loop, the
-event follower, resume, give-up, result parsing (S-25, S-26, S-27). (c) Readiness: the restore
-drill (S-18), the lease series and alert (S-19), the smoke task in the stability window.
+event follower, resume, give-up, result parsing (S-25, S-26, S-27). (c) Readiness: the lease series
+and alert (S-19), the smoke task in the stability window. The restore drill (S-18) is phase 7's (E7.3, W4-17d).
 
 **Exit test E4** (fixed 2026-12-11):
 
@@ -605,10 +605,8 @@ drill (S-18), the lease series and alert (S-19), the smoke task in the stability
   08#9 runs end to end with a made-up task for each signal of 08#7.1; a forced stop reaches the
   tab; the four steps of 08#11.4 restore every attempt after Ergon is stopped for longer than a
   lease, and after the machine sleeps for longer than a lease.
-- **E4.5 Restore drill on record** (10#8): restored to a chosen time on scratch storage; the
-  current image starts against it; task, comment and event counts match; date, restore point,
-  time taken and data gap are recorded, and they are within the targets or the targets were
-  changed by decision.
+- **E4.5** Moved to phase 7 (E7.3) by decision W4-17d (owner, 2026-12-15): queue and dispatch do
+  not wait on backup and restore. Not a condition of phase 4 or of G2.
 - **E4.6 Alerts.** Every alert of 10#7 has fired once from an induced condition or a rule test,
   the lease alert included; with the only consumer machine asleep and attempts open, the lease
   alert does not fire (F-07).
@@ -744,7 +742,7 @@ merge the release pull request outside a pin-poller window (FT-k).
 |---|---|---|---|---|---|
 | **W4-00** | opus/medium | | Phase 4's other stories | Cut the rest of phase 4 into rows under FT-a to FT-n: results, questions, review, changes under a worker, stuck as data, C-12 and C-15 to C-19, P-18, the dispatcher's stage 2 | Section 5.3.1 merged |
 | **W4-01** | opus/high | | C-01 to C-05, S-11; E4.2 | Claim and lease: the attempts table, `queue.claim`, `queue.peek`, `attempt.start`, `attempt.heartbeat`, `attempt.release`, `lease.sweep` on both surfaces | Their acceptance criteria pass; E4.2's race test is green. **Done** (W4-01a to W4-01j) |
-| **W4-02** | sonnet/medium | | S-18; E4.5 | The restore drill on scratch storage; no Ergon code | The drill is on record within 10#8's targets, or a decision changes them |
+| **W4-02** | sonnet/medium | | S-18; E7.3 (was E4.5) | The restore drill on scratch storage; no Ergon code | The drill is on record within 10#8's targets, or a decision changes them. **Moved to phase 7** (W4-17d): run in the final UAT |
 | **W4-03** | sonnet/medium | | S-19 (the lease alert comes with W4-01) | Logs, metrics and alerts of 10#7 | Each alert has fired once from an induced condition or a rule test. **Done** (W4-03a to W4-03c) |
 
 **Decisions of this cut.** Kept unchanged: CI green on every required check before a merge; a
@@ -832,7 +830,7 @@ and `task.block` with `force` and the `attempt.stale_call` refusal (S-28, built 
 ### 5.6 Phase 7: v1
 
 **Goal.** Ergon has carried real work as the source of truth, and what "production" needs is on
-record. No new story.
+record. No new story; S-18 (backups and a proven restore) moved here from phase 4 (W4-17d).
 
 **Exit test E7** (fixed 2026-12-11):
 
@@ -841,7 +839,10 @@ record. No new story.
   entry refused for a reason of crew's making; fewer than 1 in 50 attempts flagged late while
   its worker was alive; Conductor's turns per task no higher than before.
 - **E7.2 Measures M3 to M5** (section 8) are reported from that period; M3 and M4 pass.
-- **E7.3 A second restore drill** is on record, no older than 90 days, within the targets of 10#8.
+- **E7.3 Restore drill on record** (10#8, S-18; moved from E4.5 by W4-17d), run in the final UAT:
+  restored to a chosen time on scratch storage; the current image starts against it; task, comment
+  and event counts match; date, restore point, time taken and data gap are recorded, and they are
+  within the targets or the targets were changed by decision. No older than 90 days at `1.0.0`.
 - **E7.4 Runbook.** Every row of 10#10 is a full entry that has been run once.
 - **E7.5 Standards.** The OSPS Level 2 report is stored (less what Q5 = A rules out, said in the
   README); every Scorecard check is at or above its v1 target in 09#2.4.
@@ -859,7 +860,7 @@ may be thrown. A gate is a switch in the dispatcher's configuration, not a build
 | Gate | Switch | May be thrown when | Way back |
 |---|---|---|---|
 | **G1** | `off` to `register` | E3 has passed | Set the switch to `off`; nothing depended on Ergon |
-| **G2** | `register` to `pull` | E4 has passed (which includes the stage 1 exit test, the restore drill and the alerts). One lane first (08#12 recommends the most mechanical lane); the other lanes follow when that lane has finished 10 tasks with none worked twice and no result lost | Set the switch to `register` when no attempt is open |
+| **G2** | `register` to `pull` | E4 has passed (which includes the stage 1 exit test and the alerts; the restore drill is E7.3, W4-17d). One lane first (08#12 recommends the most mechanical lane); the other lanes follow when that lane has finished 10 tasks with none worked twice and no result lost | Set the switch to `register` when no attempt is open |
 | Stage 3 | `pull` to `direct` | After v1, when the measurement of E7.7 says go and the owner accepts the token cost | Set the switch to `pull` |
 
 Phases 5 and 6 are built while stage 2 runs, so the soak of E7.1 costs no extra calendar time,
@@ -876,10 +877,10 @@ The row-by-row table is `requirements/traceability.md` section 1.
 | 1 | | | | S-01, S-21, S-23, S-24, S-29 | 5 |
 | 2 | P-01, P-02, P-03, P-06 to P-08, P-10, P-12, P-13, P-14, P-16, P-17, P-20, P-21, P-22 | | | S-02, S-03, S-04, S-05, S-07, S-09, S-12, S-14, S-32 | 24 |
 | 3 | P-04, P-05, P-09, P-11, P-15 | C-06, C-07 | | S-06, S-08, S-10 | 10 |
-| 4 | P-18, P-19 | C-01 to C-05, C-08 to C-19 | | S-11, S-13, S-18, S-19, S-20, S-25, S-26, S-27, S-28, S-31 | 29 |
+| 4 | P-18, P-19 | C-01 to C-05, C-08 to C-19 | | S-11, S-13, S-19, S-20, S-25, S-26, S-27, S-28, S-31 | 28 |
 | 5 | | | O-01 to O-07, O-10, O-11, O-14, O-15, O-16 | S-15, S-16, S-22, S-30 | 16 |
 | 6 | | | O-08, O-09, O-12, O-13, O-17, O-18, O-19, O-20 | S-17 | 9 |
-| 7 | | | | | 0 |
+| 7 | | | | S-18 | 1 |
 | | 22 | 19 | 20 | 32 | 93 |
 
 **Stories that start before their phase (PH-02).**
@@ -887,7 +888,7 @@ The row-by-row table is `requirements/traceability.md` section 1.
 | Story | Done in | Starts in | What lands early, and what waits |
 |---|---|---|---|
 | S-16 Every page works with the socket off | 5 | 1 | The skeleton page is tested with no socket server from phase 1; the story closes when the phase 5 views pass |
-| S-18 Backups and a proven restore | 4 | 1 | Continuous archiving and the stale-backup alert from the first deploy; the drill needs real tables and is a condition of G2 |
+| S-18 Backups and a proven restore | 7 | 1 | Continuous archiving and the stale-backup alert from the first deploy; the drill runs in the final UAT (E7.3, W4-17d) |
 | S-19 Logs, metrics, alerts | 4 | 1 | Logs, the metrics listener and five alerts in phase 1; the lease series, its alert and F-07 need leases |
 | S-20 No secret or owner content in logs | 4 | 1 | The secret-scan canary in phase 1; the token and owner's-words log checks from phase 2 (E2.9); it depends on S-19 |
 | S-22 Stability window or rollback | 5 | 1 | Health, restarts, new error kinds, error rate and rollback in phase 1; the MCP call in phase 3; the smoke task in phase 4; "an open list page" needs O-01 |
@@ -930,7 +931,7 @@ someone's judgement. It is kept because the item's hypothesis names it.
 | Commit to fresh props, 2 s (06#7) | W1-17 (R1), confirmed at E5.3 |
 | MCP and bundle budgets (05#9, 05#10, 04#8) | E3.2 |
 | Attachment limit 25 MB with flat memory (AT-1; the owner accepted 25 MB) | W1-08 (B3), confirmed at E3.5 |
-| Restore targets: 5 minutes lost, 1 hour to restore (10#8) | E4.5 |
+| Restore targets: 5 minutes lost, 1 hour to restore (10#8) | E7.3 |
 | Late heartbeat, 10 minutes (DV-01), and the dispatcher's own tab rule | E7.1 ("fewer than 1 in 50") |
 | List speed with 1,000 tasks (07#12) | E5.3 |
 | Test-strength floors (03#6) | Hold from the first commit; raised by ratchet at each exit (DOD-P-4) |
@@ -985,7 +986,7 @@ doc).
 | PH-04 | The skeleton's page stays, signed-in and with no task content, until O-01's list replaces it in phase 5 | Realtime is the check that returns to the owner (A2); it must keep being proven while phases 2 to 4 change the pipeline and bump the framework |
 | PH-05 | The MCP adapter is built at the start of phase 2 and every operation lands on both surfaces in one change; phase 3 is MCP in real use and the rest of filing | D-03 and DOD-S-12 ask for parity per story; REST first would need an exception to the definition of done for a whole phase. Changes the draft, which had MCP in phase 3 |
 | PH-06 | Cut-over stages are gates between phases: G1 after E3, G2 after E4 with one lane first, the stage 2 exit inside E7, stage 3 after v1 | The queue is the riskiest part and should meet real work early; the two-week soak then overlaps phases 5 and 6 instead of following them; the files stay as mirror and outage mode. Changes the draft, which made Ergon the source of truth in phase 7. To undo: move G2 to the start of phase 7; no other line changes |
-| PH-07 | The first restore drill, the alerts and the outage journal are conditions of G2 (stories S-18, S-19, S-25, S-26 in phase 4); a second drill is in E7 | They matter from the day losing Ergon costs work, which is G2, not v1 |
+| PH-07 | The first restore drill, the alerts and the outage journal are conditions of G2 (stories S-18, S-19, S-25, S-26 in phase 4); a second drill is in E7. The restore drill part is changed by W4-17d: the one drill is E7.3 | They matter from the day losing Ergon costs work, which is G2, not v1 |
 | PH-08 | S-28 is built in phase 4 although it lists O-17 (phase 6) as a dependency | Its criteria use only forced operations that ship in phase 4, and stage 2's entry test needs a forced stop to reach the tab. The story's dependency line should read C-04, C-05 (section 14) |
 | PH-09 | The upgrade drill (B8, S-29 criterion 2) runs at the first framework release after the skeleton exists and at every bump after it. The phase open at that time cannot exit until it passes, and `1.0.0` is not tagged before it has passed once | It cannot be run before a release exists; 09#2.3 asks that Ergon's 1.0 wait until the risk check has held |
 | PH-10 | Every catalogue operation ships in v1: `question.withdraw` in phase 4, `comment.edit` in phase 5, `view.*` in phase 6 | Traceability section 2 left this to T17; the owner's answer on comments settles `comment.edit` |
