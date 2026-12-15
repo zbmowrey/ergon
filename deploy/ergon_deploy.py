@@ -436,12 +436,16 @@ class Smoke:
         first failing step and names it. The task stays as a done record (tag smoke)."""
         stamp = str(int(self.clock()))
         made, why = self.tool("task_create", {
-            "title": f"deploy smoke {stamp}", "lane": self.lane, "tags": ["smoke"], "ready": True,
+            "title": f"deploy smoke {stamp}", "lane": self.lane, "tags": ["smoke"], "goal": "deploy smoke",
             "idempotency_key": f"smoke-create-{stamp}"}, self.agent_token)
         key = ((made or {}).get("task") or {}).get("key")
         if not key:
             return [f"smoke task: {why or 'task_create returned no task key'}"]
-        claim, why = self.tool("queue_claim", {"lane": self.lane, "task": key}, self.agent_token)
+        ready, why = self.tool("task_ready", {"task": key, "idempotency_key": f"smoke-ready-{stamp}"}, self.agent_token)
+        if not ready:
+            return [f"smoke task {key}: {why}"]
+        claim, why = self.tool("queue_claim", {
+            "lane": self.lane, "task": key, "idempotency_key": f"smoke-claim-{stamp}"}, self.agent_token)
         attempt = ((claim or {}).get("attempt") or {}).get("id")
         if not (claim or {}).get("claimed") or not attempt:
             return [f"smoke task {key}: {why or 'queue_claim did not claim it'}"]
