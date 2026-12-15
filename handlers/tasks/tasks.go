@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/web"
 
 	"github.com/zbmowrey/ergon/handlers/frame"
+	"github.com/zbmowrey/ergon/handlers/views"
 	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
 	"github.com/zbmowrey/ergon/services"
@@ -30,6 +31,9 @@ const tagMenu = 200
 // Index renders the List inside the frame. Load more asks for the page prop alone with the next
 // cursor, and the client appends its items.
 func Index(r *web.Request) *web.Response {
+	if to := frame.OpenTask(r); to != nil {
+		return to
+	}
 	core, caller := services.From(r).Core, frame.Caller(r)
 	query := r.URL.Query()
 	props := inertia.Props{
@@ -62,7 +66,7 @@ func read(ctx context.Context, core *ops.Core, caller domain.Caller, query url.V
 	phrase := strings.TrimSpace(query.Get("q"))
 	rest := url.Values{}
 	for name, v := range query {
-		if name != "q" && (phrase == "" || name != "sort") {
+		if name != "q" && name != views.ViewParam && (phrase == "" || name != "sort") {
 			rest[name] = v
 		}
 	}

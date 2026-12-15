@@ -22,8 +22,8 @@ import (
 // at / and /login, and sent to /login from every other path. A signed-in user who opens / or
 // /login goes to the dashboard, the List at /tasks (07#3, W5-01).
 func Web(route *routing.Router, _ *config.Config) {
+	route.Get("/", views.Landing)
 	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
-		route.Get("/", sessions.Create)
 		route.Get("/login", sessions.Create).Name("login")
 		route.Post("/login", sessions.Store)
 	})
@@ -52,6 +52,7 @@ func Web(route *routing.Router, _ *config.Config) {
 		route.Post("/waiting/{key}/decide", waiting.Decide)
 		route.Post("/questions/{question}/answer", answers.Answer)
 		route.Post("/t/{key}/review", answers.Review)
+		route.Get("/views/{slug}", views.Open)
 		route.Post("/views", views.Save)
 		route.Post("/views/{view}/delete", views.Delete)
 		route.Post("/views/{view}/default", views.Default)

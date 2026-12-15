@@ -33,6 +33,9 @@ type Section struct {
 
 // Index renders the page inside the frame. Every list reloads on every signal, as the counts do.
 func Index(r *web.Request) *web.Response {
+	if to := frame.OpenTask(r); to != nil {
+		return to
+	}
 	core, caller := services.From(r).Core, frame.Caller(r)
 	props := inertia.Props{
 		"approvals": inertia.Lazy(func(ctx context.Context) (Section, error) {

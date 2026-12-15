@@ -68,6 +68,9 @@ func filtersOf(query url.Values) (url.Values, bool) {
 
 // Show renders the Board inside the frame.
 func Show(r *web.Request) *web.Response {
+	if to := frame.OpenTask(r); to != nil {
+		return to
+	}
 	core, caller := services.From(r).Core, frame.Caller(r)
 	query := r.URL.Query()
 	props := inertia.Props{
