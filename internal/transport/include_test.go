@@ -1,6 +1,7 @@
 package transport_test
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -35,5 +36,19 @@ func TestTaskWithJSONHasAParentsCountsAndChildren(t *testing.T) {
 	}
 	if plain := transport.TaskWithJSON(ops.TaskWith{}); plain["child_counts"] != nil || plain["children"] != nil {
 		t.Errorf("a task with no children: %v", plain)
+	}
+}
+
+func TestDecodeInheritTakesAListOfNames(t *testing.T) {
+	raw := map[string]json.RawMessage{"inherit": json.RawMessage(`["tags","lane"]`), "title": json.RawMessage(`"t"`)}
+	if got, err := transport.DecodeInherit(raw); err != nil || len(got) != 2 || raw["inherit"] != nil {
+		t.Errorf("got %v %v; left %v", got, err, raw)
+	}
+	if got, err := transport.DecodeInherit(raw); err != nil || got != nil {
+		t.Errorf("no inherit: %v %v", got, err)
+	}
+	_, err := transport.DecodeInherit(map[string]json.RawMessage{"inherit": json.RawMessage(`"tags"`)})
+	if r, ok := domain.RefusalOf(err); !ok || r.Fields[0].Field != "inherit" || r.Fields[0].Code != domain.FieldWrongType {
+		t.Errorf("a string: %v", err)
 	}
 }

@@ -152,6 +152,9 @@ func taskInput(args map[string]any) (ops.TaskInput, string, error) {
 			return in, "", invalid(argReason, domain.FieldWrongType, "must be a string")
 		}
 	}
+	if in.Inherit, err = transport.DecodeInherit(raw); err != nil {
+		return in, key, err
+	}
 	fields, err := transport.DecodeTaskInput(raw)
 	in.Fields = fields
 	return in, key, err
