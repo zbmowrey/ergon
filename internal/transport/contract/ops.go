@@ -202,7 +202,7 @@ func operations() []Operation {
 		}, page()...), Result: EventPage(), Status: ok},
 		attachmentAddOp(),
 		commentAddOp(),
-		commentListOp(), attachmentGetOp(),
+		commentListOp(), attachmentListOp(), attachmentGetOp(),
 		{Name: ops.OpLinkAdd, args: []member{
 			req("from", described(str(), "The task that depends on, duplicates, supersedes, follows up or relates to the other: its id or key.")),
 			req("to", described(str(), "The other task: its id or key.")), req("kind", enumOf("link_kind")),
@@ -383,6 +383,17 @@ func taskSearchOp() Operation {
 		req("snippet", described(str(), "Up to 200 characters of that place, on one line.")))
 	return Operation{Name: ops.OpTaskSearch, args: args, Status: http.StatusOK, Result: object("The hits, best first; an empty list when none match.",
 		req("items", listOf(row)), req("truncated", described(boolean(), "Hits were left out to stay under 4,000 characters: name a limit for more.")))}
+}
+
+// attachmentListOp is attachment.list's contract: the task, a kind and a role, removed ones too
+// when asked, and a page.
+func attachmentListOp() Operation {
+	return Operation{Name: ops.OpAttachmentList, args: append([]member{
+		taskArg(), opt("kind", enumOf("attachment_kind")), opt("role", enumOf("attachment_role")),
+		opt("include_removed", described(boolean(), "Removed attachments too; false unless asked.")),
+	}, page()...), Result: Items(Attachment()), Status: http.StatusOK, Tool: object("A page of attachments, oldest first.",
+		req("items", listOf(Attachment())), opt("next_cursor", described(str(), "Present when more follow: pass it as cursor.")),
+		opt("truncated", described(boolean(), "The page ended early to stay within 32 KB.")))}
 }
 
 // attachmentGetOp is attachment.get's contract: one attachment's fields, never its bytes.

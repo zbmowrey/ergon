@@ -1,16 +1,18 @@
 package ops_test
 
 import (
+	"cmp"
 	"context"
 	"reflect"
 
 	"pgregory.net/rapid"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
+	"github.com/zbmowrey/ergon/internal/core/ops"
 	"github.com/zbmowrey/ergon/internal/harness"
 )
 
-// The model's attachment.get (TS-2, W3-05): it answers from the attachments
+// The model's attachment.get and attachment.list (TS-2, W3-05): each answers from the attachments
 // the model holds, and writes nothing.
 
 // attachmentGet reads one of the model's attachments by its id, or an id that is none.
@@ -34,4 +36,49 @@ func (m *model) attachmentGet(rt *rapid.T) {
 	case err != nil || !reflect.DeepEqual(got, *want):
 		rt.Fatalf("attachment.get %s answered %+v (error %v); want %+v", ref, got, err, *want)
 	}
+}
+
+// attachmentList reads a page of a filed task's attachments, or of one that is not there, of a
+// kind or of all.
+func (m *model) attachmentList(rt *rapid.T) {
+	c := caller(rt)
+	in := ops.AttachmentList{Task: "ERG-404", Limit: rapid.IntRange(0, 3).Draw(rt, "limit")}
+	i := -1
+	if len(m.tasks) > 0 && !sometimes(rt, 8, "an unknown task") {
+		i = rapid.IntRange(0, len(m.tasks)-1).Draw(rt, "task")
+		in.Task = m.tasks[i].Key
+	}
+	if sometimes(rt, 3, "a kind") {
+		in.Kind = new(rapid.SampledFrom([]string{domain.AttachmentLink, domain.AttachmentPath, "diary"}).Draw(rt, "kind"))
+	}
+	before := m.written()
+	page, err := m.h.ListAttachments(context.Background(), c, in)
+	m.nothingWritten(rt, before, "attachment.list")
+	switch code := m.admits(rt, c, domain.CapRead); {
+	case code != "":
+		refusedWith(rt, "attachment.list", err, code)
+		return
+	case in.Kind != nil && !domain.AttachmentKindValid(*in.Kind):
+		refusedWith(rt, "attachment.list", err, domain.CodeValidationFailed)
+		return
+	case i < 0:
+		refusedWith(rt, "attachment.list", err, domain.CodeNotFound)
+		return
+	}
+	want := m.attachmentsOf(m.tasks[i].ID, in.Kind)
+	limit := cmp.Or(in.Limit, ops.PageDefault)
+	if err != nil || page.More != (len(want) > limit) || !reflect.DeepEqual(page.Attachments, want[:min(len(want), limit)]) {
+		rt.Fatalf("attachment.list %+v answered %+v (error %v); the model holds %+v", in, page, err, want)
+	}
+}
+
+// attachmentsOf are the model's attachments on task, of kind (all when nil), in the order added.
+func (m *model) attachmentsOf(task [16]byte, kind *string) []domain.Attachment {
+	out := []domain.Attachment{}
+	for _, a := range m.attachments {
+		if a.TaskID == task && (kind == nil || *kind == a.Kind) {
+			out = append(out, a)
+		}
+	}
+	return out
 }

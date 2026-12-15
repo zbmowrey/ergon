@@ -33,3 +33,21 @@ func TestTaskGetRefusesAListItDoesNotInclude(t *testing.T) {
 		}
 	}
 }
+
+// TestAttachmentListPagesAndRefusesBadParameters: a page of one names the next; bad types are refused.
+func TestAttachmentListPagesAndRefusesBadParameters(t *testing.T) {
+	a := asOwner(t)
+	a.do(http.MethodPost, "/api/v1/tasks", "application/json", strings.NewReader(`{"title":"One"}`))
+	for _, url := range []string{"https://example.test/a", "https://example.test/b"} {
+		a.do(http.MethodPost, "/api/v1/tasks/ERG-1/attachments", "application/json", strings.NewReader(`{"kind":"link","url":"`+url+`"}`))
+	}
+	page := decode(t, a.do(http.MethodGet, "/api/v1/tasks/ERG-1/attachments?limit=1", "", nil))
+	if items, _ := page["items"].([]any); len(items) != 1 || page["next_cursor"] == nil {
+		t.Errorf("a page of one: %v", page)
+	}
+	for _, q := range []string{"include_removed=maybe", "limit=x"} {
+		if res := a.do(http.MethodGet, "/api/v1/tasks/ERG-1/attachments?"+q, "", nil); res.StatusCode != http.StatusBadRequest {
+			t.Errorf("%s: %d, want 400", q, res.StatusCode)
+		}
+	}
+}
