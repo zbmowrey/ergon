@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.24.0](https://github.com/zbmowrey/ergon/compare/v0.23.0...v0.24.0) (2026-12-15)
+
+
+### Features
+
+* **core:** lease series and lane-live expiry labels (W4-18) ([#376](https://github.com/zbmowrey/ergon/issues/376)) ([46acf31](https://github.com/zbmowrey/ergon/commit/46acf316527b2d05d5f0def245fcf5e541f9252a))
+* **ui:** design tokens, shared parts and the frame's header ([#379](https://github.com/zbmowrey/ergon/issues/379)) ([be5e884](https://github.com/zbmowrey/ergon/commit/be5e884b91636dbd8b714d800e8dee013db03a7d))
+
 ## [0.23.0](https://github.com/zbmowrey/ergon/compare/v0.22.0...v0.23.0) (2026-12-15)
 
 
