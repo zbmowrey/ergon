@@ -3,6 +3,8 @@ package services
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
+	"errors"
 	"log/slog"
 	"net"
 	"net/http"
@@ -18,6 +20,7 @@ import (
 	"go.laravel.com/log"
 	"go.laravel.com/web"
 
+	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/rest"
 	"github.com/zbmowrey/ergon/internal/transport"
 	"github.com/zbmowrey/ergon/services/metrics"
@@ -189,6 +192,15 @@ type ScrapeSources struct {
 	// ReverbAddr is the address the publishers reach the socket server on; "" leaves
 	// ergon_reverb_up out.
 	ReverbAddr string
+	// Tables, when set, is what the task and attachment series read through instead of Pool
+	// (a test's transaction); nil reads through Pool.
+	Tables func() Queryer
+}
+
+// Queryer runs the read queries of the series read from Ergon's tables.
+type Queryer interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
 // scrapeTimeout bounds each read a scrape makes.
@@ -198,7 +210,8 @@ const scrapeTimeout = 2 * time.Second
 const jobsTable = "jobs"
 
 // RegisterScrapeValues registers on reg the series read at scrape time: the database pool, the
-// queue's waiting jobs, and whether the socket server answers (10#7).
+// queue's waiting jobs, tasks by status, the attachment bytes and their cap, and whether the
+// socket server answers (10#7).
 func RegisterScrapeValues(reg *metrics.Registry, src ScrapeSources) {
 	pool := func() (p *sql.DB) {
 		defer func() {
@@ -254,6 +267,8 @@ func RegisterScrapeValues(reg *metrics.Registry, src ScrapeSources) {
 		return time.Since(oldest).Seconds(), true
 	})
 
+	registerStoreValues(reg, tablesOf(src.Tables, pool))
+
 	if src.ReverbAddr == "" {
 		return
 	}
@@ -267,4 +282,103 @@ func RegisterScrapeValues(reg *metrics.Registry, src ScrapeSources) {
 		_ = conn.Close()
 		return 1, true
 	})
+}
+
+// registerStoreValues registers the series read from Ergon's own tables at scrape time (10#7,
+// W4-03): tasks by status (every status, 0 when none), the bytes of stored files (removed ones
+// included: their chunks stay, as attachments.max_total_bytes counts them) and that cap.
+func registerStoreValues(reg *metrics.Registry, tables func() Queryer) {
+	query := func(read func(ctx context.Context, q Queryer) error) bool {
+		q := tables()
+		if q == nil {
+			return false
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), scrapeTimeout)
+		defer cancel()
+		return read(ctx, q) == nil
+	}
+	reg.NewLabelledGaugeFunc("ergon_tasks", "Tasks, by status.", "status", func() (map[string]float64, bool) {
+		counts := map[string]float64{}
+		for _, s := range taskStatuses {
+			counts[string(s)] = 0
+		}
+		return counts, query(func(ctx context.Context, q Queryer) error { return countTasks(ctx, q, counts) })
+	})
+	reg.NewGaugeFunc("ergon_attachment_bytes", "Bytes of stored attachment files, removed ones included (their chunks stay).", func() (float64, bool) {
+		var total int64
+		ok := query(func(ctx context.Context, q Queryer) error {
+			return q.QueryRowContext(ctx, "select coalesce(sum(size_bytes), 0)::bigint from attachments where kind = 'file'").Scan(&total)
+		})
+		return float64(total), ok
+	})
+	reg.NewGaugeFunc("ergon_attachment_cap_bytes", "The setting attachments.max_total_bytes: the most stored file bytes the instance takes.", func() (float64, bool) {
+		var most int64
+		ok := query(func(ctx context.Context, q Queryer) (err error) { most, err = filesCap(ctx, q); return err })
+		return float64(most), ok
+	})
+}
+
+// tablesOf is what the table series read through: the given source, else the pool.
+func tablesOf(given func() Queryer, pool func() *sql.DB) func() Queryer {
+	return func() Queryer {
+		if given != nil {
+			return given()
+		}
+		if p := pool(); p != nil {
+			return p
+		}
+		return nil
+	}
+}
+
+// countTasks fills counts with the number of tasks in each known status.
+func countTasks(ctx context.Context, q Queryer, counts map[string]float64) error {
+	rows, err := q.QueryContext(ctx, "select status, count(*) from tasks group by status")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var status string
+		var n int64
+		if err := rows.Scan(&status, &n); err != nil {
+			return err
+		}
+		if _, known := counts[status]; known {
+			counts[status] = float64(n)
+		}
+	}
+	return rows.Err()
+}
+
+// filesCap is the setting attachments.max_total_bytes: as set, else its default.
+func filesCap(ctx context.Context, q Queryer) (int64, error) {
+	most := defaultFilesCap()
+	var raw []byte
+	err := q.QueryRowContext(ctx, "select value from settings where key = $1", domain.LimitFilesTotal).Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return most, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	return most, json.Unmarshal(raw, &most)
+}
+
+// taskStatuses are the statuses ergon_tasks reports, each even when no task has it.
+var taskStatuses = []domain.Status{ //nolint:gochecknoglobals // a read-only table of the status enum
+	domain.StatusInbox, domain.StatusReady, domain.StatusClaimed, domain.StatusInProgress, domain.StatusNeedsOwner,
+	domain.StatusBlocked, domain.StatusInReview, domain.StatusDone, domain.StatusDropped,
+}
+
+// defaultFilesCap is attachments.max_total_bytes's default, for an instance that never set it.
+func defaultFilesCap() int64 {
+	for _, d := range domain.Settings() {
+		if d.Key == domain.LimitFilesTotal {
+			if v, ok := d.Default.(int64); ok {
+				return v
+			}
+		}
+	}
+	return 0
 }

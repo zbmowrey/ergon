@@ -732,7 +732,7 @@ merge the release pull request outside a pin-poller window (FT-k).
 | **W4-00** | opus/medium | | Phase 4's other stories | Cut the rest of phase 4 into rows under FT-a to FT-n: results, questions, review, changes under a worker, stuck as data, C-12 and C-15 to C-19, P-18, the dispatcher's stage 2 | Section 5.3.1 merged |
 | **W4-01** | opus/high | | C-01 to C-05, S-11; E4.2 | Claim and lease: the attempts table, `queue.claim`, `queue.peek`, `attempt.start`, `attempt.heartbeat`, `attempt.release`, `lease.sweep` on both surfaces | Their acceptance criteria pass; E4.2's race test is green |
 | **W4-02** | sonnet/medium | | S-18; E4.5 | The restore drill on scratch storage; no Ergon code | The drill is on record within 10#8's targets, or a decision changes them |
-| **W4-03** | sonnet/medium | | S-19 (the lease alert comes with W4-01) | Logs, metrics and alerts of 10#7 | Each alert has fired once from an induced condition or a rule test |
+| **W4-03** | sonnet/medium | | S-19 (the lease alert comes with W4-01) | Logs, metrics and alerts of 10#7 | Each alert has fired once from an induced condition or a rule test. **Done** (W4-03a to W4-03c) |
 
 **Decisions of this cut.** Kept unchanged: CI green on every required check before a merge; a
 security review of every workflow change; release-please and the 15-minute stability window; both
