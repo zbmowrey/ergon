@@ -108,6 +108,37 @@ describe('TaskView', () => {
         expect(html).not.toContain('# ERG-7 Build the task page');
     });
 
+    it('says who holds the task in the header and lists its attempts (W5-08)', () => {
+        const attempt = {
+            id: 'a-1',
+            number: 1,
+            state: 'running',
+            outcome: null,
+            holder: 'worker-2',
+            claimed_by: 'worker-2',
+            lane: 'opus',
+            worker_label: null,
+            model: null,
+            agent_kind: null,
+            claimed_at: '2026-12-15T14:00:00Z',
+            started_at: null,
+            lease_expires_at: null,
+            lease_state: 'live',
+            last_heartbeat_at: null,
+            heartbeat_count: 0,
+            progress_note: null,
+            progress_at: null,
+            nudge_count: 0,
+            ended_at: null,
+            ended_by: null,
+            end_note: null,
+        };
+        const html = renderToStaticMarkup(<TaskView {...full} attempts={[attempt]} />);
+        expect(html).toContain('Held by worker-2 · lease live');
+        expect(html).toContain('Attempt 1');
+        expect(renderToStaticMarkup(<TaskView {...full} />)).toContain('No attempts yet');
+    });
+
     it('shows the brief on the brief tab', () => {
         const html = renderToStaticMarkup(<TaskView {...full} tab="brief" />);
         expect(html).toContain('# ERG-7 Build the task page');

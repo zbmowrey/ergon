@@ -78,6 +78,8 @@ export interface TaskPageProps {
     relations?: Relations;
     timeline?: Timeline;
     attachments?: Attachment[];
+    /** The task's attempts, newest first (W5-08, attempt.list). */
+    attempts?: Attempt[];
     brief?: string;
     /** The status operations the server offers for the task's status (W5-05). */
     menu?: string[];
@@ -87,6 +89,55 @@ export interface TaskPageProps {
     /** The task's questions, open, answered and withdrawn, and whether it waits in review (W5-09). */
     questions?: Questions;
     review?: boolean;
+}
+
+/** A file an attempt changed, as its result reports it. */
+export interface Changed {
+    repo?: string | null;
+    path: string;
+    note?: string | null;
+}
+
+/** A commit an attempt reports. */
+export interface Commit {
+    repo?: string | null;
+    sha: string;
+    url?: string | null;
+    title?: string | null;
+}
+
+/** One attempt as attempt.list shows it (05#6 AttemptView), with its result once finished and
+ * the contract it was told. */
+export interface Attempt {
+    id: string;
+    number: number;
+    state: string;
+    outcome: string | null;
+    holder: string;
+    claimed_by: string;
+    lane: string;
+    worker_label: string | null;
+    model: string | null;
+    agent_kind: string | null;
+    claimed_at: string;
+    started_at: string | null;
+    lease_expires_at: string | null;
+    lease_state: string;
+    last_heartbeat_at: string | null;
+    heartbeat_count: number;
+    progress_note: string | null;
+    progress_at: string | null;
+    nudge_count: number;
+    ended_at: string | null;
+    ended_by: string | null;
+    end_note: string | null;
+    summary?: string | null;
+    changed?: Changed[] | null;
+    commits?: Commit[] | null;
+    verified?: string | null;
+    findings?: string[] | null;
+    next?: string | null;
+    contract_snapshot?: unknown;
 }
 
 /** A field the page edits: text, markdown or a choice of options. */
