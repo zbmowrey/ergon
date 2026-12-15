@@ -70,7 +70,7 @@ func CheckLaneSave(in LaneSave) error {
 		p.add("lease_seconds", bad(FieldOutOfRange, "must be at least 1, or null for the instance setting"))
 	}
 	if in.Position != nil && *in.Position < 0 {
-		p.add("position", bad(FieldOutOfRange, "must be at least 0"))
+		p.add(fieldPosition, bad(FieldOutOfRange, "must be at least 0"))
 	}
 	return p.refusal("lane")
 }
@@ -137,10 +137,10 @@ func LaneChanges(before *Lane, after Lane) []Change {
 
 func laneRow(l Lane) row {
 	return row{
-		names: []string{fieldKey, fieldName, fieldDescription, "accepts_from", "guarded", "lease_seconds", "position", "archived_at"},
+		names: []string{fieldKey, fieldName, fieldDescription, "accepts_from", "guarded", "lease_seconds", fieldPosition, "archived_at"},
 		values: map[string]any{
 			fieldKey: l.Key, fieldName: l.Name, fieldDescription: optional(l.Description), "accepts_from": sortedSet(l.AcceptsFrom),
-			"guarded": l.Guarded, "lease_seconds": optional(l.LeaseSeconds), "position": l.Position,
+			"guarded": l.Guarded, "lease_seconds": optional(l.LeaseSeconds), fieldPosition: l.Position,
 			"archived_at": optional(l.ArchivedAt),
 		},
 	}
