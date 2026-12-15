@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vite-plus/test';
 
 import type { TaskPageProps } from '../lib/task';
-import TaskView from './TaskView';
+import TaskView, { TextDiff } from './TaskView';
 
 // FT-h: the task page's component with data, empty and error. Rendered to HTML on the server, as
 // the page's first visit is.
@@ -176,5 +176,48 @@ describe('TaskView', () => {
         expect(html).toContain('role="alert"');
         expect(html).toContain('history: forbidden');
         expect(html).toContain('Build the task page');
+    });
+});
+
+describe('the history of a task (W5-17)', () => {
+    it('O04_AC2 a status change says how long the task was in the status it left', () => {
+        const html = renderToStaticMarkup(
+            <TaskView
+                {...base}
+                task={{ key: 'ERG-7', title: 'T', status: 'in_progress', created_at: '2026-12-15T08:00:00Z' }}
+                timeline={{
+                    entries: [
+                        {
+                            kind: 'event',
+                            at: '2026-12-15T11:00:00Z',
+                            who: 'claude',
+                            action: 'task.start',
+                            from_status: 'ready',
+                            to_status: 'in_progress',
+                        },
+                        {
+                            kind: 'event',
+                            at: '2026-12-15T09:00:00Z',
+                            who: 'owner',
+                            action: 'task.ready',
+                            from_status: 'inbox',
+                            to_status: 'ready',
+                        },
+                    ],
+                    more: false,
+                }}
+            />,
+        );
+        expect(html).toContain('after 2 h in ready');
+        expect(html).toContain('after 1 h in inbox');
+    });
+
+    it('O04_AC3 a long text change is drawn as removed and added parts', () => {
+        const long = 'y'.repeat(150);
+        const html = renderToStaticMarkup(<TextDiff field="description" before={long + 'A'} after={long + 'B'} />);
+        expect(html).toContain('description changed');
+        expect(html).toContain('removed: </span>A</del>');
+        expect(html).toContain('added: </span>B</ins>');
+        expect(html).not.toContain(long);
     });
 });
