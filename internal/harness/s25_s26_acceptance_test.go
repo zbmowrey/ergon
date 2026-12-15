@@ -2,6 +2,7 @@ package harness_test
 
 import (
 	"net/http"
+	"slices"
 	"testing"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
@@ -103,6 +104,17 @@ func (c *consumerOn) commentEvents(key string) int {
 	return n
 }
 
+// commentKeys are the idempotency keys of the task's comment.add events, oldest first.
+func (c *consumerOn) commentKeys(key string) []string {
+	var keys []string
+	for _, e := range c.events(key) {
+		if e.Action == ops.OpCommentAdd && e.IdempotencyKey != nil {
+			keys = append(keys, *e.IdempotencyKey)
+		}
+	}
+	return keys
+}
+
 // S-26 criterion 1: entries replayed for one task, each under its own key, take effect in the order
 // sent, one event each.
 func TestS26_AC1_ReplayedEntriesTakeEffectInTheOrderSent(t *testing.T) {
@@ -113,15 +125,7 @@ func TestS26_AC1_ReplayedEntriesTakeEffectInTheOrderSent(t *testing.T) {
 				t.Fatalf("entry %s: %+v", key, o)
 			}
 		}
-		var keys []string
-		for _, e := range c.events(task.Key) {
-			if e.Action == ops.OpCommentAdd {
-				if e.IdempotencyKey != nil {
-					keys = append(keys, *e.IdempotencyKey)
-				}
-			}
-		}
-		if len(keys) != 3 || keys[0] != "journal-1" || keys[1] != "journal-2" || keys[2] != "journal-3" {
+		if keys := c.commentKeys(task.Key); !slices.Equal(keys, []string{"journal-1", "journal-2", "journal-3"}) {
 			t.Errorf("the comment events' keys in order: %v", keys)
 		}
 	})
