@@ -212,6 +212,8 @@ type surface struct {
 	name domain.Surface
 	h    harness.Core
 	do   func(t *testing.T, token string, c call) outcome
+	// ask is do with the answer too: the REST body or the tool's structured content, as JSON.
+	ask func(t *testing.T, token string, c call) (outcome, map[string]any)
 }
 
 // TS-6 (03#5, 05#14) and S-09 criterion 2: each operation the catalogue offers on both REST and
@@ -408,11 +410,13 @@ func restSurface(t *testing.T) surface {
 	t.Helper()
 	h := harness.NewCore(t)
 	api := rest.New(h.Core, configFor(h))
-	return surface{name: domain.SurfaceAPI, h: h, do: func(t *testing.T, token string, c call) outcome {
+	ask := func(t *testing.T, token string, c call) (outcome, map[string]any) {
 		t.Helper()
 		res := restDo(t, api, token, c)
+		var body map[string]any
+		_ = json.Unmarshal(res.Body.Bytes(), &body) // a download's bytes are no JSON
 		if res.Code < http.StatusBadRequest {
-			return outcome{Accepted: true}
+			return outcome{Accepted: true}, body
 		}
 		var p struct {
 			Code   string      `json:"code"`
@@ -421,8 +425,18 @@ func restSurface(t *testing.T) surface {
 		if err := json.Unmarshal(res.Body.Bytes(), &p); err != nil {
 			t.Fatalf("%s %s: not a problem document: %v", c.method, c.path, err)
 		}
-		return refusal(p.Code, p.Errors)
-	}}
+		return refusal(p.Code, p.Errors), body
+	}
+	return surface{name: domain.SurfaceAPI, h: h, ask: ask, do: outcomeOf(ask)}
+}
+
+// outcomeOf is a surface's do: its ask without the answer.
+func outcomeOf(ask func(*testing.T, string, call) (outcome, map[string]any)) func(*testing.T, string, call) outcome {
+	return func(t *testing.T, token string, c call) outcome {
+		t.Helper()
+		o, _ := ask(t, token, c)
+		return o
+	}
 }
 
 func restDo(t *testing.T, api http.Handler, token string, c call) *httptest.ResponseRecorder {
@@ -449,7 +463,7 @@ func mcpSurface(t *testing.T) surface {
 	srv := httptest.NewServer(mcp.New(h.Core, configFor(h)))
 	t.Cleanup(srv.Close)
 	sessions := map[string]*sdk.ClientSession{}
-	return surface{name: domain.SurfaceMCP, h: h, do: func(t *testing.T, token string, c call) outcome {
+	ask := func(t *testing.T, token string, c call) (outcome, map[string]any) {
 		t.Helper()
 		cs, ok := sessions[token]
 		if !ok {
@@ -464,8 +478,13 @@ func mcpSurface(t *testing.T) surface {
 		if err != nil {
 			t.Fatalf("%s: a protocol error: %v", c.op, err)
 		}
-		return toolOutcome(t, res)
-	}}
+		var body map[string]any
+		if b, merr := json.Marshal(res.StructuredContent); merr == nil {
+			_ = json.Unmarshal(b, &body)
+		}
+		return toolOutcome(t, res), body
+	}
+	return surface{name: domain.SurfaceMCP, h: h, ask: ask, do: outcomeOf(ask)}
 }
 
 // toolOutcome is a tool result as TS-6 compares it.

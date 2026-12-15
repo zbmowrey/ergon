@@ -35,11 +35,11 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | P-20 | Confirm to the owner what was filed | must | S | 02#16.3, 05#8, 07#8, 01#10 |  | 2 | done |
 | P-21 | Set when work may start and when it is due | could | S | 02#4.9, 02#14 |  | 2 | done |
 | P-22 | Store a field Ergon has no name for | could | S | 02#4.10, 02#18 |  | 2 | done |
-| C-01 | Pull the next ready task for my lane | must | M | 02#6, 02#14, 04#6.1, 05#7.4, 08#5 |  | 4 |  |
-| C-02 | Never be handed a task that cannot start yet | must | M | 02#7, 02#14 |  | 4 |  |
-| C-03 | Claim a task directly by id | should | S | 02#14, 08#5 |  | 4 |  |
-| C-04 | Hold a lease and keep it alive | must | M | 02#10.1, 02#14, 08#9.1 |  | 4 |  |
-| C-05 | Give a task back without finishing it | must | S | 02#14 |  | 4 |  |
+| C-01 | Pull the next ready task for my lane | must | M | 02#6, 02#14, 04#6.1, 05#7.4, 08#5 |  | 4 | done |
+| C-02 | Never be handed a task that cannot start yet | must | M | 02#7, 02#14 |  | 4 | done |
+| C-03 | Claim a task directly by id | should | S | 02#14, 08#5 |  | 4 | done |
+| C-04 | Hold a lease and keep it alive | must | M | 02#10.1, 02#14, 08#9.1 |  | 4 | done |
+| C-05 | Give a task back without finishing it | must | S | 02#14 |  | 4 | done |
 | C-06 | Read everything I need in one read | must | M | 02#16.3, 04#8, 05#9.3 |  | 3 | done |
 | C-07 | Get a brief in Conductor's format, with nothing lost | must | S | 02#19, 04#8, 08#6 |  | 3 | done |
 | C-08 | Say that work has started and how it is going | must | S | 02#8, 02#13.3, 08#3 |  | 4 |  |
@@ -87,7 +87,7 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | S-08 | Size, count and rate limits | must | S | 02#18, 04#11 |  | 3 (from 2) | done |
 | S-09 | One contract, two surfaces, kept in step | must | M | 01#6, 04#12, 05#14, 05#16, 03#5 |  | 2 | done |
 | S-10 | MCP shows each caller only its tools and keeps answers small | must | M | 05#4, 05#9 |  | 3 | done |
-| S-11 | Expired leases end on their own, but not because Ergon restarted | must | S | 02#14, 01#3 |  | 4 |  |
+| S-11 | Expired leases end on their own, but not because Ergon restarted | must | S | 02#14, 01#3 |  | 4 | done |
 | S-28 | A forced stop reaches the holder within one heartbeat interval | must | S | 02#14, 08#10 |  | 4 |  |
 | S-12 | Read the events after a sequence number, with no gaps | must | S | 04#7.5, 01#7.4, 06#6.3 |  | 2 | done |
 | S-13 | Realtime signals carry no content | must | S | 06#4 |  | 4 (from 2) |  |

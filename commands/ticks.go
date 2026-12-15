@@ -6,20 +6,16 @@ import (
 	"time"
 
 	laravel "go.laravel.com"
-	"go.laravel.com/date"
 
 	"github.com/zbmowrey/ergon/services"
 )
 
-// The two ticks of docs/01-architecture.md section 3 (AR-10, SP-9). In phase 1 there are no
-// leases to sweep and nothing to prune, so each runs task.count as system: a working query
-// through the core from where the tick will live (W1-09c). Phase 2 swaps in lease.sweep and the
-// pruning.
+// The two ticks of docs/01-architecture.md section 3 (AR-10, SP-9). The lease sweep runs
+// lease.sweep (CL-8, W4-01); housekeeping runs task.count as system until the pruning joins it
+// (W1-09c).
 const (
 	// SweepEvery is lease.sweep_seconds (02#settings).
 	SweepEvery = 30 * time.Second
-	// SweepGrace is lease.heartbeat_seconds: the sweep ends nothing for this long after a start.
-	SweepGrace = 300 * time.Second
 	// HousekeepingEvery is the housekeeping tick's interval.
 	HousekeepingEvery = time.Hour
 )
@@ -30,18 +26,15 @@ var Ticks = []laravel.Tick{ //nolint:gochecknoglobals // the tick list is the re
 	{Name: "housekeeping", Every: HousekeepingEvery, When: laravel.Host.IsWorker, Run: Housekeeping},
 }
 
-// LeaseSweep ends expired attempts (CL-8), except during the grace after a start.
+// LeaseSweep ends expired attempts (CL-8); the core ends nothing for one heartbeat interval
+// after the server started (S-11 criterion 3).
 func LeaseSweep(ctx context.Context) error {
 	s := services.From(ctx)
-	if date.Now(ctx).Before(s.StartedAt.Add(SweepGrace)) {
-		slog.DebugContext(ctx, "lease-sweep: in the grace after a start")
-		return nil
-	}
-	n, err := s.Core.CountTasks(ctx, services.SystemCaller("tick:lease-sweep"))
+	n, err := s.Core.SweepLeases(ctx, s.StartedAt)
 	if err != nil {
 		return err
 	}
-	slog.DebugContext(ctx, "lease-sweep: ran", "tasks", n)
+	slog.DebugContext(ctx, "lease-sweep: ran", "ended", n)
 	return nil
 }
 
