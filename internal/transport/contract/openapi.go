@@ -52,7 +52,7 @@ func (d doc) MarshalJSON() ([]byte, error) {
 func resultNames() map[string]string {
 	const task = "Task"
 	return map[string]string{
-		ops.OpTaskCreate: "TaskCreated", ops.OpTaskCreateBatch: "TaskBatchCreated", ops.OpTaskUpdate: task, ops.OpTaskTag: task, ops.OpTaskUntag: task, ops.OpTaskReady: task, ops.OpTaskDecideApproval: task, ops.OpTaskUnready: task, ops.OpTaskBlock: task, ops.OpTaskUnblock: task, ops.OpTaskClose: task, ops.OpTaskReopen: task, ops.OpTaskDrop: task, ops.OpTaskMove: task, ops.OpTaskGet: "TaskGot", ops.OpTaskList: "TaskPage", ops.OpTaskSearch: "SearchHits", ops.OpTaskHistory: "EventPage", ops.OpEventList: "EventPage",
+		ops.OpTaskCreate: "TaskCreated", ops.OpTaskCreateBatch: "TaskBatchCreated", ops.OpTaskUpdate: task, ops.OpTaskTag: task, ops.OpTaskUntag: task, ops.OpTaskReady: task, ops.OpTaskDecideApproval: task, ops.OpTaskUnready: task, ops.OpTaskBlock: task, ops.OpTaskUnblock: task, ops.OpTaskClose: task, ops.OpTaskReopen: task, ops.OpTaskDrop: task, ops.OpTaskMove: task, ops.OpTaskGet: "TaskGot", ops.OpTaskList: "TaskPage", ops.OpTaskSearch: "SearchHits", ops.OpTaskBundle: "Bundle", ops.OpTaskHistory: "EventPage", ops.OpEventList: "EventPage",
 		ops.OpLinkAdd: "Link", ops.OpLinkRemove: "Link",
 		ops.OpActorSave: "Actor", ops.OpActorDisable: "Actor", ops.OpActorList: "ActorList", ops.OpActorMe: "ActorMe",
 		ops.OpLaneSave: "Lane", ops.OpLaneArchive: "Lane", ops.OpLaneList: "LaneList", ops.OpTagUpdate: "Tag",
@@ -184,7 +184,11 @@ func operation(rt Route, o Operation, e ops.Entry, result string, schemas map[st
 // responses is an operation's answers: its success (201 for a new row of an upsert too) and the
 // problems it can return (04#10).
 func responses(rt Route, o Operation, e ops.Entry, result string) doc {
-	ok := doc{{keyDesc, "Success"}, {keyContent, doc{{"application/json", doc{{keySchema, ref("schemas", result)}}}}}}
+	content := doc{{"application/json", doc{{keySchema, ref("schemas", result)}}}}
+	if o.Markdown {
+		content = append(content, kv{"text/markdown", doc{{keySchema, described(str(), "The Markdown brief (format=brief).")}}})
+	}
+	ok := doc{{keyDesc, "Success"}, {keyContent, content}}
 	out := doc{{strconv.Itoa(o.Status), ok}}
 	if o.Upsert {
 		out = append(out, kv{"201", ok})
@@ -192,6 +196,9 @@ func responses(rt Route, o Operation, e ops.Entry, result string) doc {
 	codes := []string{"400", "401", "403"}
 	if strings.Contains(rt.Path, "{") {
 		codes = append(codes, "404")
+	}
+	if o.Markdown {
+		codes = append(codes, "406")
 	}
 	if e.Kind == ops.KindWrite {
 		codes = append(codes, "409")
@@ -211,7 +218,7 @@ func responses(rt Route, o Operation, e ops.Entry, result string) doc {
 
 func problemNames() map[string]string {
 	return map[string]string{
-		"400": "BadRequest", "401": "Unauthenticated", "403": "Forbidden", "404": "NotFound", "409": "Conflict",
+		"400": "BadRequest", "401": "Unauthenticated", "403": "Forbidden", "404": "NotFound", "406": "NotAcceptable", "409": "Conflict",
 		"413": "ContentTooLarge", "415": "UnsupportedMediaType", "422": "Unprocessable", "428": "PreconditionRequired", "429": "TooManyRequests",
 		"503": "Unavailable", "default": "Internal",
 	}
@@ -232,6 +239,7 @@ func components(schemas map[string]*Schema) doc {
 		{"Unauthenticated", "unauthenticated", doc{{"WWW-Authenticate", doc{{keySchema, str()}}}}},
 		{"Forbidden", "forbidden (names the capability)", nil},
 		{"NotFound", "not_found", nil},
+		{"NotAcceptable", "not_acceptable: the Accept header excludes the format asked for", nil},
 		{"Conflict", "the conflicts of 04-api.md section 10, such as version_conflict and idempotency_in_progress", nil},
 		{"ContentTooLarge", "limit_exceeded for a body or a file", nil},
 		{"UnsupportedMediaType", "unsupported_media_type", nil},

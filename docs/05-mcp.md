@@ -419,6 +419,9 @@ lowered, so an agent learns the rule once.
   Markdown's bytes). The header and the ten contract sections are never cut. The cuts are listed
   at the end of the document under `## Left out`, as on REST (`04-api.md` section 8.1). It is a
   representation of `task.bundle`, not another operation.
+- **As built (W3-04).** A cut's `fetch` is the tool call that returns the rest (`comment_list`,
+  or `task_get` with `include`); the output schema lists the bundle's sections and names each
+  row by its members, not field by field (decision W3-04d).
 - **FX-23** For `task_bundle` with `brief`, the one text block is the Markdown itself, not JSON,
   and `structuredContent` is `{key, brief, truncated}`: a model reads the brief as written. Like
   `attachment_download`, an exception to MCP-07.

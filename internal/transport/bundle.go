@@ -1,0 +1,135 @@
+package transport
+
+import (
+	"encoding/json"
+	"net/url"
+	"strconv"
+
+	"github.com/zbmowrey/ergon/internal/core/domain"
+	"github.com/zbmowrey/ergon/internal/core/domain/brief"
+	"github.com/zbmowrey/ergon/internal/core/ops"
+)
+
+// The formats of task.bundle (04#8.1): the object, the default, or the Markdown brief.
+const (
+	FormatJSON  = "json"
+	FormatBrief = "brief"
+)
+
+// BundleJSON is the bundle as 04#8's object: its sections in the order of 02#16.3, no nulls and
+// no empty sections (API-01's exception), and truncated listing each cut and where to read the rest.
+type BundleJSON struct {
+	Task                map[string]any   `json:"task"`
+	Parents             []map[string]any `json:"parents,omitempty"`
+	Dependencies        []map[string]any `json:"dependencies,omitempty"`
+	Links               []map[string]any `json:"links,omitempty"`
+	Comments            []map[string]any `json:"comments,omitempty"`
+	Attachments         []map[string]any `json:"attachments,omitempty"`
+	AvailableOperations []string         `json:"available_operations,omitempty"`
+	Truncated           []map[string]any `json:"truncated,omitempty"`
+}
+
+// BundleBody is the bundle cut to the budget by the bytes of its JSON, on surface.
+func BundleBody(got ops.BundleRead, surface domain.Surface) BundleJSON {
+	size := func(b domain.Bundle) int {
+		j, err := json.Marshal(bundleJSON(b, surface))
+		if err != nil {
+			panic("transport: a bundle did not encode") // only our own maps and strings
+		}
+		return len(j)
+	}
+	return bundleJSON(domain.CutBundle(got.Bundle, got.Budget, size), surface)
+}
+
+// BriefBody is the bundle as the Markdown brief cut to the budget by its bytes (04#8.1), and its
+// cuts as BundleJSON's truncated.
+func BriefBody(got ops.BundleRead, surface domain.Surface) (string, []map[string]any) {
+	fetch := func(key string, c domain.Cut) string { return Fetch(surface, key, c) }
+	cut := domain.CutBundle(got.Bundle, got.Budget, func(b domain.Bundle) int { return len(brief.RenderBundle(b, fetch)) })
+	return brief.RenderBundle(cut, fetch), truncated(cut, surface)
+}
+
+// Fetch is the route (REST) or tool call (MCP) that returns what a cut left out (04#8, 05#9.3).
+func Fetch(surface domain.Surface, key string, c domain.Cut) string {
+	if surface == domain.SurfaceMCP {
+		if c.Section == domain.SectionComments {
+			return `comment_list {"task":"` + key + `"}`
+		}
+		return `task_get {"task":"` + key + `","include":["` + c.Section + `"]}`
+	}
+	if c.Section == domain.SectionComments {
+		return "GET /api/v1/tasks/" + key + "/comments"
+	}
+	return "GET /api/v1/tasks/" + key + "?include=" + c.Section
+}
+
+func bundleJSON(b domain.Bundle, surface domain.Surface) BundleJSON {
+	out := BundleJSON{Task: Compact(TaskJSON(b.Task)), AvailableOperations: b.Operations, Truncated: truncated(b, surface)}
+	for _, p := range b.Parents {
+		out.Parents = append(out.Parents, Compact(map[string]any{fieldKey: p.Key, fieldTitle: p.Title, "goal": orNil(p.Goal)}))
+	}
+	for _, d := range b.Dependencies {
+		out.Dependencies = append(out.Dependencies, relatedJSON(d))
+	}
+	for _, l := range b.Links {
+		row := relatedJSON(l.Other)
+		row[fieldKind], row["direction"] = l.Kind, map[bool]string{false: "out", true: "in"}[l.Inbound]
+		out.Links = append(out.Links, row)
+	}
+	for _, c := range b.Comments {
+		row := Compact(CommentJSON(c.Comment))
+		row["author_handle"] = c.Author
+		out.Comments = append(out.Comments, row)
+	}
+	for _, a := range b.Attachments {
+		out.Attachments = append(out.Attachments, bundleAttachmentJSON(a))
+	}
+	return out
+}
+
+func relatedJSON(t domain.BundleTask) map[string]any {
+	return map[string]any{fieldKey: t.Key, fieldTitle: t.Title, fieldStatus: string(t.Status)}
+}
+
+// bundleAttachmentJSON is an attachment's fields, a file's own among them, and its text when held.
+func bundleAttachmentJSON(a domain.BundleAttachment) map[string]any {
+	row := AttachmentJSON(a.Attachment)
+	at := a.Attachment
+	row["file_name"], row["media_type"], row["sha256"] = orNil(at.FileName), orNil(at.MediaType), orNil(at.SHA256)
+	if at.SizeBytes != nil {
+		row["size_bytes"] = *at.SizeBytes
+	}
+	if a.Text != nil {
+		row["text"] = *a.Text
+	}
+	return Compact(row)
+}
+
+func truncated(b domain.Bundle, surface domain.Surface) []map[string]any {
+	var out []map[string]any
+	for _, c := range b.Cuts {
+		out = append(out, map[string]any{"section": c.Section, "omitted": brief.Omitted(c), "fetch": Fetch(surface, b.Task.Key, c)})
+	}
+	return out
+}
+
+// ParseBundle reads task.bundle's query on REST (04#8): max_bytes and format; any other name is
+// refused, as a wrong value.
+func ParseBundle(values url.Values) (maxBytes int, format string, err error) {
+	format = FormatJSON
+	for name, v := range values {
+		switch {
+		case name == "max_bytes":
+			if maxBytes, err = strconv.Atoi(v[0]); err != nil {
+				return 0, "", &ParamError{Name: name, Code: domain.FieldWrongType, Problem: "must be a whole number of bytes"}
+			}
+		case name == "format" && (v[0] == FormatJSON || v[0] == FormatBrief):
+			format = v[0]
+		case name == "format":
+			return 0, "", &ParamError{Name: name, Code: domain.FieldNotAllowed, Problem: "must be json or brief"}
+		default:
+			return 0, "", &ParamError{Name: name, Code: domain.FieldUnknown, Problem: "is not an argument of task.bundle"}
+		}
+	}
+	return maxBytes, format, nil
+}

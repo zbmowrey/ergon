@@ -1216,6 +1216,53 @@ paths:
         "429": {$ref: '#/components/responses/TooManyRequests'}
         "503": {$ref: '#/components/responses/Unavailable'}
         default: {$ref: '#/components/responses/Internal'}
+  /tasks/{task}/bundle:
+    get:
+      operationId: task.bundle
+      summary: Everything needed to do a task in one read, as data or the Markdown brief, within a byte budget
+      tags: [task]
+      x-ergon-capability: [read]
+      parameters:
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+        - name: task
+          in: path
+          required: true
+          schema:
+            type: string
+            description: The task's id or key, such as ERG-12.
+        - name: max_bytes
+          in: query
+          required: false
+          schema:
+            type: integer
+            description: Budget in bytes, 16384-2097152 (default 262144); over it, parts are cut in a fixed order.
+        - name: format
+          in: query
+          required: false
+          schema:
+            type: string
+            description: 'brief: as Conductor''s Markdown brief.'
+            enum: [json, brief]
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Bundle'}
+            text/markdown:
+              schema:
+                type: string
+                description: The Markdown brief (format=brief).
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "404": {$ref: '#/components/responses/NotFound'}
+        "406": {$ref: '#/components/responses/NotAcceptable'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
   /tasks/{task}/close:
     post:
       operationId: task.close
@@ -1785,6 +1832,11 @@ components:
       content:
         application/problem+json:
           schema: {$ref: '#/components/schemas/Problem'}
+    NotAcceptable:
+      description: 'not_acceptable: the Accept header excludes the format asked for'
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
     Conflict:
       description: the conflicts of 04-api.md section 10, such as version_conflict and idempotency_in_progress
       content:
@@ -2100,6 +2152,428 @@ components:
           description: 'Why: recorded on the event (OP-7).'
       required: [kind]
       additionalProperties: false
+    Bundle:
+      type: object
+      properties:
+        task:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            number:
+              type: integer
+              minimum: 1
+            key:
+              type: string
+              maxLength: 500
+            title:
+              type: string
+              maxLength: 200
+            description:
+              type: [string, "null"]
+              description: At most 65536 bytes.
+            type:
+              type: string
+              enum: [task, bug, research, chore, decision, group]
+            external_ref:
+              type: [string, "null"]
+              maxLength: 500
+            created_by:
+              type: string
+              format: uuid
+            source_kind:
+              type: [string, "null"]
+              enum: [conversation, agent_session, schedule, dashboard, import, api, null]
+            source_ref:
+              type: [string, "null"]
+              maxLength: 500
+            source_url:
+              type: [string, "null"]
+              maxLength: 500
+            owner_words:
+              type: [string, "null"]
+              description: At most 65536 bytes.
+            tags:
+              type: array
+              items:
+                type: string
+                maxLength: 50
+              maxItems: 30
+              uniqueItems: true
+            project:
+              type: [string, "null"]
+              maxLength: 500
+            repo:
+              type: [string, "null"]
+              maxLength: 500
+            area:
+              type: [string, "null"]
+              maxLength: 500
+            status:
+              type: string
+              enum: [inbox, ready, claimed, in_progress, needs_owner, blocked, in_review, done, dropped]
+            status_reason:
+              type: [string, "null"]
+              enum:
+                - unreadied
+                - approval_declined
+                - reopened
+                - released
+                - lease_expired
+                - changes_requested
+                - unblocked
+                - answered
+                - approved
+                - revived
+                - question
+                - approval
+                - manual
+                - no_response
+                - attempt_blocked
+                - attempt_partial
+                - attempt_failed
+                - attempts_exhausted
+                - null
+            status_note:
+              type: [string, "null"]
+              maxLength: 500
+            blocked_on:
+              type: [string, "null"]
+              maxLength: 500
+            resume_status:
+              type: [string, "null"]
+              enum: [inbox, ready, claimed, in_progress, needs_owner, blocked, in_review, done, dropped, null]
+            resolution:
+              type: [string, "null"]
+              enum: [completed, wont_do, duplicate, superseded, obsolete, null]
+            priority:
+              type: string
+              enum: [urgent, high, normal, low]
+            ordinal:
+              type: string
+              maxLength: 500
+            version:
+              type: integer
+              minimum: 1
+            effort:
+              type: [integer, "null"]
+              minimum: 1
+              maximum: 5
+            impact:
+              type: [integer, "null"]
+              minimum: 1
+              maximum: 5
+            confidence:
+              type: [integer, "null"]
+              minimum: 1
+              maximum: 5
+            risk:
+              type: [string, "null"]
+              enum: [low, medium, high, null]
+            reversible:
+              type: [boolean, "null"]
+            expected_minutes:
+              type: [integer, "null"]
+              minimum: 1
+            lane:
+              type: [string, "null"]
+            reasoning_effort:
+              type: [string, "null"]
+              enum: [low, medium, high, xhigh, max, null]
+            agent_kind:
+              type: [string, "null"]
+              maxLength: 500
+            requires_approval:
+              type: boolean
+            approved_at:
+              type: [string, "null"]
+              format: date-time
+            approved_by:
+              type: [string, "null"]
+              format: uuid
+            review_required:
+              type: boolean
+            goal:
+              type: [string, "null"]
+              description: At most 65536 bytes.
+            scope:
+              type: [string, "null"]
+              description: At most 65536 bytes.
+            allowed_changes:
+              type: [string, "null"]
+              description: At most 65536 bytes.
+            verification:
+              type: [string, "null"]
+              description: At most 65536 bytes.
+            prohibited:
+              type: [string, "null"]
+              description: At most 65536 bytes.
+            data_handling:
+              type: [string, "null"]
+              description: At most 65536 bytes.
+            known_context:
+              type: [string, "null"]
+              description: At most 65536 bytes.
+            deliverable:
+              type: [string, "null"]
+              description: At most 65536 bytes.
+            escalation:
+              type: [string, "null"]
+              description: At most 65536 bytes.
+            parent_id:
+              type: [string, "null"]
+              format: uuid
+            current_attempt_id:
+              type: [string, "null"]
+              format: uuid
+            attempt_count:
+              type: integer
+            result_attempt_id:
+              type: [string, "null"]
+              format: uuid
+            last_event_seq:
+              type: integer
+            created_at:
+              type: string
+              format: date-time
+            updated_at:
+              type: string
+              format: date-time
+            last_activity_at:
+              type: string
+              format: date-time
+            status_changed_at:
+              type: string
+              format: date-time
+            first_ready_at:
+              type: [string, "null"]
+              format: date-time
+            ready_at:
+              type: [string, "null"]
+              format: date-time
+            first_claimed_at:
+              type: [string, "null"]
+              format: date-time
+            first_started_at:
+              type: [string, "null"]
+              format: date-time
+            closed_at:
+              type: [string, "null"]
+              format: date-time
+            due_at:
+              type: [string, "null"]
+              format: date-time
+            not_before:
+              type: [string, "null"]
+              format: date-time
+            deleted_at:
+              type: [string, "null"]
+              format: date-time
+            custom:
+              type: object
+              description: At most 16384 bytes.
+          description: 'The task: every field that has a value.'
+          required:
+            - id
+            - number
+            - key
+            - title
+            - type
+            - created_by
+            - tags
+            - status
+            - priority
+            - ordinal
+            - version
+            - requires_approval
+            - review_required
+            - attempt_count
+            - last_event_seq
+            - created_at
+            - updated_at
+            - last_activity_at
+            - status_changed_at
+            - custom
+        parents:
+          type: array
+          items:
+            type: object
+            properties:
+              key:
+                type: string
+              title:
+                type: string
+              goal:
+                type: string
+            required: [key, title]
+          description: Nearest first.
+        dependencies:
+          type: array
+          items:
+            type: object
+            properties:
+              key:
+                type: string
+              title:
+                type: string
+              status:
+                type: string
+                enum: [inbox, ready, claimed, in_progress, needs_owner, blocked, in_review, done, dropped]
+            required: [key, title, status]
+          description: The tasks it depends on.
+        links:
+          type: array
+          items:
+            type: object
+            properties:
+              key:
+                type: string
+              title:
+                type: string
+              status:
+                type: string
+                enum: [inbox, ready, claimed, in_progress, needs_owner, blocked, in_review, done, dropped]
+              kind:
+                type: string
+                enum: [depends_on, duplicate_of, supersedes, follow_up_of, related_to]
+              direction:
+                type: string
+                description: 'in: the other task links to this one.'
+                enum: [out, in]
+            required: [key, title, status, kind, direction]
+          description: Other links.
+        comments:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              task_id:
+                type: string
+                format: uuid
+              attempt_id:
+                type: [string, "null"]
+                format: uuid
+              author:
+                type: string
+                format: uuid
+              on_behalf_of:
+                type: [string, "null"]
+                format: uuid
+              kind:
+                type: string
+                enum: [note, decision, tried, failed, worked, learned, next]
+              body:
+                type: string
+              reply_to:
+                type: [string, "null"]
+                format: uuid
+              created_at:
+                type: string
+                format: date-time
+              edited_at:
+                type: [string, "null"]
+                format: date-time
+              version:
+                type: integer
+              author_handle:
+                type: string
+                description: The author's handle.
+            description: A comment (domain model section 8).
+            required: [id, task_id, author, kind, body, created_at, version, author_handle]
+          description: Oldest first.
+        attachments:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              task_id:
+                type: string
+                format: uuid
+              comment_id:
+                type: [string, "null"]
+                format: uuid
+              attempt_id:
+                type: [string, "null"]
+                format: uuid
+              kind:
+                type: string
+                enum: [file, link, path, commit, pull_request, knowledge]
+              role:
+                type: string
+                enum: [context, evidence, other]
+              title:
+                type: [string, "null"]
+              description:
+                type: [string, "null"]
+              url:
+                type: [string, "null"]
+              repo:
+                type: [string, "null"]
+              path:
+                type: [string, "null"]
+              ref:
+                type: [string, "null"]
+              locator:
+                type: [string, "null"]
+              external_system:
+                type: [string, "null"]
+              external_id:
+                type: [string, "null"]
+              file_name:
+                type: [string, "null"]
+              media_type:
+                type: [string, "null"]
+              size_bytes:
+                type: [integer, "null"]
+              sha256:
+                type: [string, "null"]
+              added_by:
+                type: string
+                format: uuid
+              created_at:
+                type: string
+                format: date-time
+              removed_at:
+                type: [string, "null"]
+                format: date-time
+              removed_by:
+                type: [string, "null"]
+                format: uuid
+              text:
+                type: string
+                description: A text file's text, at most 32 KB, unless cut.
+            description: An attachment (domain model section 9); never its storage key.
+            required: [id, task_id, kind, role, added_by, created_at]
+          description: Role context, not removed.
+        available_operations:
+          type: array
+          items:
+            type: string
+          description: Operations on a task the caller may call.
+        truncated:
+          type: array
+          items:
+            type: object
+            properties:
+              section:
+                type: string
+                enum: [attachments, comments, links]
+              omitted:
+                type: string
+              fetch:
+                type: string
+                description: The route or tool call that returns the rest.
+            required: [section, omitted, fetch]
+          description: What was cut to keep within max_bytes, in cut order.
+      description: Everything needed to do a task, in one read (02#16.3); no nulls, no empty sections.
+      required: [task]
     Comment:
       type: object
       properties:

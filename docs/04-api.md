@@ -502,6 +502,10 @@ Sections, in this order, emitted in this order in the JSON object:
   out. The schema in `openapi.yaml` marks every bundle field optional.
 - `task.bundle` from a caller that is not the attempt's actor returns the same bundle without
   advancing `notified_seq` (only the holder is "told").
+- **As built (W3-04, decisions W3-04a to W3-04e).** Phase 3 answers `task`, `parents`,
+  `dependencies`, `links` (each with `direction`), `comments` (with `author_handle`),
+  `attachments`, `available_operations` and `truncated`; the attempt sections and notices
+  come with phase 4. A truncated entry's `omitted` is words and its `fetch` a route.
 
 ### 8.1 The brief (`format=brief`)
 

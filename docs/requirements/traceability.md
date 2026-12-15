@@ -21,7 +21,7 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | P-06 | Classify a task | must | S | 02#4.3, 02#5, 02#6 |  | 2 | done |
 | P-07 | Set priority and place a task in the list | must | M | 02#13.5, 04#5 |  | 2 | done |
 | P-08 | Estimate effort, impact, confidence and reversibility | should | S | 02#4.5 |  | 2 | done |
-| P-09 | Write the work contract on a task | must | M | 02#4.7, 02#19, 08#6 |  | 3 (from 2) |  |
+| P-09 | Write the work contract on a task | must | M | 02#4.7, 02#19, 08#6 |  | 3 (from 2) | done |
 | P-10 | Add a note while the work is discussed | must | S | 02#8 |  | 2 | done |
 | P-11 | Attach a file | must | M | 02#9, 01#8, 04#9, 05#10 | answered 2026-12-11 | 3 |  |
 | P-12 | Link a task to things outside Ergon | must | S | 02#9 |  | 2 | done |
@@ -40,8 +40,8 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | C-03 | Claim a task directly by id | should | S | 02#14, 08#5 |  | 4 |  |
 | C-04 | Hold a lease and keep it alive | must | M | 02#10.1, 02#14, 08#9.1 |  | 4 |  |
 | C-05 | Give a task back without finishing it | must | S | 02#14 |  | 4 |  |
-| C-06 | Read everything I need in one read | must | M | 02#16.3, 04#8, 05#9.3 |  | 3 |  |
-| C-07 | Get a brief in Conductor's format, with nothing lost | must | S | 02#19, 04#8, 08#6 |  | 3 |  |
+| C-06 | Read everything I need in one read | must | M | 02#16.3, 04#8, 05#9.3 |  | 3 | done |
+| C-07 | Get a brief in Conductor's format, with nothing lost | must | S | 02#19, 04#8, 08#6 |  | 3 | done |
 | C-08 | Say that work has started and how it is going | must | S | 02#8, 02#13.3, 08#3 |  | 4 |  |
 | C-09 | Hand in a result | must | M | 02#10.2, 02#13.3, 08#7 |  | 4 |  |
 | C-10 | Ask the owner a question and wait without losing the task | must | M | 02#11, 08#8 |  | 4 |  |

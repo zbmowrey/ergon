@@ -9,9 +9,9 @@ import (
 	"testing"
 )
 
-// P-09: write the work contract on a task (docs/requirements/producer.md), criteria 1 and 4. The
-// rendered brief (criteria 2 and 3) comes in phase 3 (P2-d). Each criterion runs through REST and
-// through MCP, as a Producer agent of its own (the owner's writes are near their rate already).
+// P-09: write the work contract on a task (docs/requirements/producer.md). Criteria 2 and 3 read
+// the rendered brief (task.bundle with format brief, W3-04; P2-d). Each criterion runs through REST
+// and through MCP, as a Producer agent of its own (the owner's writes are near their rate already).
 
 var (
 	contractOnce   sync.Once
@@ -138,5 +138,35 @@ func refusedOverLimit(t *testing.T, surface, f string) {
 	}
 	if after := highWater(t); after != before {
 		t.Errorf("%s %s: %d events written; want none", surface, f, after-before)
+	}
+}
+
+func TestP09_AC2_AFullContractAppearsWordForWordInTheBrief(t *testing.T) {
+	key, want := fullContract(t, contractWriter(t), "P09 AC2")
+	for _, s := range []string{"rest", "mcp"} {
+		got := sections(briefOver(t, contractWriter(t), s, key))
+		for _, lb := range briefLabels {
+			if got[lb[0]] != want[lb[0]] {
+				t.Errorf("%s: %s in the brief is %q, want %q", s, lb[0], got[lb[0]], want[lb[0]])
+			}
+		}
+	}
+}
+
+func TestP09_AC3_MissingContractFieldsAreMarkedNoneNotDropped(t *testing.T) {
+	id := fileForContract(t, unique("P09 AC3"))
+	if code, out := contractOver(t, "rest", id, map[string]any{"scope": written("scope"), "expected_version": 1}); code != "" {
+		t.Fatalf("task.update: %s %v", code, out)
+	}
+	key := str(contractTask(t, id)["key"])
+	for _, s := range []string{"rest", "mcp"} {
+		brief := briefOver(t, contractWriter(t), s, key)
+		got := sections(brief)
+		for _, lb := range briefLabels {
+			want := map[bool]string{true: written("scope"), false: "none"}[lb[0] == "scope"]
+			if v, shown := got[lb[0]]; !shown || v != want {
+				t.Errorf("%s: %q is %q (shown %v), want %q", s, lb[1], v, shown, want)
+			}
+		}
 	}
 }

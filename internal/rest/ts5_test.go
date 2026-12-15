@@ -42,6 +42,7 @@ func TestTS5_EveryRouteAnswersAsTheContractSays(t *testing.T) {
 		{ops.OpTaskGet, http.MethodGet, "/tasks/{task}", ""},
 		{ops.OpTaskList, http.MethodGet, "/tasks?status_group=backlog&tag=ts5&sort=-created_at&limit=1&view=full", ""},
 		{ops.OpTaskSearch, http.MethodGet, "/tasks/search?q=walk&tag=ts5&limit=1", ""},
+		{ops.OpTaskBundle, http.MethodGet, "/tasks/{task}/bundle?max_bytes=16384", ""},
 		{ops.OpTaskHistory, http.MethodGet, "/tasks/{task}/history?limit=1", ""},
 		{ops.OpEventList, http.MethodGet, "/events?after_seq=0&limit=2", ""},
 		{ops.OpTaskCreate, http.MethodPost, "/tasks", `{"title":"TS-5 dependency"}`},
