@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import { readGap, replayAction } from './replay';
 
 describe('replayAction', () => {
-    it('does nothing when nothing was missed, refetches a small gap, reloads a large one', () => {
+    it('S15_AC1 does nothing when nothing was missed, refetches a small gap, reloads a large one', () => {
         expect(replayAction({ events: 0, high: 9, reload: false })).toBe('none');
         expect(replayAction({ events: 20, high: 29, reload: false })).toBe('refetch');
         expect(replayAction({ events: 501, high: 900, reload: true })).toBe('reload');
