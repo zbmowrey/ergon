@@ -30,8 +30,8 @@ export default function WaitingLists({ approvals, review, questions, now, onDeci
     return (
         <div className="flex flex-col gap-8">
             <section aria-labelledby="approvals-title">
-                <h2 id="approvals-title" className="mb-2 font-semibold">
-                    Approvals <span className="text-gray-500">({approvals.items.length})</span>
+                <h2 id="approvals-title" className="mb-2 flex items-center gap-2 font-semibold">
+                    Approvals <Count n={approvals.items.length} />
                 </h2>
                 <Body section={approvals} empty="No task waits for your approval.">
                     <ul className="flex flex-col gap-3">
@@ -43,24 +43,24 @@ export default function WaitingLists({ approvals, review, questions, now, onDeci
             </section>
 
             <section aria-labelledby="questions-title">
-                <h2 id="questions-title" className="mb-2 font-semibold">
-                    Questions <span className="text-gray-500">({questions.items.length})</span>
+                <h2 id="questions-title" className="mb-2 flex items-center gap-2 font-semibold">
+                    Questions <Count n={questions.items.length} />
                 </h2>
                 <QuestionList questions={questions} back="waiting" showTask />
             </section>
 
             <section aria-labelledby="review-title">
-                <h2 id="review-title" className="mb-2 font-semibold">
-                    In review <span className="text-gray-500">({review.items.length})</span>
+                <h2 id="review-title" className="mb-2 flex items-center gap-2 font-semibold">
+                    In review <Count n={review.items.length} />
                 </h2>
                 <Body section={review} empty="Nothing is in review.">
                     <ul className="flex flex-col gap-3 text-sm">
                         {review.items.map((t) => (
-                            <li key={t.id} data-testid="review-row" className="rounded border border-gray-200 p-3">
-                                <Link href={`/t/${t.key}`} className="font-mono underline">
+                            <li key={t.id} data-testid="review-row" className="panel p-3">
+                                <Link href={`/t/${t.key}`} className="link key">
                                     {t.key}
                                 </Link>{' '}
-                                {t.title} <span className="text-gray-500">· {ago(t.status_changed_at, now)}</span>
+                                {t.title} <span className="text-muted">· {ago(t.status_changed_at, now)}</span>
                                 <ReviewForm taskKey={t.key} back="waiting" />
                             </li>
                         ))}
@@ -71,18 +71,27 @@ export default function WaitingLists({ approvals, review, questions, now, onDeci
     );
 }
 
+/** How many wait in a section: a pill, tinted when any do; the number says it too (V-6). */
+function Count({ n }: { n: number }) {
+    return <span className={n > 0 ? 'pill pill-wait' : 'pill'}>{n}</span>;
+}
+
 /** A section's rows, or its refusal, or why it is empty, and a note when one page holds fewer than wait. */
 function Body({ section, empty, children }: { section: Section; empty: string; children: ReactNode }) {
     if (section.problem) {
         return (
-            <p role="alert" data-testid="problem" className="text-sm">
+            <p
+                role="alert"
+                data-testid="problem"
+                className="rounded-md border border-stuck-line bg-stuck-bg p-3 text-sm text-stuck"
+            >
                 ⚠ {section.problem}
             </p>
         );
     }
     if (section.items.length === 0) {
         return (
-            <p data-testid="empty" className="text-sm text-gray-600">
+            <p data-testid="empty" className="text-sm text-muted">
                 {empty}
             </p>
         );
@@ -90,7 +99,7 @@ function Body({ section, empty, children }: { section: Section; empty: string; c
     return (
         <>
             {children}
-            {section.more && <p className="mt-2 text-sm text-gray-600">More wait than this page shows.</p>}
+            {section.more && <p className="mt-2 text-sm text-muted">More wait than this page shows.</p>}
         </>
     );
 }
@@ -99,13 +108,13 @@ function Approval({ task, now, onDecide, busy }: { task: TaskRow; now: Date; onD
     const [note, setNote] = useState('');
     const noteId = `note-${task.id}`;
     return (
-        <li data-testid="approval-row" className="rounded border border-gray-200 p-3">
+        <li data-testid="approval-row" className="panel p-3">
             <p className="text-sm">
-                <Link href={`/t/${task.key}`} className="font-mono underline">
+                <Link href={`/t/${task.key}`} className="link key">
                     {task.key}
                 </Link>{' '}
                 <span className="font-medium">{task.title}</span>{' '}
-                <span className="text-gray-500">
+                <span className="text-muted">
                     · {task.priority} · waiting {ago(task.status_changed_at, now)}
                 </span>
             </p>
@@ -117,14 +126,14 @@ function Approval({ task, now, onDecide, busy }: { task: TaskRow; now: Date; onD
                         type="text"
                         value={note}
                         onChange={(e) => setNote(e.target.value)}
-                        className="w-72 rounded border border-gray-300 px-2 py-1"
+                        className="field w-72 max-w-full"
                     />
                 </label>
                 <button
                     type="button"
                     disabled={busy}
                     onClick={() => onDecide(task.key, 'approved', note)}
-                    className="rounded border border-gray-300 px-3 py-1 text-sm"
+                    className="btn btn-primary"
                 >
                     ✓ Approve {task.key}
                 </button>
@@ -132,7 +141,7 @@ function Approval({ task, now, onDecide, busy }: { task: TaskRow; now: Date; onD
                     type="button"
                     disabled={busy}
                     onClick={() => onDecide(task.key, 'declined', note)}
-                    className="rounded border border-gray-300 px-3 py-1 text-sm"
+                    className="btn btn-danger"
                 >
                     ✗ Decline {task.key}
                 </button>

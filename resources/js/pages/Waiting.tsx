@@ -41,14 +41,22 @@ export default function Waiting({ counts, approvals, review, questions }: Props)
         <>
             <Head title="Waiting on me" />
             <Frame view="waiting" counts={counts} live={live}>
-                <h1 className="mb-4 text-lg font-semibold">Waiting on me</h1>
+                <h1 className="mb-4 text-xl font-semibold">Waiting on me</h1>
                 {done && (
-                    <p role="status" data-testid="done" className="mb-4 text-sm">
+                    <p
+                        role="status"
+                        data-testid="done"
+                        className="mb-4 rounded-md border border-ok bg-ok-bg p-3 text-sm text-ok"
+                    >
                         ✓ {done}
                     </p>
                 )}
                 {problem && (
-                    <p role="alert" data-testid="decide-problem" className="mb-4 text-sm">
+                    <p
+                        role="alert"
+                        data-testid="decide-problem"
+                        className="mb-4 rounded-md border border-stuck-line bg-stuck-bg p-3 text-sm text-stuck"
+                    >
                         ⚠ {problem}
                     </p>
                 )}
