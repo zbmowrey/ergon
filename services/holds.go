@@ -51,6 +51,9 @@ func (h Holds) Row(t domain.Task, flags domain.FlagSet) map[string]any {
 	return row
 }
 
+// AttemptRow is an attempt as attempt.list shows it (04#7).
+func AttemptRow(v ops.AttemptView) map[string]any { return transport.AttemptJSON(v) }
+
 // TaskAttempts are a task's attempts as the task page's Attempts section shows them (07#5 item 7,
 // O-05): attempt.list's view of each, newest first, with the contract it was told.
 func TaskAttempts(ctx context.Context, core *ops.Core, caller domain.Caller, task string) ([]map[string]any, error) {
