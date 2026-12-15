@@ -2,6 +2,7 @@ package feature_test
 
 import (
 	"errors"
+	"fmt"
 	"net/url"
 	"slices"
 	"strconv"
@@ -153,6 +154,37 @@ func TestTheStatusMenuWalksATask(t *testing.T) {
 		if got, _ := core.GetTask(ctx, ownerCaller, task.Key); got.Status != s.want {
 			t.Fatalf("step %d %v: status %s, want %s", i, s.form, got.Status, s.want)
 		}
+	}
+}
+
+// O-15 criterion 6: the task page deletes a closed task with a reason, which leaves the count and
+// offers restore, and restore brings it back as it was.
+func TestO15_AC6_TheTaskPageDeletesAndRestoresAClosedTask(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	client = client.ActingAs(&user)
+	ctx := client.Context()
+	core := services.From(ctx).Core
+	task, err := core.CreateTask(ctx, ownerCaller, ops.TaskInput{Fields: domain.Input{"title": "filed twice"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := client.WithoutRedirects()
+	page.Post("/t/"+task.Key+"/status", url.Values{"op": {"task.close"}, "reason": {"done"}}).AssertStatus(302)
+	if menu := pageObject(t, client.Get("/t/"+task.Key).AssertOK().Body).Props["menu"]; !strings.Contains(fmt.Sprint(menu), "task.delete") {
+		t.Errorf("a closed task's menu %v; want task.delete", menu)
+	}
+	page.Post("/t/"+task.Key+"/status", url.Values{"op": {"task.delete"}}).AssertStatus(302) // no reason: refused
+	page.Post("/t/"+task.Key+"/status", url.Values{"op": {"task.delete"}, "reason": {"filed twice"}}).AssertStatus(302)
+	if n, _ := core.CountTasks(ctx, ownerCaller); n != 0 {
+		t.Errorf("task.count counts %d after the delete; want 0", n)
+	}
+	if menu := pageObject(t, client.Get("/t/"+task.Key).AssertOK().Body).Props["menu"]; !strings.Contains(fmt.Sprint(menu), "task.restore") {
+		t.Errorf("a deleted task's menu %v; want task.restore", menu)
+	}
+	page.Post("/t/"+task.Key+"/status", url.Values{"op": {"task.restore"}}).AssertStatus(302)
+	if got, _ := core.GetTask(ctx, ownerCaller, task.Key); got.DeletedAt != nil || got.Status != domain.StatusDone {
+		t.Errorf("after the restore: deleted_at %v, status %s; want live and done", got.DeletedAt, got.Status)
 	}
 }
 
