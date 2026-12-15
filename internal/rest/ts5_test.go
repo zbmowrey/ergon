@@ -23,7 +23,7 @@ type ts5Step struct {
 func TestTS5_EveryRouteAnswersAsTheContractSays(t *testing.T) {
 	a := asOwner(t)
 	vars, called := map[string]string{}, map[string]bool{}
-	for _, s := range []ts5Step{
+	for _, s := range append([]ts5Step{
 		{ops.OpTaskCreate, http.MethodPost, "/tasks", `{"title":"TS-5","tags":["ts5"],"reason":"walk"}`},
 		{ops.OpTaskCreateBatch, http.MethodPost, "/tasks/create_batch", `{"items":[{"local_name":"a","title":"TS-5 plan"},{"local_name":"b","title":"TS-5 step","parent":"@a","links":[{"kind":"depends_on","to":"@a","note":"walk"}]}],"reason":"walk"}`},
 		{ops.OpTaskUpdate, http.MethodPatch, "/tasks/{task}", `{"priority":"high","owner_words":"walk","goal":"walk","lane":"any","requires_approval":true,"expected_version":1}`},
@@ -69,20 +69,8 @@ func TestTS5_EveryRouteAnswersAsTheContractSays(t *testing.T) {
 		{ops.OpTagUpdate, http.MethodPatch, "/tags/ts5", `{"description":"the walk's tag","color":null}`},
 		{ops.OpTagList, http.MethodGet, "/tags?limit=1", ""},
 		{ops.OpSettingSet, http.MethodPut, "/settings/lease.seconds", `{"value":1200}`},
-		{ops.OpTaskCreate, http.MethodPost, "/tasks", `{"title":"TS-5 claim","goal":"walk","lane":"any"}`},
-		{ops.OpTaskReady, http.MethodPost, "/tasks/{task}/ready", `{"reason":"walk"}`},
-		{ops.OpQueuePeek, http.MethodGet, "/queue/peek?lane=any&include_accepted=true&limit=1", ""},
-		{ops.OpQueueClaim, http.MethodPost, "/queue/claim", `{"task":"{task}","worker_label":"walk","model":"walk","reason":"walk"}`},
-		{ops.OpAttemptStart, http.MethodPost, "/attempts/{attempt}/start", `{"session_ref":"walk","reason":"walk"}`},
-		{ops.OpAttemptHeartbeat, http.MethodPost, "/attempts/{attempt}/heartbeat", `{"progress_note":"walk"}`},
-		{ops.OpAttemptGet, http.MethodGet, "/attempts/{attempt}", ""},
-		{ops.OpAttemptList, http.MethodGet, "/attempts?task={task}&state=running&lease_state=live&limit=1", ""},
-		{ops.OpAttemptRelease, http.MethodPost, "/attempts/{attempt}/release", `{"reason":"walk"}`},
-		{ops.OpQueueClaim, http.MethodPost, "/queue/claim", `{"task":"{task}","reason":"walk again"}`},
-		{ops.OpAttemptFinish, http.MethodPost, "/attempts/{attempt}/finish", `{"outcome":"done","summary":"walk","changed":[{"repo":"ergon","path":"walk.go","note":"walk"}],"commits":[],"verified":"walk","findings":["walk"],"next":"walk","result_raw":"STATUS: done","reason":"walk"}`},
-		{ops.OpAdminRedact, http.MethodPost, "/admin/redact", `{"entity":"attachment","id":"{file}","field":"content","reason":"walk"}`},
 		{ops.OpMetaDescribe, http.MethodGet, "/meta", ""},
-	} {
+	}, ts5QueueSteps()...) {
 		path, sent := s.path, s.body
 		for name, v := range vars {
 			path, sent = strings.ReplaceAll(path, "{"+name+"}", v), strings.ReplaceAll(sent, "{"+name+"}", v)
@@ -103,6 +91,25 @@ func TestTS5_EveryRouteAnswersAsTheContractSays(t *testing.T) {
 		}
 	}
 	holdTo(t, "a refusal", contract.Problem(), a.do(http.MethodGet, rest.Prefix+"/tasks/ERG-404", "", nil).Body)
+}
+
+// ts5QueueSteps are the walk's queue and attempt calls: a task readied, peeked, claimed, started, beaten,
+// read, released, claimed again and finished (W4-01, W4-04, W4-05).
+func ts5QueueSteps() []ts5Step {
+	return []ts5Step{
+		{ops.OpTaskCreate, http.MethodPost, "/tasks", `{"title":"TS-5 claim","goal":"walk","lane":"any"}`},
+		{ops.OpTaskReady, http.MethodPost, "/tasks/{task}/ready", `{"reason":"walk"}`},
+		{ops.OpQueuePeek, http.MethodGet, "/queue/peek?lane=any&include_accepted=true&limit=1", ""},
+		{ops.OpQueueClaim, http.MethodPost, "/queue/claim", `{"task":"{task}","worker_label":"walk","model":"walk","reason":"walk"}`},
+		{ops.OpAttemptStart, http.MethodPost, "/attempts/{attempt}/start", `{"session_ref":"walk","reason":"walk"}`},
+		{ops.OpAttemptHeartbeat, http.MethodPost, "/attempts/{attempt}/heartbeat", `{"progress_note":"walk"}`},
+		{ops.OpAttemptGet, http.MethodGet, "/attempts/{attempt}", ""},
+		{ops.OpAttemptList, http.MethodGet, "/attempts?task={task}&state=running&lease_state=live&limit=1", ""},
+		{ops.OpAttemptRelease, http.MethodPost, "/attempts/{attempt}/release", `{"reason":"walk"}`},
+		{ops.OpQueueClaim, http.MethodPost, "/queue/claim", `{"task":"{task}","reason":"walk again"}`},
+		{ops.OpAttemptFinish, http.MethodPost, "/attempts/{attempt}/finish", `{"outcome":"done","summary":"walk","changed":[{"repo":"ergon","path":"walk.go","note":"walk"}],"commits":[],"verified":"walk","findings":["walk"],"next":"walk","result_raw":"STATUS: done","reason":"walk"}`},
+		{ops.OpAdminRedact, http.MethodPost, "/admin/redact", `{"entity":"attachment","id":"{file}","field":"content","reason":"walk"}`},
+	}
 }
 
 // remember keeps the ids a step's answer gives for later steps' paths and bodies: the task made
