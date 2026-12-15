@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"time"
+	"unicode/utf8"
 )
 
 // The operations that move a task in phase 2 (02#16.2), by their catalogue names.
@@ -160,6 +161,9 @@ type Step struct {
 // changes nothing. A move with no row from t's status is refused with invalid_transition, which
 // lists the operations allowed from it.
 func Transit(t *Task, m Move) (Step, error) {
+	if err := checkNote(m); err != nil {
+		return Step{}, err
+	}
 	rows := rowsFor(m.Op, t.Status)
 	if len(rows) == 0 {
 		return Step{}, invalidTransition(t.Status)
@@ -177,6 +181,22 @@ func Transit(t *Task, m Move) (Step, error) {
 		return Step{}, invalidTransition(t.Status)
 	}
 	return s, nil
+}
+
+// checkNote refuses a move whose words are longer than status_note holds (LineMax characters,
+// 02#18). Every move writes its note to status_note, so a longer one is validation_failed, not a
+// failed write (ERG-1330); the note is the call's reason, or its note for an approval or review.
+func checkNote(m Move) error {
+	if m.Note == nil || utf8.RuneCountInString(*m.Note) <= LineMax {
+		return nil
+	}
+	field := fieldReason
+	switch m.Op {
+	case OpTaskDecideApproval, OpReviewAccept, OpReviewRequestChanges:
+		field = fieldNote
+	}
+	i := tooLong(LineMax, "is longer than %d characters, the most the task's status_note holds")
+	return &RefusalError{Code: CodeValidationFailed, Detail: "the " + field + " is not valid", Fields: []FieldProblem{i.of(field)}}
 }
 
 func decide(t *Task, m Move) (Step, error) {

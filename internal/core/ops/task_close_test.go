@@ -124,6 +124,28 @@ func TestATaskCloseStoreFailureLeavesNothing(t *testing.T) {
 	}
 }
 
+// ERG-1330: a close whose reason is longer than status_note holds (500 characters) is refused
+// validation_failed naming reason, not a failed write, and writes no event; 500 characters close.
+func TestACloseReasonOverStatusNoteIsRefused(t *testing.T) {
+	fail := ""
+	h, agent := closing(t, &fail)
+	task := filed(t, h, agent, domain.Input{"title": "closed with a long reason"})
+	before, _ := h.Store.HighWaterSeq(context.Background())
+	long := strings.Repeat("ü", domain.LineMax+1)
+	_, err := h.CloseTask(context.Background(), agent, ops.TaskClose{Task: task.Key, Reason: &long})
+	if r, ok := domain.RefusalOf(err); !ok || r.Code != domain.CodeValidationFailed || len(r.Fields) != 1 ||
+		r.Fields[0].Field != "reason" || r.Fields[0].Code != domain.FieldTooLong || r.Fields[0].Max != domain.LineMax {
+		t.Fatalf("a %d-character reason: %v; want validation_failed, reason too_long", domain.LineMax+1, err)
+	}
+	if after, _ := h.Store.HighWaterSeq(context.Background()); after != before {
+		t.Errorf("%d events written", after-before)
+	}
+	fits := long[:len(long)-len("ü")]
+	if got, err := h.CloseTask(context.Background(), agent, ops.TaskClose{Task: task.Key, Reason: &fits}); err != nil || *got.StatusNote != fits {
+		t.Errorf("a %d-character reason: %+v %v", domain.LineMax, got, err)
+	}
+}
+
 // T-24: a reopen clears what closing set and goes to ready when asked and the rule holds; an open
 // task is not reopened.
 func TestT24_ReopenUndoesTheClose(t *testing.T) {
