@@ -30,6 +30,29 @@ func thresholdValue(t *testing.T, props map[string]any, key string) any {
 	return nil
 }
 
+// W6-08: a threshold a status measures carries that status's stays of the last 30 days (too few
+// when there are none); one no stay measures carries none.
+func TestSettingsShowsTheMeasuredStayBesideItsThreshold(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	page := pageObject(t, client.ActingAs(&user).Get("/settings").AssertOK().AssertInertia("Settings").Body)
+	items := at(t, page.Props, "thresholds", "items")
+	byKey := map[string]any{}
+	for i := range count(t, items) {
+		key, _ := at(t, items, i, "key").(string)
+		byKey[key] = at(t, items, i, "measured")
+	}
+	if byKey["lease.late_after_seconds"] != nil || byKey["flow.over_expected_factor"] != nil {
+		t.Errorf("heartbeat and estimate are measured by no stay: %v, %v", byKey["lease.late_after_seconds"], byKey["flow.over_expected_factor"])
+	}
+	for key, status := range map[string]string{"flow.aging.in_progress.slow_seconds": "in_progress", "flow.start_after_seconds": "claimed"} {
+		m, _ := byKey[key].(map[string]any)
+		if m["status"] != status || m["too_few"] != true || m["n"] != float64(0) {
+			t.Errorf("%s measured %v; want %s, too few, n = 0", key, byKey[key], status)
+		}
+	}
+}
+
 func TestSettingsListsEveryThresholdInMinutesAndLivesOnTheInstanceChannel(t *testing.T) {
 	client := tests.New(t)
 	client.WithoutRedirects().Get("/settings").AssertRedirect("/login")

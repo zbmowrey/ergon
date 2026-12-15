@@ -11,6 +11,32 @@ export interface Threshold {
     default: number;
     off_allowed: boolean;
     updated_at: string | null;
+    /** The status's stays over the last 30 days (07#3.6); null when no stay measures this threshold. */
+    measured?: Measured | null;
+}
+
+export interface Measured {
+    status: string;
+    n: number;
+    too_few: boolean;
+    median_seconds: number;
+    p85_seconds: number;
+}
+
+/** A span in the coarsest whole unit: "45 s", "12 min", "3 h", "2 d". */
+export function spanWords(seconds: number): string {
+    if (seconds < 60) return `${Math.round(seconds)} s`;
+    const minutes = Math.round(seconds / 60);
+    if (minutes < 60) return `${minutes} min`;
+    const hours = Math.round(minutes / 60);
+    return hours < 48 ? `${hours} h` : `${Math.round(hours / 24)} d`;
+}
+
+/** The measured stay in words: median and 85th percentile with the count, or "too few (n = 3)". */
+export function measuredWords(m: Measured | null | undefined): string {
+    if (!m) return 'not measured';
+    if (m.too_few) return `too few (n = ${m.n})`;
+    return `median ${spanWords(m.median_seconds)}, 85th ${spanWords(m.p85_seconds)} (n = ${m.n})`;
 }
 
 export interface ThresholdSection {
@@ -57,6 +83,7 @@ export default function ThresholdTable({ thresholds }: { thresholds: ThresholdSe
                         <th scope="col">Marks</th>
                         <th scope="col">Now</th>
                         <th scope="col">Default</th>
+                        <th scope="col">Measured, last 30 days</th>
                         <th scope="col">Change</th>
                     </tr>
                 </thead>
@@ -76,6 +103,10 @@ export default function ThresholdTable({ thresholds }: { thresholds: ThresholdSe
                                     <strong>{valueWords(t, t.value)}</strong>
                                 </td>
                                 <td className="text-muted">{valueWords(t, t.default)}</td>
+                                <td data-testid="threshold-measured" className="text-sm">
+                                    {measuredWords(t.measured)}
+                                    {t.measured && <div className="text-xs text-muted">in {t.measured.status}</div>}
+                                </td>
                                 <td>
                                     <Form
                                         action="/settings"
