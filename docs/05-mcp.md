@@ -367,7 +367,7 @@ until build phase 3 measures them.
   set about 28,000 in the first request. Ergon's 57 tools would cost about 12,000 tokens unfiltered.
 - Budgets, checked by a test on the serialized `tools/list` answer: **112 KB** for the full set
   (48 KB until W2-24d, 80 KB until W3-05d: a budget is friction, not a stop; near it, trim first, then raise it with headroom),
-  **56 KB** for a `read` token (MCP-05; 28 KB until W2-37b, 40 KB until W3-05d; `consume` joins it in phase 4), on average **850 bytes** a tool.
+  **64 KB** for a `read` token (MCP-05; 28 KB until W2-37b, 40 KB until W3-05d, 56 KB until W4-01f; `consume` joins it in phase 4), on average **850 bytes** a tool.
   The golden of `tools/list` (section 16) shows every change in size in review.
 - Some clients load MCP tool schemas only when a tool is searched for; Ergon does not rely on it.
 - The same experiment found that an agent offered both a shell and tools used the shell every

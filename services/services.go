@@ -75,6 +75,8 @@ func Ports() ops.Ports {
 		Media:       ops.MediaTypeFunc(http.DetectContentType),
 		Links:       store,
 		Comments:    store,
+		Attempts:    store,
+		Queue:       store,
 		Events:      store,
 		Idempotency: store,
 		Settings:    store,
