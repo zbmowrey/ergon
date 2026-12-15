@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { readGap, replayAction } from './replay';
 import { browserTimers, REFETCH_EVERY_MS, Settler } from './settle';
+import { refetchHandlers, type Trouble, type VisitHandlers } from './trouble';
 
 // How long the socket may be down before the page says it is not live (06#6.5, provisional). E5.4
 // asks for the words within 3 s of the page opening; the timer starts at mount, after the page has
@@ -21,6 +22,10 @@ export interface LiveState {
     socketId: () => string | null;
     /** Reloads every live prop of the page now (R3; the resync of 06#6.3 uses it). */
     reloadLive: () => void;
+    /** Why the page is not current, or null (W5-17): a failed read or a failed catch-up. */
+    trouble: Trouble | null;
+    /** Tries again: the view's refetch, or a reload of the whole page after a failed catch-up. */
+    retry: () => void;
 }
 
 export interface LiveOptions {
@@ -31,11 +36,11 @@ export interface LiveOptions {
      * a reconnect when events came while the socket was down (LV-5, W5-13). Null keeps Inertia's own reload of
      * the live props, as the /live skeleton page wants.
      */
-    refetch?: (() => void) | null;
+    refetch?: ((h: VisitHandlers) => void) | null;
 }
 
 /** Reloads every prop of the page, keeping its scroll and state. */
-export const reloadView = (): void => router.reload();
+export const reloadView = (h?: VisitHandlers): void => router.reload(h);
 
 /** The client hook of 06#6 and 07#6: connection state, the not-live marker and the view's refetch. */
 export function useLive({ refetch = reloadView }: LiveOptions = {}): LiveState {
@@ -43,6 +48,8 @@ export function useLive({ refetch = reloadView }: LiveOptions = {}): LiveState {
     const page = usePage();
     const [notLive, setNotLive] = useState(false);
     const [updatedAt, setUpdatedAt] = useState(() => new Date());
+    const [trouble, setTrouble] = useState<Trouble | null>(null);
+    const handlers = useRef(refetchHandlers(setTrouble)).current;
 
     useEffect(() => setUpdatedAt(new Date()), [page.props]);
 
@@ -66,7 +73,7 @@ export function useLive({ refetch = reloadView }: LiveOptions = {}): LiveState {
         }
         const run = () => {
             if (!document.hidden) {
-                refetchRef.current?.();
+                refetchRef.current?.(handlers);
             }
         };
         const settler = new Settler(run, browserTimers);
@@ -96,12 +103,14 @@ export function useLive({ refetch = reloadView }: LiveOptions = {}): LiveState {
         if (connected && wasConnected.current === false && viewIsLive) {
             const from = seqRef.current;
             if (from === null) {
-                refetchRef.current?.();
+                refetchRef.current?.(handlers);
             } else {
+                // A catch-up read that fails says the page is not current and offers a reload (S-15 criterion 3).
                 void readGap(from).then((gap) => {
                     const what = replayAction(gap);
-                    if (what === 'reload') router.reload();
-                    else if (what === 'refetch') refetchRef.current?.();
+                    if (what === 'behind') setTrouble({ kind: 'behind', since: new Date() });
+                    else if (what === 'reload') router.reload(handlers);
+                    else if (what === 'refetch') refetchRef.current?.(handlers);
                 });
             }
         }
@@ -117,5 +126,10 @@ export function useLive({ refetch = reloadView }: LiveOptions = {}): LiveState {
 
     const socketId = useCallback(() => echo().socketId() ?? null, []);
 
-    return { status, notLive, updatedAt, socketId, reloadLive };
+    const retry = useCallback(() => {
+        if (trouble?.kind === 'behind' || refetchRef.current === null) router.reload(handlers);
+        else refetchRef.current(handlers);
+    }, [trouble, handlers]);
+
+    return { status, notLive, updatedAt, socketId, reloadLive, trouble, retry };
 }

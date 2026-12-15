@@ -2,7 +2,9 @@ import { Form, Link } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 
 import { type Counts, liveWord, openCount, STATUSES, waitingCount } from '../lib/statuses';
+import type { Trouble as T } from '../lib/trouble';
 import NotLive from './NotLive';
+import Trouble from './Trouble';
 
 /** The views of the dashboard (07#3); one not built yet shows its name without a link. */
 export const VIEWS = [
@@ -17,7 +19,7 @@ interface Props {
     view: ViewId;
     counts: Counts;
     /** Echo's connection state and whether the page has been not live for too long (lib/live). */
-    live: { status: string; notLive: boolean; updatedAt?: Date };
+    live: { status: string; notLive: boolean; updatedAt?: Date; trouble?: T | null; retry?: () => void };
     children?: ReactNode;
 }
 
@@ -33,6 +35,10 @@ function countClass(status: string, n: number): string {
 export default function Frame({ view, counts, live, children }: Props) {
     const word = liveWord(live.status, live.notLive);
     const isLive = word === 'Live';
+    // A page that is not live or could not read the server shows what it has greyed, with the time
+    // it was current; its counts are never shown as current while stale (O-07 criterion 6).
+    const stale = live.notLive || Boolean(live.trouble);
+    const asOf = live.updatedAt ?? new Date();
 
     return (
         <div className="flex min-h-screen flex-col">
@@ -79,7 +85,11 @@ export default function Frame({ view, counts, live, children }: Props) {
             </header>
 
             <nav aria-label="Counts by status" className="border-b border-line bg-panel px-4 py-2">
-                <ul data-testid="counts" className="flex flex-wrap gap-1.5">
+                <ul
+                    data-testid="counts"
+                    data-stale={stale ? 'true' : undefined}
+                    className={'flex flex-wrap gap-1.5' + (stale ? ' stale' : '')}
+                >
                     <li>
                         <Link href="/tasks" className="pill font-medium text-ink hover:border-accent">
                             Open <strong>{openCount(counts)}</strong>
@@ -95,12 +105,25 @@ export default function Frame({ view, counts, live, children }: Props) {
                             </Link>
                         </li>
                     ))}
+                    {stale && (
+                        <li className="self-center text-xs text-ink2" data-testid="counts-stale">
+                            counts as of {asOf.toLocaleTimeString()}, not current
+                        </li>
+                    )}
                 </ul>
             </nav>
 
+            {live.trouble && (
+                <Trouble trouble={live.trouble} currentAt={asOf} onRetry={live.retry ?? (() => undefined)} />
+            )}
             {live.notLive && <NotLive updatedAt={live.updatedAt} />}
 
-            <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-4">{children}</main>
+            <main
+                data-stale={stale ? 'true' : undefined}
+                className={'mx-auto w-full max-w-[1600px] flex-1 px-4 py-4' + (stale ? ' stale' : '')}
+            >
+                {children}
+            </main>
         </div>
     );
 }

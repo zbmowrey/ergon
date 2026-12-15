@@ -238,6 +238,12 @@
         @apply ml-1 text-xs font-medium whitespace-nowrap text-accent;
     }
 
+    /* What a page shows while it is not current (O-07 criterion 6, W5-17): kept, greyed. Grey by
+     * filter, not opacity, so the text keeps its contrast. */
+    .stale {
+        filter: grayscale(1);
+    }
+
     .rows tbody tr:last-child td {
         @apply border-b-0;
     }
