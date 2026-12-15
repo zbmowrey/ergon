@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"io"
 	"slices"
 
 	"github.com/google/uuid"
@@ -115,4 +116,30 @@ func attachmentOrder(a, b domain.Attachment) int {
 	return cmp.Or(a.CreatedAt.Compare(b.CreatedAt), bytes.Compare(a.ID[:], b.ID[:]))
 }
 
-var _ ops.AttachmentStore = (*Store)(nil)
+// PutBlob reads r to its end and keeps the bytes (the memory store is for tests; it does not
+// stream). An error from r stores nothing.
+func (s *Store) PutBlob(_ context.Context, id uuid.UUID, r io.Reader) (int64, error) {
+	b, err := io.ReadAll(r)
+	if err != nil {
+		return int64(len(b)), err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.rows.blobs[id]; ok {
+		return 0, ErrDuplicate
+	}
+	s.rows.blobs[id] = b
+	return int64(len(b)), nil
+}
+
+// OpenBlob returns a reader over a copy of the bytes kept under id; nothing kept reads empty.
+func (s *Store) OpenBlob(_ context.Context, id uuid.UUID) (io.ReadCloser, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return io.NopCloser(bytes.NewReader(bytes.Clone(s.rows.blobs[id]))), nil
+}
+
+var (
+	_ ops.AttachmentStore = (*Store)(nil)
+	_ ops.Blobs           = (*Store)(nil)
+)

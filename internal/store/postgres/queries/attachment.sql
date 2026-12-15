@@ -38,3 +38,9 @@ SELECT * FROM attachments WHERE task_id = $1 AND kind = 'file' AND sha256 = $2;
 -- name: FileBytes :one
 -- Every stored file's bytes, removed ones included: their chunks stay (attachments.max_total_bytes).
 SELECT coalesce(sum(size_bytes), 0)::bigint AS total FROM attachments WHERE kind = 'file';
+
+-- name: InsertAttachmentChunk :exec
+INSERT INTO attachment_chunks (attachment_id, n, data) VALUES ($1, $2, $3);
+
+-- name: GetAttachmentChunk :one
+SELECT data FROM attachment_chunks WHERE attachment_id = $1 AND n = $2;

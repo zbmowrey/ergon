@@ -50,6 +50,12 @@ type Attachment struct {
 	RemovedBy      uuid.NullUUID
 }
 
+type AttachmentChunk struct {
+	AttachmentID uuid.UUID
+	N            int64
+	Data         []byte
+}
+
 type Comment struct {
 	ID         uuid.UUID
 	TaskID     uuid.UUID

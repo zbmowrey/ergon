@@ -18,6 +18,7 @@ type Subject struct {
 	Lanes       ops.LaneStore
 	Tags        ops.TagStore
 	Attachments ops.AttachmentStore
+	Blobs       ops.Blobs
 	Links       ops.LinkStore
 	Comments    ops.CommentStore
 	Events      ops.EventStore

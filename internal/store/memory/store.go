@@ -31,8 +31,9 @@ type rows struct {
 	actors map[uuid.UUID]domain.Actor
 	lanes  map[uuid.UUID]domain.Lane
 	tags   map[string]domain.Tag
-	// attachments are kept in the order they were added.
+	// attachments are kept in the order they were added; blobs are a file's bytes by id.
 	attachments []domain.Attachment
+	blobs       map[uuid.UUID][]byte
 	// links are kept in the order they were added.
 	links []domain.Link
 	// comments are kept in the order they were added.
@@ -52,7 +53,7 @@ type keyOf struct {
 // clone copies the maps and the event list; the values in them are never changed in place.
 func (r rows) clone() rows {
 	return rows{
-		tasks: maps.Clone(r.tasks), actors: maps.Clone(r.actors), lanes: maps.Clone(r.lanes), tags: maps.Clone(r.tags), attachments: slices.Clone(r.attachments), links: slices.Clone(r.links), comments: slices.Clone(r.comments), events: slices.Clone(r.events), keys: maps.Clone(r.keys),
+		tasks: maps.Clone(r.tasks), actors: maps.Clone(r.actors), lanes: maps.Clone(r.lanes), tags: maps.Clone(r.tags), attachments: slices.Clone(r.attachments), blobs: maps.Clone(r.blobs), links: slices.Clone(r.links), comments: slices.Clone(r.comments), events: slices.Clone(r.events), keys: maps.Clone(r.keys),
 		settings: maps.Clone(r.settings), credentials: maps.Clone(r.credentials),
 	}
 }
@@ -63,7 +64,7 @@ func New() *Store {
 		tasks: map[uuid.UUID]domain.Task{}, actors: map[uuid.UUID]domain.Actor{},
 		lanes: map[uuid.UUID]domain.Lane{}, tags: map[string]domain.Tag{},
 		keys: map[keyOf]ops.IdempotencyRecord{}, settings: map[string]ops.StoredSetting{},
-		credentials: map[uuid.UUID]domain.Credential{},
+		credentials: map[uuid.UUID]domain.Credential{}, blobs: map[uuid.UUID][]byte{},
 	}}
 	for _, a := range append(domain.BuiltinActors(builtAt), domain.SmokeActor(builtAt)) {
 		s.rows.actors[a.ID] = a

@@ -1,10 +1,13 @@
 package storetest
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"io"
 	"reflect"
 	"testing"
+	"testing/iotest"
 
 	"github.com/google/uuid"
 
@@ -20,6 +23,11 @@ var attachmentCases = []struct { //nolint:gochecknoglobals // a read-only table 
 	{"AFileKeepsItsFieldsAndIsFoundByChecksum", fileFields},
 	{"AnAttachmentUpdateWritesRoleTitleDescriptionAndRemoval", attachmentUpdate},
 	{"AttachmentPagesFilterByKindRoleAndRemoval", attachmentPages},
+	{"BlobRoundTripsEverySize", blobRoundTrip},
+	{"BlobNeverStoredReadsEmpty", blobMissing},
+	{"BlobRollsBackWithItsUnit", blobRollsBack},
+	{"BlobPutStopsAtTheReadersError", blobReaderError},
+	{"BlobPutTwiceUnderOneIDIsRefused", blobTwice},
 }
 
 func attachmentsByTask(t *testing.T, s Subject) {
@@ -163,5 +171,109 @@ func attachmentPages(t *testing.T, s Subject) {
 		if got := ids(c.q); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
 		}
+	}
+}
+
+// blobSizes cross the chunk sizes a store is likely to use (64 KiB to 1 MiB) and their edges.
+var blobSizes = []int{0, 1, 255, 64<<10 + 1, 256<<10 - 1, 256 << 10, 256<<10 + 1, 3<<20 + 7} //nolint:gochecknoglobals // a read-only list of blob sizes the suite walks
+
+func patterned(n int) []byte {
+	b := make([]byte, n)
+	for i := range b {
+		b[i] = byte(i*7 + i/251)
+	}
+	return b
+}
+
+func readBlob(t *testing.T, s Subject, id uuid.UUID) []byte {
+	t.Helper()
+	r, err := s.Blobs.OpenBlob(context.Background(), id)
+	if err != nil {
+		t.Fatalf("OpenBlob: %v", err)
+	}
+	defer func() { _ = r.Close() }()
+	// A small buffer, so a reader that hands out whole chunks is read in many pieces.
+	got, err := io.ReadAll(iotest.OneByteReader(io.LimitReader(r, 1<<10)))
+	if err != nil {
+		t.Fatalf("reading the blob: %v", err)
+	}
+	rest, err := io.ReadAll(r)
+	if err != nil {
+		t.Fatalf("reading the blob: %v", err)
+	}
+	return append(got, rest...)
+}
+
+func blobRoundTrip(t *testing.T, s Subject) {
+	for _, size := range blobSizes {
+		want := patterned(size)
+		id := uuid.Must(uuid.NewV7())
+		var n int64
+		err := unit(t, s, func(ctx context.Context) error {
+			var err error
+			n, err = s.Blobs.PutBlob(ctx, id, iotest.HalfReader(bytes.NewReader(want)))
+			return err
+		})
+		if err != nil {
+			t.Fatalf("PutBlob(%d bytes): %v", size, err)
+		}
+		if n != int64(size) {
+			t.Errorf("PutBlob(%d bytes) says it stored %d", size, n)
+		}
+		if got := readBlob(t, s, id); !bytes.Equal(got, want) {
+			t.Errorf("blob of %d bytes read back as %d bytes, not the same", size, len(got))
+		}
+	}
+}
+
+func blobMissing(t *testing.T, s Subject) {
+	if got := readBlob(t, s, uuid.Must(uuid.NewV7())); len(got) != 0 {
+		t.Errorf("a blob never stored read back %d bytes", len(got))
+	}
+}
+
+func blobRollsBack(t *testing.T, s Subject) {
+	id := uuid.Must(uuid.NewV7())
+	err := unit(t, s, func(ctx context.Context) error {
+		if _, err := s.Blobs.PutBlob(ctx, id, bytes.NewReader(patterned(300<<10))); err != nil {
+			return err
+		}
+		return errBoom
+	})
+	if !errors.Is(err, errBoom) {
+		t.Fatalf("Do: want the function's error, got %v", err)
+	}
+	if got := readBlob(t, s, id); len(got) != 0 {
+		t.Errorf("a failed unit's blob survived with %d bytes (rule OP-3)", len(got))
+	}
+}
+
+func blobReaderError(t *testing.T, s Subject) {
+	errRead := errors.New("storetest: the body broke")
+	id := uuid.Must(uuid.NewV7())
+	body := io.MultiReader(bytes.NewReader(patterned(300<<10)), iotest.ErrReader(errRead))
+	err := unit(t, s, func(ctx context.Context) error {
+		_, err := s.Blobs.PutBlob(ctx, id, body)
+		return err
+	})
+	if !errors.Is(err, errRead) {
+		t.Fatalf("PutBlob: want the reader's error, got %v", err)
+	}
+	if got := readBlob(t, s, id); len(got) != 0 {
+		t.Errorf("a blob whose reader failed kept %d bytes", len(got))
+	}
+}
+
+func blobTwice(t *testing.T, s Subject) {
+	id := uuid.Must(uuid.NewV7())
+	put := func(ctx context.Context) error {
+		_, err := s.Blobs.PutBlob(ctx, id, bytes.NewReader(patterned(10)))
+		return err
+	}
+	if err := unit(t, s, put); err != nil {
+		t.Fatalf("PutBlob: %v", err)
+	}
+	if err := unit(t, s, put); err == nil {
+		t.Error("a second blob under one id was stored")
 	}
 }

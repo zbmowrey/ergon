@@ -58,6 +58,22 @@ func (q *Queries) GetAttachment(ctx context.Context, id uuid.UUID) (Attachment, 
 	return i, err
 }
 
+const getAttachmentChunk = `-- name: GetAttachmentChunk :one
+SELECT data FROM attachment_chunks WHERE attachment_id = $1 AND n = $2
+`
+
+type GetAttachmentChunkParams struct {
+	AttachmentID uuid.UUID
+	N            int64
+}
+
+func (q *Queries) GetAttachmentChunk(ctx context.Context, arg GetAttachmentChunkParams) ([]byte, error) {
+	row := q.db.QueryRowContext(ctx, getAttachmentChunk, arg.AttachmentID, arg.N)
+	var data []byte
+	err := row.Scan(&data)
+	return data, err
+}
+
 const getTaskFile = `-- name: GetTaskFile :one
 SELECT id, task_id, kind, role, title, description, url, repo, path, ref, locator, external_system, external_id, added_by, created_at, file_name, media_type, size_bytes, sha256, removed_at, removed_by FROM attachments WHERE task_id = $1 AND kind = 'file' AND sha256 = $2
 `
@@ -151,6 +167,21 @@ func (q *Queries) InsertAttachment(ctx context.Context, arg InsertAttachmentPara
 		arg.SizeBytes,
 		arg.Sha256,
 	)
+	return err
+}
+
+const insertAttachmentChunk = `-- name: InsertAttachmentChunk :exec
+INSERT INTO attachment_chunks (attachment_id, n, data) VALUES ($1, $2, $3)
+`
+
+type InsertAttachmentChunkParams struct {
+	AttachmentID uuid.UUID
+	N            int64
+	Data         []byte
+}
+
+func (q *Queries) InsertAttachmentChunk(ctx context.Context, arg InsertAttachmentChunkParams) error {
+	_, err := q.db.ExecContext(ctx, insertAttachmentChunk, arg.AttachmentID, arg.N, arg.Data)
 	return err
 }
 
