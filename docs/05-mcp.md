@@ -339,7 +339,7 @@ All need `read`; all carry `readOnlyHint: true`. Default and maximum sizes are i
 | `attachment_get` | **`attachment`** | Attachment |
 | `attachment_download` | **`attachment`**; `offset` and `length` (bytes, for text) | Section 10.2 |
 | `event_list` | **`after_seq`**; `task`; `limit` | Page of Event in `seq` order, with no gaps: once `seq` S is returned, no event at or below S appears later (API-12) |
-| `flow_summary` | `lane`, `project` | The counts of section 16.3 (by status and lane, by flag) and the tasks needing attention as TaskRows (at most 20). Definitions: `07-dashboard-views.md` |
+| `flow_summary` | `status`, `lane`, `project`, `priority`, `limit`, `days`, `from` | The counts of section 16.3 (by status, lane, group and flag; slow, stuck, waiting on the owner), the tasks needing attention as short rows with their flags (20 unless `limit` says up to 50), the thresholds in use, and with `days` the period's flow numbers as counts (W6-04c). Definitions: `07-dashboard-views.md` |
 | `lane_list` | `include_archived` | Lanes (all fields of section 6) |
 | `tag_list` | `prefix`, `limit`, `cursor` | Page of `{name, description}` |
 | `actor_list` | `kind`, `include_disabled` | Actors (section 3 fields; `held_by` as handle) |

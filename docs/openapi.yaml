@@ -922,6 +922,78 @@ paths:
         "429": {$ref: '#/components/responses/TooManyRequests'}
         "503": {$ref: '#/components/responses/Unavailable'}
         default: {$ref: '#/components/responses/Internal'}
+  /flow/summary:
+    get:
+      operationId: flow.summary
+      summary: Count the open tasks by status, lane, group and flag; the ones needing attention; with a period, the flow numbers
+      tags: [flow]
+      x-ergon-capability: [read]
+      parameters:
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: array
+            items:
+              type: string
+            description: Only open tasks in these statuses.
+        - name: lane
+          in: query
+          required: false
+          schema:
+            type: array
+            items:
+              type: string
+            description: Only tasks in these lanes.
+        - name: project
+          in: query
+          required: false
+          schema:
+            type: array
+            items:
+              type: string
+            description: Only tasks of these projects.
+        - name: priority
+          in: query
+          required: false
+          schema:
+            type: array
+            items:
+              type: string
+            description: Only tasks of these priorities.
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            description: 'Tasks that need attention to list: 50 at most; REST gives 50 and MCP 20 when left out.'
+        - name: days
+          in: query
+          required: false
+          schema:
+            type: integer
+            description: A period of this many days (1 to 366) adds its flow numbers; none when left out.
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+            description: The period's first day, such as 2026-12-01; it ends today when left out.
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FlowSummary'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
   /lanes:
     get:
       operationId: lane.list
@@ -5333,6 +5405,203 @@ components:
           description: The last seq committed; on event.list.
       description: A list or a page of it.
       required: [items]
+    FlowSummary:
+      type: object
+      properties:
+        by_status:
+          type: object
+          additionalProperties:
+            type: integer
+        by_lane:
+          type: object
+          additionalProperties:
+            type: object
+            additionalProperties:
+              type: integer
+        by_group:
+          type: object
+          additionalProperties:
+            type: integer
+        by_flag:
+          type: object
+          additionalProperties:
+            type: integer
+        slow:
+          type: integer
+        stuck:
+          type: integer
+        waiting_on_owner:
+          type: integer
+        attention:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              key:
+                type: string
+              title:
+                type: string
+              status:
+                type: string
+                enum: [inbox, ready, claimed, in_progress, needs_owner, blocked, in_review, done, dropped]
+              lane:
+                type: [string, "null"]
+              status_changed_at:
+                type: string
+                format: date-time
+              flags:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    code:
+                      type: string
+                      enum:
+                        - lease_expired
+                        - heartbeat_late
+                        - attempts_exhausted
+                        - dependency_dropped
+                        - stale_calls
+                        - aging
+                        - not_started
+                        - over_expected
+                        - retried
+                        - overdue
+                    level:
+                      type: string
+                      enum: [slow, stuck]
+                    since:
+                      type: string
+                      description: When it began to hold.
+                      format: date-time
+                    message:
+                      type: string
+                      description: The reason in words, such as "no heartbeat for 14 min".
+                  description: A problem flag (02#15), computed at read from recorded data.
+                  required: [code, level, since, message]
+                description: The task's flags at the clock, stuck ones first.
+              attention:
+                type: string
+                description: stuck if any flag is, else slow if any is, else none.
+                enum: [none, slow, stuck]
+            description: A task that needs attention.
+            required: [id, key, title, status, status_changed_at]
+          description: Stuck first, then the longest in their status.
+        thresholds:
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              slow_seconds:
+                type: integer
+              stuck_seconds:
+                type: integer
+              default_slow:
+                type: boolean
+                description: 'The slow threshold is the fixed default: too few completed stays (AG-2).'
+            description: A status's thresholds in use (AG-4).
+            required: [slow_seconds, stuck_seconds, default_slow]
+        period:
+          type: [object, "null"]
+          properties:
+            first_day:
+              type: string
+            days:
+              type: integer
+            done:
+              type: integer
+            dropped:
+              type: integer
+            closed_without_attempt:
+              type: integer
+            done_per_day:
+              type: array
+              items:
+                type: integer
+            wip_per_day:
+              type: array
+              items:
+                type: integer
+            lead:
+              type: object
+              properties:
+                n:
+                  type: integer
+                too_few:
+                  type: boolean
+                median_seconds:
+                  type: [integer, "null"]
+                p85_seconds:
+                  type: [integer, "null"]
+              description: One number's median and 85th percentile in seconds, by nearest rank; null when too few (O-20).
+              required: [n, too_few]
+            cycle:
+              type: object
+              properties:
+                n:
+                  type: integer
+                too_few:
+                  type: boolean
+                median_seconds:
+                  type: [integer, "null"]
+                p85_seconds:
+                  type: [integer, "null"]
+              description: One number's median and 85th percentile in seconds, by nearest rank; null when too few (O-20).
+              required: [n, too_few]
+            wait:
+              type: object
+              properties:
+                n:
+                  type: integer
+                too_few:
+                  type: boolean
+                median_seconds:
+                  type: [integer, "null"]
+                p85_seconds:
+                  type: [integer, "null"]
+              description: One number's median and 85th percentile in seconds, by nearest rank; null when too few (O-20).
+              required: [n, too_few]
+            time_in_status:
+              type: object
+              additionalProperties:
+                type: object
+                properties:
+                  n:
+                    type: integer
+                  too_few:
+                    type: boolean
+                  median_seconds:
+                    type: [integer, "null"]
+                  p85_seconds:
+                    type: [integer, "null"]
+                description: One number's median and 85th percentile in seconds, by nearest rank; null when too few (O-20).
+                required: [n, too_few]
+            wip_now:
+              type: object
+              additionalProperties:
+                type: integer
+            active_wip:
+              type: integer
+          description: The period's flow numbers over leaf tasks (07#10).
+          required:
+            - first_day
+            - days
+            - done
+            - dropped
+            - closed_without_attempt
+            - done_per_day
+            - wip_per_day
+            - lead
+            - cycle
+            - wait
+            - time_in_status
+            - wip_now
+            - active_wip
+      description: The open tasks counted, those that need attention, and with days the period's flow numbers.
+      required: [by_status, by_lane, by_group, by_flag, slow, stuck, waiting_on_owner, attention, thresholds]
     Lane:
       type: object
       properties:

@@ -61,7 +61,7 @@ func resultNames() map[string]string {
 		ops.OpQueueClaim: "Claim", ops.OpQueuePeek: "Peek", ops.OpAttemptStart: attemptAnswer, ops.OpAttemptHeartbeat: attemptAnswer, ops.OpAttemptRelease: attemptAnswer, ops.OpAttemptNudge: attemptAnswer,
 		ops.OpAttemptFinish: "AttemptFinished", ops.OpAttemptRecordUsage: "AttemptRecorded", ops.OpActorHold: actor, ops.OpActorUnhold: actor,
 		ops.OpAttemptGet: "AttemptGot", ops.OpAttemptList: "AttemptPage",
-		ops.OpQuestionAsk: question, ops.OpQuestionAnswer: question, ops.OpQuestionWithdraw: question, ops.OpQuestionList: "QuestionPage",
+		ops.OpQuestionAsk: question, ops.OpQuestionAnswer: question, ops.OpQuestionWithdraw: question, ops.OpQuestionList: "QuestionPage", ops.OpFlowSummary: "FlowSummary",
 	}
 }
 
