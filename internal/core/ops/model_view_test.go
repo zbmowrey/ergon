@@ -23,6 +23,14 @@ func viewCaller(rt *rapid.T) domain.Caller {
 	return c
 }
 
+// viewActions are the view family's steps of the property model.
+func (m *model) viewActions() map[string]func(*rapid.T) {
+	return map[string]func(*rapid.T){
+		ops.OpViewSave: m.viewSave, ops.OpViewDelete: m.viewDelete, ops.OpViewSetDefault: m.viewSetDefault,
+		ops.OpViewMove: m.viewMove, ops.OpViewList: m.viewList,
+	}
+}
+
 // viewID is a view the model holds, or now and then one it does not.
 func (m *model) viewID(rt *rapid.T) uuid.UUID {
 	if len(m.views) == 0 || rapid.IntRange(0, 5).Draw(rt, "a known view") == 0 {
@@ -164,6 +172,37 @@ func (m *model) viewSetDefault(rt *rapid.T) {
 			}
 		}
 		m.viewEvents(rt, pre, n, ops.OpViewSetDefault)
+		m.views[i] = want
+	}
+}
+
+func (m *model) viewMove(rt *rapid.T) {
+	c := viewCaller(rt)
+	id := m.viewID(rt)
+	position := rapid.SampledFrom([]int64{0, 1, 2, 7, -1}).Draw(rt, "position")
+	pre := m.written()
+	got, err := m.h.MoveView(context.Background(), c, ops.ViewMoveInput{ID: id, Position: position})
+	code := m.admits(rt, c, domain.CapAdmin)
+	if code == "" && position < 0 {
+		code = domain.CodeValidationFailed
+	}
+	i := m.viewAt(id)
+	if code == "" && i < 0 {
+		code = domain.CodeNotFound
+	}
+	if code != "" {
+		refusedWith(rt, "view.move", err, code)
+		m.nothingWritten(rt, pre, "a refused view.move")
+		return
+	}
+	want, changed, _ := domain.MoveView(m.views[i], position, m.h.Clock.Now())
+	switch {
+	case err != nil || !reflect.DeepEqual(got, want):
+		rt.Fatalf("view.move answered %+v (error %v); want %+v", got, err, want)
+	case !changed:
+		m.nothingWritten(rt, pre, "a view.move to where it is")
+	default:
+		m.oneEvent(rt, pre, ops.OpViewMove, domain.EntityView)
 		m.views[i] = want
 	}
 }

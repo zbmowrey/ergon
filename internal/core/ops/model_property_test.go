@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -108,7 +109,7 @@ type keyed struct {
 
 // actions are the steps rapid draws from, one per operation of the catalogue, and the clock.
 func (m *model) actions() map[string]func(*rapid.T) {
-	return map[string]func(*rapid.T){
+	a := map[string]func(*rapid.T){
 		"":                         m.check,
 		ops.OpTaskCreate:           m.create,
 		ops.OpTaskCreateBatch:      m.createBatch,
@@ -161,10 +162,6 @@ func (m *model) actions() map[string]func(*rapid.T) {
 		ops.OpCredentialIssue:      m.credentialIssue,
 		ops.OpCredentialList:       m.credentialList,
 		ops.OpCredentialRevoke:     m.credentialRevoke,
-		ops.OpViewSave:             m.viewSave,
-		ops.OpViewDelete:           m.viewDelete,
-		ops.OpViewSetDefault:       m.viewSetDefault,
-		ops.OpViewList:             m.viewList,
 		ops.OpMetaDescribe:         m.metaDescribe,
 		ops.OpSettingSet:           m.settingSet,
 		ops.OpAdminRedact:          m.adminRedact,
@@ -187,6 +184,8 @@ func (m *model) actions() map[string]func(*rapid.T) {
 		ops.OpQuestionList:         m.questionList,
 		"clock":                    m.clock,
 	}
+	maps.Copy(a, m.viewActions())
+	return a
 }
 
 // clock moves the model's clock on.

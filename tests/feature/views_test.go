@@ -52,6 +52,33 @@ func TestO12_AC4_TheDashboardSavesAndRefusesANameInUse(t *testing.T) {
 	}
 }
 
+// TestTheDashboardMovesAView: the move form puts a view at a new position and no other view
+// changes; a position that is missing, no number or below zero, or a view id that is no id,
+// changes nothing.
+func TestTheDashboardMovesAView(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	client = client.ActingAs(&user).WithoutRedirects()
+	ctx := client.Context()
+	core := services.From(ctx).Core
+	before, _ := core.ListViews(ctx, ownerCaller)
+	path := "/views/" + before[2].ID.String() + "/move"
+	for _, c := range []struct {
+		path string
+		form url.Values
+	}{{path, url.Values{}}, {path, url.Values{"position": {"x"}}}, {path, url.Values{"position": {"-1"}}}, {"/views/nope/move", url.Values{"position": {"1"}}}} {
+		client.Post(c.path, c.form).AssertStatus(302)
+	}
+	if got, _ := core.ListViews(ctx, ownerCaller); !reflect.DeepEqual(got, before) {
+		t.Errorf("refused moves changed the views: %+v", got)
+	}
+	client.Post(path, url.Values{"position": {"0"}}).AssertStatus(302)
+	after, _ := core.ListViews(ctx, ownerCaller)
+	if after[0].ID != before[2].ID || after[0].Position != 0 || after[1] != before[0] || after[2] != before[1] {
+		t.Errorf("after moving All open to 0: %+v", after)
+	}
+}
+
 // TestO12_AC2_TheDashboardDeletesAViewAndLeavesTheOthers: the delete and default forms call the
 // core: Mine becomes the default, deleting the other saved view leaves Mine and the built-in views
 // as they were, and an id that is no id or names no view changes nothing.

@@ -135,6 +135,9 @@ func leakUICalls() map[string]func(l *leakRun) *webtest.Response {
 		ops.OpViewSetDefault: func(l *leakRun) *webtest.Response {
 			return l.dashboard("/views/00000000-0000-4000-8000-000000000202/default", url.Values{})
 		},
+		ops.OpViewMove: func(l *leakRun) *webtest.Response {
+			return l.dashboard("/views/00000000-0000-4000-8000-000000000203/move", url.Values{"position": {"5"}})
+		},
 	}
 }
 

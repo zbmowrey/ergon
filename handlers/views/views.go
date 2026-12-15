@@ -1,11 +1,12 @@
 // Package views is the dashboard's surface for saved views (07#8, roadmap row W6-03): save,
-// delete and make default, each the catalogue operation's core function (V-1). The views
+// delete, make default and move, each the catalogue operation's core function (V-1). The views
 // menu and the /views/<slug> page that read them are W6-09's. A refusal comes back in words under
 // the form's key, so a page shows it beside the form; a name in use is the name field's
 // (O-12 criterion 4: the page offers to replace that view or choose another name).
 package views
 
 import (
+	"strconv"
 	"strings"
 
 	"go.laravel.com/inertia"
@@ -86,6 +87,39 @@ func Default(r *web.Request) *web.Response {
 	}
 	inertia.Flash(r, "done", v.Name+" opens at /.")
 	return web.Back()
+}
+
+// MoveForm is the views menu's move: the view's new position, and the page to go back to.
+type MoveForm struct {
+	Position string `json:"position"`
+	Back     string `json:"back"`
+}
+
+// Rules requires a position.
+func (f *MoveForm) Rules() validation.Rules {
+	return validation.For(f, rule.Field(&f.Position, rule.Required))
+}
+
+// Move puts the view in the path at a new position in the menu (view.move).
+func Move(r *web.Request) *web.Response {
+	form, err := r.Validate[MoveForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	id, bad := parseView(r.PathValue("view"))
+	if bad != nil {
+		return bad
+	}
+	position, err := strconv.ParseInt(form.Position, 10, 64)
+	if err != nil {
+		return refused("position", &domain.RefusalError{Code: domain.CodeValidationFailed, Detail: "position must be a whole number"})
+	}
+	v, err := services.From(r).Core.MoveView(r.Context(), frame.Caller(r), ops.ViewMoveInput{ID: id.ID, Position: position})
+	if err != nil {
+		return refused("position", err)
+	}
+	inertia.Flash(r, "done", v.Name+" moved.")
+	return web.Redirect(back(form.Back))
 }
 
 // parseView names the view ref's id, or answers not_found under the form's key.
