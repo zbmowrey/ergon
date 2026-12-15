@@ -109,3 +109,14 @@ func TestAWorkerCanBeHeldAndUnheldFromThePage(t *testing.T) {
 		t.Errorf("still held after unhold")
 	}
 }
+
+func TestAHoldNeedsAReasonAndAnUnknownWorkerIsRefusedInWords(t *testing.T) {
+	client := ownerOnList(t).WithoutRedirects()
+	asActor(client.Context(), t, "w605-nameless", domain.CapRead)
+
+	client.Post("/workers/w605-nameless/hold", url.Values{"reason": {""}}).AssertStatus(302)
+	client.Post("/workers/w605-nobody/hold", url.Values{"reason": {"x"}}).AssertRedirect("/workers")
+	if held := workerRows(t, pageObject(t, client.Get("/workers").AssertOK().Body).Props)["w605-nameless"]["held"]; held != nil {
+		t.Errorf("held without a reason: %v", held)
+	}
+}
