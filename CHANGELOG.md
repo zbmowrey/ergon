@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.22.0](https://github.com/zbmowrey/ergon/compare/v0.21.0...v0.22.0) (2026-12-15)
+
+
+### Features
+
+* **core:** comment.edit on REST and MCP (W5-14, 1/2) ([#363](https://github.com/zbmowrey/ergon/issues/363)) ([7633301](https://github.com/zbmowrey/ergon/commit/7633301c751c640091cd6c7c96430eb6fe0efb51))
+* **core:** earlier attempts in the task bundle (W4-20) ([#371](https://github.com/zbmowrey/ergon/issues/371)) ([46f4da3](https://github.com/zbmowrey/ergon/commit/46f4da347794efcf42c61d3d2ebf69eeb01722fb))
+* **deploy:** smoke reads the List; live and 5xx checks (W5-12) ([#360](https://github.com/zbmowrey/ergon/issues/360)) ([dff5929](https://github.com/zbmowrey/ergon/commit/dff5929fc180a9c052829fa2a5713df017badbed))
+* **ui:** board card moves on the server (W5-13, 1/2) ([#367](https://github.com/zbmowrey/ergon/issues/367)) ([fff7a41](https://github.com/zbmowrey/ergon/commit/fff7a415757140d2ea8aceb2010471ef1eb20a50))
+* **ui:** edit your own comments in the task page (W5-14, 2/2) ([#372](https://github.com/zbmowrey/ergon/issues/372)) ([0649d3d](https://github.com/zbmowrey/ergon/commit/0649d3d9d4fae8d34c1689ef32c90689faeebb05))
+* **ui:** move board cards by drag, keys or menu (W5-13, 2/2) ([#368](https://github.com/zbmowrey/ergon/issues/368)) ([9c0e29d](https://github.com/zbmowrey/ergon/commit/9c0e29d07cc3a0f36f849d57fb1228c7b951690e))
+* **ui:** replay the missed events on reconnect (LV-5, W5-13) ([#364](https://github.com/zbmowrey/ergon/issues/364)) ([d5bbed6](https://github.com/zbmowrey/ergon/commit/d5bbed6f177776b6ce4c8bc69226e9d21d99eeee))
+
+
+### Bug Fixes
+
+* **deploy:** smoke task cycle matches the live server (W4-16c) ([#357](https://github.com/zbmowrey/ergon/issues/357)) ([d764fbe](https://github.com/zbmowrey/ergon/commit/d764fbea1fdb4b7770ceb804e08e22eed1f79683))
+
 ## [0.21.0](https://github.com/zbmowrey/ergon/compare/v0.20.0...v0.21.0) (2026-12-15)
 
 
