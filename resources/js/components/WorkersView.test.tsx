@@ -47,7 +47,7 @@ describe('WorkersView', () => {
         expect(html).toContain('2 nudges');
     });
 
-    it('does not put a late or expired holder under Working', () => {
+    it('O18_AC4 says late or lease expired in words and does not put the holder under Working', () => {
         const html = render(page([w('b', 'stalled', {}, 'late'), w('c', 'stalled', {}, 'expired')]));
         expect(html).not.toContain('data-testid="group-working"');
         expect(html).toContain('data-testid="group-stalled"');

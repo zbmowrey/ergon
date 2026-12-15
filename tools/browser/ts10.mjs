@@ -48,6 +48,36 @@ async function audit(page, view) {
     }
 }
 
+// E6.5 (E5.2 for phase 6's views): Tab from the top of the page reaches every visible control once, in
+// order, and each shows a focus ring when the keyboard puts it there.
+async function keyboardWalk(page, view) {
+    const n = await page.evaluate(() => {
+        const sel = 'a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+        const els = [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length > 0);
+        els.forEach((e, i) => e.setAttribute('data-kw', String(i)));
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+        return els.length;
+    });
+    const reached = new Set();
+    const unringed = [];
+    // A date field takes a Tab per part (month, day, year), so allow a few per control.
+    for (let i = 0; i < n * 4 && reached.size < n; i++) {
+        await page.keyboard.press('Tab');
+        const at = await page.evaluate(() => {
+            const e = document.activeElement;
+            if (!(e instanceof HTMLElement) || e.dataset.kw === undefined) return null;
+            const s = getComputedStyle(e);
+            const ring = (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) || s.boxShadow !== 'none';
+            return { kw: e.dataset.kw, ring, what: e.tagName.toLowerCase() + ' ' + (e.textContent || e.getAttribute('aria-label') || '').trim().slice(0, 40) };
+        });
+        if (!at) continue;
+        reached.add(at.kw);
+        if (!at.ring) unringed.push(at.what);
+    }
+    if (reached.size === n && unringed.length === 0) pass('keyboard walk ' + view, n + ' controls, each with a focus ring');
+    else fail('keyboard walk ' + view, 'reached ' + reached.size + ' of ' + n + (unringed.length ? '; no focus ring on ' + unringed.slice(0, 5).join(', ') : ''));
+}
+
 async function main() {
     const browser = await chromium.launch({ executablePath: process.env.ERGON_CHROME, headless: true });
     const page = await browser.newPage();
@@ -115,6 +145,13 @@ async function main() {
         await audit(page, 'Waiting on me');
         await page.goto(base + '/settings');
         await audit(page, 'Settings');
+        await keyboardWalk(page, 'Settings');
+        await page.goto(base + '/workers');
+        await audit(page, 'Workers');
+        await keyboardWalk(page, 'Workers');
+        await page.goto(base + '/flow?project=' + project);
+        await audit(page, 'Flow');
+        await keyboardWalk(page, 'Flow');
         await page.goto(base + '/new');
         await audit(page, 'New task');
 

@@ -12,7 +12,7 @@ import (
 // W6-04 (AG-1, AG-2, AG-4; O-09 criteria 1 and 2): with too few completed stays the slow flag is
 // the fixed one and says "(default threshold)"; the samples are kept for 10 minutes, then read
 // again, and the slow line moves to twice their median.
-func TestSlowFollowsCompletedStaysAfterTheRefresh(t *testing.T) {
+func TestO09_AC2_SlowFollowsCompletedStaysAfterTheRefresh(t *testing.T) {
 	r := newQueueRig(t)
 	h, ctx := r.h, r.ctx
 	if _, err := h.SetSetting(ctx, ownerOnUI, ops.SettingSetInput{Key: "flow.aging.min_samples", Value: json.RawMessage("2")}); err != nil {

@@ -1,7 +1,9 @@
 package feature_test
 
 import (
+	"fmt"
 	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/zbmowrey/ergon/database/factories"
@@ -22,6 +24,25 @@ func TestO12_AC1_OpeningASavedViewLoadsItsQueryExactly(t *testing.T) {
 	client.Get("/views/opus-board").AssertRedirect("/board?lane=opus&tag=x&v=opus-board")
 	client.Get("/views/stuck").AssertRedirect("/tasks?attention=stuck&sort=status_changed_at&v=stuck")
 	client.Get("/tasks?attention=stuck&v=stuck").AssertOK().AssertInertia("Tasks").AssertProp("page.problem", "")
+}
+
+// TestO12_AC5_AViewNamingAGoneTagStillOpens: a saved view whose tag no task carries any more opens
+// with its query as saved; the List answers without a problem and its tag menu lacks the tag, so the
+// filter bar marks it unknown and removable (O-02 criterion 4, BoardFilters.test.tsx O02_AC4).
+func TestO12_AC5_AViewNamingAGoneTagStillOpens(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	client = client.ActingAs(&user).WithoutRedirects()
+	client.Post("/views", url.Values{"name": {"Gone tag"}, "kind": {"list"}, "query": {"tag=w611-gone"}}).AssertStatus(302)
+
+	client.Get("/views/gone-tag").AssertRedirect("/tasks?tag=w611-gone&v=gone-tag")
+	page := pageObject(t, client.Get("/tasks?tag=w611-gone&v=gone-tag").AssertOK().AssertInertia("Tasks").Body).Props
+	if p := at(t, page, "page", "problem"); p != "" {
+		t.Errorf("the List refused the view: %v", p)
+	}
+	if strings.Contains(fmt.Sprint(page["tags"]), "w611-gone") {
+		t.Errorf("the tag menu %v offers the gone tag, so the filter bar would not mark it unknown", page["tags"])
+	}
 }
 
 // TestO12_AC3_TheDefaultViewOpensAtTheRoot: with a default view marked, / sends the signed-in owner
