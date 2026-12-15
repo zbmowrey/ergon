@@ -143,7 +143,8 @@ func TestC14_AC4_AttemptCallsCarryNotices(t *testing.T) {
 			t.Errorf("nothing changed yet: %+v %v", o, beat)
 		}
 		v := c.task(task.Key).Version
-		if _, err := c.s.h.UpdateTask(c.ctx, acceptOwner, ops.TaskUpdate{Task: task.Key, Fields: domain.Input{"title": "the owner's title"}, ExpectedVersion: &v}); err != nil {
+		update := ops.TaskUpdate{Task: task.Key, Fields: domain.Input{"title": "the owner's title"}, ExpectedVersion: &v, Reason: new("a clearer title")}
+		if _, err := c.s.h.UpdateTask(c.ctx, acceptOwner, update); err != nil {
 			t.Fatal(err)
 		}
 		if o, got := c.comment(c.ownerToken(), task.Key, map[string]any{"kind": "decision", "body": "use the new parser"}); !o.Accepted {
@@ -152,7 +153,7 @@ func TestC14_AC4_AttemptCallsCarryNotices(t *testing.T) {
 		o, beat := c.attempt(worker, ops.OpAttemptHeartbeat, id, map[string]any{})
 		notices := list(at(beat, "notices"))
 		if !o.Accepted || len(notices) != 2 || at(notices, 0, "action") != ops.OpTaskUpdate || !slices.Contains(list(at(notices, 0, "fields")), any("title")) ||
-			at(notices, 1, "action") != ops.OpCommentAdd || at(notices, 0, "actor") == "" || at(notices, 0, "summary") == "" {
+			at(notices, 1, "action") != ops.OpCommentAdd || at(notices, 0, "actor") == "" || !holds(at(notices, 0, "summary"), "a clearer title") {
 			t.Errorf("the notices: %+v %v", o, notices)
 		}
 		if _, again := c.attempt(worker, ops.OpAttemptHeartbeat, id, map[string]any{}); len(list(at(again, "notices"))) != 0 {
@@ -196,8 +197,12 @@ func TestS28_AC2_RefusedCallsAreCountedAndTheFirstRecorded(t *testing.T) {
 	onBoth(t, func(t *testing.T, c *consumerOn) {
 		worker := c.worker()
 		task, id := c.held(worker, "work")
-		if o, got := c.move(c.ownerToken(), ops.OpTaskBlock, task.Key, takeBacks[0].args); !o.Accepted {
+		owner := c.ownerToken()
+		if o, got := c.move(owner, ops.OpTaskBlock, task.Key, takeBacks[0].args); !o.Accepted {
 			t.Fatalf("block: %+v %v", o, got)
+		}
+		if o, got := c.attempt(owner, ops.OpAttemptRelease, id, map[string]any{"reason": "again", "force": true}); o.Code != string(domain.CodeAttemptEnded) {
+			t.Errorf("the owner on the ended attempt: %+v %v", o, got) // refused, and not the holder's stale call
 		}
 		for range 3 {
 			if o, got := c.attempt(worker, ops.OpAttemptHeartbeat, id, map[string]any{}); !told(o, got) {

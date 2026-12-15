@@ -124,12 +124,9 @@ func (c *Core) forced(ctx context.Context, caller domain.Caller, t *domain.Task,
 // after the refused one rolled back: the attempt counts it, and the first is an attempt.stale_call
 // event on the task. Only the attempt's own actors' calls count; a replayed refusal is not a call.
 func (c *Core) staleCall(ctx context.Context, caller domain.Caller, ref string) error {
-	id, err := uuid.Parse(ref)
-	if err != nil {
-		return nil //nolint:nilerr // validated before any attempt_ended
-	}
+	id := uuid.MustParse(ref) // validated before any attempt_ended
 	var signals []Signal
-	err = c.ports.Unit.Do(ctx, func(ctx context.Context) error {
+	err := c.ports.Unit.Do(ctx, func(ctx context.Context) error {
 		signals = nil
 		a, rerr := c.ports.Attempts.Attempt(ctx, id)
 		if rerr != nil {

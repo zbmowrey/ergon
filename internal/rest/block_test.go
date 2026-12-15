@@ -16,6 +16,9 @@ func TestTaskBlockRoutes(t *testing.T) {
 	if res := post(key, "block", `{"reason":"why","hurry":true}`); res.StatusCode != http.StatusUnprocessableEntity {
 		t.Errorf("block with a member it does not take: %d %s", res.StatusCode, res.Body)
 	}
+	if res := post(key, "block", `{"reason":"why","force":"yes"}`); res.StatusCode != http.StatusUnprocessableEntity {
+		t.Errorf("block with text for force: %d %s", res.StatusCode, res.Body)
+	}
 	if res := post(key, "block", `{"reason":1}`); res.StatusCode != http.StatusUnprocessableEntity {
 		t.Errorf("block with a number for reason: %d %s", res.StatusCode, res.Body)
 	}
