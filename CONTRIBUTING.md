@@ -46,6 +46,28 @@ Sign off every commit (`git commit -s`) to certify the
   refuses a larger one. Only the owner waives that, with the `size-exception` label.
 - Say what changed, why, how you verified it and what could go wrong.
 
+## What is accepted
+
+A pull request is accepted when all of these hold (OSPS GV-03.02):
+
+- every required status check is green; there is no way to merge around them, and a suppression
+  needs a rule id and a reason;
+- it does one thing: a bug fix, a feature from the roadmap, or a documented chore, with tests for
+  the behaviour it changes (coverage and mutation floors apply) and docs updated alongside;
+- every commit carries a DCO sign-off and the PR title is a valid Conventional Commit header;
+- it keeps the import boundaries, adds no secret, private detail or unreviewable binary, and adds a
+  dependency only with a stated need (the licence and vulnerability scans must pass);
+- a change that departs from a recorded decision adds a new entry to
+  [docs/decisions.md](docs/decisions.md) in the same pull request;
+- the maintainer may close a pull request that is out of scope, too large to review, or not
+  responsive within 30 days.
+
+**Review.** The project has one human maintainer and requires no approving review: agents and the
+maintainer merge on green checks (decision Q5 = A in
+[docs/09-repo-guard-rails.md](docs/09-repo-guard-rails.md)). An AI review is not counted as a
+human one. A contribution from outside is read by the maintainer before it is merged, and its
+author is asked for changes in the pull request thread.
+
 ## Guard rails
 
 The gates are listed control by control in [docs/09-repo-guard-rails.md](docs/09-repo-guard-rails.md).

@@ -15,6 +15,16 @@ What to expect:
 - an assessment within 30 days;
 - coordinated disclosure within 90 days of the report, sooner when a fix ships earlier.
 
+## How advisories are published
+
+Confirmed vulnerabilities are published as GitHub Security Advisories on the repository
+(<https://github.com/zbmowrey/ergon/security/advisories>), with a CVE requested for the affected
+versions when one applies. An advisory names the affected and fixed versions, the severity, the
+fix and credit to the reporter if they wish. It is published when the fixed release is available,
+or at the latest at the end of the 90-day window above, and is mentioned in that release's
+changelog entry. Reports found not to be vulnerabilities are closed with the reason, privately.
+The assessment of the whole product is in [docs/security-assessment.md](docs/security-assessment.md).
+
 ## Scope
 
 In scope: the Ergon service, its REST API and MCP server, the dashboard, and the release
