@@ -2861,6 +2861,28 @@ paths:
         "429": {$ref: '#/components/responses/TooManyRequests'}
         "503": {$ref: '#/components/responses/Unavailable'}
         default: {$ref: '#/components/responses/Internal'}
+  /views:
+    get:
+      operationId: view.list
+      summary: Read the saved views and the built-in ones in menu order, so a caller can link to a view by name
+      tags: [view]
+      x-ergon-capability: [read]
+      parameters:
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ViewList'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
 components:
   securitySchemes:
     bearer:
@@ -8024,3 +8046,59 @@ components:
           description: 'Why: recorded on the event (OP-7).'
       required: [expected_version]
       additionalProperties: false
+    ViewList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              slug:
+                type: string
+                description: 'The view''s address word: /views/<slug>.'
+              name:
+                type: string
+              kind:
+                type: string
+                enum: [list, board, flow, waiting, workers]
+              query:
+                type: string
+                description: The query string of the page's address, without ?, exactly as saved.
+              is_default:
+                type: boolean
+              position:
+                type: integer
+              builtin:
+                type: boolean
+              hidden:
+                type: boolean
+              created_at:
+                type: string
+                format: date-time
+              updated_at:
+                type: string
+                format: date-time
+              version:
+                type: integer
+            description: 'A saved view (dashboard views section 8): a page''s address under a name.'
+            required:
+              - id
+              - slug
+              - name
+              - kind
+              - query
+              - is_default
+              - position
+              - builtin
+              - hidden
+              - created_at
+              - updated_at
+              - version
+        next_cursor:
+          type: [string, "null"]
+      description: A list or a page of it.
+      required: [items]
