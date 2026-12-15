@@ -77,6 +77,7 @@ type Page struct {
 	WIPNow       []Count   `json:"wip_now"`
 	ActiveWIP    int       `json:"active_wip"`
 	InStatus     []Measure `json:"in_status"`
+	Flags        []Count   `json:"flags"`
 	Problem      string    `json:"problem"`
 }
 
@@ -162,7 +163,7 @@ func rangeOf(req request, from, to string) (request, error) {
 
 func read(ctx context.Context, core *ops.Core, caller domain.Caller, query url.Values) (Page, error) {
 	problem := func(s string) Page {
-		return Page{Days: []Day{}, Measures: []Measure{}, WIPNow: []Count{}, InStatus: []Measure{}, Problem: s}
+		return Page{Days: []Day{}, Measures: []Measure{}, WIPNow: []Count{}, InStatus: []Measure{}, Flags: []Count{}, Problem: s}
 	}
 	req, err := parse(query)
 	if err != nil {
@@ -186,16 +187,35 @@ func build(ctx context.Context, core *ops.Core, caller domain.Caller, req reques
 	if err != nil {
 		return Page{}, err
 	}
-	return assemble(cur, prev, req.days), nil
+	flags, err := flagKeys(ctx, core, caller, req.list)
+	return assemble(cur, prev, flags, req.days), err
+}
+
+// flagKeys are the keys of the open tasks under each flag code, over the List's filters.
+func flagKeys(ctx context.Context, core *ops.Core, caller domain.Caller, list ops.TaskList) (map[domain.FlagCode][]string, error) {
+	out := map[domain.FlagCode][]string{}
+	list.Limit, list.After = ops.PageMax, nil
+	for {
+		page, err := core.ListTasks(ctx, caller, list)
+		for i, t := range page.Tasks {
+			for _, f := range services.FlagsAt(page.Flags, i).Flags {
+				out[f.Code] = append(out[f.Code], t.Key)
+			}
+		}
+		if err != nil || !page.More || len(page.Tasks) == 0 {
+			return out, err
+		}
+		list.After = new(page.Sort.PositionOf(page.Tasks[len(page.Tasks)-1]))
+	}
 }
 
 // assemble puts the two periods' numbers in the page's shape.
-func assemble(cur, prev ops.FlowSummary, days int) Page {
+func assemble(cur, prev ops.FlowSummary, flags map[domain.FlagCode][]string, days int) Page {
 	c, p := cur.Period, prev.Period
 	out := Page{
 		Period: Period{First: cur.PeriodFirst.Format(dateLayout), Last: cur.PeriodFirst.AddDate(0, 0, days-1).Format(dateLayout), Days: days},
 		Done:   count("done", c.Done), PreviousDone: len(p.Done), ActiveWIP: c.ActiveWIP,
-		Days: []Day{}, WIPNow: []Count{}, InStatus: []Measure{},
+		Days: []Day{}, WIPNow: []Count{}, InStatus: []Measure{}, Flags: []Count{},
 	}
 	for _, d := range c.Days {
 		out.Days = append(out.Days, Day{Date: d.Start.Format(dateLayout), Done: count("done", d.Done), WIP: count("wip", d.WIP)})
@@ -213,7 +233,21 @@ func assemble(cur, prev ops.FlowSummary, days int) Page {
 			out.InStatus = append(out.InStatus, Measure{string(s), string(s), stat(c.TimeInStatus[s]), stat(p.TimeInStatus[s])})
 		}
 	}
+	for _, code := range flagOrder() {
+		if keys := flags[code]; len(keys) > 0 {
+			out.Flags = append(out.Flags, count(string(code), keys))
+		}
+	}
 	return out
+}
+
+// flagOrder is the flag codes in the order 07#7 lists them.
+func flagOrder() []domain.FlagCode {
+	return []domain.FlagCode{
+		domain.FlagLeaseExpired, domain.FlagHeartbeatLate, domain.FlagAttemptsExhausted, domain.FlagDependencyDropped,
+		domain.FlagStaleCalls, domain.FlagAging, domain.FlagNotStarted, domain.FlagOverExpected, domain.FlagRetried,
+		domain.FlagOverdue,
+	}
 }
 
 // statusOrder is the open statuses in the order the frame shows them (02#5).

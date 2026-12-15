@@ -187,6 +187,20 @@ export default function FlowView({ flow, search }: { flow: FlowPage; search: str
                     No stay in a status ended in this period.
                 </p>
             )}
+
+            <section aria-labelledby="flags" className="panel mb-4">
+                <h2 id="flags" className="p-2 font-semibold">
+                    Open tasks by flag
+                </h2>
+                <ul className="flex flex-wrap gap-1.5 p-2">
+                    {flow.flags.length === 0 && <li className="text-muted">No flag is set.</li>}
+                    {flow.flags.map((c) => (
+                        <li key={c.id} className="pill" data-testid="flag-count">
+                            {c.id.replaceAll('_', ' ')} <Counted c={c} />
+                        </li>
+                    ))}
+                </ul>
+            </section>
         </>
     );
 }
