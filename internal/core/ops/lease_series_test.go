@@ -2,6 +2,7 @@ package ops_test
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"testing"
 	"time"
@@ -56,6 +57,64 @@ func TestS19_LeaseExpiriesAreLabelledByTheLanesState(t *testing.T) {
 	}
 	if want := []string{ops.LaneLive, ops.LaneQuiet}; !slices.Equal(*states, want) {
 		t.Errorf("a silent lane: %v, want %v", *states, want)
+	}
+}
+
+// failingLanes reads lanes as the store does until its n-th read, then fails.
+type failingLanes struct {
+	ops.LaneStore
+	reads, failFrom int
+}
+
+func (f *failingLanes) Lanes(ctx context.Context) ([]domain.Lane, error) {
+	f.reads++
+	if f.reads >= f.failFrom {
+		return nil, errors.New("lanes unavailable")
+	}
+	return f.LaneStore.Lanes(ctx)
+}
+
+// failingOpen fails the read of a lane's open attempts.
+type failingOpen struct{ ops.AttemptStore }
+
+func (failingOpen) OpenAttempts(context.Context, []string) ([]domain.Attempt, error) {
+	return nil, errors.New("attempts unavailable")
+}
+
+// A store that fails while the sweep labels an expiry stops the sweep with that error and ends
+// nothing: the lease stays open for the next sweep.
+func TestS19_ASweepThatCannotLabelAnExpiryEndsNothing(t *testing.T) {
+	for name, change := range map[string]func(*ops.Ports){
+		"lane read": nil, // wired below: the lane store fails from the labelling's read on
+		"open read": func(p *ops.Ports) { p.Attempts = failingOpen{p.Attempts} },
+	} {
+		t.Run(name, func(t *testing.T) {
+			var laneFail *failingLanes
+			h := harness.NewCore(t, func(p *ops.Ports) {
+				if change == nil {
+					laneFail = &failingLanes{LaneStore: p.Lanes, failFrom: 1 << 30}
+					p.Lanes = laneFail
+					return
+				}
+				change(p)
+			})
+			r := &queueRig{
+				h: h, ctx: context.Background(), t: t, started: h.Clock.Now(),
+				one: domain.Caller{ActorID: harness.Agent(1).ID, Surface: domain.SurfaceAPI, RequestID: "r"},
+			}
+			if _, err := r.h.SaveLane(r.ctx, ownerOnUI, ops.LaneSaveInput{Lane: domain.LaneSave{Key: "opus", Name: "Opus"}}); err != nil {
+				t.Fatal(err)
+			}
+			r.ready("a", "opus", domain.PriorityNormal)
+			r.claim(r.one, ops.QueueClaim{Lane: new("opus")})
+			r.h.Clock.Advance(31 * time.Minute)
+			if laneFail != nil {
+				laneFail.failFrom = laneFail.reads + 2 // the sweep's own read, then the labelling's fails
+			}
+			if n, err := r.h.SweepLeases(r.ctx, r.started); err == nil || n != 0 {
+				t.Errorf("the sweep ended %d with error %v, want 0 and an error", n, err)
+			}
+		})
 	}
 }
 
