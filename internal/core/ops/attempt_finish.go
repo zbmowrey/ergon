@@ -58,7 +58,7 @@ func (c *Core) FinishAttempt(ctx context.Context, caller domain.Caller, in Attem
 			if err != nil {
 				return nil, err
 			}
-			if outcome == domain.OutcomeDone {
+			if outcome == domain.OutcomeDone && !h.task.ReviewRequired { // review.accept sets it for a task in review (W4-04g)
 				h.task.ResultAttemptID = &h.attempt.ID
 			}
 			h.attempt.Finish(outcome, in.result(), caller.ActorID, in.Reason, now)

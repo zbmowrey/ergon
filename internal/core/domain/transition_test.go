@@ -105,7 +105,7 @@ func transitionCases() []transitionCase {
 	}, attemptTransitionCases(held, note)...)
 }
 
-// attemptTransitionCases drive the rows of a claim and its attempt (T-05 to T-10, T-15 to T-17).
+// attemptTransitionCases drive the rows of a claim and its attempt (T-05 to T-10, T-15 to T-19).
 func attemptTransitionCases(held func(*domain.Task), note *string) []transitionCase {
 	return []transitionCase{
 		{name: "claim", task: readyTask("ready"), move: domain.Move{Op: "queue.claim"}, row: "T-05", to: "claimed"},
@@ -144,6 +144,13 @@ func attemptTransitionCases(held func(*domain.Task), note *string) []transitionC
 			row: "T-17", to: "blocked", reason: "attempt_failed", resume: "ready",
 		},
 		{name: "finish released", task: with(readyTask("in_progress"), held), move: domain.Move{Op: "attempt.finish", Outcome: "released", ByHolder: true}, code: "validation_failed"},
+		{name: "accept a review", task: readyTask("in_review"), move: domain.Move{Op: "review.accept", Note: note}, row: "T-18", to: "done"},
+		{name: "accept a task not in review", task: readyTask("in_progress"), move: domain.Move{Op: "review.accept"}, code: "invalid_transition"},
+		{
+			name: "request changes", task: readyTask("in_review"), move: domain.Move{Op: "review.request_changes", Note: note},
+			row: "T-19", to: "ready", reason: "changes_requested",
+		},
+		{name: "request changes with no note", task: readyTask("in_review"), move: domain.Move{Op: "review.request_changes"}, code: "validation_failed"},
 		{name: "finish a claim", task: with(readyTask("claimed"), held), move: domain.Move{Op: "attempt.finish", Outcome: "done", ByHolder: true}, code: "invalid_transition"},
 	}
 }
@@ -165,6 +172,8 @@ func docTransitions() []string {
 		"T-15 attempt.finish [in_progress] [done] [] [] false",
 		"T-16 attempt.finish [in_progress] [in_review] [] [] false",
 		"T-17 attempt.finish [in_progress] [blocked] [] [attempt_partial attempt_blocked attempt_failed] false",
+		"T-18 review.accept [in_review] [done] [admin relay produce] [] false",
+		"T-19 review.request_changes [in_review] [ready] [admin relay produce] [changes_requested] false",
 		"T-13 task.decide_approval [needs_owner] [ready inbox] [admin relay] [approved] false",
 		"T-14 task.decide_approval [needs_owner] [inbox] [admin relay] [approval_declined] false",
 		"T-20 task.block [inbox ready claimed in_progress] [blocked] [produce] [manual no_response] true",

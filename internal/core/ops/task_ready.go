@@ -95,7 +95,7 @@ func checkDecision(in TaskDecideApproval) error {
 	}
 	if err := domain.CheckReason(in.Note); err != nil {
 		r, _ := domain.RefusalOf(err)
-		r.Fields[0].Field = "note"
+		r.Fields[0].Field = argNote
 		return r
 	}
 	return domain.CheckReason(in.Reason)

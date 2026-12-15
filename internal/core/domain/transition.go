@@ -20,6 +20,12 @@ const (
 	OpTaskUpdate         = "task.update"
 )
 
+// The operations that review a handed-in result (T-18, T-19).
+const (
+	OpReviewAccept         = "review.accept"
+	OpReviewRequestChanges = "review.request_changes"
+)
+
 // Transition is one row of the transition table (02#13.3): the operation that may move a task
 // from one of From to one of To, who may call it, and the status reasons it may set.
 type Transition struct {
@@ -34,15 +40,16 @@ type Transition struct {
 }
 
 // Transitions returns the transition table as data: the rows of 13.3 built so far (T-01 to T-10,
-// T-13 to T-17, T-20 to T-25). Any other change of status is refused (invalid_transition). A row
+// T-13 to T-19, T-20 to T-25). Any other change of status is refused (invalid_transition). A row
 // with no Who is the attempt's actors' (T-06, T-10, T-15 to T-17) or the system's (T-08, T-09).
-// The question and review rows come with the tasks that build them.
+// The question rows come with the task that builds them.
 func Transitions() []Transition {
 	open := []Status{
 		StatusInbox, StatusReady, StatusClaimed, StatusInProgress, StatusNeedsOwner,
 		StatusBlocked, StatusInReview,
 	}
 	produce, owner := []Capability{CapProduce}, []Capability{CapAdmin, CapRelay}
+	reviewer := []Capability{CapAdmin, CapRelay, CapProduce} // produce unless the attempt's own actor (S-31)
 	held := []Status{StatusClaimed, StatusInProgress}
 	return []Transition{
 		{ID: "T-01", Op: OpTaskCreate, From: []Status{StatusNew}, To: []Status{StatusInbox}, Who: produce},
@@ -75,6 +82,11 @@ func Transitions() []Transition {
 		{
 			ID: "T-17", Op: OpAttemptFinish, From: []Status{StatusInProgress}, To: []Status{StatusBlocked},
 			Reasons: []StatusReason{ReasonAttemptPartial, ReasonAttemptBlocked, ReasonAttemptFailed},
+		},
+		{ID: "T-18", Op: OpReviewAccept, From: []Status{StatusInReview}, To: []Status{StatusDone}, Who: reviewer},
+		{
+			ID: "T-19", Op: OpReviewRequestChanges, From: []Status{StatusInReview}, To: []Status{StatusReady}, Who: reviewer,
+			Reasons: []StatusReason{ReasonChangesRequested},
 		},
 		{
 			ID: "T-13", Op: OpTaskDecideApproval, From: []Status{StatusNeedsOwner}, To: []Status{StatusReady, StatusInbox},
@@ -189,9 +201,23 @@ func decide(t *Task, m Move) (Step, error) {
 		return attemptStep(m)
 	case OpAttemptFinish:
 		return finishStep(t, m)
+	case OpReviewAccept, OpReviewRequestChanges:
+		return reviewStep(m)
 	default: // task.update, the only other operation with a row (T-25, rule AP-3)
 		return waitFor(ReasonApproval, "T-25"), nil
 	}
+}
+
+// reviewStep decides where a review takes a task in review (T-18, T-19): done with resolution
+// completed, or back to ready with a note that says what has to change.
+func reviewStep(m Move) (Step, error) {
+	if m.Op == OpReviewAccept {
+		return Step{Transition: "T-18", To: StatusDone, Resolution: new(ResolutionCompleted)}, nil
+	}
+	if m.Note == nil {
+		return Step{}, invalidField("note", FieldRequired, "is required: what has to change")
+	}
+	return Step{Transition: "T-19", To: StatusReady, Reason: new(ReasonChangesRequested)}, nil
 }
 
 // attemptStep decides the rows of a claim and its attempt (T-05 to T-10).

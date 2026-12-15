@@ -2268,6 +2268,82 @@ paths:
         "429": {$ref: '#/components/responses/TooManyRequests'}
         "503": {$ref: '#/components/responses/Unavailable'}
         default: {$ref: '#/components/responses/Internal'}
+  /tasks/{task}/review/accept:
+    post:
+      operationId: review.accept
+      summary: 'Accept the work of a task in review: it is done, resolution completed; not by the attempt''s own holder (T-18)'
+      tags: [review]
+      x-ergon-capability: [admin, produce]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+        - name: task
+          in: path
+          required: true
+          schema:
+            type: string
+            description: The task's id or key, such as ERG-12.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReviewAccept'}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Task'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "404": {$ref: '#/components/responses/NotFound'}
+        "409": {$ref: '#/components/responses/Conflict'}
+        "413": {$ref: '#/components/responses/ContentTooLarge'}
+        "415": {$ref: '#/components/responses/UnsupportedMediaType'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
+  /tasks/{task}/review/request_changes:
+    post:
+      operationId: review.request_changes
+      summary: Send a task in review back to ready with a note the next attempt reads; not by the attempt's own holder (T-19)
+      tags: [review]
+      x-ergon-capability: [admin, produce]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+        - name: task
+          in: path
+          required: true
+          schema:
+            type: string
+            description: The task's id or key, such as ERG-12.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReviewRequestChanges'}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Task'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "404": {$ref: '#/components/responses/NotFound'}
+        "409": {$ref: '#/components/responses/Conflict'}
+        "413": {$ref: '#/components/responses/ContentTooLarge'}
+        "415": {$ref: '#/components/responses/UnsupportedMediaType'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
   /tasks/{task}/tag:
     post:
       operationId: task.tag
@@ -4910,6 +4986,33 @@ components:
           type: integer
       description: What was redacted, and the seq of the redaction's event.
       required: [entity, id, field, event_seq]
+    ReviewAccept:
+      type: object
+      properties:
+        note:
+          type: string
+          description: The reviewer's words, kept as the status note and the event's reason.
+        reason:
+          type: string
+          description: The event's reason; the note when left out.
+        on_behalf_of:
+          type: string
+          description: The owner's handle, when a relay records the owner's review (A-3).
+      additionalProperties: false
+    ReviewRequestChanges:
+      type: object
+      properties:
+        note:
+          type: string
+          description: 'What has to change: required. It becomes a decision comment the next attempt reads.'
+        reason:
+          type: string
+          description: The event's reason; the note when left out.
+        on_behalf_of:
+          type: string
+          description: The owner's handle, when a relay records the owner's review (A-3).
+      required: [note]
+      additionalProperties: false
     SearchHits:
       type: object
       properties:

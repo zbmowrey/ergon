@@ -63,8 +63,8 @@ func (m *model) laneOpen(key string) (domain.Lane, bool) {
 // attempts get drawn often (a drawn task.create rarely makes one).
 func (m *model) claimableTask(rt *rapid.T) {
 	c := domain.Caller{ActorID: actorA, Surface: domain.SurfaceAPI, RequestID: "r"}
-	n := len(m.tasks)
-	m.send(rt, c, ops.TaskInput{Fields: domain.Input{"title": "work", "goal": "the goal", "lane": domain.LaneAny}})
+	n, review := len(m.tasks), sometimes(rt, 3, "handed in for review")
+	m.send(rt, c, ops.TaskInput{Fields: domain.Input{"title": "work", "goal": "the goal", "lane": domain.LaneAny, "review_required": review}})
 	if len(m.tasks) != n+1 {
 		rt.Skip("the agent may not file")
 	}
@@ -74,6 +74,9 @@ func (m *model) claimableTask(rt *rapid.T) {
 		rt.Skip("the agent may not ready it")
 	}
 	m.moved(rt, before, ops.OpTaskReady, n, got)
+	if review {
+		m.handIn(rt, c, n)
+	}
 }
 
 func (m *model) claim(rt *rapid.T) {

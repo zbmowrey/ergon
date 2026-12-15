@@ -18,6 +18,14 @@ func queueRows() map[string]row {
 		return call{method: http.MethodGet, path: path, args: args}
 	}
 	return map[string]row{
+		ops.OpReviewAccept: {
+			accepted: post("/tasks/ERG-6/review/accept", `{"note":"TS-6"}`, map[string]any{"task": "ERG-6", "note": "TS-6"}, "parity-accept-1"),
+			refused:  new(post("/tasks/ERG-1/review/accept", `{}`, map[string]any{"task": "ERG-1"}, "parity-accept-2")),
+		},
+		ops.OpReviewRequestChanges: {
+			accepted: post("/tasks/ERG-7/review/request_changes", `{"note":"TS-6"}`, map[string]any{"task": "ERG-7", "note": "TS-6"}, "parity-changes-1"),
+			refused:  new(post("/tasks/ERG-7/review/request_changes", `{}`, map[string]any{"task": "ERG-7"}, "parity-changes-2")),
+		},
 		ops.OpQueueClaim: {
 			accepted: post("/queue/claim", `{"task":"ERG-4","worker_label":"TS-6","reason":"TS-6"}`, map[string]any{"task": "ERG-4", "worker_label": "TS-6", "reason": "TS-6"}, "parity-claim-1"),
 			refused:  new(post("/queue/claim", `{"model":"TS-6"}`, map[string]any{"model": "TS-6"}, "parity-claim-2")),

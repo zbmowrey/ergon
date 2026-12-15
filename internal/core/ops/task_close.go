@@ -82,6 +82,8 @@ type mover[In any] struct {
 	check    func(context.Context, uuid.UUID) error
 	// apply sets what the move changes beside the status fields, such as an approval (AP-2).
 	apply func(*domain.Task, time.Time)
+	// after adds the effects that follow the task's own event, such as a comment (W4-07a).
+	after func(ctx context.Context, t *domain.Task, now time.Time) ([]effect, error)
 }
 
 // transit runs a mover: the task locked, the move decided by domain.Transit, one event with the
@@ -89,7 +91,7 @@ type mover[In any] struct {
 func transit[In any](ctx context.Context, c *Core, caller domain.Caller, mv mover[In]) (domain.Task, error) {
 	out, err := write(ctx, c, caller, writeOp[In, *domain.Task]{
 		op: mv.op, in: mv.in, validate: mv.validate,
-		body: func(ctx context.Context, _ In, now time.Time) (*domain.Task, []effect, error) {
+		body: withAfter(mv.after, func(ctx context.Context, _ In, now time.Time) (*domain.Task, []effect, error) {
 			before, err := c.taskForUpdate(ctx, mv.task)
 			if err != nil {
 				return nil, nil, err
@@ -120,12 +122,31 @@ func transit[In any](ctx context.Context, c *Core, caller domain.Caller, mv move
 				FromStatus: &from, ToStatus: &to, Reason: mv.reason,
 			}
 			return &t, []effect{{event: e, task: &t}}, nil
-		},
+		}),
 	})
 	if err != nil {
 		return domain.Task{}, err
 	}
 	return *out, nil
+}
+
+// withAfter runs body, then after (when there is one) for the task body changed, adding its effects
+// to the body's (W4-07a).
+func withAfter[In any](
+	after func(context.Context, *domain.Task, time.Time) ([]effect, error),
+	body func(context.Context, In, time.Time) (*domain.Task, []effect, error),
+) func(context.Context, In, time.Time) (*domain.Task, []effect, error) {
+	if after == nil {
+		return body
+	}
+	return func(ctx context.Context, in In, now time.Time) (*domain.Task, []effect, error) {
+		t, effects, err := body(ctx, in, now)
+		if err != nil {
+			return nil, nil, err
+		}
+		more, err := after(ctx, t, now)
+		return t, append(effects, more...), err
+	}
 }
 
 // readyFacts is what the ready rule needs beyond the task's row (13.2): whether its lane is
