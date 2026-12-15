@@ -74,7 +74,7 @@ func rowLimit(n int) int32 {
 	if n < 0 || n > domain.PageMax {
 		n = domain.PageMax
 	}
-	return int32(n) //nolint:gosec // bounded by PageMax above
+	return int32(n)
 }
 
 // ClaimNext is the claim statement of 01#7.3: one SELECT ... FOR UPDATE SKIP LOCKED.
