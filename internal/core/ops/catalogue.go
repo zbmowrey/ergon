@@ -102,6 +102,7 @@ var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is
 	{Name: OpAttachmentUpload, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP, Summary: "Store a file of up to 25 MB on a task; the same file twice on one task is stored once"},
 	{Name: OpAttachmentList, Kind: KindRead, Needs: domain.CapRead, Surfaces: apiMCP, Summary: "Read a page of one task's attachments, oldest first, of a kind or role; removed ones only when asked"},
 	{Name: OpAttachmentGet, Kind: KindRead, Needs: domain.CapRead, Surfaces: apiMCP, Summary: "Read one attachment's fields by its id; never its bytes"},
+	{Name: OpAttachmentDownload, Kind: KindRead, Needs: domain.CapRead, Surfaces: api, Summary: "Read a file's bytes: REST streams them; MCP gives text 256 KB a call, other bytes up to 1 MB"},
 	{Name: OpTaskReady, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP, Summary: "Move an inbox task to ready when the ready rule holds, or to needs_owner while its approval is pending (T-02, T-03)"},
 	{
 		Name: OpTaskDecideApproval, Kind: KindWrite, Needs: domain.CapAdmin, Surfaces: apiMCP, Relay: true,

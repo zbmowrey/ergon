@@ -609,7 +609,7 @@ rules, `expected_version` and `force`, the bundle's cut order, and every error c
 | `comment.list` | `comment_list` | read | yes | 20 rows by default, 100 at most (REST: 50 and 200); `kinds` is a list where REST repeats `kind` |
 | `attachment.list` | `attachment_list` | read | yes |  |
 | `attachment.get` | `attachment_get` | read | yes |  |
-| `attachment.download` | `attachment_download` | read | yes | MCP: 256 KB of text a call, 1 MB of bytes (MCP-14) |
+| `attachment.download` | none yet (W3-05: the tool comes in the next part) | read | yes | MCP: 256 KB of text a call, 1 MB of bytes (MCP-14) |
 | `event.list` | `event_list` | read | yes |  |
 | `flow.summary` | `flow_summary` | read | yes |  |
 | `lane.list` | `lane_list` | read | yes |  |
