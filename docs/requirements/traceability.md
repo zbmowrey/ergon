@@ -86,7 +86,7 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | S-07 | One error format with stable codes | must | S | 04#10, 05#13, 02#16.4 |  | 2 | done |
 | S-08 | Size, count and rate limits | must | S | 02#18, 04#11 |  | 3 (from 2) | done |
 | S-09 | One contract, two surfaces, kept in step | must | M | 01#6, 04#12, 05#14, 05#16, 03#5 |  | 2 | done |
-| S-10 | MCP shows each caller only its tools and keeps answers small | must | M | 05#4, 05#9 |  | 3 |  |
+| S-10 | MCP shows each caller only its tools and keeps answers small | must | M | 05#4, 05#9 |  | 3 | done |
 | S-11 | Expired leases end on their own, but not because Ergon restarted | must | S | 02#14, 01#3 |  | 4 |  |
 | S-28 | A forced stop reaches the holder within one heartbeat interval | must | S | 02#14, 08#10 |  | 4 |  |
 | S-12 | Read the events after a sequence number, with no gaps | must | S | 04#7.5, 01#7.4, 06#6.3 |  | 2 | done |
