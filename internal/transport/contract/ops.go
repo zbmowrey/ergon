@@ -190,6 +190,11 @@ func holdOperations() []Operation {
 	}
 }
 
+// viewListOp is view.list (07#8): the views in menu order; their writes are the dashboard's.
+func viewListOp() Operation {
+	return Operation{Name: ops.OpViewList, Result: Items(View()), Status: http.StatusOK}
+}
+
 func taskArg() member { return req("task", described(str(), "The task's id or key, such as ERG-12.")) }
 
 func operations() []Operation {
@@ -272,7 +277,7 @@ func operations() []Operation {
 		}, Result: Credential(), Status: created},
 		{Name: ops.OpCredentialList, Result: Items(Credential()), Status: ok},
 		{Name: ops.OpCredentialRevoke, args: []member{req("credential", id()), reason()}, Result: Credential(), Status: ok},
-	}, append(append(append(holdOperations(), reviewOperations()...), batchOperation(), commentEditOp(), taskSearchOp(), taskBundleOp(), redactOperation()), append(queueOperations(), questionOperations()...)...)...)
+	}, append(append(append(holdOperations(), reviewOperations()...), batchOperation(), viewListOp(), commentEditOp(), taskSearchOp(), taskBundleOp(), redactOperation()), append(queueOperations(), questionOperations()...)...)...)
 }
 
 // attachmentAddMembers are attachment.add's arguments: the kind, the fields a kind needs and the

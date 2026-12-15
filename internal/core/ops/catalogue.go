@@ -46,6 +46,7 @@ const (
 var (
 	api    = []domain.Surface{domain.SurfaceAPI}                    //nolint:gochecknoglobals // read-only; Catalogue() hands out copies
 	apiUI  = []domain.Surface{domain.SurfaceAPI, domain.SurfaceUI}  //nolint:gochecknoglobals // read-only; Catalogue() hands out copies
+	ui     = []domain.Surface{domain.SurfaceUI}                     //nolint:gochecknoglobals // read-only; Catalogue() hands out copies
 	apiMCP = []domain.Surface{domain.SurfaceAPI, domain.SurfaceMCP} //nolint:gochecknoglobals // read-only; Catalogue() hands out copies
 )
 
@@ -159,6 +160,12 @@ var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is
 	// every actor holds, and the row rule is the operation's (decision W2-14d).
 	{Name: OpCredentialList, Kind: KindRead, Needs: domain.CapRead, Surfaces: apiUI, Summary: "Read the credentials, newest first and without secrets: all for an admin, else the caller's own"},
 	{Name: OpCredentialRevoke, Kind: KindWrite, Needs: domain.CapRead, Surfaces: apiUI, Summary: "Revoke a credential with a reason: the next call with it is refused, and its row stays"},
+	// The view family: writes on the dashboard only, the read on REST too (07#8, F-04, MCP-16).
+	{Name: OpViewSave, Kind: KindWrite, Needs: domain.CapAdmin, Surfaces: ui, Summary: "Save a view under a name, or replace one at the version read; a name in use is refused duplicate"},
+	{Name: OpViewDelete, Kind: KindWrite, Needs: domain.CapAdmin, Surfaces: ui, Summary: "Delete a saved view; a built-in one is hidden, never deleted"},
+	{Name: OpViewSetDefault, Kind: KindWrite, Needs: domain.CapAdmin, Surfaces: ui, Summary: "Make a view the one the dashboard opens at /; the one before stops being the default"},
+	{Name: OpViewMove, Kind: KindWrite, Needs: domain.CapAdmin, Surfaces: ui, Summary: "Put a view at a new position in the views menu"},
+	{Name: OpViewList, Kind: KindRead, Needs: domain.CapRead, Surfaces: apiUI, Summary: "Read the saved views and the built-in ones in menu order, so a caller can link to a view by name"},
 	{
 		// Also dispatch: a dispatcher claims for a named holder without consume of its own (CL-5, 08#2.1).
 		Name: OpQueueClaim, Kind: KindWrite, Needs: domain.CapConsume, Also: domain.CapDispatch, Surfaces: apiMCP,

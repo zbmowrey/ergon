@@ -93,6 +93,16 @@ func Credential() *Schema {
 		opt("secret", described(str(), "The token itself: only in credential.issue's answer, once.")))
 }
 
+// View is a saved view (07-dashboard-views.md section 8), with whether it is built in and hidden.
+func View() *Schema {
+	return object("A saved view (dashboard views section 8): a page's address under a name.",
+		req("id", id()), req("slug", described(str(), "The view's address word: /views/<slug>.")), req("name", str()),
+		req("kind", oneOfWords("list", "board", "flow", "waiting", "workers")),
+		req("query", described(str(), "The query string of the page's address, without ?, exactly as saved.")),
+		req("is_default", boolean()), req("position", integer()), req("builtin", boolean()), req("hidden", boolean()),
+		req("created_at", when()), req("updated_at", when()), req("version", integer()))
+}
+
 // Me is actor.me's answer (04#3.3): the actor, the credential the call came with and the
 // capabilities in effect.
 func Me() *Schema {

@@ -33,6 +33,7 @@ type Ports struct {
 	Idempotency IdempotencyStore
 	Settings    SettingStore
 	Credentials CredentialStore
+	Views       ViewStore
 	Secrets     Secrets
 }
 
@@ -49,7 +50,7 @@ func New(p Ports) (*Core, error) {
 		"Signals": p.Signals != nil, "Tasks": p.Tasks != nil, "Events": p.Events != nil,
 		"Actors": p.Actors != nil, "Lanes": p.Lanes != nil, "Tags": p.Tags != nil, "Attachments": p.Attachments != nil, "Blobs": p.Blobs != nil, "Media": p.Media != nil, "Links": p.Links != nil,
 		"Comments": p.Comments != nil, "Attempts": p.Attempts != nil, "Questions": p.Questions != nil, "Queue": p.Queue != nil, "Idempotency": p.Idempotency != nil, "Settings": p.Settings != nil,
-		"Credentials": p.Credentials != nil, "Secrets": p.Secrets != nil,
+		"Credentials": p.Credentials != nil, "Views": p.Views != nil, "Secrets": p.Secrets != nil,
 	} {
 		if !set {
 			missing = append(missing, errors.New("ops.New: port "+name+" is not set"))

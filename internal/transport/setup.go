@@ -19,6 +19,15 @@ func LaneJSON(l domain.Lane) map[string]any {
 	}
 }
 
+// ViewJSON is v as the fields of 07#8, with whether it is built in and hidden (SV-4).
+func ViewJSON(v domain.View) map[string]any {
+	return map[string]any{
+		"id": v.ID.String(), "slug": v.Slug, fieldName: v.Name, fieldKind: string(v.Kind), "query": v.Query, "is_default": v.IsDefault,
+		"position": v.Position, "builtin": v.Builtin, "hidden": v.Hidden, fieldCreatedAt: wire(v.CreatedAt), "updated_at": wire(v.UpdatedAt),
+		fieldVersion: v.Version,
+	}
+}
+
 // TagJSON is t as the fields of 02#6, with uses, how many tasks hold it.
 func TagJSON(t domain.Tag, uses int) map[string]any {
 	return map[string]any{
