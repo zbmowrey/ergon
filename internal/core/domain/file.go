@@ -18,6 +18,17 @@ const (
 	MCPBytesMax = 1 << 20
 )
 
+// TextMediaType says a file of mediaType is text (05#10.2): a text/* type, JSON, YAML or Markdown.
+// MCP sends such a file as text, and the bundle shows a short one's text in place (C-06).
+func TextMediaType(mediaType string) bool {
+	t, _, _ := strings.Cut(mediaType, ";")
+	switch t = strings.ToLower(strings.TrimSpace(t)); t {
+	case "application/json", "application/yaml", "application/x-yaml", "text/markdown":
+		return true
+	}
+	return strings.HasPrefix(t, "text/")
+}
+
 // LimitFilesTotal names the setting attachments.max_total_bytes in a limit_exceeded refusal.
 const LimitFilesTotal = "attachments.max_total_bytes"
 

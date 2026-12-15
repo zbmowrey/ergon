@@ -49,8 +49,15 @@ func BriefBody(got ops.BundleRead, surface domain.Surface) (string, []map[string
 	return brief.RenderBundle(cut, fetch), truncated(cut, surface)
 }
 
-// Fetch is the route (REST) or tool call (MCP) that returns what a cut left out (04#8, 05#9.3).
+// Fetch is the route (REST) or tool call (MCP) that returns what a cut left out (04#8, 05#9.3);
+// an attachment's text is its file's bytes, by the id its row still carries.
 func Fetch(surface domain.Surface, key string, c domain.Cut) string {
+	switch {
+	case c.Section == domain.SectionAttachments && surface == domain.SurfaceMCP:
+		return `attachment_download {"attachment":"<id>"}, for each attachment's id`
+	case c.Section == domain.SectionAttachments:
+		return "GET /api/v1/attachments/<id>/content, for each attachment's id"
+	}
 	if surface == domain.SurfaceMCP {
 		if c.Section == domain.SectionComments {
 			return `comment_list {"task":"` + key + `"}`
