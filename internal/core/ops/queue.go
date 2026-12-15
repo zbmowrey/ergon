@@ -37,6 +37,7 @@ type QueueClaim struct {
 	WorkerLabel     *string `json:"worker_label,omitempty"`
 	SessionRef      *string `json:"session_ref,omitempty"`
 	Model           *string `json:"model,omitempty"`
+	Reason          *string `json:"reason,omitempty"`
 	// MaxBytes is the claim's bundle budget (task.bundle's max_bytes); it is not part of the claim.
 	MaxBytes int `json:"-"`
 }
@@ -109,7 +110,7 @@ func checkClaim(in QueueClaim) error {
 		}
 	}
 	if len(p) == 0 {
-		return nil
+		return domain.CheckReason(in.Reason) // every write takes a reason (OP-7)
 	}
 	slices.SortFunc(p, func(a, b domain.FieldProblem) int { return strings.Compare(a.Field, b.Field) })
 	return &domain.RefusalError{Code: domain.CodeValidationFailed, Detail: "the claim is not valid", Fields: p}
@@ -270,7 +271,7 @@ func (c *Core) claimTask(ctx context.Context, caller domain.Caller, in QueueClai
 		return ClaimAnswer{}, nil, err
 	}
 	view := c.attemptView(ctx, a, now, terms)
-	e := attemptEvent(OpQueueClaim, &before, &after, a.ID, nil)
+	e := attemptEvent(OpQueueClaim, &before, &after, a.ID, in.Reason)
 	after.Key = t.Key
 	if after.Key == "" {
 		after.Key, err = c.taskKey(ctx, after.Number)

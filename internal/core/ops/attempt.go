@@ -27,6 +27,7 @@ type AttemptCall struct {
 	SessionRef   *string `json:"session_ref,omitempty"`
 	Model        *string `json:"model,omitempty"`
 	ProgressNote *string `json:"progress_note,omitempty"`
+	Reason       *string `json:"reason,omitempty"`
 }
 
 // AttemptRelease is what attempt.release takes: the attempt, the reason (required, T-07) and force,
@@ -66,7 +67,7 @@ func (c *Core) StartAttempt(ctx context.Context, caller domain.Caller, in Attemp
 				}
 			}
 			h.attempt.Renew(now, h.terms.lease)
-			return h.move(ctx, c, domain.Move{Op: OpAttemptStart, ByHolder: true}, now)
+			return h.move(ctx, c, domain.Move{Op: OpAttemptStart, Note: in.Reason, ByHolder: true}, now)
 		})
 }
 
@@ -84,7 +85,7 @@ func (c *Core) Heartbeat(ctx context.Context, caller domain.Caller, in AttemptCa
 			}
 			if h.revive {
 				h.attempt.Revive(now, h.terms.lease)
-				return h.move(ctx, c, domain.Move{Op: OpAttemptHeartbeat, Started: h.attempt.StartedAt != nil}, now)
+				return h.move(ctx, c, domain.Move{Op: OpAttemptHeartbeat, Note: in.Reason, Started: h.attempt.StartedAt != nil}, now)
 			}
 			h.attempt.Renew(now, h.terms.lease)
 			if err := c.ports.Attempts.UpdateAttempt(ctx, h.attempt); err != nil || in.ProgressNote == nil {
@@ -92,7 +93,7 @@ func (c *Core) Heartbeat(ctx context.Context, caller domain.Caller, in AttemptCa
 			}
 			e := &domain.Event{
 				Action: OpAttemptHeartbeat, Entity: domain.EntityAttempt, EntityID: h.attempt.ID, AttemptID: &h.attempt.ID,
-				Changes: domain.AttemptChanges(&before, &h.attempt),
+				Changes: domain.AttemptChanges(&before, &h.attempt), Reason: in.Reason,
 			}
 			return []effect{{event: e, task: &h.task}}, nil
 		})
@@ -137,7 +138,7 @@ func checkAttemptCall(in AttemptCall) error {
 		p = append(p, domain.FieldProblem{Field: "progress_note", Code: domain.FieldTooLong, Problem: "must be 1 to 500 characters", Max: domain.LineMax})
 	}
 	if len(p) == 0 {
-		return checkClaim(QueueClaim{Lane: new(""), WorkerLabel: in.WorkerLabel, SessionRef: in.SessionRef, Model: in.Model})
+		return checkClaim(QueueClaim{Lane: new(""), WorkerLabel: in.WorkerLabel, SessionRef: in.SessionRef, Model: in.Model, Reason: in.Reason})
 	}
 	return &domain.RefusalError{Code: domain.CodeValidationFailed, Detail: "the call is not valid", Fields: p}
 }

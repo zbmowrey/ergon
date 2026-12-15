@@ -98,7 +98,7 @@ func DecodeQueueClaim(body map[string]any) (ops.QueueClaim, string, error) {
 	format := ""
 	texts := map[string]**string{
 		"lane": &in.Lane, "task": &in.Task, "holder": &in.Holder, "worker_label": &in.WorkerLabel,
-		"session_ref": &in.SessionRef, "model": &in.Model,
+		"session_ref": &in.SessionRef, "model": &in.Model, fieldReason: &in.Reason,
 	}
 	var bad []domain.FieldProblem
 	for name, v := range body {
@@ -120,7 +120,7 @@ func DecodeQueueClaim(body map[string]any) (ops.QueueClaim, string, error) {
 			s, isText := v.(string)
 			switch {
 			case !known:
-				bad = append(bad, domain.FieldProblem{Field: name, Code: domain.FieldUnknown, Problem: ops.OpQueueClaim + " takes lane, include_accepted, task, holder, worker_label, session_ref, model, max_bytes and format"})
+				bad = append(bad, domain.FieldProblem{Field: name, Code: domain.FieldUnknown, Problem: ops.OpQueueClaim + " takes lane, include_accepted, task, holder, worker_label, session_ref, model, max_bytes, format and reason"})
 			case isText:
 				*p = &s
 			case v != nil:
@@ -135,10 +135,10 @@ func DecodeQueueClaim(body map[string]any) (ops.QueueClaim, string, error) {
 // start takes worker_label, session_ref and model; heartbeat takes progress_note.
 func DecodeAttemptCall(op, attempt string, body map[string]any) (ops.AttemptCall, error) {
 	in := ops.AttemptCall{Attempt: attempt}
-	into := map[string]**string{"worker_label": &in.WorkerLabel, "session_ref": &in.SessionRef, "model": &in.Model}
-	takes := "worker_label, session_ref and model"
+	into := map[string]**string{"worker_label": &in.WorkerLabel, "session_ref": &in.SessionRef, "model": &in.Model, fieldReason: &in.Reason}
+	takes := "worker_label, session_ref, model and reason"
 	if op == ops.OpAttemptHeartbeat {
-		into, takes = map[string]**string{"progress_note": &in.ProgressNote}, "progress_note"
+		into, takes = map[string]**string{"progress_note": &in.ProgressNote, fieldReason: &in.Reason}, "progress_note and reason"
 	}
 	return in, decodeTexts(op+" takes "+takes, body, into)
 }

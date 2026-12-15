@@ -1,0 +1,42 @@
+package harness_test
+
+import (
+	"net/http"
+
+	"github.com/zbmowrey/ergon/internal/core/ops"
+)
+
+// queueRows are the queue's and an attempt's rows (W4-01): ERG-4 is claimed by name; the seeded
+// attempt on ERG-5 ({held}) is started, kept and released. A claim names neither lane nor task, a
+// peek asks for too many, an attempt id is no id, a progress note is empty and a release gives
+// no reason.
+func queueRows() map[string]row {
+	post := func(path, body string, args map[string]any, key string) call {
+		return call{method: http.MethodPost, path: path, body: body, args: args, key: key}
+	}
+	get := func(path string, args map[string]any) call {
+		return call{method: http.MethodGet, path: path, args: args}
+	}
+	return map[string]row{
+		ops.OpQueueClaim: {
+			accepted: post("/queue/claim", `{"task":"ERG-4","worker_label":"TS-6","reason":"TS-6"}`, map[string]any{"task": "ERG-4", "worker_label": "TS-6", "reason": "TS-6"}, "parity-claim-1"),
+			refused:  new(post("/queue/claim", `{"model":"TS-6"}`, map[string]any{"model": "TS-6"}, "parity-claim-2")),
+		},
+		ops.OpQueuePeek: {
+			accepted: get("/queue/peek?lane=any&limit=1", map[string]any{"lane": "any", "limit": 1}),
+			refused:  new(get("/queue/peek?limit=21", map[string]any{"limit": 21})),
+		},
+		ops.OpAttemptStart: {
+			accepted: post("/attempts/{held}/start", `{"session_ref":"TS-6","reason":"TS-6"}`, map[string]any{"attempt": "{held}", "session_ref": "TS-6", "reason": "TS-6"}, "parity-start-1"),
+			refused:  new(post("/attempts/ERG-5/start", `{}`, map[string]any{"attempt": "ERG-5"}, "parity-start-2")),
+		},
+		ops.OpAttemptHeartbeat: {
+			accepted: post("/attempts/{held}/heartbeat", `{"progress_note":"TS-6"}`, map[string]any{"attempt": "{held}", "progress_note": "TS-6"}, "parity-heartbeat-1"),
+			refused:  new(post("/attempts/{held}/heartbeat", `{"progress_note":""}`, map[string]any{"attempt": "{held}", "progress_note": ""}, "parity-heartbeat-2")),
+		},
+		ops.OpAttemptRelease: {
+			accepted: post("/attempts/{held}/release", `{"reason":"TS-6"}`, map[string]any{"attempt": "{held}", "reason": "TS-6"}, "parity-release-1"),
+			refused:  new(post("/attempts/{held}/release", `{}`, map[string]any{"attempt": "{held}"}, "parity-release-2")),
+		},
+	}
+}

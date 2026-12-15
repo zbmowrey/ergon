@@ -13,6 +13,7 @@ func queueOperations() []Operation {
 	ok := http.StatusOK
 	attempt := func() member { return req("attempt", described(id(), "The attempt's id, as the claim answered it.")) }
 	text := func(name, about string) member { return opt(name, described(str(), about)) }
+	why := func(about string) member { return text("reason", about) }
 	session := []member{
 		text("worker_label", "Where the work runs, such as a tab's name (A-2)."), text("session_ref", "The agent session doing the work."),
 		text("model", "The model that does the work."),
@@ -24,6 +25,7 @@ func queueOperations() []Operation {
 		opt("holder", described(str(), "The worker's actor handle, when a dispatcher claims for it (CL-5).")),
 		opt("max_bytes", described(integer(), "The bundle's byte budget, as task.bundle's.")),
 		opt("format", described(oneOfWords(transportJSON, transportBrief), "json (the default) or brief: the Markdown brief in place of the bundle.")),
+		why("Why it is claimed (OP-7)."),
 	}, session...)
 	return []Operation{
 		{Name: ops.OpQueueClaim, args: claimArgs, Result: Claim(), Status: http.StatusCreated},
@@ -32,8 +34,10 @@ func queueOperations() []Operation {
 			opt("include_accepted", described(boolean(), "Count the lanes this lane accepts from too (LN-2).")),
 			opt("limit", described(integer(), "Next tasks per lane: 5 by default, at most 20.")),
 		}, Result: Peek(), Status: ok},
-		{Name: ops.OpAttemptStart, args: append([]member{attempt()}, session...), Result: AttemptAnswer(), Status: ok},
-		{Name: ops.OpAttemptHeartbeat, args: []member{attempt(), text("progress_note", "How it is going, one line of at most 500 characters.")}, Result: AttemptAnswer(), Status: ok},
+		{Name: ops.OpAttemptStart, args: append(append([]member{attempt()}, session...), why("Why it starts now (OP-7).")), Result: AttemptAnswer(), Status: ok},
+		{Name: ops.OpAttemptHeartbeat, args: []member{
+			attempt(), text("progress_note", "How it is going, one line of at most 500 characters."), why("The event's reason, when the call writes one (OP-7)."),
+		}, Result: AttemptAnswer(), Status: ok},
 		{Name: ops.OpAttemptRelease, args: []member{
 			attempt(), req("reason", described(str(), "Why the task goes back (T-07).")),
 			opt("force", described(boolean(), "Take back a task another holds (F-1); needs produce.")),

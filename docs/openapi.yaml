@@ -2806,6 +2806,9 @@ components:
         progress_note:
           type: string
           description: How it is going, one line of at most 500 characters.
+        reason:
+          type: string
+          description: The event's reason, when the call writes one (OP-7).
       additionalProperties: false
     AttemptRelease:
       type: object
@@ -2830,6 +2833,9 @@ components:
         model:
           type: string
           description: The model that does the work.
+        reason:
+          type: string
+          description: Why it starts now (OP-7).
       additionalProperties: false
     Bundle:
       type: object
@@ -4172,6 +4178,9 @@ components:
           type: string
           description: 'json (the default) or brief: the Markdown brief in place of the bundle.'
           enum: [json, brief]
+        reason:
+          type: string
+          description: Why it is claimed (OP-7).
         worker_label:
           type: string
           description: Where the work runs, such as a tab's name (A-2).

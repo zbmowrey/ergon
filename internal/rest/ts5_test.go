@@ -69,6 +69,13 @@ func TestTS5_EveryRouteAnswersAsTheContractSays(t *testing.T) {
 		{ops.OpTagUpdate, http.MethodPatch, "/tags/ts5", `{"description":"the walk's tag","color":null}`},
 		{ops.OpTagList, http.MethodGet, "/tags?limit=1", ""},
 		{ops.OpSettingSet, http.MethodPut, "/settings/lease.seconds", `{"value":1200}`},
+		{ops.OpTaskCreate, http.MethodPost, "/tasks", `{"title":"TS-5 claim","goal":"walk","lane":"any"}`},
+		{ops.OpTaskReady, http.MethodPost, "/tasks/{task}/ready", `{"reason":"walk"}`},
+		{ops.OpQueuePeek, http.MethodGet, "/queue/peek?lane=any&include_accepted=true&limit=1", ""},
+		{ops.OpQueueClaim, http.MethodPost, "/queue/claim", `{"task":"{task}","worker_label":"walk","model":"walk","reason":"walk"}`},
+		{ops.OpAttemptStart, http.MethodPost, "/attempts/{attempt}/start", `{"session_ref":"walk","reason":"walk"}`},
+		{ops.OpAttemptHeartbeat, http.MethodPost, "/attempts/{attempt}/heartbeat", `{"progress_note":"walk"}`},
+		{ops.OpAttemptRelease, http.MethodPost, "/attempts/{attempt}/release", `{"reason":"walk"}`},
 		{ops.OpMetaDescribe, http.MethodGet, "/meta", ""},
 	} {
 		path, sent := s.path, s.body
@@ -85,6 +92,9 @@ func TestTS5_EveryRouteAnswersAsTheContractSays(t *testing.T) {
 		body := answerOf(t, s.op, o, res.Body)
 		if id, ok := body["id"].(string); ok {
 			vars[map[string]string{ops.OpTaskCreate: "task", ops.OpCredentialIssue: "credential", ops.OpLinkAdd: "link", ops.OpAttachmentAdd: "attachment", ops.OpAttachmentUpload: "file"}[s.op]] = id
+		}
+		if held, ok := body["attempt"].(map[string]any); ok && s.op == ops.OpQueueClaim {
+			vars["attempt"], _ = held["id"].(string)
 		}
 		if _, ok := vars["first"]; !ok && s.op == ops.OpTaskCreate {
 			vars["first"] = vars["task"]
