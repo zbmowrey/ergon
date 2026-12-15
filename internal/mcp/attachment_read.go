@@ -16,7 +16,8 @@ type AttachmentGetInput struct {
 
 func attachmentReadTools(core *ops.Core) map[string]func(*sdk.Server, ops.Entry) {
 	return map[string]func(*sdk.Server, ops.Entry){
-		ops.OpAttachmentList: func(s *sdk.Server, e ops.Entry) { addTool(s, e, readOnly(), attachmentList(core)) },
+		ops.OpAttachmentList:     func(s *sdk.Server, e ops.Entry) { addTool(s, e, readOnly(), attachmentList(core)) },
+		ops.OpAttachmentDownload: func(s *sdk.Server, e ops.Entry) { addTool(s, e, readOnly(), attachmentDownload(core)) },
 		ops.OpAttachmentUpload: func(s *sdk.Server, e ops.Entry) {
 			addTool(s, e, &sdk.ToolAnnotations{DestructiveHint: new(bool), IdempotentHint: true, OpenWorldHint: closedWorld}, attachmentUpload(core))
 		},

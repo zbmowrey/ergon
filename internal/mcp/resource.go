@@ -16,8 +16,9 @@ import (
 )
 
 // The resources of 05#11 (MCP-15) built so far: conveniences over reads, each answering exactly
-// what its read tool answers with default arguments, as application/json. The attachment resource
-// comes with attachment_download (W3-05), the open questions with question_list (phase 4); W3-11a.
+// what its read tool answers with default arguments, as application/json; a file's resource is
+// its bytes, as attachment_download carries them. The open questions come with question_list
+// (phase 4); W3-11a.
 const (
 	uriTasks     = "ergon://tasks/"
 	uriTask      = uriTasks + "{task}"
@@ -56,6 +57,20 @@ func addResources(s *sdk.Server, core *ops.Core, appURL string) {
 		}
 		return transport.BundleBody(got, domain.SurfaceMCP), nil
 	}))
+	s.AddResourceTemplate(&sdk.ResourceTemplate{
+		URITemplate: uriAttachments + "{id}", Name: "attachment",
+		Description: "A file's bytes, as attachment_download with no offset: text up to 256 KB, other bytes up to 1 MB",
+	}, func(ctx context.Context, req *sdk.ReadResourceRequest) (*sdk.ReadResourceResult, error) {
+		c, uri := callerOf(req.Extra), req.Params.URI
+		_, contents, err := fetchFile(ctx, core, c, AttachmentDownloadInput{Attachment: strings.TrimPrefix(uri, uriAttachments)})
+		if err != nil {
+			return nil, rpcError(ctx, c, uri, err)
+		}
+		contents.URI = uri
+		res := &sdk.ReadResourceResult{Contents: []*sdk.ResourceContents{contents}}
+		res.CacheScope = scopePrivate
+		return res, nil
+	})
 	s.AddResource(&sdk.Resource{
 		URI: uriMeta, Name: "meta", MIMEType: mimeJSON,
 		Description: "What is valid, by part and size, as meta_describe with part index",

@@ -6,8 +6,9 @@ import (
 	"github.com/zbmowrey/ergon/internal/core/ops"
 )
 
-// attachmentRows are the attachment reads' rows (P-11): ERG-1's links and the seeded attachment by
-// its id; a kind that is not one, and an id that is no attachment, are refused.
+// attachmentRows are the attachment rows (P-11): ERG-1's links, the seeded attachment by its id and
+// the seeded file's bytes; a kind that is not one, an id that is no attachment and a pointer's
+// bytes are refused.
 func attachmentRows() map[string]row {
 	get := func(path string, args map[string]any) call {
 		return call{method: http.MethodGet, path: path, args: args}
@@ -23,6 +24,10 @@ func attachmentRows() map[string]row {
 		ops.OpAttachmentList: {
 			accepted: get("/tasks/ERG-1/attachments?kind=link&limit=1", map[string]any{"task": "ERG-1", "kind": "link", "limit": 1}),
 			refused:  new(get("/tasks/ERG-1/attachments?kind=diary", map[string]any{"task": "ERG-1", "kind": "diary"})),
+		},
+		ops.OpAttachmentDownload: {
+			accepted: get("/attachments/{file}/content", map[string]any{"attachment": "{file}"}),
+			refused:  new(get("/attachments/{attachment}/content", map[string]any{"attachment": "{attachment}"})),
 		},
 		ops.OpAttachmentGet: {
 			accepted: get("/attachments/{attachment}", map[string]any{"attachment": "{attachment}"}),
