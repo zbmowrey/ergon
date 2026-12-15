@@ -22,7 +22,7 @@ import (
 func (m *model) claimable(_ *rapid.T, lanes []string, kind *string, anyKind bool) []domain.Task {
 	var out []domain.Task
 	for _, t := range m.tasks {
-		if t.Lane != nil && slices.Contains(lanes, *t.Lane) && (anyKind || domain.AgentKindFits(&t, kind)) &&
+		if t.DeletedAt == nil && t.Lane != nil && slices.Contains(lanes, *t.Lane) && (anyKind || domain.AgentKindFits(&t, kind)) &&
 			len(domain.NotEligibleBecause(&t, m.eligibility(t), m.h.Clock.Now())) == 0 {
 			out = append(out, t)
 		}

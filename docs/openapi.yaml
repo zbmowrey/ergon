@@ -2402,6 +2402,44 @@ paths:
         "429": {$ref: '#/components/responses/TooManyRequests'}
         "503": {$ref: '#/components/responses/Unavailable'}
         default: {$ref: '#/components/responses/Internal'}
+  /tasks/{task}/delete:
+    post:
+      operationId: task.delete
+      summary: Hide a done or dropped task from every list, board and count, with a reason; nothing is removed (DL-1)
+      tags: [task]
+      x-ergon-capability: [admin]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+        - name: task
+          in: path
+          required: true
+          schema:
+            type: string
+            description: The task's id or key, such as ERG-12.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TaskDelete'}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Task'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "404": {$ref: '#/components/responses/NotFound'}
+        "409": {$ref: '#/components/responses/Conflict'}
+        "413": {$ref: '#/components/responses/ContentTooLarge'}
+        "415": {$ref: '#/components/responses/UnsupportedMediaType'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
   /tasks/{task}/drop:
     post:
       operationId: task.drop
@@ -2623,6 +2661,44 @@ paths:
         content:
           application/json:
             schema: {$ref: '#/components/schemas/TaskReopen'}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Task'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "404": {$ref: '#/components/responses/NotFound'}
+        "409": {$ref: '#/components/responses/Conflict'}
+        "413": {$ref: '#/components/responses/ContentTooLarge'}
+        "415": {$ref: '#/components/responses/UnsupportedMediaType'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
+  /tasks/{task}/restore:
+    post:
+      operationId: task.restore
+      summary: Bring a deleted task back as it was (DL-3)
+      tags: [task]
+      x-ergon-capability: [admin]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+        - name: task
+          in: path
+          required: true
+          schema:
+            type: string
+            description: The task's id or key, such as ERG-12.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TaskRestore'}
       responses:
         "200":
           description: Success
@@ -7014,6 +7090,14 @@ components:
           description: The owner's handle, when a relay records the owner's decision (A-3).
       required: [decision]
       additionalProperties: false
+    TaskDelete:
+      type: object
+      properties:
+        reason:
+          type: string
+          description: Why the task is deleted.
+      required: [reason]
+      additionalProperties: false
     TaskDrop:
       type: object
       properties:
@@ -8015,6 +8099,13 @@ components:
         reason:
           type: string
           description: Why the task is reopened.
+      additionalProperties: false
+    TaskRestore:
+      type: object
+      properties:
+        reason:
+          type: string
+          description: Why the task is restored.
       additionalProperties: false
     TaskTag:
       type: object

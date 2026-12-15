@@ -52,7 +52,7 @@ func (d doc) MarshalJSON() ([]byte, error) {
 func resultNames() map[string]string {
 	const task, attachment, attemptAnswer, question, actor = "Task", "Attachment", "AttemptAnswer", "Question", "Actor"
 	return map[string]string{
-		ops.OpTaskCreate: "TaskCreated", ops.OpTaskCreateBatch: "TaskBatchCreated", ops.OpTaskUpdate: task, ops.OpTaskTag: task, ops.OpTaskUntag: task, ops.OpTaskReady: task, ops.OpTaskDecideApproval: task, ops.OpTaskUnready: task, ops.OpTaskBlock: task, ops.OpTaskUnblock: task, ops.OpTaskClose: task, ops.OpReviewAccept: task, ops.OpReviewRequestChanges: task, ops.OpTaskReopen: task, ops.OpTaskDrop: task, ops.OpTaskMove: task, ops.OpTaskGet: "TaskGot", ops.OpTaskList: "TaskPage", ops.OpTaskSearch: "SearchHits", ops.OpTaskBundle: "Bundle", ops.OpTaskHistory: "EventPage", ops.OpEventList: "EventPage",
+		ops.OpTaskCreate: "TaskCreated", ops.OpTaskCreateBatch: "TaskBatchCreated", ops.OpTaskUpdate: task, ops.OpTaskTag: task, ops.OpTaskUntag: task, ops.OpTaskReady: task, ops.OpTaskDecideApproval: task, ops.OpTaskUnready: task, ops.OpTaskBlock: task, ops.OpTaskUnblock: task, ops.OpTaskClose: task, ops.OpReviewAccept: task, ops.OpReviewRequestChanges: task, ops.OpTaskReopen: task, ops.OpTaskDrop: task, ops.OpTaskDelete: task, ops.OpTaskRestore: task, ops.OpTaskMove: task, ops.OpTaskGet: "TaskGot", ops.OpTaskList: "TaskPage", ops.OpTaskSearch: "SearchHits", ops.OpTaskBundle: "Bundle", ops.OpTaskHistory: "EventPage", ops.OpEventList: "EventPage",
 		ops.OpLinkAdd: "Link", ops.OpLinkRemove: "Link",
 		ops.OpActorSave: actor, ops.OpActorDisable: actor, ops.OpActorList: "ActorList", ops.OpActorMe: "ActorMe",
 		ops.OpLaneSave: "Lane", ops.OpLaneArchive: "Lane", ops.OpLaneList: "LaneList", ops.OpTagUpdate: "Tag",

@@ -28,6 +28,14 @@ func DecodeTaskReopen(task string, body map[string]any) (ops.TaskReopen, error) 
 	return in, decodeMove(ops.OpTaskReopen+" takes ready and reason", body, &in.Reason, map[string]*bool{argReady: &in.Ready})
 }
 
+// DecodeTaskDeletion reads task.delete's or task.restore's one argument beside the task: the reason.
+func DecodeTaskDeletion(op string) func(string, map[string]any) (ops.TaskDeletion, error) {
+	return func(task string, body map[string]any) (ops.TaskDeletion, error) {
+		in := ops.TaskDeletion{Task: task}
+		return in, decodeMove(op+" takes reason", body, &in.Reason, nil)
+	}
+}
+
 // argForce is the argument that takes a held task from its holder (F-1).
 const argForce = "force"
 
