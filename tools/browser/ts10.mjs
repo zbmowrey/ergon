@@ -120,13 +120,17 @@ async function main() {
             const kept = await page.inputValue('#edit-title');
             if (kept === 'TS-10 owner text kept') pass('stale edit refused, text kept', (await refusal.innerText()).trim());
             else fail('stale edit', 'the editor lost the text: ' + JSON.stringify(kept));
+            // BG-2: the conflict view names the field changed meanwhile, beside the owner's text.
+            const conflict = await page.getByTestId('conflict').innerText();
+            if (conflict.includes('Description') && conflict.includes('changed meanwhile')) pass('conflict view names the change');
+            else fail('conflict view', JSON.stringify(conflict));
             await audit(page, 'task page, stale refusal');
         } catch {
             fail('stale edit', 'no refusal shown');
         }
         got = await api('GET', '/tasks/' + key);
         if (got.title !== 'TS-10 edited by the owner') fail('stale edit', 'it overwrote the task: ' + got.title);
-        await page.getByRole('button', { name: 'Save' }).click();
+        await page.getByRole('button', { name: 'Apply mine on top' }).click();
         await page.getByRole('button', { name: 'Edit Title' }).waitFor();
         got = await api('GET', '/tasks/' + key);
         if (got.title === 'TS-10 owner text kept' && got.description === 'changed meanwhile') {

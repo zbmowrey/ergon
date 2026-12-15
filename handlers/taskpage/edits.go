@@ -98,11 +98,22 @@ func Edit(r *web.Request) *web.Response {
 	in := ops.TaskUpdate{Task: key, Fields: domain.Input{form.Field: value}, ExpectedVersion: &version}
 	if _, err = services.From(r).Core.UpdateTask(r.Context(), frame.Caller(r), in); err != nil {
 		if ref, ok := domain.RefusalOf(err); ok && ref.Code == domain.CodeVersionConflict {
-			return say(errKey, StaleEdit)
+			return stale(errKey, ref.ChangedFields)
 		}
 		return refused(errKey, err)
 	}
 	return web.Redirect("/t/" + key)
+}
+
+// stale is a stale edit (BG-2): the sentence under the editor's key, and under its key + "_changed"
+// the fields changed since the page loaded, comma separated, so the editor can show each one now
+// beside the owner's text and offer "apply mine on top" or "discard mine".
+func stale(key string, changed []string) *web.Response {
+	errs := validation.Errors{{Field: key, Messages: []string{StaleEdit}}}
+	if len(changed) > 0 {
+		errs = append(errs, validation.FieldError{Field: key + "_changed", Messages: []string{strings.Join(changed, ",")}})
+	}
+	return web.Fail(&web.InputError{Fields: errs})
 }
 
 // say is one form's error, in the page's own words.
