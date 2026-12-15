@@ -73,7 +73,11 @@ func TestS08_AC2_AnActorsRateHoldsAcrossItsTokens(t *testing.T) {
 func TestEveryRouteHasTheRateOfItsKind(t *testing.T) {
 	for _, rt := range rest.Routes() {
 		e, _ := ops.EntryNamed(rt.Op)
-		if want := transport.Class(e.Kind); rt.Class() != want {
+		want := transport.Class(e.Kind)
+		if rt.Limit == transport.LimitUpload {
+			want = transport.ClassUpload // 04#11: uploads have their own rate
+		}
+		if rt.Class() != want {
 			t.Errorf("%s %s counts as %s, want %s", rt.Method, rt.Path, rt.Class(), want)
 		}
 	}

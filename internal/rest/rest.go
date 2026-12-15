@@ -51,6 +51,7 @@ var routes = []Route{ //nolint:gochecknoglobals // a read-only route and status 
 	{Op: ops.OpTaskUntag, Method: http.MethodPost, Path: "/tasks/{task}/untag", Limit: transport.LimitJSON, handle: (*api).taskUntag},
 	{Op: ops.OpTaskHistory, Method: http.MethodGet, Path: "/tasks/{task}/history", Limit: transport.LimitJSON, handle: (*api).taskHistory},
 	{Op: ops.OpAttachmentAdd, Method: http.MethodPost, Path: "/tasks/{task}/attachments", Limit: transport.LimitJSON, handle: (*api).attachmentAdd},
+	{Op: ops.OpAttachmentUpload, Method: http.MethodPost, Path: "/tasks/{task}/attachments/upload", Limit: transport.LimitUpload, handle: (*api).attachmentUpload},
 	{Op: ops.OpAttachmentList, Method: http.MethodGet, Path: "/tasks/{task}/attachments", Limit: transport.LimitJSON, handle: (*api).attachmentList},
 	{Op: ops.OpAttachmentGet, Method: http.MethodGet, Path: "/attachments/{attachment}", Limit: transport.LimitJSON, handle: (*api).attachmentGet},
 	{Op: ops.OpCommentAdd, Method: http.MethodPost, Path: "/tasks/{task}/comments", Limit: transport.LimitJSON, handle: (*api).commentAdd},

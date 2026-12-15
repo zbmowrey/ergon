@@ -13,6 +13,13 @@ func attachmentRows() map[string]row {
 		return call{method: http.MethodGet, path: path, args: args}
 	}
 	return map[string]row{
+		ops.OpAttachmentUpload: {
+			accepted: call{
+				method: http.MethodPost, path: "/tasks/ERG-1/attachments/upload?file_name=parity.txt&reason=TS-6", body: "Parity",
+				args: map[string]any{"task": "ERG-1", "file_name": "parity.txt", "text": "Parity", "reason": "TS-6"}, key: "parity-upload-1",
+			},
+			refused: &call{method: http.MethodPost, path: "/tasks/ERG-1/attachments/upload", body: "x", args: map[string]any{"task": "ERG-1", "text": "x"}, key: "parity-upload-2"},
+		},
 		ops.OpAttachmentList: {
 			accepted: get("/tasks/ERG-1/attachments?kind=link&limit=1", map[string]any{"task": "ERG-1", "kind": "link", "limit": 1}),
 			refused:  new(get("/tasks/ERG-1/attachments?kind=diary", map[string]any{"task": "ERG-1", "kind": "diary"})),

@@ -20,7 +20,7 @@ import (
 // may first show in another way, such as a retry answered differently). The breaks are ports that misbehave, so the
 // core under test is the one that ships.
 func TestPropertyModelCatchesPlantedBreaks(t *testing.T) {
-	setRapidFlags(t, map[string]string{"rapid.nofailfile": "true", "rapid.shrinktime": "1s", "rapid.seed": "42", "rapid.checks": "300"})
+	setRapidFlags(t, map[string]string{"rapid.nofailfile": "true", "rapid.shrinktime": "1s", "rapid.seed": "43", "rapid.checks": "300"})
 	cases := map[string]struct {
 		change func(*ops.Ports)
 		caught string

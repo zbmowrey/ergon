@@ -53,7 +53,8 @@ func ts5Walk(t *testing.T, version string) {
 		ops.OpTaskBundle:     {"task": task["key"], "max_bytes": 16384},
 		ops.OpTaskList:       {"tags": []string{"ts5"}, "order": "age_in_status", "fields": []string{"owner_words", "tags"}, "limit": 1},
 		ops.OpTaskUpdate:     {"task": task["key"], "priority": "high", "owner_words": nil, "expected_version": 1}, ops.OpEventList: {"after_seq": 0, "limit": 2}, ops.OpActorList: {}, ops.OpActorMe: {},
-		ops.OpLaneList: {"include_archived": true}, ops.OpTagList: {"limit": 1}, ops.OpMetaDescribe: {},
+		ops.OpAttachmentUpload: {"task": task["key"], "file_name": "walk.txt", "text": "walk"},
+		ops.OpLaneList:         {"include_archived": true}, ops.OpTagList: {"limit": 1}, ops.OpMetaDescribe: {},
 	} {
 		ts5Call(t, cs, op, args)
 		called[op] = true

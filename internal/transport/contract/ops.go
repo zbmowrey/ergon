@@ -24,6 +24,8 @@ type Operation struct {
 	Upsert bool
 	// Markdown says the REST answer may also be text/markdown, chosen by a parameter (04#8.1).
 	Markdown bool
+	// Raw says REST's body is the bytes themselves (04#9): the other arguments are query parameters.
+	Raw bool
 }
 
 // versioned says the operation must carry expected_version (04#5): REST answers 428 without it.
@@ -202,7 +204,7 @@ func operations() []Operation {
 		}, page()...), Result: EventPage(), Status: ok},
 		attachmentAddOp(),
 		commentAddOp(),
-		commentListOp(), attachmentListOp(), attachmentGetOp(),
+		commentListOp(), attachmentListOp(), attachmentGetOp(), attachmentUploadOp(),
 		{Name: ops.OpLinkAdd, args: []member{
 			req("from", described(str(), "The task that depends on, duplicates, supersedes, follows up or relates to the other: its id or key.")),
 			req("to", described(str(), "The other task: its id or key.")), req("kind", enumOf("link_kind")),
@@ -394,6 +396,18 @@ func attachmentListOp() Operation {
 	}, page()...), Result: Items(Attachment()), Status: http.StatusOK, Tool: object("A page of attachments, oldest first.",
 		req("items", listOf(Attachment())), opt("next_cursor", described(str(), "Present when more follow: pass it as cursor.")),
 		opt("truncated", described(boolean(), "The page ended early to stay within 32 KB.")))}
+}
+
+// attachmentUploadOp is attachment.upload's contract: REST's body is the file (04#9), MCP's the
+// text or base64 of a small one (05#10.1). A file the task holds already answers 200.
+func attachmentUploadOp() Operation {
+	return Operation{Name: ops.OpAttachmentUpload, Raw: true, args: []member{
+		taskArg(), req("file_name", described(str(), "The file's name, one line.")),
+		{name: "text", only: domain.SurfaceMCP, schema: described(str(), "The file as UTF-8 text, at most 256 KB; or content_base64.")},
+		{name: "content_base64", only: domain.SurfaceMCP, schema: described(str(), "The bytes in base64, at most 1 MB decoded; a larger file goes to REST's upload (25 MB).")},
+		opt("role", enumOf("attachment_role")), opt("title", str()), opt("description", str()), reason(),
+	}, Result: Attachment(), Tool: object("The file, its task, and whether the task held it already.",
+		req("attachment", Attachment()), req("task", TaskRef()), req("deduplicated", boolean())), Status: http.StatusOK, Upsert: true}
 }
 
 // attachmentGetOp is attachment.get's contract: one attachment's fields, never its bytes.
