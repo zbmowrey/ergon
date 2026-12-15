@@ -1,0 +1,17 @@
+period 2026-12-01, 3 days, America/Toronto
+done 5: A B C F H
+dropped 1: D
+closed without an attempt: C
+day 2026-12-01: done 2 (A C), wip 1 (E)
+day 2026-12-02: done 0, wip 2 (E F)
+day 2026-12-03: done 3 (B F H), wip 2 (E G)
+lead: n 5, median 4h0m0s, p85 72h15m0s (A B C F H)
+cycle: too few (n = 4) (A B F H)
+wait before work: n 6, median 30m0s, p85 45h0m0s (A B E F G H)
+in inbox: too few (n = 1) (C)
+in ready: n 9, median 1h0m0s, p85 16h0m0s (A B D E F G H)
+in claimed: n 7, median 30m0s, p85 30m0s (A B E F G H)
+in in_progress: n 6, median 2h0m0s, p85 26h0m0s (A B F G H)
+in in_review: too few (n = 1) (A)
+in done: too few (n = 2) (B G)
+wip now: ready 1, claimed 1, in_progress 1; active 2
