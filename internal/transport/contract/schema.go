@@ -189,7 +189,12 @@ func TaskGot() *Schema {
 	s.Properties["truncated"] = described(boolean(), "A text was cut and ends with …: only with view=summary.")
 	s.Properties["attachments"] = described(listOf(Attachment()), "The task's attachments, first 50: only with include=attachments.")
 	s.Properties["links"] = described(listOf(Link()), "The task's links from either end, first 50: only with include=links.")
-	s.PropertyOrder = append(s.PropertyOrder, "attachments", "links", "notes", "url", "truncated")
+	s.Properties["children"] = described(listOf(TaskRow()), "The task's children with their status, first 50: only with include=children.")
+	counts := object("A parent's children by status group, derived (PC-5).",
+		req("total", integer()), req("open", integer()), req("done", integer()), req("dropped", integer()))
+	s.Properties["child_counts"] = described(counts, "Only on a parent: how many children are done out of how many.")
+	s.Properties["closable"] = described(boolean(), "Only on a parent: it has children and none is open.")
+	s.PropertyOrder = append(s.PropertyOrder, "attachments", "links", "children", "child_counts", "closable", "notes", "url", "truncated")
 	return s
 }
 
