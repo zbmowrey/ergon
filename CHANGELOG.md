@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.12.0](https://github.com/zbmowrey/ergon/compare/v0.11.0...v0.12.0) (2026-12-15)
+
+
+### Features
+
+* **api:** attachment.download on REST (W3-05) ([#306](https://github.com/zbmowrey/ergon/issues/306)) ([74d5ab0](https://github.com/zbmowrey/ergon/commit/74d5ab0c9b6c94382d63f0216b38dbcce3ce48b7))
+* **mcp:** attachment_download and its resource (W3-05) ([#311](https://github.com/zbmowrey/ergon/issues/311)) ([ccfd714](https://github.com/zbmowrey/ergon/commit/ccfd71467680c76f8fb642afe653ce22354c59af))
+* **ui:** task page view and its component test (W5-02, part 1) ([#315](https://github.com/zbmowrey/ergon/issues/315)) ([40814fe](https://github.com/zbmowrey/ergon/commit/40814fec34bf5d53753f22f27a432d4ca9cae8a4))
+* **ui:** the frame: views, counts by status, live mark (W5-01) ([#310](https://github.com/zbmowrey/ergon/issues/310)) ([5c1feb8](https://github.com/zbmowrey/ergon/commit/5c1feb8bb6442577d2236ef472c4a99828bd5a81))
+* **ui:** the task List at /tasks (W5-01) ([#314](https://github.com/zbmowrey/ergon/issues/314)) ([9d1c6d5](https://github.com/zbmowrey/ergon/commit/9d1c6d50049a4b5987edb3a50daa0cf79bffba98))
+
 ## [0.11.0](https://github.com/zbmowrey/ergon/compare/v0.10.0...v0.11.0) (2026-12-15)
 
 
