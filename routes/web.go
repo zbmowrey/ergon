@@ -12,6 +12,7 @@ import (
 	"github.com/zbmowrey/ergon/handlers/sessions"
 	"github.com/zbmowrey/ergon/handlers/taskpage"
 	"github.com/zbmowrey/ergon/handlers/tasks"
+	"github.com/zbmowrey/ergon/handlers/views"
 	"github.com/zbmowrey/ergon/handlers/waiting"
 )
 
@@ -47,6 +48,7 @@ func Web(route *routing.Router, _ *config.Config) {
 		route.Post("/waiting/{key}/decide", waiting.Decide)
 		route.Post("/questions/{question}/answer", answers.Answer)
 		route.Post("/t/{key}/review", answers.Review)
+		route.Post("/views", views.Save)
 		route.Post("/logout", sessions.Destroy)
 	})
 
