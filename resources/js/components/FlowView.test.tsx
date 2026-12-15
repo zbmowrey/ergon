@@ -28,7 +28,7 @@ const page = (extra: Partial<FlowPage> = {}): FlowPage => ({
     wip_now: [{ id: 'in_progress', n: 1, keys: ['E-4'] }],
     active_wip: 1,
     in_status: [{ id: 'ready', label: 'ready', stat: stat(), previous: stat() }],
-    flags: [],
+    flags: [{ id: 'aging', n: 2, keys: ['E-4', 'E-5'] }],
     problem: '',
     ...extra,
 });
@@ -54,11 +54,12 @@ describe('FlowView', () => {
         expect(html).toContain('▲ 100% longer');
     });
 
-    it('shows work in progress now by status and time in status, each linked', () => {
+    it('shows work in progress now by status, time in status and the counts by flag, each linked', () => {
         const html = render(page());
         expect(html).toContain('In progress');
         expect(html).toContain('Ready');
-        expect(html).toContain('href="/tasks?keys=E-4"');
+        expect(html).toContain('aging');
+        expect(html).toContain('href="/tasks?keys=E-4%2CE-5"');
     });
 
     it('offers 7, 30 and 90 days and a range, keeping the filters (O-20 criterion 2)', () => {
@@ -72,9 +73,10 @@ describe('FlowView', () => {
     });
 
     it('says when nothing was counted instead of linking an empty List', () => {
-        const html = render(page({ done: { id: 'done', n: 0, keys: [] }, in_status: [], wip_now: [] }));
+        const html = render(page({ done: { id: 'done', n: 0, keys: [] }, in_status: [], flags: [], wip_now: [] }));
         expect(html).toContain('No stay in a status ended in this period.');
         expect(html).toContain('Nothing open.');
+        expect(html).toContain('No flag is set.');
     });
 
     it('shows a refusal or an unreadable address as a sentence', () => {

@@ -152,6 +152,24 @@ func TestO20_AC2_ThePeriodAndTheFiltersChooseWhatIsCounted(t *testing.T) {
 	}
 }
 
+// W6-08: the open tasks under each flag are counted and linked: an overdue task shows under overdue.
+func TestFlowCountsOpenTasksByFlagWithTheirKeys(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	client = client.ActingAs(&user)
+	ctx := client.Context()
+	in := domain.Input{"title": "w608 late", "goal": "g", "project": "w608-flags", "lane": domain.LaneAny, "due_at": time.Now().Add(-48 * time.Hour)}
+	late, err := services.From(ctx).Core.CreateTask(ctx, ownerCaller, ops.TaskInput{Fields: in})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := flowProp(t, client, url.Values{"project": {"w608-flags"}})
+	if p.at(t, "flags", 0, "id") != "overdue" || p.at(t, "flags", 0, "n") != float64(1) ||
+		strings.Join(stringsOf(t, p.at(t, "flags", 0, "keys")), ",") != late.Key {
+		t.Errorf("flags %v; want one overdue task, %s", p.at(t, "flags"), late.Key)
+	}
+}
+
 func TestFlowSaysInWordsWhenThePeriodCannotBeRead(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
