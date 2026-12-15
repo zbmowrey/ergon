@@ -113,3 +113,10 @@ func TestOnlyTheServingProcessesStartTheMetricsListener(t *testing.T) {
 		}
 	}
 }
+
+// W4-03a: an instance that never set attachments.max_total_bytes reports its default, 5 GiB.
+func TestTheFilesCapDefaultsToTheSettingsDefault(t *testing.T) {
+	if got := defaultFilesCap(); got != 5368709120 {
+		t.Errorf("default cap %d, want 5368709120", got)
+	}
+}

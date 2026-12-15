@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -165,7 +166,8 @@ func TestS19_AC2ScrapeValuesReadThePoolTheQueueAndTheSocketServer(t *testing.T) 
 }
 
 // 10#7 (W4-03): tasks by status, the stored file bytes and their cap, read from the tables at
-// scrape time. Every status is reported, 0 when no task has it; a set cap replaces the default.
+// scrape time. Every status is reported; a set cap replaces the default. The test database may
+// hold rows other tests committed, so the counts are checked as changes.
 func TestS19_AC2ScrapeValuesReadTasksAndAttachmentBytes(t *testing.T) {
 	client := surfaces(t)
 	reg := metrics.NewRegistry()
@@ -174,16 +176,15 @@ func TestS19_AC2ScrapeValuesReadTasksAndAttachmentBytes(t *testing.T) {
 		Pool:   func() *sql.DB { return db.From(client.Context()).Pool() },
 		Tables: func() services.Queryer { return db.From(client.Context()) },
 	})
-	scrape := func() string {
-		var b strings.Builder
-		reg.WriteTo(&b)
-		return b.String()
-	}
+	scrape := func() map[string]float64 { return scrapeValues(t, reg) }
 	before := scrape()
-	for _, want := range []string{"\nergon_tasks{status=\"inbox\"} 0\n", "\nergon_tasks{status=\"dropped\"} 0\n", "\nergon_attachment_bytes 0\n", "\nergon_attachment_cap_bytes 5.36870912e+09\n"} {
-		if !strings.Contains(before, want) {
-			t.Errorf("the empty instance's scrape has no %q:\n%s", want, before)
+	for _, s := range []string{"inbox", "ready", "claimed", "in_progress", "needs_owner", "blocked", "in_review", "done", "dropped"} {
+		if _, ok := before[`ergon_tasks{status="`+s+`"}`]; !ok {
+			t.Errorf("the scrape has no ergon_tasks for status %s: %v", s, before)
 		}
+	}
+	if _, ok := before["ergon_attachment_bytes"]; !ok {
+		t.Errorf("the scrape has no ergon_attachment_bytes: %v", before)
 	}
 
 	var task string
@@ -202,13 +203,39 @@ func TestS19_AC2ScrapeValuesReadTasksAndAttachmentBytes(t *testing.T) {
 		t.Fatalf("upload: %d %s", res.Status, res.Body)
 	}
 	if _, err := db.From(client.Context()).ExecContext(client.Context(),
-		"insert into settings (key, value, updated_at) values ('attachments.max_total_bytes', '1000', now())"); err != nil {
+		"insert into settings (key, value, updated_at) values ('attachments.max_total_bytes', '1000', now()) "+
+			"on conflict (key) do update set value = excluded.value"); err != nil {
 		t.Fatal(err)
 	}
 	after := scrape()
-	for _, want := range []string{"\nergon_tasks{status=\"inbox\"} 2\n", "\nergon_attachment_bytes 11\n", "\nergon_attachment_cap_bytes 1000\n"} {
-		if !strings.Contains(after, want) {
-			t.Errorf("the scrape has no %q:\n%s", want, after)
-		}
+	inbox := `ergon_tasks{status="inbox"}`
+	if got := after[inbox] - before[inbox]; got != 2 {
+		t.Errorf("inbox went up by %v, want 2", got)
 	}
+	if got := after["ergon_attachment_bytes"] - before["ergon_attachment_bytes"]; got != 11 {
+		t.Errorf("stored bytes went up by %v, want 11", got)
+	}
+	if got := after["ergon_attachment_cap_bytes"]; got != 1000 {
+		t.Errorf("the cap is %v, want the setting's 1000", got)
+	}
+}
+
+// scrapeValues is each sample of a scrape of reg, by series name and labels.
+func scrapeValues(t *testing.T, reg *metrics.Registry) map[string]float64 {
+	t.Helper()
+	var b strings.Builder
+	reg.WriteTo(&b)
+	out := map[string]float64{}
+	for line := range strings.SplitSeq(b.String(), "\n") {
+		name, value, ok := strings.Cut(line, " ")
+		if !ok || strings.HasPrefix(line, "#") {
+			continue
+		}
+		v, err := strconv.ParseFloat(value, 64)
+		if err != nil {
+			t.Fatalf("scrape line %q: %v", line, err)
+		}
+		out[name] = v
+	}
+	return out
 }
