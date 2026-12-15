@@ -519,6 +519,8 @@ in favour of Ergon's rendering.
 
 **Gate G1** follows (section 6).
 
+**Status (2026-12-15): phase 3 is done on 0.16.0** (405d1da). Judged by the W3-14+W3-15 exit review, one Opus row (FT-c; decision W3-15a): E3.1, E3.2 (under W3-13a), E3.4, E3.5 and E3.6 met; E3.3 met on a scratch instance and in CI, its run against the released instance owed (W3-15a); DOD-P-3 read by W3-15a. Phase 4 goes on from main as it stands.
+
 ### 5.2.1 Phase 3 cut into tasks
 
 Cut on 2026-12-14 (know task 20261214-77), while phase 2's exit chain (W2-41's runs, W2-46, W2-47,

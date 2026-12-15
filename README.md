@@ -97,7 +97,7 @@ call to `/mcp`:
 
 Ergon is **pre-1.0** and under construction. The first build phase is done: the pipeline from a
 commit to a signed release to a running deployment works, and its gates have each been seen to
-refuse a bad change. The second build phase is done: tasks work on both REST and MCP (release 0.10.0). Filing and the rest come next. It is built on Laravel Go, which is itself in beta.
+refuse a bad change. The second build phase is done: tasks work on both REST and MCP (release 0.10.0). The third build phase is done: filing, search, batches, files, the brief and MCP resources and prompts (release 0.16.0). The queue and the dashboard come next. It is built on Laravel Go, which is itself in beta.
 Version 1 is meant for a private network only: it is not hardened for exposure to the internet.
 
 ## Guard rails and Scorecard
