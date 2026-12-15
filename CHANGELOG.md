@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.19.0](https://github.com/zbmowrey/ergon/compare/v0.18.0...v0.19.0) (2026-12-15)
+
+
+### Features
+
+* **api:** attempt.get and attempt.list on REST and MCP (W4-05) ([#336](https://github.com/zbmowrey/ergon/issues/336)) ([a628742](https://github.com/zbmowrey/ergon/commit/a628742afd6f5d7c478e1d66cf3b7b2b86ecb5a5))
+* **api:** force, attempt_ended and notices (W4-08) ([#343](https://github.com/zbmowrey/ergon/issues/343)) ([734c49c](https://github.com/zbmowrey/ergon/commit/734c49c2db87e7ba35168521390ea8044fdbfdf4))
+* **api:** review.accept and review.request_changes (W4-07) ([#345](https://github.com/zbmowrey/ergon/issues/345)) ([fe754b8](https://github.com/zbmowrey/ergon/commit/fe754b8171791b1b9d3dc7925f93b66f7ab330ab))
+* **api:** stuck as data: attempt.nudge and the beat (W4-09) ([#346](https://github.com/zbmowrey/ergon/issues/346)) ([0909a09](https://github.com/zbmowrey/ergon/commit/0909a09d4fa9b9dfcfdcfd5344a29c3583cabc6c))
+* **core:** lane counts in queue.peek (W4-10) ([#334](https://github.com/zbmowrey/ergon/issues/334)) ([04104bb](https://github.com/zbmowrey/ergon/commit/04104bb08d6744dc430ee46ed2ba67e645a5ea6d))
+* **core:** questions: ask, answer, list and withdraw (W4-06) ([#341](https://github.com/zbmowrey/ergon/issues/341)) ([fcbadb3](https://github.com/zbmowrey/ergon/commit/fcbadb3bd7dfd4d3b19e9a16cf07934f1ef5fbe4))
+* **ui:** answer questions, accept or return reviews (W5-09) ([#349](https://github.com/zbmowrey/ergon/issues/349)) ([cdfc17b](https://github.com/zbmowrey/ergon/commit/cdfc17bc3729c19feca4f71aa7eed8a143cd2fe7))
+
+
+### Bug Fixes
+
+* **core:** a dispatcher claims for a holder without consume ([#342](https://github.com/zbmowrey/ergon/issues/342)) ([38e0356](https://github.com/zbmowrey/ergon/commit/38e035621fe10556dc4803570025a4b3f7cabd8d))
+
 ## [0.18.0](https://github.com/zbmowrey/ergon/compare/v0.17.0...v0.18.0) (2026-12-15)
 
 
