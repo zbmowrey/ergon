@@ -67,7 +67,8 @@ func TestPostViewsSavesAView(t *testing.T) {
 		t.Errorf("GET /views does not end with the new view: %v", items)
 	}
 	wantProblem(t, a.do(http.MethodPost, "/api/v1/views", "application/json", strings.NewReader(body)), http.StatusConflict, "duplicate")
-	replace := `{"id":"` + v["id"].(string) + `","expected_version":1,"name":"Marching order","kind":"board","query":"tag=marching-order"}`
+	id, _ := v["id"].(string)
+	replace := `{"id":"` + id + `","expected_version":1,"name":"Marching order","kind":"board","query":"tag=marching-order"}`
 	replaced := a.do(http.MethodPost, "/api/v1/views", "application/json", strings.NewReader(replace))
 	if r := decode(t, replaced); replaced.StatusCode != http.StatusOK || r["kind"] != "board" || r["version"] != float64(2) {
 		t.Errorf("replace: %d %s", replaced.StatusCode, replaced.Body)
