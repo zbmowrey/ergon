@@ -14,6 +14,7 @@ const (
 	fieldExpiresAt   = "expires_at"
 	fieldVersion     = "version"
 	fieldAttempt     = "attempt"
+	fieldClaimed     = "claimed"
 	fieldFormat      = "format"
 	fieldSessionRef  = "session_ref"
 	fieldWorkerLabel = "worker_label"
@@ -60,10 +61,10 @@ func ClaimJSON(ans ops.ClaimAnswer, format string, surface domain.Surface) map[s
 		for why, n := range ans.Waiting {
 			waiting[why] = n
 		}
-		return map[string]any{"claimed": false, "eligible_count": 0, "waiting": waiting}
+		return map[string]any{fieldClaimed: false, "eligible_count": 0, "waiting": waiting}
 	}
 	out := map[string]any{
-		"claimed": true, "accepted": ans.Accepted, fieldAttempt: AttemptJSON(*ans.Attempt), fieldTask: TaskRefJSON(*ans.Task),
+		fieldClaimed: true, "accepted": ans.Accepted, fieldAttempt: AttemptJSON(*ans.Attempt), fieldTask: TaskRefJSON(*ans.Task),
 		"lease": LeaseJSON(ans.Lease), "notices": []any{},
 	}
 	switch {
@@ -99,9 +100,20 @@ func PeekJSON(lanes []ops.LanePeek) map[string]any {
 		for _, a := range p.OpenAttempts {
 			open = append(open, AttemptJSON(a))
 		}
-		out = append(out, map[string]any{fieldLane: p.Lane, "eligible_count": p.EligibleCount, "next": next, "open_attempts": open})
+		out = append(out, map[string]any{fieldLane: p.Lane, "eligible_count": p.EligibleCount, "counts": countsJSON(p.Counts), "next": next, "open_attempts": open})
 	}
 	return map[string]any{"lanes": out}
+}
+
+// countsJSON is C-17's counts for one lane; the oldest age is null when nothing is ready.
+func countsJSON(c ops.LaneCounts) map[string]any {
+	var age any
+	if c.OldestReadySecs != nil {
+		age = *c.OldestReadySecs
+	}
+	return map[string]any{
+		"ready": c.Ready, "waiting": c.Waiting, fieldClaimed: c.Claimed, "needs_owner": c.NeedsOwner, "oldest_ready_age_seconds": age,
+	}
 }
 
 // DecodeQueueClaim reads queue.claim's arguments by name, the same on REST (the body) and MCP:

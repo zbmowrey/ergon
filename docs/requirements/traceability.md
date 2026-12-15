@@ -46,12 +46,12 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | C-09 | Hand in a result | must | M | 02#10.2, 02#13.3, 08#7 |  | 4 |  |
 | C-10 | Ask the owner a question and wait without losing the task | must | M | 02#11, 08#8 |  | 4 |  |
 | C-11 | Pick up the owner's answer and carry on | must | M | 02#11, 08#8 | answered 2026-12-11 | 4 |  |
-| C-12 | Run a task in a different lane, inside the routing rules | should | S | 02#6, 08#4.3 |  | 4 |  |
+| C-12 | Run a task in a different lane, inside the routing rules | should | S | 02#6, 08#4.3 |  | 4 | done |
 | C-13 | See stuck claims as data | must | M | 02#14, 02#15, 07#7.2, 08#9.2 |  | 4 |  |
 | C-14 | Learn at once when the task changed under me | must | M | 02#14, 04#5, 08#10 |  | 4 |  |
 | C-15 | Retry safely after a lost connection | must | S | 04#4, 05#5.5, 08#11 |  | 4 |  |
 | C-16 | Act under my own identity | must | S | 02#3, 04#3, 08#2.1 |  | 4 (from 2) |  |
-| C-17 | See the queue for each lane | should | S | 02#16.3, 08#5 |  | 4 |  |
+| C-17 | See the queue for each lane | should | S | 02#16.3, 08#5 |  | 4 | done |
 | C-18 | Pause handing work to a borrowed worker | could | S | 02#14, 05#7.5, 08#9.3 |  | 4 |  |
 | C-19 | Record what an attempt cost | could | S | 02#10.3 |  | 4 |  |
 | O-01 | See every task in a list | must | M | 07#3.1, 07#12 |  | 5 |  |

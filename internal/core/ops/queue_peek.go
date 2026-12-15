@@ -20,8 +20,20 @@ type QueuePeek struct {
 type LanePeek struct {
 	Lane          string        `json:"lane"`
 	EligibleCount int           `json:"eligible_count"`
+	Counts        LaneCounts    `json:"counts"`
 	Next          []domain.Task `json:"next"`
 	OpenAttempts  []AttemptView `json:"open_attempts"`
+}
+
+// LaneCounts is what C-17 asks of a lane: tasks ready to claim, ready but waiting on a dependency or
+// a time, held by a worker (claimed or in progress), waiting for the owner, and the age of the oldest
+// task that can be claimed now (nil when none). Tasks of lane `any` count in every lane (LN-1).
+type LaneCounts struct {
+	Ready           int    `json:"ready"`
+	Waiting         int    `json:"waiting"`
+	Claimed         int    `json:"claimed"`
+	NeedsOwner      int    `json:"needs_owner"`
+	OldestReadySecs *int64 `json:"oldest_ready_age_seconds"`
 }
 
 // PeekQueue is queue.peek (02#16.3): what a claim would take, claiming nothing. Eligibility leaves
@@ -85,11 +97,16 @@ func (c *Core) peekLane(ctx context.Context, l domain.Lane, includeAccepted bool
 	if includeAccepted {
 		lanes = append(lanes, l.AcceptsFrom...)
 	}
-	ids, n, err := c.ports.Queue.EligibleTasks(ctx, ClaimQuery{Lanes: lanes, AnyKind: true, Now: now}, limit)
+	q := ClaimQuery{Lanes: lanes, AnyKind: true, Now: now}
+	ids, n, err := c.ports.Queue.EligibleTasks(ctx, q, limit)
 	if err != nil {
 		return LanePeek{}, err
 	}
-	p := LanePeek{Lane: l.Key, EligibleCount: n, Next: []domain.Task{}, OpenAttempts: []AttemptView{}}
+	counts, err := c.laneCounts(ctx, q, n)
+	if err != nil {
+		return LanePeek{}, err
+	}
+	p := LanePeek{Lane: l.Key, EligibleCount: n, Counts: counts, Next: []domain.Task{}, OpenAttempts: []AttemptView{}}
 	for _, id := range ids {
 		t, terr := c.task(ctx, id.String())
 		if terr != nil {
