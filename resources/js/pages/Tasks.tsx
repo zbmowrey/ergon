@@ -1,21 +1,59 @@
-import { Head } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
+import { useEffect, useState } from 'react';
 
+import FilterBar from '../components/FilterBar';
 import Frame from '../components/Frame';
+import TaskTable, { type TaskRow } from '../components/TaskTable';
 import { useLive } from '../lib/live';
 import type { Counts } from '../lib/statuses';
+import { type Filters, filtersFrom } from '../lib/task-query';
 
 interface Props {
     counts: Counts;
+    page: { items: TaskRow[]; next_cursor: string; problem: string };
+    lanes: string[];
+    tags: string[];
 }
 
-export default function Tasks({ counts }: Props) {
+// Relative times are re-rendered from the timestamps the page holds (07 V-3).
+const TICK_MS = 30_000;
+
+export default function Tasks({ counts, page, lanes, tags }: Props) {
     const live = useLive();
+    const { url } = usePage();
+    const filters = filtersFrom(url.includes('?') ? url.slice(url.indexOf('?')) : '');
+    const [now, setNow] = useState(() => new Date());
+    useEffect(() => {
+        const timer = window.setInterval(() => setNow(new Date()), TICK_MS);
+        return () => window.clearInterval(timer);
+    }, []);
+
+    const go = (next: Filters) => router.get('/tasks', next, { preserveState: true, preserveScroll: true });
+    // Load more asks for the page alone with the next cursor; the items are appended and the address keeps the filters only.
+    const loadMore = () => router.reload({ only: ['page'], data: { cursor: page.next_cursor }, preserveUrl: true });
 
     return (
         <>
             <Head title="Tasks" />
             <Frame view="list" counts={counts} live={live}>
-                <h1 className="text-lg font-medium">Tasks</h1>
+                <h1 className="sr-only">Tasks</h1>
+                <FilterBar key={url} filters={filters} lanes={lanes} tags={tags} onChange={go} />
+                <TaskTable
+                    rows={page.items}
+                    problem={page.problem}
+                    filtered={Object.keys(filters).some((n) => n !== 'sort')}
+                    now={now}
+                />
+                {page.next_cursor && !page.problem && (
+                    <button
+                        type="button"
+                        data-testid="load-more"
+                        onClick={loadMore}
+                        className="mt-4 rounded border border-gray-300 px-3 py-1 text-sm"
+                    >
+                        Load more
+                    </button>
+                )}
             </Frame>
         </>
     );
