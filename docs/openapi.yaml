@@ -947,7 +947,7 @@ paths:
       operationId: queue.claim
       summary: Claim the next ready task of a lane, or one by id, with a lease to keep by heartbeat; nothing ready is an answer, not an error
       tags: [queue]
-      x-ergon-capability: [consume]
+      x-ergon-capability: [consume, dispatch]
       parameters:
         - {$ref: '#/components/parameters/IdempotencyKey'}
         - {$ref: '#/components/parameters/SessionRef'}
