@@ -107,10 +107,7 @@ func TestFlagsAndTheStuckCountReachTheViews(t *testing.T) {
 		t.Errorf("attention=stuck: %v", stuck)
 	}
 
-	props := pageObject(t, client.Get("/board").AssertOK().AssertInertia("Board").Body).Props
-	if props["stuck"] != float64(0) {
-		t.Errorf("the frame's stuck count: %v", props["stuck"])
-	}
+	client.Get("/board").AssertOK().AssertInertia("Board").ReloadOnly("stuck").AssertOK().AssertProp("stuck", 0)
 	page := pageObject(t, client.Get("/t/"+key).AssertOK().AssertInertia("Task").Body).Props
 	if _, ok := at(t, page, "task", "flags").([]any); !ok || at(t, page, "task", "attention") != "none" {
 		t.Errorf("task page flags %v attention %v", at(t, page, "task", "flags"), at(t, page, "task", "attention"))

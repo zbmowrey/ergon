@@ -33,7 +33,8 @@ func With(r *web.Request, props inertia.Props) inertia.Props {
 	props["counts"] = inertia.Lazy(func(ctx context.Context) (map[domain.Status]int, error) {
 		return core.CountTasksByStatus(ctx, caller)
 	}).LiveOn(realtime.Instance, realtime.Signal{})
-	props["stuck"] = inertia.Lazy(func(ctx context.Context) (int, error) {
+	// Deferred: the count scans the open tasks for flags, which must not hold up the view's first screen (O-01 criterion 3).
+	props["stuck"] = inertia.Defer(func(ctx context.Context) (int, error) {
 		return StuckCount(ctx, core, caller)
 	}).LiveOn(realtime.Instance, realtime.Signal{})
 	props["seq"] = inertia.Lazy(func(ctx context.Context) (int64, error) { return Seq(ctx, core, caller) })
