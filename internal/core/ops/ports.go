@@ -260,8 +260,11 @@ type AttachmentStore interface {
 	// TaskFile reads the task's file whose checksum is sha256, or returns ErrNotFound (AT-2).
 	TaskFile(ctx context.Context, task uuid.UUID, sha256 string) (domain.Attachment, error)
 	// FileBytes is the size of every stored file added up, removed ones included, since their
-	// bytes stay (attachments.max_total_bytes).
+	// bytes stay (attachments.max_total_bytes); a redacted file's bytes are gone.
 	FileBytes(ctx context.Context) (int64, error)
+	// RedactAttachment writes a's text fields and RedactedAt over the stored attachment (E-7); when
+	// RedactedAt is set, the file's bytes are deleted. ErrNotFound when there is none.
+	RedactAttachment(ctx context.Context, a domain.Attachment) error
 }
 
 // AttachmentQuery selects a page of one task's attachments: of the kind and role when set, the
@@ -297,6 +300,9 @@ type CommentStore interface {
 	// LastComments reads one task's last n comments (at most PageMax), oldest first (created_at,
 	// then id): the summary view's notes (P-20).
 	LastComments(ctx context.Context, task uuid.UUID, n int) ([]domain.Comment, error)
+	// RedactComment writes c's body over the stored comment with its id (E-7), the one change of a
+	// comment; ErrNotFound when there is none.
+	RedactComment(ctx context.Context, c domain.Comment) error
 }
 
 // CommentQuery selects a page of one task's comments: of the kinds named (every kind when none),
@@ -350,6 +356,9 @@ type EventStore interface {
 	Events(ctx context.Context, q EventQuery) ([]domain.Event, error)
 	// HighWaterSeq is the highest seq committed: every event up to it can be read (04#7.5).
 	HighWaterSeq(ctx context.Context) (int64, error)
+	// RedactEvents replaces every value of field with domain.RedactedMarker in the events about
+	// the row of entity with id (E-7), a null value left null: the one change an event takes.
+	RedactEvents(ctx context.Context, entity domain.Entity, id uuid.UUID, field string) error
 }
 
 // EventQuery selects events: seq above After and at most Through, and the filters that are set.

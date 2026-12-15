@@ -14,6 +14,16 @@ import (
 	"github.com/google/uuid"
 )
 
+const allowRedaction = `-- name: AllowRedaction :exec
+SELECT set_config('ergon.redaction', 'on', true)
+`
+
+// E-7: lets this transaction rewrite events' changes (schema 0019); nothing else of an event.
+func (q *Queries) AllowRedaction(ctx context.Context) error {
+	_, err := q.db.ExecContext(ctx, allowRedaction)
+	return err
+}
+
 const highWaterSeq = `-- name: HighWaterSeq :one
 SELECT seq FROM event_counter WHERE one
 `
@@ -155,6 +165,41 @@ func (q *Queries) ListEvents(ctx context.Context, arg ListEventsParams) ([]Event
 		return nil, err
 	}
 	return items, nil
+}
+
+const redactEventChanges = `-- name: RedactEventChanges :execrows
+UPDATE events SET changes = (
+SELECT jsonb_agg(CASE WHEN c.item ->> 'field' = $1::text THEN jsonb_build_object(
+'field', c.item -> 'field',
+'before', CASE WHEN c.item -> 'before' = 'null'::jsonb THEN c.item -> 'before' ELSE $2::jsonb END,
+'after', CASE WHEN c.item -> 'after' = 'null'::jsonb THEN c.item -> 'after' ELSE $2::jsonb END
+) ELSE c.item END ORDER BY c.n)
+FROM jsonb_array_elements(events.changes) WITH ORDINALITY AS c (item, n)
+)
+WHERE entity = $3::text AND entity_id = $4::uuid
+AND changes @> jsonb_build_array(jsonb_build_object('field', $1::text))
+`
+
+type RedactEventChangesParams struct {
+	Field    string
+	Marker   json.RawMessage
+	Entity   string
+	EntityID uuid.UUID
+}
+
+// E-7: in every event about the row that holds the field, its values become the marker; a null
+// value stays null.
+func (q *Queries) RedactEventChanges(ctx context.Context, arg RedactEventChangesParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, redactEventChanges,
+		arg.Field,
+		arg.Marker,
+		arg.Entity,
+		arg.EntityID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const setLastEventSeq = `-- name: SetLastEventSeq :exec

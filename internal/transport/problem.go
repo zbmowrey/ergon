@@ -26,6 +26,8 @@ const (
 	CodeVersionRequired = "version_required"
 	// CodeIdempotencyKeyRequired answers a write sent without an Idempotency-Key (IK-1, IK-1a).
 	CodeIdempotencyKeyRequired = "idempotency_key_required"
+	// CodeRedacted answers the download of a file whose bytes a redaction destroyed (04#9, E-7).
+	CodeRedacted = "redacted"
 )
 
 // titles are fixed per code (04#10); detail says what to do next.
@@ -59,6 +61,7 @@ var titles = map[string]string{ //nolint:gochecknoglobals // a read-only table o
 	CodeRateLimited:           "Too many calls; wait and send it again",
 
 	CodeIdempotencyKeyRequired: "Send an Idempotency-Key with every write",
+	CodeRedacted:               "The content was redacted",
 }
 
 // Title is the fixed title of a problem code, and whether the code has one (04#10).

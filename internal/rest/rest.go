@@ -76,6 +76,7 @@ var routes = []Route{ //nolint:gochecknoglobals // a read-only route and status 
 	{Op: ops.OpLaneList, Method: http.MethodGet, Path: "/lanes", Limit: transport.LimitJSON, handle: (*api).laneList},
 	{Op: ops.OpTagUpdate, Method: http.MethodPatch, Path: "/tags/{tag}", Limit: transport.LimitJSON, handle: (*api).tagUpdate},
 	{Op: ops.OpTagList, Method: http.MethodGet, Path: "/tags", Limit: transport.LimitJSON, handle: (*api).tagList},
+	{Op: ops.OpAdminRedact, Method: http.MethodPost, Path: "/admin/redact", Limit: transport.LimitJSON, handle: (*api).adminRedact},
 	{Op: ops.OpSettingSet, Method: http.MethodPut, Path: "/settings/{key}", Limit: transport.LimitJSON, handle: (*api).settingSet},
 	{Op: ops.OpMetaDescribe, Method: http.MethodGet, Path: "/meta", Limit: transport.LimitJSON, handle: (*api).metaDescribe},
 	{Op: ops.OpCredentialIssue, Method: http.MethodPost, Path: "/credentials", Limit: transport.LimitJSON, handle: (*api).credentialIssue},
@@ -244,6 +245,11 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 		return
 	}
 	switch {
+	case errors.Is(err, ops.ErrRedacted):
+		transport.WriteProblem(w, r, transport.Problem{
+			Status: http.StatusGone, Code: transport.CodeRedacted,
+			Detail: "The file's bytes were redacted by the owner (E-7); its fields remain.",
+		})
 	case errors.Is(err, ops.ErrIdempotencyInFlight):
 		w.Header().Set("Retry-After", "1")
 		transport.WriteProblem(w, r, transport.Problem{

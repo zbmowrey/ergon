@@ -1,0 +1,152 @@
+package ops
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/zbmowrey/ergon/internal/core/domain"
+)
+
+// OpAdminRedact replaces private content stored by mistake with a marker, in its row and in every
+// event that held it (E-7, S-06): admin, on REST and the dashboard (MCP-16).
+const OpAdminRedact = "admin.redact"
+
+// ErrRedacted is what attachment.download returns for a file whose bytes a redaction destroyed:
+// REST answers it 410 redacted (04#9).
+var ErrRedacted = errors.New("ops: the file's bytes were redacted")
+
+// RedactInput is what admin.redact takes: the row by entity and id, its field, and the reason E-4
+// requires.
+type RedactInput struct {
+	Entity domain.Entity `json:"entity"`
+	ID     string        `json:"id"`
+	Field  string        `json:"field"`
+	Reason *string       `json:"reason,omitempty"`
+}
+
+// Redaction is admin.redact's answer (04#6): the row, the field and the seq of the redaction's
+// event.
+type Redaction struct {
+	Entity   domain.Entity `json:"entity"`
+	ID       uuid.UUID     `json:"id"`
+	Field    string        `json:"field"`
+	EventSeq int64         `json:"event_seq"`
+}
+
+// redacted is the body's answer: the redaction and the task its event is on, whose last_event_seq
+// the pipeline sets once the event has its seq. It is kept for a replay as the Redaction.
+type redacted struct {
+	r    Redaction
+	task domain.Task
+}
+
+func (x *redacted) result() Redaction {
+	if x.task.LastEventSeq != 0 {
+		x.r.EventSeq = x.task.LastEventSeq
+	}
+	return x.r
+}
+
+// MarshalJSON keeps the answer for a replay as the Redaction with its seq.
+func (x *redacted) MarshalJSON() ([]byte, error) { return json.Marshal(x.result()) }
+
+// UnmarshalJSON reads a kept answer back.
+func (x *redacted) UnmarshalJSON(b []byte) error { return json.Unmarshal(b, &x.r) }
+
+// Redact replaces one field of one task, comment or attachment with the marker in its row and in
+// every event about that row that held it; a file's content is its bytes, which are deleted (E-7).
+// One admin.redact event on the row's task records who, when, which field and why, without the
+// value. It always writes that event, even when the row's field is already null or the marker:
+// the field's old values may still sit in the events (decision W3-09b).
+func (c *Core) Redact(ctx context.Context, caller domain.Caller, in RedactInput) (Redaction, error) {
+	out, err := write(ctx, c, caller, writeOp[RedactInput, *redacted]{
+		op: OpAdminRedact, in: in,
+		validate: func(in RedactInput) error { return domain.CheckRedaction(in.Entity, in.Field, in.Reason) },
+		body: func(ctx context.Context, in RedactInput, now time.Time) (*redacted, []effect, error) {
+			x, err := c.redactRow(ctx, in, now)
+			if err != nil {
+				return nil, nil, err
+			}
+			if err = c.ports.Events.RedactEvents(ctx, in.Entity, x.r.ID, in.Field); err != nil {
+				return nil, nil, err
+			}
+			e := &domain.Event{Action: OpAdminRedact, Entity: in.Entity, EntityID: x.r.ID, Changes: domain.RedactionChanges(in.Field), Reason: in.Reason}
+			return x, []effect{{event: e, task: &x.task}}, nil
+		},
+	})
+	if err != nil {
+		return Redaction{}, err
+	}
+	return out.result(), nil
+}
+
+// redactRow replaces the field in the row under its task's lock and writes the task: a task's
+// field moves its version (E-1); a comment or attachment is a row on the task, whose version stays
+// (W2-32c).
+func (c *Core) redactRow(ctx context.Context, in RedactInput, now time.Time) (*redacted, error) {
+	x := &redacted{r: Redaction{Entity: in.Entity, Field: in.Field}}
+	taskRef, save, err := c.redactOnTask(ctx, in, now, x)
+	if err != nil {
+		return nil, err
+	}
+	t, err := c.taskForUpdate(ctx, taskRef)
+	if err != nil {
+		return nil, err
+	}
+	if in.Entity == domain.EntityTask {
+		x.r.ID = t.ID
+		domain.RedactTask(&t, in.Field)
+		t.Version++
+		t.UpdatedAt = now
+	} else if err = save(ctx); err != nil {
+		return nil, err
+	}
+	t.LastActivityAt = now
+	if err = c.ports.Tasks.UpdateTask(ctx, t); err != nil {
+		return nil, err
+	}
+	x.task = t
+	return x, nil
+}
+
+// redactOnTask finds the comment or attachment in names and returns its task and the write that
+// redacts it, the row's id set on x; a task names itself and needs no other write.
+func (c *Core) redactOnTask(ctx context.Context, in RedactInput, now time.Time, x *redacted) (string, func(context.Context) error, error) {
+	if in.Entity == domain.EntityComment {
+		cm, err := c.comment(ctx, in.ID)
+		if err != nil {
+			return "", nil, err
+		}
+		x.r.ID = cm.ID
+		cm.Body = domain.RedactedMarker
+		return cm.TaskID.String(), func(ctx context.Context) error { return c.ports.Comments.RedactComment(ctx, cm) }, nil
+	}
+	if in.Entity == domain.EntityAttachment {
+		a, err := c.attachment(ctx, in.ID)
+		if err != nil {
+			return "", nil, err
+		}
+		x.r.ID = a.ID
+		a = domain.RedactAttachment(a, in.Field, now)
+		return a.TaskID.String(), func(ctx context.Context) error { return c.ports.Attachments.RedactAttachment(ctx, a) }, nil
+	}
+	return in.ID, nil, nil
+}
+
+// comment reads one comment by its id; anything else is not_found.
+func (c *Core) comment(ctx context.Context, ref string) (domain.Comment, error) {
+	missing := &domain.RefusalError{Code: domain.CodeNotFound, Entity: domain.EntityComment, Detail: "no comment " + ref}
+	id, err := uuid.Parse(ref)
+	if err != nil {
+		return domain.Comment{}, missing
+	}
+	cm, err := c.ports.Comments.Comment(ctx, id)
+	if errors.Is(err, ErrNotFound) {
+		return domain.Comment{}, missing
+	}
+	return cm, err
+}

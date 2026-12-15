@@ -22,3 +22,7 @@ AND (sqlc.narg(kinds)::text IS NULL OR kind = ANY(string_to_array(sqlc.narg(kind
 AND (sqlc.narg(after_at)::timestamptz IS NULL OR (created_at, id) > (sqlc.narg(after_at)::timestamptz, sqlc.narg(after_id)::uuid))
 ORDER BY created_at, id
 LIMIT sqlc.arg(row_limit);
+
+-- name: RedactComment :execrows
+-- E-7: the one change of a comment's body (CM-3 keeps the row).
+UPDATE comments SET body = $2 WHERE id = $1;

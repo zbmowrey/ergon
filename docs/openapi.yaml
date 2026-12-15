@@ -137,6 +137,37 @@ paths:
         "429": {$ref: '#/components/responses/TooManyRequests'}
         "503": {$ref: '#/components/responses/Unavailable'}
         default: {$ref: '#/components/responses/Internal'}
+  /admin/redact:
+    post:
+      operationId: admin.redact
+      summary: Replace private content stored by mistake with a marker in its row and every event that held it; a file's content is deleted (E-7)
+      tags: [admin]
+      x-ergon-capability: [admin]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AdminRedact'}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Redaction'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "409": {$ref: '#/components/responses/Conflict'}
+        "413": {$ref: '#/components/responses/ContentTooLarge'}
+        "415": {$ref: '#/components/responses/UnsupportedMediaType'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
   /attachments/{attachment}:
     get:
       operationId: attachment.get
@@ -2508,6 +2539,24 @@ components:
           description: 'Why: recorded on the event (OP-7).'
       required: [display_name, kind, capabilities]
       additionalProperties: false
+    AdminRedact:
+      type: object
+      properties:
+        entity:
+          type: string
+          description: The kind of row that holds the content.
+          enum: [task, comment, attachment]
+        id:
+          type: string
+          description: The row's id; a task may be named by its key.
+        field:
+          type: string
+          description: 'The field to redact: a text field of the task, a comment''s body, or an attachment''s text field or content (its bytes).'
+        reason:
+          type: string
+          description: Why the content is redacted; the event keeps it, never the content.
+      required: [entity, id, field, reason]
+      additionalProperties: false
     Attachment:
       type: object
       properties:
@@ -4237,6 +4286,20 @@ components:
           type: string
           description: The model that does the work.
       additionalProperties: false
+    Redaction:
+      type: object
+      properties:
+        entity:
+          type: string
+        id:
+          type: string
+          format: uuid
+        field:
+          type: string
+        event_seq:
+          type: integer
+      description: What was redacted, and the seq of the redaction's event.
+      required: [entity, id, field, event_seq]
     SearchHits:
       type: object
       properties:
