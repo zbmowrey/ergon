@@ -313,7 +313,7 @@ database to the point before the deploy (section 8) and accept losing the change
 | Migrate failed | Read the init container log; fix forward or roll back the pin (section 9); never edit the schema by hand |
 | Restore needed | Section 8, steps 1 to 3 against production instead of scratch, with the owner's go-ahead |
 
-Section 10.1 holds the entries for the alerts phase 1 could fire, and W4-03's two. The other rows become full entries when a run has used them once.
+Section 10.1 holds a full entry for every row above except "Restore needed", which is section 8 and is run by the restore drill (W7-05). Each entry ends with the date it was run, on a scratch instance with the failure induced (W7-06).
 
 ### 10.1 First runbook entries (W1-16)
 
@@ -323,7 +323,10 @@ each one fire are kept with the deployment's evidence.
 - **Ergon down** (critical). The web process's metrics target is down or gone, or web is not
   Ready. Check the pod's status and events; the `migrate` init container's log (a failed
   migration keeps the pod from starting: fix forward or roll the pin back, section 9); the web
-  container's last JSON lines; that the database answers.
+  container's last JSON lines; that the database answers. `/up` answers on any Host, so a green
+  `/up` does not clear the pod: see "400 on every request". *Run 2026-12-15 (W7-06):* web stopped; `/up` and
+  the web metrics port refused the connection (curl 000); worker kept serving its own metrics;
+  web back, `/up` 200.
 - **Error log burst.** More than 5 `"level":"error"` lines in 10 minutes. Read the lines: each
   carries `request_id` (also the `X-Request-Id` the caller saw) and, after the bearer check,
   `context.actor_id`. One cause repeating is usually the database or Reverb; a REST or MCP
@@ -334,7 +337,11 @@ each one fire are kept with the deployment's evidence.
 - **Queue failing.** A job failed for good in 15 minutes, or a ready job has waited more than
   5 minutes. A failed `ergon.signal.publish` with `ergon_reverb_up` at 0 is Reverb; jobs waiting
   with no failures mean the worker is stopped or stuck: check its container and its last lines.
-  Signals are one try (RT-12): nothing to replay; pages resync.
+  Signals are one try (RT-12): nothing to replay; pages resync. *Run 2026-12-15 (W7-06):* Reverb
+  stopped and one task created: the worker logged `broadcast: publishing to Reverb failed: dial tcp ...: connection refused`
+  (`job` `ergon.signal.publish`, level error), `ergon_signal_publish_failures_total` and the
+  `failed` outcome of `ergon_queue_jobs_total` rose by one, `ergon_reverb_up` read 0; after Reverb
+  started again it read 1.
 - **Socket server down.** `ergon_reverb_up` at 0 for 5 minutes: the reverb container is down or
   not listening on the publishers' address. Pages work; live updates stop until it is back.
 - **Signals late** (W4-03). A signal job was dropped for age in 10 minutes, or one was picked up
@@ -344,7 +351,78 @@ each one fire are kept with the deployment's evidence.
 - **Attachments near cap** (W4-03). Stored file bytes (`ergon_attachment_bytes`, removed files
   included: their chunks stay) above 80% of `attachments.max_total_bytes`
   (`ergon_attachment_cap_bytes`). At the cap uploads are refused with `limit_exceeded`. Find
-  the tasks holding the most bytes; raise the cap by setting, or redact what should not be there.
+  the tasks holding the most bytes (`attachment.list` per task); raise the cap by setting, or redact what should not be there.
+  *Run 2026-12-15 (W7-06):* cap set to 1000 bytes, a 905-byte file stored: `ergon_attachment_bytes` 905 beside
+  `ergon_attachment_cap_bytes` 1000 (90%, above the 80% line); a second 300-byte upload got 422
+  `limit_exceeded` with `limit` `attachments.max_total_bytes` and `max` 1000.
 - **Database backup stale** (critical). No successful base backup in 26 hours. This is the
   database cluster's own backup alert: check the backup tool's last run and the object store,
   then section 8.
+
+- **Signals late** (W4-03), second run. With the worker stopped and one task created, the web
+  metrics showed `ergon_queue_jobs_waiting` 2 and `ergon_queue_oldest_waiting_seconds` 7.4 and growing,
+  with `ergon_reverb_up` 1 and no failed job: the signature of a stopped worker, not of Reverb.
+  Worker started again: both fell to 0. *Run 2026-12-15 (W7-06).*
+- **Agents report 401.** The answer says why in `detail`, so read it before anything else
+  (`application/problem+json`, `code` `unauthenticated`, header `Www-Authenticate: Bearer`):
+
+  | `detail` | Meaning | Fix |
+  |---|---|---|
+  | `The bearer token was revoked.` | `credential.revoke` ran | Issue a new credential (`credential.issue`, admin); the old secret never works again |
+  | `The bearer token is not an Ergon token.` | Not a token this instance issued: truncated, wrong environment, a stale value in the worker's file | Re-read the token from where the agent stores it; compare its `prefix` with `credential.list` |
+  | `Send a bearer token in the Authorization header.` | No `Authorization: Bearer` header reached the app: a proxy dropped it, or the client sent none | Check the client's config and the proxy's header rules |
+
+  Expiry shows the same way (the credential carries `expires_at`; `credential.list` shows it). Changing
+  `APP_KEY` does **not** cause this: it ends dashboard sessions only, tokens are hashed in Postgres.
+  Clock skew matters only against `expires_at`. Unauthenticated calls are rate limited per address
+  (`Ratelimit: "unauthenticated";q=60;w=60`), so a looping agent soon sees 429 beside the 401. A 401 writes
+  no log line (the `--quiet` serve prints errors and lifecycle lines only): find it by `X-Request-Id` in the
+  caller's log, and by `credential.list` (`revoked_at`, `revoke_reason`, `last_used_at`).
+  *Run 2026-12-15 (W7-06):* an agent credential issued, used (200), revoked, used again: 401 `The bearer token was revoked.`
+  A garbage bearer gave `is not an Ergon token`, no header gave `Send a bearer token`.
+- **Board does not update live.** Pages load and are correct after a reload; changes only appear
+  on reload. Check in this order. (1) `ergon_reverb_up` on web and worker: 0 means the reverb container is
+  down or not listening on the publishers' address (`REVERB_HOST`, `REVERB_PORT`). (2) The worker: web
+  `ergon_queue_jobs_waiting` above 0 and `ergon_queue_oldest_waiting_seconds` growing means the worker is
+  stopped (see Signals late); the worker's last error lines name a failed publish. (3)
+  `BROADCAST_CONNECTION=reverb` on web and worker (with `log` or `discard` every private channel
+  subscription is refused). (4) The browser console for socket errors on the instance's name (TLS proxy
+  or idle timeout; Reverb pings every 30 s). The page's "not live" banner and the 30-second refetch
+  cover a short gap. *Run 2026-12-15 (W7-06):* Reverb stopped: `ergon_reverb_up` 0, worker log as in Queue
+  failing, pages and REST unaffected; Reverb started: 1. Worker stopped: see the second Signals late run.
+- **Leases expiring** (W4-18). The alert counts `lane_live` expiries only. Read the attempt
+  (`attempt.get`): `lease_state` `expired`, then after the sweep `state` `ended`, `outcome` `expired`,
+  `ended_by` `system`; its task goes back to `ready` with `status_reason` `lease_expired` (history shows
+  `request_id` `lease-sweep`). The web log has an info line `attempt: lease expired` with `task_id`,
+  `attempt_id`, `lane`, `lane_state`. Then ask: is the agent alive (its worker tab, session), did its
+  heartbeats fail (a 401 above, or 5xx), is Ergon slow (`ergon_http_request_duration_seconds`, database pool wait)?
+  Two things that look like a missing expiry: the sweep runs every 30 s, and the core ends nothing for one
+  heartbeat interval (300 s) after web starts, so after a restart attempts show `lease_state` `expired`
+  but stay `running` for up to about 5 minutes (S-11 criterion 3). `ergon_oldest_heartbeat_age_seconds`
+  climbing with no expiry has that cause first. A sleeping consumer machine gives `lane_quiet`, which
+  does not alert. *Run 2026-12-15 (W7-06):* lease set to 8 s, two attempts claimed in lane `scratch`, one
+  heartbeated every 4 s, the other left silent: 5 minutes after web started the sweep ended the silent
+  one (`ended_by` `system`, `outcome` `expired`), `ergon_lease_expiries_total{lane_state="lane_live"}` went
+  0 to 1, the task returned to `ready`, the heartbeating attempt stayed live. One expiry does not
+  reach the alert's threshold of more than 3 in 30 minutes; the rule itself is tested (W4-18).
+- **400 on every request.** Laravel Go answers 400 to any Host other than `APP_URL`'s. The 400 is
+  an HTML page ("400 Bad Request", no JSON problem body) on every route, REST included, so an
+  agent's client sees an unreadable error. **`/up` still answers 200** on any Host, so the pod stays
+  Ready and the Ergon-down alert stays silent: do not read a green `/up` as healthy. Check: does the
+  client use `APP_URL`'s host exactly (name and port, no bare address, no internal service name)? Did
+  `APP_URL` change or the proxy rewrite `Host`? Fix the client, or set `APP_URL` to the public name and
+  restart. The metrics listener is separate and is unaffected. *Run 2026-12-15 (W7-06):* the same
+  request with the right Host gave 200, with `Host: localhost:18107` (not `APP_URL`'s) gave 400 HTML;
+  `/up` gave 200 on both.
+- **Migrate failed.** The init container exits non-zero and the pod never starts (new code does
+  not serve). Its log names the migration: `migration \`<name>\` failed: <database error> (SQL: ...)`
+  followed by the statement; a database that cannot be reached prints only the connection error.
+  Each migration runs in its own transaction: earlier ones stay recorded in `migrations`, the failed one
+  leaves nothing, and a re-run fails the same way. Decide: a conflict with objects that should not be
+  there (restored into the wrong database, a hand edit) or a lock or statement timeout (the migrations
+  set `lock_timeout` 5 s, `statement_timeout` 60 s; retry in a quiet moment). Fix forward with a corrected
+  release, or roll the pin back (section 9; only safe when the release notes say the previous image
+  runs against the schema now in place). Never edit the schema by hand. *Run 2026-12-15 (W7-06):* a
+  database with a stray `tasks` table: `ergon migrate --force` exit 1 at `store_0003_tasks` with
+  `relation "tasks" already exists (SQLSTATE 42P07)`, five earlier migrations kept, the same error on re-run.
+  An unreachable database printed `failed to connect to ...: connection refused`.
