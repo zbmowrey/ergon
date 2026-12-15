@@ -70,6 +70,9 @@ func leakBodies() map[string]map[string]any {
 		ops.OpQueueClaim:       {"task": "{ready}", "worker_label": ownersWords},
 		ops.OpAttemptStart:     {"worker_label": ownersWords, "model": "leak"},
 		ops.OpAttemptHeartbeat: {"progress_note": ownersWords},
+		ops.OpQuestionAsk:      {"body": ownersWords, "recommendation": ownersWords, "blocking": false},
+		ops.OpQuestionAnswer:   {"answer": ownersWords, "revision": true},
+		ops.OpQuestionWithdraw: {"note": ownersWords},
 	}
 }
 
@@ -82,6 +85,7 @@ func leakToolArgs() map[string]map[string]string {
 		ops.OpTaskUnready: {"task": "other"}, ops.OpTaskBlock: {"task": "other"}, ops.OpTaskUnblock: {"task": "other"},
 		ops.OpQueueClaim: {"task": "ready2"}, ops.OpAttemptRelease: {"attempt": "attempt2"}, ops.OpAttemptFinish: {"attempt": "attempt4"},
 		ops.OpReviewAccept: {"task": "review2"}, ops.OpReviewRequestChanges: {"task": "review4"},
+		ops.OpQuestionWithdraw: {"question": "question3"},
 	}
 }
 
@@ -90,6 +94,7 @@ func leakToolArgs() map[string]map[string]string {
 func leakRestPaths() map[string]map[string]string {
 	return map[string]map[string]string{
 		ops.OpAttemptFinish: {"attempt": "attempt3"}, ops.OpReviewAccept: {"task": "review1"}, ops.OpReviewRequestChanges: {"task": "review3"},
+		ops.OpQuestionWithdraw: {"question": "question2"},
 	}
 }
 
@@ -112,15 +117,24 @@ func leakUICalls() map[string]func(l *leakRun) *webtest.Response {
 
 var pathParam = regexp.MustCompile(`\{([a-z]+)\}`)
 
+// leakRunSize is how many operations one run calls: each write costs its actor about eight writes,
+// and one application's rate allows an actor 300 writes a minute (04#11), so the catalogue is called
+// in parts, each part on its own application (W4-06).
+const leakRunSize = 30
+
 func TestS20_AC1_S20_AC2_NoTokenOrOwnersWordsInLogsOrErrors(t *testing.T) {
-	l := newLeakRun(t)
-	l.setUp()
-	for _, e := range ops.Catalogue() {
-		l.operation(e)
+	for part := range slices.Chunk(ops.Catalogue(), leakRunSize) {
+		t.Run(part[0].Name, func(t *testing.T) {
+			l := newLeakRun(t)
+			l.setUp()
+			for _, e := range part {
+				l.operation(e)
+			}
+			l.eventsHoldNoToken()
+			l.logsHoldNothing()
+			t.Logf("calls per operation (accepted, refused): %v; log lines: %d", l.got, len(l.sink.all(t)))
+		})
 	}
-	l.eventsHoldNoToken()
-	l.logsHoldNothing()
-	t.Logf("calls per operation (accepted, refused): %v; log lines: %d", l.got, len(l.sink.all(t)))
 }
 
 // leakRun is one run of the suite: the application, its captured log lines, the marked tokens and
@@ -192,6 +206,10 @@ func (l *leakRun) setUp() {
 	held3, held4 := l.heldAttempt(), l.heldAttempt()
 	review1, review2, review3, review4 := l.reviewTask(), l.reviewTask(), l.reviewTask(), l.reviewTask()
 	l.paths = map[string]string{"ready": ready, "ready2": ready2, "attempt": held, "attempt2": held2, "attempt3": held3, "attempt4": held4, "review1": review1, "review2": review2, "review3": review3, "review4": review4, "task": task["key"].(string), "other": other["key"].(string), "link": link["id"].(string), "link2": link2["id"].(string), "attachment": stored["id"].(string), "actor": "leak-agent", "lane": "leak-lane", "tag": "leak-tag", "credential": spare["id"].(string), "key": "dashboard.refresh_seconds"} //nolint:forcetypeassert // as above
+	for _, name := range []string{"question", "question2", "question3"} {                                                                                                                                                                                                                                                                                                                                                                                                                                                         // not blocking: the task stays in the inbox
+		asked := l.must(http.MethodPost, "/api/v1/tasks/"+l.paths["task"]+"/questions", map[string]any{"body": ownersWords, "blocking": false})
+		l.paths[name] = fmt.Sprint(asked["key"])
+	}
 	l.tools = map[string][]string{}
 	_, list := l.mcp(l.owner, "tools/list", map[string]any{})
 	for _, tool := range list["result"].(map[string]any)["tools"].([]any) { //nolint:forcetypeassert // as above
@@ -265,7 +283,7 @@ func (l *leakRun) restCalls(e ops.Entry, rt rest.Route, body map[string]any) {
 	for _, b := range refusals {
 		l.count(e.Name, l.send(rt.Method, path, l.bearer, b), b)
 	}
-	if missing := l.path(rt.Path, map[string]string{"task": "ERG-99999", "actor": "leak-none", "lane": "leak-none", "tag": "leak-none", "credential": domain.OwnerActorID().String(), "key": "leak.none", "link": domain.OwnerActorID().String(), "attachment": domain.OwnerActorID().String(), "attempt": domain.OwnerActorID().String()}); missing != path {
+	if missing := l.path(rt.Path, map[string]string{"task": "ERG-99999", "actor": "leak-none", "lane": "leak-none", "tag": "leak-none", "credential": domain.OwnerActorID().String(), "key": "leak.none", "link": domain.OwnerActorID().String(), "attachment": domain.OwnerActorID().String(), "attempt": domain.OwnerActorID().String(), "question": "Q-99999"}); missing != path {
 		l.count(e.Name, l.send(rt.Method, missing, l.bearer, raw), raw)
 	}
 }

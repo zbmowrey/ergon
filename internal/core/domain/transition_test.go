@@ -102,7 +102,41 @@ func transitionCases() []transitionCase {
 		},
 		{name: "ready a closed task", task: readyTask("done"), move: domain.Move{Op: "task.ready"}, code: "invalid_transition"},
 		{name: "an operation that moves nothing", task: readyTask("inbox"), move: domain.Move{Op: "task.get"}, code: "invalid_transition"},
-	}, attemptTransitionCases(held, note)...)
+	}, append(attemptTransitionCases(held, note), questionTransitionCases(held)...)...)
+}
+
+// questionTransitionCases drive the rows of a question (T-11 to T-13, Q-2, Q-3).
+func questionTransitionCases(held func(*domain.Task)) []transitionCase {
+	resume := func(s domain.Status) func(*domain.Task) { return func(t *domain.Task) { t.ResumeStatus = new(s) } }
+	return []transitionCase{
+		{
+			name: "ask the holder's question", task: with(readyTask("in_progress"), held), move: domain.Move{Op: "question.ask", ByHolder: true},
+			row: "T-11", to: "needs_owner", reason: "question", resume: "in_progress",
+		},
+		{
+			name: "ask on a claim", task: with(readyTask("claimed"), held), move: domain.Move{Op: "question.ask", ByHolder: true},
+			row: "T-11", to: "needs_owner", reason: "question", resume: "in_progress",
+		},
+		{name: "ask on inbox", task: readyTask("inbox"), move: domain.Move{Op: "question.ask"}, row: "T-12", to: "needs_owner", reason: "question", resume: "inbox"},
+		{name: "ask on ready", task: readyTask("ready"), move: domain.Move{Op: "question.ask"}, row: "T-12", to: "needs_owner", reason: "question", resume: "ready"},
+		{name: "ask on a blocked task", task: readyTask("blocked"), move: domain.Move{Op: "question.ask"}, code: "invalid_transition"},
+		{
+			name: "answered, back to work", task: with(with(readyTask("needs_owner"), held), resume(domain.StatusInProgress)),
+			move: domain.Move{Op: "question.answer"}, row: "T-13", to: "in_progress", reason: "answered",
+		},
+		{
+			name: "answered, released while waiting", task: with(readyTask("needs_owner"), resume(domain.StatusReady)),
+			move: domain.Move{Op: "question.answer"}, row: "T-13", to: "ready", reason: "answered",
+		},
+		{
+			name: "withdrawn, back to inbox", task: with(readyTask("needs_owner"), resume(domain.StatusInbox)),
+			move: domain.Move{Op: "question.withdraw"}, row: "T-13", to: "inbox", reason: "answered",
+		},
+		{
+			name: "answered, the ready rule fails since", task: with(domain.Task{Title: "t", Status: "needs_owner"}, resume(domain.StatusReady)),
+			move: domain.Move{Op: "question.answer"}, row: "T-13", to: "inbox", reason: "answered",
+		},
+	}
 }
 
 // attemptTransitionCases drive the rows of a claim and its attempt (T-05 to T-10, T-15 to T-19).
@@ -169,13 +203,17 @@ func docTransitions() []string {
 		"T-08 lease.sweep [claimed in_progress] [ready] [] [lease_expired] false",
 		"T-09 lease.sweep [claimed in_progress] [blocked] [] [attempts_exhausted] false",
 		"T-10 attempt.heartbeat [ready blocked] [claimed in_progress] [] [revived] false",
+		"T-11 question.ask [claimed in_progress] [needs_owner] [] [question] false",
+		"T-12 question.ask [inbox ready] [needs_owner] [produce] [question] false",
+		"T-13 task.decide_approval [needs_owner] [ready inbox] [admin relay] [approved] false",
+		"T-13 question.answer [needs_owner] [in_progress ready inbox] [admin relay] [answered] false",
+		"T-13 question.withdraw [needs_owner] [in_progress ready inbox] [produce] [answered] false",
+		"T-14 task.decide_approval [needs_owner] [inbox] [admin relay] [approval_declined] false",
 		"T-15 attempt.finish [in_progress] [done] [] [] false",
 		"T-16 attempt.finish [in_progress] [in_review] [] [] false",
 		"T-17 attempt.finish [in_progress] [blocked] [] [attempt_partial attempt_blocked attempt_failed] false",
 		"T-18 review.accept [in_review] [done] [admin relay produce] [] false",
 		"T-19 review.request_changes [in_review] [ready] [admin relay produce] [changes_requested] false",
-		"T-13 task.decide_approval [needs_owner] [ready inbox] [admin relay] [approved] false",
-		"T-14 task.decide_approval [needs_owner] [inbox] [admin relay] [approval_declined] false",
 		"T-20 task.block [inbox ready claimed in_progress] [blocked] [produce] [manual no_response] true",
 		"T-21 task.unblock [blocked] [ready inbox] [produce] [unblocked] false",
 		"T-22 task.drop [inbox ready claimed in_progress needs_owner blocked in_review] [dropped] [produce] [] true",
@@ -225,7 +263,7 @@ func TestATransitionOutsideTheTableListsWhatIsAllowed(t *testing.T) {
 	if !ok || r.Code != domain.CodeInvalidTransition || r.Status != "done" || joined(r.Allowed) != "task.reopen" {
 		t.Fatalf("want invalid_transition from done allowing task.reopen, got %v", r)
 	}
-	if got := joined(domain.AllowedFrom("ready")); got != "attempt.heartbeat queue.claim task.block task.close task.drop task.unready task.update" {
+	if got := joined(domain.AllowedFrom("ready")); got != "attempt.heartbeat question.ask queue.claim task.block task.close task.drop task.unready task.update" {
 		t.Errorf("AllowedFrom(ready) = %q", got)
 	}
 }

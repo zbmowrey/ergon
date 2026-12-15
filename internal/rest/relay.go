@@ -12,6 +12,8 @@ import (
 // relayed is a write whose body may speak for the owner (on_behalf_of, A-3): decode reads the
 // body with the path's task, call makes the write, and the answer is status with answer's body.
 type relayed[I, O any] struct {
+	// param is the path's value decode takes: task unless named.
+	param  string
 	decode func(task string, raw map[string]json.RawMessage) (I, string, error)
 	call   func(ctx context.Context, c domain.Caller, in I) (O, error)
 	status int
@@ -23,7 +25,11 @@ func (rw relayed[I, O]) serve(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &body) {
 		return
 	}
-	in, onBehalfOf, err := rw.decode(r.PathValue("task"), body)
+	param := rw.param
+	if param == "" {
+		param = "task"
+	}
+	in, onBehalfOf, err := rw.decode(r.PathValue(param), body)
 	if err != nil {
 		fail(w, r, err)
 		return

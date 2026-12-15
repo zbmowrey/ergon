@@ -22,6 +22,7 @@ type Subject struct {
 	Links       ops.LinkStore
 	Comments    ops.CommentStore
 	Attempts    ops.AttemptStore
+	Questions   ops.QuestionStore
 	Queue       ops.Queue
 	Events      ops.EventStore
 	Idempotency ops.IdempotencyStore
@@ -52,6 +53,7 @@ func Run(t *testing.T, newSubject func(t *testing.T) Subject) {
 	cases = append(cases, linkCases...)
 	cases = append(cases, commentCases...)
 	cases = append(cases, attemptCases...)
+	cases = append(cases, questionCases...)
 	cases = append(cases, summaryCases...)
 	cases = append(cases, credentialCases...)
 	cases = append(cases, eventCases...)

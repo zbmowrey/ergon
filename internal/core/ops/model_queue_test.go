@@ -235,6 +235,8 @@ func (m *model) heartbeat(rt *rapid.T) {
 		return
 	}
 	switch {
+	case a.State == domain.AttemptWaiting:
+		m.nothingWritten(rt, before, "a heartbeat while waiting for the owner (CL-7)")
 	case !a.Open():
 		if !got.Revived || got.Task.CurrentAttemptID == nil || *got.Task.CurrentAttemptID != a.ID {
 			rt.Fatalf("a heartbeat on an expired attempt nobody took answered %+v; want it revived (CL-10)", got)
@@ -294,7 +296,12 @@ func (m *model) release(rt *rapid.T) {
 	if m.refusedMove(rt, ops.OpAttemptRelease, m.staleAware(before, code, c, a, i), code, err) {
 		return
 	}
-	if got.Task.Status != domain.StatusReady || got.Task.CurrentAttemptID != nil || got.Attempt.Attempt.Open() {
+	want := domain.StatusReady
+	if m.tasks[i].Status == domain.StatusNeedsOwner { // Q-4: it stays waiting, to go to ready
+		want = domain.StatusNeedsOwner
+	}
+	if got.Task.Status != want || got.Task.CurrentAttemptID != nil || got.Attempt.Attempt.Open() ||
+		(want == domain.StatusNeedsOwner && deref(got.Task.ResumeStatus) != domain.StatusReady) {
 		rt.Fatalf("attempt.release answered %+v", got)
 	}
 	m.moved(rt, before, ops.OpAttemptRelease, i, *got.Task)

@@ -272,7 +272,7 @@ func operations() []Operation {
 		}, Result: Credential(), Status: created},
 		{Name: ops.OpCredentialList, Result: Items(Credential()), Status: ok},
 		{Name: ops.OpCredentialRevoke, args: []member{req("credential", id()), reason()}, Result: Credential(), Status: ok},
-	}, append(append(append(holdOperations(), reviewOperations()...), batchOperation(), taskSearchOp(), taskBundleOp(), redactOperation()), queueOperations()...)...)
+	}, append(append(append(holdOperations(), reviewOperations()...), batchOperation(), taskSearchOp(), taskBundleOp(), redactOperation()), append(queueOperations(), questionOperations()...)...)...)
 }
 
 // attachmentAddMembers are attachment.add's arguments: the kind, the fields a kind needs and the

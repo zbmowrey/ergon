@@ -942,6 +942,139 @@ paths:
             application/yaml:
               schema:
                 type: string
+  /questions:
+    get:
+      operationId: question.list
+      summary: 'Read a page of questions by state, task and blocking, oldest first; with no filter, the open ones: what waits for the owner'
+      tags: [question]
+      x-ergon-capability: [read]
+      parameters:
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+        - name: state
+          in: query
+          required: false
+          schema:
+            type: array
+            items:
+              type: string
+              enum: [open, answered, withdrawn]
+            description: Only questions in these states; open when left out.
+        - name: task
+          in: query
+          required: false
+          schema:
+            type: array
+            items:
+              type: string
+            description: Only the questions of these tasks, by id or key.
+        - name: blocking
+          in: query
+          required: false
+          schema:
+            type: boolean
+            description: Only blocking questions, or only the others.
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            description: How many, 1 to 200; 50 unless asked.
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            description: next_cursor of the page before.
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QuestionPage'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
+  /questions/{question}/answer:
+    post:
+      operationId: question.answer
+      summary: Record the owner's answer word for word; the task goes back to work when nothing else waits; a second answer only as a revision
+      tags: [question]
+      x-ergon-capability: [admin]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+        - name: question
+          in: path
+          required: true
+          schema:
+            type: string
+            description: The question's id or key, such as Q-17.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/QuestionAnswer'}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Question'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "404": {$ref: '#/components/responses/NotFound'}
+        "409": {$ref: '#/components/responses/Conflict'}
+        "413": {$ref: '#/components/responses/ContentTooLarge'}
+        "415": {$ref: '#/components/responses/UnsupportedMediaType'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
+  /questions/{question}/withdraw:
+    post:
+      operationId: question.withdraw
+      summary: 'Withdraw an open question with a note: for its asker or a Producer; the task goes on as after an answer'
+      tags: [question]
+      x-ergon-capability: [read]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+        - name: question
+          in: path
+          required: true
+          schema:
+            type: string
+            description: The question's id or key, such as Q-17.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/QuestionWithdraw'}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Question'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "404": {$ref: '#/components/responses/NotFound'}
+        "409": {$ref: '#/components/responses/Conflict'}
+        "413": {$ref: '#/components/responses/ContentTooLarge'}
+        "415": {$ref: '#/components/responses/UnsupportedMediaType'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
   /queue/claim:
     post:
       operationId: queue.claim
@@ -2188,6 +2321,44 @@ paths:
         "413": {$ref: '#/components/responses/ContentTooLarge'}
         "415": {$ref: '#/components/responses/UnsupportedMediaType'}
         "428": {$ref: '#/components/responses/PreconditionRequired'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
+  /tasks/{task}/questions:
+    post:
+      operationId: question.ask
+      summary: Ask the owner a question on a task, with options and a recommendation; a blocking one makes the task wait in needs_owner
+      tags: [question]
+      x-ergon-capability: [read]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+        - name: task
+          in: path
+          required: true
+          schema:
+            type: string
+            description: The task's id or key, such as ERG-12.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/QuestionAsk'}
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Question'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "404": {$ref: '#/components/responses/NotFound'}
+        "409": {$ref: '#/components/responses/Conflict'}
+        "413": {$ref: '#/components/responses/ContentTooLarge'}
+        "415": {$ref: '#/components/responses/UnsupportedMediaType'}
         "422": {$ref: '#/components/responses/Unprocessable'}
         "429": {$ref: '#/components/responses/TooManyRequests'}
         "503": {$ref: '#/components/responses/Unavailable'}
@@ -4937,6 +5108,237 @@ components:
           description: 'A task key not found: the keys of the live tasks nearest it (P-20).'
       description: An RFC 9457 problem document (04-api.md section 10), with the members its code carries.
       required: [type, title, status, code, request_id]
+    Question:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+        key:
+          type: string
+          description: Q-<number>, accepted wherever a question id is.
+        task_id:
+          type: string
+          format: uuid
+        attempt_id:
+          type: [string, "null"]
+          format: uuid
+        asked_by:
+          type: string
+        body:
+          type: string
+        options:
+          type: [array, "null"]
+          items:
+            type: object
+            properties:
+              key:
+                type: string
+              label:
+                type: string
+              detail:
+                type: [string, "null"]
+            description: A choice.
+            required: [key, label]
+        recommendation:
+          type: [string, "null"]
+        blocking:
+          type: boolean
+        state:
+          type: string
+          enum: [open, answered, withdrawn]
+        answer:
+          type: [string, "null"]
+        chosen_option:
+          type: [string, "null"]
+        answered_by:
+          type: [string, "null"]
+        answered_on_behalf_of:
+          type: [string, "null"]
+        answered_at:
+          type: [string, "null"]
+          format: date-time
+        answer_revision:
+          type: integer
+        withdrawn_note:
+          type: [string, "null"]
+        created_at:
+          type: string
+          format: date-time
+        closed_at:
+          type: [string, "null"]
+          format: date-time
+        last_event_seq:
+          type: integer
+      description: A question for the owner (domain model section 11).
+      required:
+        - id
+        - number
+        - key
+        - task_id
+        - asked_by
+        - body
+        - options
+        - blocking
+        - state
+        - answer_revision
+        - created_at
+        - last_event_seq
+    QuestionAnswer:
+      type: object
+      properties:
+        answer:
+          type: string
+          description: The owner's words, verbatim; at most 64 KB of Markdown.
+        chosen_option:
+          type: string
+          description: The key of the option the owner chose, if one was.
+        revision:
+          type: boolean
+          description: Replace the answer of an answered question (Q-6); the first stays in the history.
+        on_behalf_of:
+          type: [string, "null"]
+          description: The owner's handle, when the answer is relayed (relay, A-3).
+        reason:
+          type: [string, "null"]
+          description: 'Why: recorded on the event (OP-7).'
+      required: [answer]
+      additionalProperties: false
+    QuestionAsk:
+      type: object
+      properties:
+        body:
+          type: string
+          description: The exact question, never empty; at most 64 KB of Markdown.
+        options:
+          type: array
+          items:
+            type: object
+            properties:
+              key:
+                type: string
+              label:
+                type: string
+              detail:
+                type: [string, "null"]
+            description: A choice the question offers.
+            required: [key, label]
+          description: The choices, at most 8, each with a key and a label; an approval is approve and decline (08#8).
+        recommendation:
+          type: string
+          description: What the asker would choose, and why.
+        blocking:
+          type: boolean
+          description: 'true (the default): the task waits in needs_owner; false: listed for the owner while the work goes on.'
+        attempt:
+          type: string
+          description: 'The asking attempt: the task''s open attempt, when its holder asks.'
+          format: uuid
+        reason:
+          type: [string, "null"]
+          description: 'Why: recorded on the event (OP-7).'
+      required: [body]
+      additionalProperties: false
+    QuestionPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              number:
+                type: integer
+              key:
+                type: string
+                description: Q-<number>, accepted wherever a question id is.
+              task_id:
+                type: string
+                format: uuid
+              attempt_id:
+                type: [string, "null"]
+                format: uuid
+              asked_by:
+                type: string
+              body:
+                type: string
+              options:
+                type: [array, "null"]
+                items:
+                  type: object
+                  properties:
+                    key:
+                      type: string
+                    label:
+                      type: string
+                    detail:
+                      type: [string, "null"]
+                  description: A choice.
+                  required: [key, label]
+              recommendation:
+                type: [string, "null"]
+              blocking:
+                type: boolean
+              state:
+                type: string
+                enum: [open, answered, withdrawn]
+              answer:
+                type: [string, "null"]
+              chosen_option:
+                type: [string, "null"]
+              answered_by:
+                type: [string, "null"]
+              answered_on_behalf_of:
+                type: [string, "null"]
+              answered_at:
+                type: [string, "null"]
+                format: date-time
+              answer_revision:
+                type: integer
+              withdrawn_note:
+                type: [string, "null"]
+              created_at:
+                type: string
+                format: date-time
+              closed_at:
+                type: [string, "null"]
+                format: date-time
+              last_event_seq:
+                type: integer
+            description: A question for the owner (domain model section 11).
+            required:
+              - id
+              - number
+              - key
+              - task_id
+              - asked_by
+              - body
+              - options
+              - blocking
+              - state
+              - answer_revision
+              - created_at
+              - last_event_seq
+        next_cursor:
+          type: [string, "null"]
+      description: A list or a page of it.
+      required: [items]
+    QuestionWithdraw:
+      type: object
+      properties:
+        note:
+          type: string
+          description: Why the question no longer needs the owner (Q-7).
+        reason:
+          type: [string, "null"]
+          description: 'Why: recorded on the event (OP-7).'
+      required: [note]
+      additionalProperties: false
     QueueClaim:
       type: object
       properties:

@@ -75,6 +75,8 @@ type model struct {
 	settings map[string]string
 	// attempts are the attempts claims made, in order; see model_queue_test.go.
 	attempts []uuid.UUID
+	// questions are those asked, as stored; see model_question_test.go.
+	questions []domain.Question
 }
 
 // sent is a write call made, which the model may send again: a retry with the same key.
@@ -165,6 +167,10 @@ func (m *model) actions() map[string]func(*rapid.T) {
 		ops.OpAttemptFinish:        m.finish,
 		ops.OpAttemptGet:           m.attemptReads,
 		ops.OpAttemptList:          m.attemptReads,
+		ops.OpQuestionAsk:          m.questionAsk,
+		ops.OpQuestionAnswer:       m.questionAnswer,
+		ops.OpQuestionWithdraw:     m.questionWithdraw,
+		ops.OpQuestionList:         m.questionList,
 		"clock": func(rt *rapid.T) {
 			m.h.Clock.Advance(rapid.SampledFrom([]time.Duration{time.Hour, 25 * time.Hour, time.Second, 23 * time.Hour}).Draw(rt, "advance"))
 		},

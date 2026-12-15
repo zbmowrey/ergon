@@ -76,6 +76,7 @@ func Ports() ops.Ports {
 		Links:       store,
 		Comments:    store,
 		Attempts:    store,
+		Questions:   store,
 		Queue:       store,
 		Events:      store,
 		Idempotency: store,

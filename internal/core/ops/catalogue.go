@@ -183,6 +183,23 @@ var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is
 		Name: OpAttemptList, Kind: KindRead, Needs: domain.CapRead, Surfaces: apiMCP,
 		Summary: "Read a page of attempts by task, holder, claimer, lane, state, outcome or lease state, oldest heartbeat first",
 	},
+	// question.ask and question.withdraw: the attempt's actors or the asker, else produce; the op checks the row (W4-06a).
+	{
+		Name: OpQuestionAsk, Kind: KindWrite, Needs: domain.CapRead, Surfaces: apiMCP,
+		Summary: "Ask the owner a question on a task, with options and a recommendation; a blocking one makes the task wait in needs_owner",
+	},
+	{
+		Name: OpQuestionAnswer, Kind: KindWrite, Needs: domain.CapAdmin, Surfaces: apiMCP, Relay: true,
+		Summary: "Record the owner's answer word for word; the task goes back to work when nothing else waits; a second answer only as a revision",
+	},
+	{
+		Name: OpQuestionWithdraw, Kind: KindWrite, Needs: domain.CapRead, Surfaces: apiMCP,
+		Summary: "Withdraw an open question with a note: for its asker or a Producer; the task goes on as after an answer",
+	},
+	{
+		Name: OpQuestionList, Kind: KindRead, Needs: domain.CapRead, Surfaces: apiMCP,
+		Summary: "Read a page of questions by state, task and blocking, oldest first; with no filter, the open ones: what waits for the owner",
+	},
 }
 
 // Catalogue returns every operation the core offers, in a stable order.

@@ -58,6 +58,10 @@ func (c *Core) dropTask(caller domain.Caller) func(context.Context, TaskDrop, ti
 		if err == nil {
 			link, err = c.dropLink(ctx, before.ID, in, by, now)
 		}
+		var withdrawn []*domain.Event
+		if err == nil {
+			withdrawn, err = c.withdrawBlocking(ctx, OpTaskDrop, before.ID, in.Reason, now) // Q-7
+		}
 		if err != nil {
 			return nil, nil, err
 		}
@@ -67,11 +71,7 @@ func (c *Core) dropTask(caller domain.Caller) func(context.Context, TaskDrop, ti
 		if err != nil {
 			return nil, nil, err
 		}
-		effects := []effect{{event: e, task: &t}}
-		if link != nil {
-			effects = append(effects, effect{event: link, task: &t})
-		}
-		return &t, effects, nil
+		return &t, eventEffects(&t, append([]*domain.Event{e, link}, withdrawn...)...), nil
 	}
 }
 

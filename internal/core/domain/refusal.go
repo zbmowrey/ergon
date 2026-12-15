@@ -132,6 +132,8 @@ type RefusalError struct {
 	CurrentHolder string     `json:"current_holder,omitempty"`
 	// NotEligibleBecause lists why a task cannot be claimed, for not_eligible (CL-3, 02#15).
 	NotEligibleBecause []string `json:"not_eligible_because,omitempty"`
+	// State is a question_closed question's state: answered or withdrawn (04#10, Q-6).
+	State string `json:"state,omitempty"`
 }
 
 // FileMax is rule AT-1's limit on one file: 25 MB, in bytes of 10^6 (the docs write MiB where

@@ -102,6 +102,7 @@ func (m *model) dropped(rt *rapid.T, before written, i int, in ops.TaskDrop, got
 	if link != nil {
 		events = append(events, modelEvent{task: was.ID, action: ops.OpTaskDrop, entity: domain.EntityLink})
 	}
+	events = append(events, m.withdrawnOnClose(rt, ops.OpTaskDrop, i)...)
 	after, n := m.written(), int64(len(events))
 	if after.events != before.events+n || after.signals != before.signals+n || after.tasks != before.tasks {
 		rt.Fatalf("task.drop wrote %d events and %d signals; want %d of each", after.events-before.events, after.signals-before.signals, n)

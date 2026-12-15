@@ -62,7 +62,7 @@ func (m *model) decideApproval(rt *rapid.T) {
 		code = domain.CodeValidationFailed
 	case i < 0:
 		code = domain.CodeNotFound
-	case m.tasks[i].Status != domain.StatusNeedsOwner:
+	case m.tasks[i].Status != domain.StatusNeedsOwner || !domain.ApprovalPending(&m.tasks[i]):
 		code = domain.CodeInvalidTransition
 	}
 	before := m.written()

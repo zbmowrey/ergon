@@ -25,6 +25,7 @@ type BundleJSON struct {
 	Links               []map[string]any `json:"links,omitempty"`
 	Comments            []map[string]any `json:"comments,omitempty"`
 	Attachments         []map[string]any `json:"attachments,omitempty"`
+	Questions           []map[string]any `json:"questions,omitempty"`
 	AvailableOperations []string         `json:"available_operations,omitempty"`
 	Truncated           []map[string]any `json:"truncated,omitempty"`
 }
@@ -90,6 +91,9 @@ func bundleJSON(b domain.Bundle, surface domain.Surface) BundleJSON {
 	}
 	for _, a := range b.Attachments {
 		out.Attachments = append(out.Attachments, bundleAttachmentJSON(a))
+	}
+	for _, q := range b.Questions {
+		out.Questions = append(out.Questions, Compact(QuestionJSON(ops.QuestionView{Question: q.Question, AskedBy: q.AskedBy, AnsweredBy: q.AnsweredBy, LastEventSeq: b.Task.LastEventSeq})))
 	}
 	return out
 }

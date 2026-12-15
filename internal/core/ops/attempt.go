@@ -114,6 +114,9 @@ func (c *Core) ReleaseAttempt(ctx context.Context, caller domain.Caller, in Atte
 		op: OpAttemptRelease, in: in, ref: in.Attempt,
 		validate: func(AttemptRelease) error { return errors.Join(checkAttemptCall(call), checkRelease(in)) },
 		body: func(ctx context.Context, h *held, now time.Time) ([]effect, error) {
+			if h.attempt.State == domain.AttemptWaiting {
+				return h.releaseWaiting(ctx, c, in, caller.ActorID, now)
+			}
 			outcome := domain.OutcomeReleased
 			if !h.byActor {
 				outcome = domain.OutcomeCancelled

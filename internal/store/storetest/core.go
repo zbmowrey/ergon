@@ -46,7 +46,7 @@ func newRig(t *testing.T, s Subject, change ...func(*ops.Ports)) rig {
 	r := rig{clock: &clock{now: at}, signals: &recorder{}, caller: domain.Caller{ActorID: user, Surface: domain.SurfaceAPI, RequestID: "req"}}
 	ports := ops.Ports{
 		Clock: r.clock, IDs: ids{}, Unit: s.Unit, Signals: r.signals, Tasks: s.Tasks, Actors: s.Actors, Lanes: s.Lanes,
-		Tags: s.Tags, Attachments: s.Attachments, Links: s.Links, Comments: s.Comments, Attempts: s.Attempts, Queue: s.Queue, Events: s.Events, Idempotency: s.Idempotency, Settings: s.Settings,
+		Tags: s.Tags, Attachments: s.Attachments, Links: s.Links, Comments: s.Comments, Attempts: s.Attempts, Questions: s.Questions, Queue: s.Queue, Events: s.Events, Idempotency: s.Idempotency, Settings: s.Settings,
 		Credentials: s.Credentials, Secrets: secrets{}, Blobs: s.Blobs, Media: ops.MediaTypeFunc(func([]byte) string { return "application/octet-stream" }),
 	}
 	filer := worker("filer")

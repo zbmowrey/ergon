@@ -29,7 +29,15 @@ func (m *model) close(rt *rapid.T) {
 		got.ClosedAt == nil || got.ResultAttemptID != nil || got.StatusNote == nil || *got.StatusNote != *in.Reason {
 		rt.Fatalf("task.close of %+v answered %+v", in, got)
 	}
-	m.moved(rt, before, ops.OpTaskClose, i, got)
+	withdrawn := m.withdrawnOnClose(rt, ops.OpTaskClose, i)
+	own := got // the task's event comes first, at its next version; the question events follow it (Q-7)
+	own.LastEventSeq -= int64(len(withdrawn))
+	m.moved(rt, written{events: before.events + int64(len(withdrawn)), tasks: before.tasks, signals: before.signals + int64(len(withdrawn))}, ops.OpTaskClose, i, own)
+	m.events = append(m.events, withdrawn...)
+	m.tasks[i] = got
+	if got.LastEventSeq != int64(len(m.events)) {
+		rt.Fatalf("task.close answered last_event_seq %d; want %d", got.LastEventSeq, len(m.events))
+	}
 }
 
 // expectClose is the code the model expects task.close to refuse with, or "" when it is accepted.
@@ -100,7 +108,7 @@ func (m *model) hasChild(parent uuid.UUID, open bool) bool {
 }
 
 func (m *model) readyFacts(t domain.Task) domain.ReadyFacts {
-	f := domain.ReadyFacts{HasChildren: m.hasChild(t.ID, false)}
+	f := domain.ReadyFacts{HasChildren: m.hasChild(t.ID, false), OpenBlockingQuestions: m.openBlocking(t.ID)}
 	if t.Lane != nil {
 		l, ok := m.lanes[*t.Lane]
 		f.LaneArchived = ok && l.ArchivedAt != nil

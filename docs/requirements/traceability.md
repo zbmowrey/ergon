@@ -31,7 +31,7 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | P-16 | Route a task to the right worker | must | S | 02#4.6, 02#6, 02#11, 08#4.3 |  | 2 | done |
 | P-17 | Mark a task ready to be pulled | must | S | 02#13.2 | answered 2026-12-11 | 2 | done |
 | P-18 | Close a task that will not be worked | must | S | 02#5, 02#13.3, 02#13.7 | answered 2026-12-11 | 4 (from 2) | done |
-| P-19 | Record the owner's answer to a question | must | S | 02#11, 08#8 |  | 4 |  |
+| P-19 | Record the owner's answer to a question | must | S | 02#11, 08#8 |  | 4 | done |
 | P-20 | Confirm to the owner what was filed | must | S | 02#16.3, 05#8, 07#8, 01#10 |  | 2 | done |
 | P-21 | Set when work may start and when it is due | could | S | 02#4.9, 02#14 |  | 2 | done |
 | P-22 | Store a field Ergon has no name for | could | S | 02#4.10, 02#18 |  | 2 | done |
@@ -44,8 +44,8 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | C-07 | Get a brief in Conductor's format, with nothing lost | must | S | 02#19, 04#8, 08#6 |  | 3 | done |
 | C-08 | Say that work has started and how it is going | must | S | 02#8, 02#13.3, 08#3 |  | 4 | done |
 | C-09 | Hand in a result | must | M | 02#10.2, 02#13.3, 08#7 |  | 4 | done |
-| C-10 | Ask the owner a question and wait without losing the task | must | M | 02#11, 08#8 |  | 4 |  |
-| C-11 | Pick up the owner's answer and carry on | must | M | 02#11, 08#8 | answered 2026-12-11 | 4 |  |
+| C-10 | Ask the owner a question and wait without losing the task | must | M | 02#11, 08#8 |  | 4 | done |
+| C-11 | Pick up the owner's answer and carry on | must | M | 02#11, 08#8 | answered 2026-12-11 | 4 | done |
 | C-12 | Run a task in a different lane, inside the routing rules | should | S | 02#6, 08#4.3 |  | 4 | done |
 | C-13 | See stuck claims as data | must | M | 02#14, 02#15, 07#7.2, 08#9.2 |  | 4 |  |
 | C-14 | Learn at once when the task changed under me | must | M | 02#14, 04#5, 08#10 |  | 4 | done |
