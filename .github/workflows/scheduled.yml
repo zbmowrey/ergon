@@ -22,11 +22,17 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # One matrix job per part (W3-16a): the single run passed its 60 minutes. Every part keeps its
+  # floor (70% core, 50% adapters, in the justfile) and its own 60-minute limit.
   mutation:
-    name: mutation
+    name: mutation (${{ matrix.part }})
     if: github.event.schedule != '43 3 * * *'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [core-domain, core-ops, store, transport, rest, mcp]
     # The store's mutants run its tests against PostgreSQL, as in ci.yml's check job.
     services:
       postgres:
@@ -55,8 +61,8 @@ jobs:
       - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
         with:
           just-version: 1.59.0
-      - name: just mutation
-        run: just mutation
+      - name: just mutation ${{ matrix.part }}
+        run: just mutation ${{ matrix.part }}
 
   fuzz:
     name: fuzz
