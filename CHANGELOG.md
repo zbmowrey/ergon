@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.25.0](https://github.com/zbmowrey/ergon/compare/v0.24.0...v0.25.0) (2026-12-15)
+
+
+### Features
+
+* **ui:** the List as a table in a panel with status marks ([#380](https://github.com/zbmowrey/ergon/issues/380)) ([1cfd7e7](https://github.com/zbmowrey/ergon/commit/1cfd7e77c8d430015b6277e4308298e30d588142))
+
 ## [0.24.0](https://github.com/zbmowrey/ergon/compare/v0.23.0...v0.24.0) (2026-12-15)
 
 
