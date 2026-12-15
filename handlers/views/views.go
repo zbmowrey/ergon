@@ -1,0 +1,84 @@
+// Package views is the dashboard's surface for saved views (07#8, roadmap row W6-03): save,
+// the catalogue operation's core function (V-1). The views
+// menu and the /views/<slug> page that read them are W6-09's. A refusal comes back in words under
+// the form's key, so a page shows it beside the form; a name in use is the name field's
+// (O-12 criterion 4: the page offers to replace that view or choose another name).
+package views
+
+import (
+	"strings"
+
+	"go.laravel.com/inertia"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+
+	"github.com/zbmowrey/ergon/handlers/frame"
+	"github.com/zbmowrey/ergon/internal/core/domain"
+	"github.com/zbmowrey/ergon/internal/core/ops"
+	"github.com/zbmowrey/ergon/services"
+)
+
+// SaveForm is the Save and Save as form: the view's id and the version read when it replaces one,
+// its name, kind and query, whether it is hidden, and the page to go back to.
+type SaveForm struct {
+	ID              string `json:"id"`
+	ExpectedVersion int64  `json:"expected_version"`
+	Name            string `json:"name"`
+	Kind            string `json:"kind"`
+	Query           string `json:"query"`
+	Hidden          bool   `json:"hidden"`
+	Back            string `json:"back"`
+}
+
+// Rules requires a name and a kind; the core checks them (07#8).
+func (f *SaveForm) Rules() validation.Rules {
+	return validation.For(f, rule.Field(&f.Name, rule.Required), rule.Field(&f.Kind, rule.Required))
+}
+
+// Save creates a view, or replaces the one the form names at the version it read (view.save).
+func Save(r *web.Request) *web.Response {
+	form, err := r.Validate[SaveForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	in := domain.ViewSave{Name: form.Name, Kind: domain.ViewKind(form.Kind), Query: form.Query, Hidden: form.Hidden}
+	if form.ID != "" {
+		id, bad := parseView(form.ID)
+		if bad != nil {
+			return bad
+		}
+		in.ID, in.ExpectedVersion = &id.ID, &form.ExpectedVersion
+	}
+	saved, err := services.From(r).Core.SaveView(r.Context(), frame.Caller(r), ops.ViewSaveInput{View: in})
+	if err != nil {
+		return refused("name", err)
+	}
+	inertia.Flash(r, "done", "View "+saved.View.Name+" saved.")
+	return web.Redirect(back(form.Back))
+}
+
+// parseView names the view ref's id, or answers not_found under the form's key.
+func parseView(ref string) (ops.ViewInput, *web.Response) {
+	id, err := services.ParseID(ref)
+	if err != nil {
+		return ops.ViewInput{}, refused("view", &domain.RefusalError{Code: domain.CodeNotFound, Entity: domain.EntityView, Detail: "no view " + ref})
+	}
+	return ops.ViewInput{ID: id}, nil
+}
+
+// back is the page a form goes back to: a path on this site, else the List.
+func back(to string) string {
+	if strings.HasPrefix(to, "/") && !strings.HasPrefix(to, "//") && !strings.Contains(to, "\\") {
+		return to
+	}
+	return "/tasks"
+}
+
+// refused is a refusal of one form, in words, as the page's validation errors.
+func refused(key string, err error) *web.Response {
+	if problem, ok := services.Problem(err); ok {
+		err = &web.InputError{Fields: validation.Errors{{Field: key, Messages: []string{problem}}}}
+	}
+	return web.Fail(err)
+}

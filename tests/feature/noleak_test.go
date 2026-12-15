@@ -8,6 +8,7 @@ import (
 	"maps"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
@@ -117,7 +118,17 @@ func leakUICalls() map[string]func(l *leakRun) *webtest.Response {
 			user := l.client.Create(factories.User)
 			return l.client.ActingAs(&user).Get("/tasks")
 		},
+		// The views' writes (W6-03): the owner's words are the view's name and query.
+		ops.OpViewSave: func(l *leakRun) *webtest.Response {
+			return l.dashboard("/views", url.Values{"name": {ownersWords}, "kind": {"list"}, "query": {"q=" + url.QueryEscape(ownersWords)}})
+		},
 	}
+}
+
+// dashboard posts a form as a signed-in user, the way the dashboard does.
+func (l *leakRun) dashboard(path string, form url.Values) *webtest.Response {
+	user := l.client.Create(factories.User)
+	return l.client.ActingAs(&user).WithoutRedirects().Post(path, form)
 }
 
 var pathParam = regexp.MustCompile(`\{([a-z]+)\}`)
