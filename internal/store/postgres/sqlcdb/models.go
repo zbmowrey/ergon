@@ -303,3 +303,18 @@ type TaskTag struct {
 	TaskID uuid.UUID
 	Tag    string
 }
+
+type View struct {
+	ID        uuid.UUID
+	Slug      string
+	Name      string
+	Kind      string
+	Query     string
+	IsDefault bool
+	Position  int64
+	Builtin   bool
+	Hidden    bool
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	Version   int64
+}
