@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.27.0](https://github.com/zbmowrey/ergon/compare/v0.26.0...v0.27.0) (2026-12-15)
+
+
+### Features
+
+* **core:** saved view rules (W6-03, part 1) ([#401](https://github.com/zbmowrey/ergon/issues/401)) ([b554092](https://github.com/zbmowrey/ergon/commit/b554092b6b1fd453c2ee371fe625669c989b2e5b))
+* **core:** the flags of 02[#15](https://github.com/zbmowrey/ergon/issues/15) as pure domain rules (W6-01, 1/3) ([#399](https://github.com/zbmowrey/ergon/issues/399)) ([0236461](https://github.com/zbmowrey/ergon/commit/02364613745c95c9d34a143031845ce3bed4372c))
+* **ui:** retire the skeleton /live page (W5-12, E5.7) ([#362](https://github.com/zbmowrey/ergon/issues/362)) ([e97e4a0](https://github.com/zbmowrey/ergon/commit/e97e4a06f308fd9fa1bea35440dd4bcbff2797c9))
+
 ## [0.26.0](https://github.com/zbmowrey/ergon/compare/v0.25.0...v0.26.0) (2026-12-15)
 
 
