@@ -40,6 +40,7 @@ type Ports struct {
 // Core is the task core: the operations, each run through the pipeline (01#6).
 type Core struct {
 	ports Ports
+	aging *agingCache
 }
 
 // New builds the core. Every port is required.
@@ -59,7 +60,7 @@ func New(p Ports) (*Core, error) {
 	if len(missing) > 0 {
 		return nil, errors.Join(missing...)
 	}
-	return &Core{ports: p}, nil
+	return &Core{ports: p, aging: &agingCache{}}, nil
 }
 
 // now is the clock's time as the store keeps it.
