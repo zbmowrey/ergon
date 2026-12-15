@@ -128,7 +128,7 @@ func rows() map[string]row {
 		},
 		ops.OpMetaDescribe: {accepted: get("/meta", map[string]any{})},
 	}
-	for _, more := range []map[string]row{tagRows(), moveRows(), readyRows(), holdRows(), commentRows(), batchRows(), searchRows(), bundleRows(), attachmentRows(), queueRows(), questionRows()} {
+	for _, more := range []map[string]row{tagRows(), moveRows(), readyRows(), holdRows(), commentRows(), batchRows(), searchRows(), bundleRows(), attachmentRows(), queueRows(), questionRows(), flowRows()} {
 		maps.Copy(r, more)
 	}
 	return r

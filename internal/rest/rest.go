@@ -50,6 +50,7 @@ var routes = []Route{ //nolint:gochecknoglobals // a read-only route and status 
 	{Op: ops.OpTaskSearch, Method: http.MethodGet, Path: "/tasks/search", Limit: transport.LimitJSON, handle: (*api).taskSearch},
 	{Op: ops.OpQueueClaim, Method: http.MethodPost, Path: "/queue/claim", Limit: transport.LimitJSON, handle: (*api).queueClaim},
 	{Op: ops.OpQueuePeek, Method: http.MethodGet, Path: "/queue/peek", Limit: transport.LimitJSON, handle: (*api).queuePeek},
+	{Op: ops.OpFlowSummary, Method: http.MethodGet, Path: "/flow/summary", Limit: transport.LimitJSON, handle: (*api).flowSummary},
 	{Op: ops.OpAttemptStart, Method: http.MethodPost, Path: "/attempts/{attempt}/start", Limit: transport.LimitJSON, handle: (*api).attemptStart},
 	{Op: ops.OpAttemptHeartbeat, Method: http.MethodPost, Path: "/attempts/{attempt}/heartbeat", Limit: transport.LimitJSON, handle: (*api).attemptHeartbeat},
 	{Op: ops.OpAttemptFinish, Method: http.MethodPost, Path: "/attempts/{attempt}/finish", Limit: transport.LimitJSON, handle: (*api).attemptFinish},

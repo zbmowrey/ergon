@@ -118,12 +118,6 @@ func leakUICalls() map[string]func(l *leakRun) *webtest.Response {
 			user := l.client.Create(factories.User)
 			return l.client.ActingAs(&user).Get("/tasks")
 		},
-		// The frame's stuck count is deferred: the client asks for it right after the page.
-		ops.OpFlowSummary: func(l *leakRun) *webtest.Response {
-			user := l.client.Create(factories.User)
-			return l.client.ActingAs(&user).WithHeader("X-Inertia", "true").WithHeader("X-Inertia-Partial-Component", "Tasks").
-				WithHeader("X-Inertia-Partial-Data", "stuck").Get("/tasks")
-		},
 		// The views' writes (W6-03): the owner's words are the view's name, and each write takes a
 		// different built-in view so the order the suite calls them in does not matter.
 		ops.OpViewSave: func(l *leakRun) *webtest.Response {

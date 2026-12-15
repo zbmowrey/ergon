@@ -40,7 +40,7 @@ func recipeBudgets() map[string]int {
 		"task_list": 32 * kb, "task_get": 64 * kb, "task_history": 64 * kb, "comment_list": 32 * kb,
 		"event_list": 128 * kb, "tag_list": 16 * kb, "task_create": 8 * kb, "comment_add": 8 * kb, "task_update": 8 * kb,
 		"task_search": 8 * kb, "task_bundle": 64 * kb, "attachment_list": 32 * kb, "attachment_upload": 8 * kb,
-		"attachment_download": 256 * kb,
+		"attachment_download": 256 * kb, "flow_summary": 16 * kb,
 	}
 }
 
@@ -88,6 +88,7 @@ func TestRecipe_MCPBudgetsOver1000Tasks(t *testing.T) {
 	measure("comment_list", "limit 100", map[string]any{"task": heavy, "limit": 100}, true)
 	measure("event_list", "limit 200 (phase 2 maximum; 05#9.2 says 500)", map[string]any{"limit": 200}, true)
 	measure("tag_list", "limit 200", map[string]any{"limit": 200})
+	measure("flow_summary", "limit 50, 366 days", map[string]any{"limit": 50, "days": 366})
 	measure("task_create", "every text field at its limit", map[string]any{"title": "write", "description": big, "goal": big, "known_context": big, "idempotency_key": "recipe-create"})
 	measure("comment_add", "body at its limit", map[string]any{"task": heavy, "kind": "next", "body": big, "reason": "recipe", "idempotency_key": "recipe-comment"}, true)
 	measure("task_update", "one field", map[string]any{"task": heavy, "status_note": "write", "expected_version": version, "idempotency_key": "recipe-update"})
