@@ -282,13 +282,15 @@ lane with a single consumer that dies does not alert; its task shows as stuck on
 - no log line of an error kind not seen in the 24 hours before the deploy;
 - the 5xx rate stays under the alert threshold;
 - once each: an agent token pulls, claims and completes a smoke task through MCP; the Observer list
-  page (the skeleton page until phase 5) loads and a change made through REST reaches it live (or after a reload if Reverb is down,
+  page (the List, `/tasks`, behind sign-in; W5-12b) loads and a change made through REST reaches it live (or after a reload if Reverb is down,
   which fails the window).
 
 The smoke task runs when the poller has an agent credential (`SMOKE_AGENT_TOKEN_FILE`, W4-16): create, claim and finish over MCP, once per window.
 
-In the skeleton form (W1-15g) the 5xx rate and the live list update are not checked yet (no
-metrics before W1-16, no list before phase 5); the poller says so in its report. The first
+The live list update and the 5xx rate are read from the app's metrics listeners (W5-12b, W5-12c):
+after the smoke task a broadcast must be published within 10 s with the socket server up and no
+signal failed or dropped, and 5xx answers over the window stay at or under 2%. Without the agent
+credential the live check is skipped and the poller's report says so. The first
 window fails on any error line, since no earlier window has recorded the error kinds.
 
 **Rollback (DOD-R-9).** Revert the pin to the previous digest. The poller does this itself when
