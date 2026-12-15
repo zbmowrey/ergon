@@ -22,7 +22,7 @@ import (
 
 // Every path a guest may open: the pages, a page's own query, the form's address and a path that
 // is no page.
-var guestPaths = []string{"/", "/login", "/live", "/live?task=0193b6c2-7a1e-7c3d-9a51-2f0c8e4d1b77", "/nowhere", "/tasks/ERG-1"}
+var guestPaths = []string{"/", "/login", "/live", "/live?task=0193b6c2-7a1e-7c3d-9a51-2f0c8e4d1b77", "/nowhere", "/tasks", "/tasks/ERG-1"}
 
 // sharedProps are the props every page carries (bootstrap/app.go share, Inertia's own): no task,
 // count or name of anyone's work.
@@ -47,8 +47,8 @@ func TestS04_AC1_AGuestSeesTheSignInPageAndNothingElse(t *testing.T) {
 	// A signed-in user is sent from the sign-in page to the dashboard, and gets 404 for no page.
 	user := client.Create(factories.User)
 	signedIn := client.ActingAs(&user).WithoutRedirects()
-	signedIn.Get("/").AssertRedirect("/live")
-	signedIn.Get("/login").AssertRedirect("/live")
+	signedIn.Get("/").AssertRedirect("/tasks")
+	signedIn.Get("/login").AssertRedirect("/tasks")
 	signedIn.Get("/nowhere").AssertNotFound()
 }
 

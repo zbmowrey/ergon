@@ -127,6 +127,19 @@ func (s *Store) CountTasks(context.Context) (int, error) {
 	return n, nil
 }
 
+// CountTasksByStatus counts the tasks not deleted in each status; a status with none is absent.
+func (s *Store) CountTasksByStatus(context.Context) (map[domain.Status]int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := map[domain.Status]int{}
+	for _, t := range s.rows.tasks {
+		if t.DeletedAt == nil {
+			out[t.Status]++
+		}
+	}
+	return out, nil
+}
+
 // ListTasks runs the domain's rule over copies of the tasks (domain.ListTasks).
 func (s *Store) ListTasks(_ context.Context, q ops.TaskListQuery) ([]domain.Task, error) {
 	s.mu.Lock()

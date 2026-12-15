@@ -57,7 +57,7 @@ func TestTheOwnerLoginCommandMakesASignInForTheOwner(t *testing.T) {
 		t.Errorf("the login speaks as %s with a hash that checks %v", user.ActorID, hash.Check(words, user.Password))
 	}
 	browser := client.NewBrowser().WithoutRedirects()
-	browser.Post("/login", url.Values{"email": {"owner@example.com"}, "password": {words}}).AssertRedirect("/live")
+	browser.Post("/login", url.Values{"email": {"owner@example.com"}, "password": {words}}).AssertRedirect("/tasks")
 	browser.Get("/live").AssertOK()
 }
 

@@ -7,11 +7,13 @@ import (
 
 	"github.com/zbmowrey/ergon/handlers/live"
 	"github.com/zbmowrey/ergon/handlers/sessions"
+	"github.com/zbmowrey/ergon/handlers/tasks"
 )
 
-// Web registers the pages: sign-in and sign-out, and the live dashboard. A guest sees the sign-in
-// page and nothing else (S-04 criterion 1): at / and /login, and sent to /login from every other
-// path. A signed-in user who opens / or /login goes to the dashboard.
+// Web registers the pages: sign-in and sign-out, the dashboard's views and the live page the
+// deploy smoke reads (PH-04). A guest sees the sign-in page and nothing else (S-04 criterion 1):
+// at / and /login, and sent to /login from every other path. A signed-in user who opens / or
+// /login goes to the dashboard, the List at /tasks (07#3, W5-01).
 func Web(route *routing.Router, _ *config.Config) {
 	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
 		route.Get("/", sessions.Create)
@@ -20,7 +22,8 @@ func Web(route *routing.Router, _ *config.Config) {
 	})
 
 	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
-		route.Get("/live", live.Show).Name("dashboard")
+		route.Get("/tasks", tasks.Index).Name("dashboard")
+		route.Get("/live", live.Show)
 		route.Post("/logout", sessions.Destroy)
 	})
 

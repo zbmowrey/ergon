@@ -102,3 +102,6 @@ SELECT id FROM tasks WHERE external_ref = $1;
 
 -- name: CountTasks :one
 SELECT count(*)::bigint FROM tasks WHERE deleted_at IS NULL;
+
+-- name: CountTasksByStatus :many
+SELECT status, count(*)::bigint AS tasks FROM tasks WHERE deleted_at IS NULL GROUP BY status;

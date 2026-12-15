@@ -114,6 +114,19 @@ func (s *Store) CountTasks(ctx context.Context) (int, error) {
 	return int(n), err
 }
 
+// CountTasksByStatus counts the tasks not deleted in each status; a status with none is absent.
+func (s *Store) CountTasksByStatus(ctx context.Context) (map[domain.Status]int, error) {
+	rows, err := s.q(ctx).CountTasksByStatus(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[domain.Status]int, len(rows))
+	for _, r := range rows {
+		out[domain.Status(r.Status)] = int(r.Tasks)
+	}
+	return out, nil
+}
+
 func found(id uuid.UUID, err error) (uuid.UUID, error) {
 	if errors.Is(err, sql.ErrNoRows) {
 		return uuid.Nil, ops.ErrNotFound
