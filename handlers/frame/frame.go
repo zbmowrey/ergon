@@ -4,6 +4,8 @@ package frame
 
 import (
 	"context"
+	"net/url"
+	"strings"
 
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
@@ -27,6 +29,17 @@ func StuckCount(ctx context.Context, core *ops.Core, caller domain.Caller) (int,
 	return s.Stuck, err
 }
 
+// OpenTask answers an address that holds task=<key> (SV-3) with the task page, or nil. The detail
+// pane is the task page (decision W6-09a): the link works on every view; the view's filters are
+// kept by the page's Back, not beside the pane.
+func OpenTask(r *web.Request) *web.Response {
+	key := strings.TrimSpace(r.URL.Query().Get("task"))
+	if key == "" {
+		return nil
+	}
+	return web.Redirect("/t/" + url.PathEscape(key))
+}
+
 // With adds the frame's props to a view's: counts, every status with its number of tasks.
 func With(r *web.Request, props inertia.Props) inertia.Props {
 	core, caller := services.From(r).Core, Caller(r)
@@ -36,6 +49,19 @@ func With(r *web.Request, props inertia.Props) inertia.Props {
 	// Deferred: the count scans the open tasks for flags, which must not hold up the view's first screen (O-01 criterion 3).
 	props["stuck"] = inertia.Defer(func(ctx context.Context) (int, error) {
 		return StuckCount(ctx, core, caller)
+	}).LiveOn(realtime.Instance, realtime.Signal{})
+	props["views"] = inertia.Lazy(func(ctx context.Context) ([]map[string]any, error) {
+		all, err := core.ListViews(ctx, caller)
+		out := []map[string]any{}
+		for _, v := range all {
+			if !v.Hidden {
+				out = append(out, map[string]any{
+					"id": v.ID, "slug": v.Slug, "name": v.Name, "kind": v.Kind, "query": v.Query,
+					"is_default": v.IsDefault, "builtin": v.Builtin, "version": v.Version,
+				})
+			}
+		}
+		return out, err
 	}).LiveOn(realtime.Instance, realtime.Signal{})
 	props["seq"] = inertia.Lazy(func(ctx context.Context) (int64, error) { return Seq(ctx, core, caller) })
 	return props

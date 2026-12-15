@@ -45,6 +45,9 @@ type Page struct {
 
 // Show renders the page inside the frame.
 func Show(r *web.Request) *web.Response {
+	if to := frame.OpenTask(r); to != nil {
+		return to
+	}
 	core, caller := services.From(r).Core, frame.Caller(r)
 	props := inertia.Props{
 		"workers": inertia.Lazy(func(ctx context.Context) (Page, error) { return read(ctx, core, caller, time.Now()) }).
