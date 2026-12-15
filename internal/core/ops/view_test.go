@@ -132,3 +132,24 @@ func TestSV4_BuiltInViewsAreHiddenNeverDeleted(t *testing.T) {
 		t.Errorf("a hidden view as default: %v; want validation_failed", err)
 	}
 }
+
+// TestViewMoveChangesOnlyTheMovedView: view.move sets one view's position and no other view's;
+// deleting no view is refused not_found.
+func TestViewMoveChangesOnlyTheMovedView(t *testing.T) {
+	h := harness.NewCore(t)
+	ctx := context.Background()
+	before := viewsByID(t, h)
+	moved, err := h.MoveView(ctx, ownerCaller, ops.ViewMoveInput{ID: stuckView, Position: 9})
+	if err != nil || moved.Position != 9 {
+		t.Fatalf("view.move: %+v, %v", moved, err)
+	}
+	after := viewsByID(t, h)
+	delete(before, stuckView)
+	delete(after, stuckView)
+	if !reflect.DeepEqual(after, before) {
+		t.Errorf("moving Stuck changed the others")
+	}
+	if _, err := h.DeleteView(ctx, ownerCaller, ops.ViewInput{ID: uuid.New()}); !isCode(err, domain.CodeNotFound) {
+		t.Errorf("deleting no view: %v; want not_found", err)
+	}
+}

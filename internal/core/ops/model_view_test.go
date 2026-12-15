@@ -168,6 +168,37 @@ func (m *model) viewSetDefault(rt *rapid.T) {
 	}
 }
 
+func (m *model) viewMove(rt *rapid.T) {
+	c := viewCaller(rt)
+	id := m.viewID(rt)
+	position := rapid.SampledFrom([]int64{0, 1, 2, 7, -1}).Draw(rt, "position")
+	pre := m.written()
+	got, err := m.h.MoveView(context.Background(), c, ops.ViewMoveInput{ID: id, Position: position})
+	code := m.admits(rt, c, domain.CapAdmin)
+	if code == "" && position < 0 {
+		code = domain.CodeValidationFailed
+	}
+	i := m.viewAt(id)
+	if code == "" && i < 0 {
+		code = domain.CodeNotFound
+	}
+	if code != "" {
+		refusedWith(rt, "view.move", err, code)
+		m.nothingWritten(rt, pre, "a refused view.move")
+		return
+	}
+	want, changed, _ := domain.MoveView(m.views[i], position, m.h.Clock.Now())
+	switch {
+	case err != nil || !reflect.DeepEqual(got, want):
+		rt.Fatalf("view.move answered %+v (error %v); want %+v", got, err, want)
+	case !changed:
+		m.nothingWritten(rt, pre, "a view.move to where it is")
+	default:
+		m.oneEvent(rt, pre, ops.OpViewMove, domain.EntityView)
+		m.views[i] = want
+	}
+}
+
 func (m *model) viewList(rt *rapid.T) {
 	c := caller(rt)
 	pre := m.written()
