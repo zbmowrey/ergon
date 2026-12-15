@@ -3,8 +3,8 @@ package domain
 import "slices"
 
 // Bundle is the context bundle (02#16.3, 04#8, 05#9.3): everything a Consumer needs to do a task,
-// in one read. It holds the sections whose rows exist; the open attempt, earlier attempts, questions and
-// notices join it with attempts and questions in phase 4 (P2-e, decision W3-04a).
+// in one read. It holds the sections whose rows exist; the open attempt and notices are read with
+// the claim (P2-e, decisions W3-04a and W4-20a).
 type Bundle struct {
 	Task Task
 	// Parents are the chain of parents, nearest first: key, title and goal.
@@ -13,6 +13,8 @@ type Bundle struct {
 	Dependencies []BundleTask
 	// Links are its other links, from either end.
 	Links []BundleLink
+	// EarlierAttempts are its ended attempts with their results, newest first (04#8).
+	EarlierAttempts []BundleAttempt
 	// Comments are its comments, oldest first.
 	Comments []BundleComment
 	// Attachments are its attachments of role context that are not removed.
@@ -39,6 +41,12 @@ type BundleLink struct {
 	Kind    string
 	Inbound bool
 	Other   BundleTask
+}
+
+// BundleAttempt is an ended attempt, with its result, and the handle of the actor who ended it.
+type BundleAttempt struct {
+	Attempt Attempt
+	EndedBy *string
 }
 
 // BundleComment is a comment and its author's handle.
@@ -72,24 +80,27 @@ type Cut struct {
 const (
 	SectionAttachments = "attachments"
 	SectionComments    = "comments"
+	SectionEarlier     = "earlier_attempts"
 	SectionLinks       = "links"
 )
 
-// BundleCommentsKept is how many of the latest comments a cut always keeps, and BundleTextMax
-// the largest text file whose text the bundle holds (04#8).
+// BundleCommentsKept is how many of the latest comments a cut always keeps, BundleAttemptsKept how
+// many of the latest earlier attempts, and BundleTextMax the largest text file whose text the
+// bundle holds (04#8).
 const (
 	BundleCommentsKept = 20
+	BundleAttemptsKept = 3
 	BundleTextMax      = 32 << 10
 )
 
 // CutBundle keeps b within budget as size measures it (the bytes of the surface's encoding), by
 // cutting in the one order of MCP-11 until it fits: the attachments' text, then the oldest
-// comments down to the latest BundleCommentsKept, then the links. Earlier attempts (3rd) and the
-// dependencies' results (5th) join the order with attempts. The task, its parents and its
+// comments down to the latest BundleCommentsKept, then the earlier attempts down to the latest
+// BundleAttemptsKept, then the links. The dependencies' results (5th) are not in the bundle yet. The task, its parents and its
 // dependencies are never cut, so a bundle exceeds its budget only by those. Each cut is listed in
 // Cuts; b's own slices are not changed.
 func CutBundle(b Bundle, budget int, size func(Bundle) int) Bundle {
-	for _, cut := range []func(Bundle, int, func(Bundle) int) Bundle{cutTexts, cutComments, cutLinks} {
+	for _, cut := range []func(Bundle, int, func(Bundle) int) Bundle{cutTexts, cutComments, cutEarlier, cutLinks} {
 		if size(b) <= budget {
 			return b
 		}
@@ -139,6 +150,17 @@ func cutComments(b Bundle, budget int, size func(Bundle) int) Bundle {
 		}
 	}
 	return drop(lo)
+}
+
+// cutEarlier keeps the latest BundleAttemptsKept earlier attempts (3rd); they are newest first.
+func cutEarlier(b Bundle, _ int, _ func(Bundle) int) Bundle {
+	n := len(b.EarlierAttempts)
+	if n <= BundleAttemptsKept {
+		return b
+	}
+	b.Cuts = append(slices.Clone(b.Cuts), Cut{Section: SectionEarlier, Omitted: n - BundleAttemptsKept, Of: n})
+	b.EarlierAttempts = b.EarlierAttempts[:BundleAttemptsKept]
+	return b
 }
 
 // cutLinks leaves the other links out (4th).

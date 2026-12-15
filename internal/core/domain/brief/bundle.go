@@ -28,6 +28,7 @@ func RenderBundle(b domain.Bundle, fetch Fetch) string {
 		{"Part of", parents(b.Parents)},
 		{"Depends on", lines(b.Dependencies, func(d domain.BundleTask) string { return "- " + related(d) })},
 		{"Other links", lines(b.Links, link)},
+		{"Earlier attempts", blocks(b.EarlierAttempts, earlier)},
 		{"Questions and answers", blocks(b.Questions, question)},
 		{"Comments", blocks(b.Comments, comment)},
 		{"Attachments", blocks(b.Attachments, attachment)},
@@ -47,6 +48,8 @@ func Omitted(c domain.Cut) string {
 		return fmt.Sprintf("attachments: the text of %d of %d attachments", c.Omitted, c.Of)
 	case domain.SectionComments:
 		return fmt.Sprintf("comments: the oldest %d of %d comments", c.Omitted, c.Of)
+	case domain.SectionEarlier:
+		return fmt.Sprintf("earlier_attempts: the oldest %d of %d attempts", c.Omitted, c.Of)
 	}
 	return fmt.Sprintf("%s: all %d", c.Section, c.Of)
 }
@@ -94,6 +97,30 @@ func question(bq domain.BundleQuestion) string {
 		out += "\nWithdrawn: " + *q.WithdrawnNote
 	}
 	return out
+}
+
+// earlier is an ended attempt as the brief shows it (08#6): its number, outcome, when and by whom
+// it ended, its summary, then each part of its result that was reported and the note it ended with.
+func earlier(e domain.BundleAttempt) string {
+	a := e.Attempt
+	var b strings.Builder
+	b.WriteString("### Attempt " + strconv.FormatInt(a.Number, 10) + " · " + string(*a.Outcome) + " · ended " + a.EndedAt.UTC().Format(time.RFC3339))
+	if e.EndedBy != nil {
+		b.WriteString(" by " + *e.EndedBy)
+	}
+	b.WriteString("\n" + or(a.Summary))
+	b.WriteString(join(a.Findings, func(f string) string { return "\nFinding: " + f }, ""))
+	b.WriteString(join(a.Changed, func(c domain.ChangedFile) string { return "\nChanged: " + c.Path }, ""))
+	b.WriteString(join(a.Commits, func(c domain.CommitRef) string { return "\nCommit: " + c.SHA }, ""))
+	for _, p := range []struct {
+		label string
+		v     *string
+	}{{"Verified", a.Verified}, {"Next", a.Next}, {"Ended with", a.EndNote}} {
+		if p.v != nil {
+			b.WriteString("\n" + p.label + ": " + *p.v)
+		}
+	}
+	return b.String()
 }
 
 func comment(c domain.BundleComment) string {

@@ -504,8 +504,9 @@ Sections, in this order, emitted in this order in the JSON object:
   advancing `notified_seq` (only the holder is "told").
 - **As built (W3-04, decisions W3-04a to W3-04e).** Phase 3 answers `task`, `parents`,
   `dependencies`, `links` (each with `direction`), `comments` (with `author_handle`),
-  `attachments`, `available_operations` and `truncated`; the attempt sections and notices
-  come with phase 4. A truncated entry's `omitted` is words and its `fetch` a route.
+  `attachments`, `available_operations` and `truncated`; phase 4 adds `questions` (W4-06) and
+  `earlier_attempts` (W4-20a, with `changed`, `commits` and `ended_at` too); the open attempt and notices
+  come with the claim. A truncated entry's `omitted` is words and its `fetch` a route.
 
 ### 8.1 The brief (`format=brief`)
 

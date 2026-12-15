@@ -79,6 +79,25 @@ func equalCuts(a, b []domain.Cut) bool {
 	return true
 }
 
+// TestTheEarlierAttemptsAreCutThird: after the text and the comments, the earlier attempts go down
+// to the latest BundleAttemptsKept (newest first, so the first kept), and only then the links.
+func TestTheEarlierAttemptsAreCutThird(t *testing.T) {
+	t.Parallel()
+	b := bigBundle(domain.BundleCommentsKept)
+	for n := range 5 {
+		b.EarlierAttempts = append(b.EarlierAttempts, domain.BundleAttempt{Attempt: domain.Attempt{Number: int64(5 - n)}})
+	}
+	size := func(b domain.Bundle) int { return sized(b) + 300*len(b.EarlierAttempts) }
+	got := domain.CutBundle(b, size(b)-1571, size) // fits once the text (1000) and two attempts (600) go, less two cuts (20)
+	want := []domain.Cut{{Section: domain.SectionAttachments, Omitted: 1, Of: 2}, {Section: domain.SectionEarlier, Omitted: 2, Of: 5}}
+	if !equalCuts(got.Cuts, want) || len(got.EarlierAttempts) != 3 || got.EarlierAttempts[0].Attempt.Number != 5 || len(got.Links) != 2 {
+		t.Errorf("cuts %+v, attempts %+v, %d links", got.Cuts, got.EarlierAttempts, len(got.Links))
+	}
+	if len(domain.CutBundle(b, 1, size).EarlierAttempts) != domain.BundleAttemptsKept || len(b.EarlierAttempts) != 5 {
+		t.Error("the latest three were not kept, or the bundle given was changed")
+	}
+}
+
 // TestAFewCommentsAreNeverCut: with at most 20 comments, the comments step cuts nothing.
 func TestAFewCommentsAreNeverCut(t *testing.T) {
 	t.Parallel()

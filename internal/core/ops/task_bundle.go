@@ -54,7 +54,7 @@ func (c *Core) ReadBundle(ctx context.Context, caller domain.Caller, in TaskBund
 			return BundleRead{}, err
 		}
 		b := domain.Bundle{Task: t}
-		for _, fill := range []func(context.Context, *domain.Bundle) error{c.bundleParents, c.bundleLinks, c.bundleComments, c.bundleAttachments, c.bundleQuestions} {
+		for _, fill := range []func(context.Context, *domain.Bundle) error{c.bundleParents, c.bundleLinks, c.bundleEarlier, c.bundleComments, c.bundleAttachments, c.bundleQuestions} {
 			if ferr := fill(ctx, &b); ferr != nil {
 				return BundleRead{}, ferr
 			}
@@ -161,6 +161,30 @@ func (c *Core) bundleAttachments(ctx context.Context, b *domain.Bundle) error {
 		}
 	}
 	return err
+}
+
+// bundleEarlier are the task's ended attempts with their results, newest first, each with the
+// handle of who ended it (04#8; C-06 criterion 1: every earlier attempt's result).
+func (c *Core) bundleEarlier(ctx context.Context, b *domain.Bundle) error {
+	all, err := c.ports.Attempts.TaskAttempts(ctx, b.Task.ID)
+	if err != nil {
+		return err
+	}
+	for _, a := range slices.Backward(all) {
+		if a.Open() {
+			continue
+		}
+		row := domain.BundleAttempt{Attempt: a}
+		if a.EndedBy != nil {
+			by, err := c.ports.Actors.Actor(ctx, *a.EndedBy)
+			if err != nil {
+				return err
+			}
+			row.EndedBy = &by.Handle
+		}
+		b.EarlierAttempts = append(b.EarlierAttempts, row)
+	}
+	return nil
 }
 
 // bundleQuestions are the task's questions with their answers, open ones first (04#8; C-11
