@@ -96,6 +96,7 @@ var routes = []Route{ //nolint:gochecknoglobals // a read-only route and status 
 	{Op: ops.OpCredentialIssue, Method: http.MethodPost, Path: "/credentials", Limit: transport.LimitJSON, handle: (*api).credentialIssue},
 	{Op: ops.OpCredentialList, Method: http.MethodGet, Path: "/credentials", Limit: transport.LimitJSON, handle: (*api).credentialList},
 	{Op: ops.OpCredentialRevoke, Method: http.MethodPost, Path: "/credentials/{credential}/revoke", Limit: transport.LimitJSON, handle: (*api).credentialRevoke},
+	{Op: ops.OpViewList, Method: http.MethodGet, Path: "/views", Limit: transport.LimitJSON, handle: (*api).viewList},
 }
 
 // Class is the rate a call of the route counts against (04#11): an upload's, else its

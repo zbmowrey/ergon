@@ -88,6 +88,7 @@ func TestTS5_EveryRouteAnswersAsTheContractSays(t *testing.T) {
 		{ops.OpTagList, http.MethodGet, "/tags?limit=1", ""},
 		{ops.OpSettingSet, http.MethodPut, "/settings/lease.seconds", `{"value":1200}`},
 		{ops.OpMetaDescribe, http.MethodGet, "/meta", ""},
+		{ops.OpViewList, http.MethodGet, "/views", ""},
 	}, ts5QueueSteps(), ts5Reviews(), ts5QuestionSteps()) {
 		path, sent := s.path, s.body
 		for name, v := range vars {
