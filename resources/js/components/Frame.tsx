@@ -21,6 +21,14 @@ interface Props {
     children?: ReactNode;
 }
 
+/** A count's pill: dimmed at zero, tinted when work waits on the owner or is blocked; the word and the number say it too (V-6). */
+function countClass(status: string, n: number): string {
+    if (n === 0) return 'pill text-muted hover:border-accent';
+    if (status === 'needs_owner') return 'pill pill-wait hover:border-wait';
+    if (status === 'blocked') return 'pill pill-stuck hover:border-stuck';
+    return 'pill hover:border-accent';
+}
+
 /** The frame every view sits in (07#2): views, counts by status, the live indicator, Sign out. */
 export default function Frame({ view, counts, live, children }: Props) {
     const word = liveWord(live.status, live.notLive);
@@ -28,17 +36,17 @@ export default function Frame({ view, counts, live, children }: Props) {
 
     return (
         <div className="flex min-h-screen flex-col">
-            <header className="flex flex-wrap items-center gap-4 border-b border-gray-200 px-6 py-3">
-                <span className="font-semibold">Ergon</span>
+            <header className="top">
+                <span className="text-lg font-extrabold tracking-wide text-white">Ergon</span>
                 <nav aria-label="Views">
-                    <ul className="flex gap-3 text-sm">
+                    <ul className="flex flex-wrap gap-0.5">
                         {VIEWS.map((v) => (
                             <li key={v.id}>
                                 {v.ready ? (
                                     <Link
                                         href={v.href}
                                         aria-current={v.id === view ? 'page' : undefined}
-                                        className={v.id === view ? 'font-semibold underline' : 'underline'}
+                                        className="tab"
                                     >
                                         {v.label}
                                         {v.id === 'waiting' && (
@@ -49,7 +57,7 @@ export default function Frame({ view, counts, live, children }: Props) {
                                         )}
                                     </Link>
                                 ) : (
-                                    <span className="text-gray-400" title="Coming soon">
+                                    <span className="tab opacity-60" title="Coming soon">
                                         {v.label}
                                     </span>
                                 )}
@@ -58,28 +66,31 @@ export default function Frame({ view, counts, live, children }: Props) {
                     </ul>
                 </nav>
                 <p data-testid="live" role="status" className="ml-auto text-sm">
-                    <span aria-hidden="true" className={isLive ? 'text-green-600' : 'text-amber-600'}>
+                    <span aria-hidden="true" className={isLive ? 'text-[#4ade80]' : 'text-[#fbbf24]'}>
                         {isLive ? '●' : '○'}
                     </span>{' '}
                     {word}
                 </p>
                 <Form action="/logout" method="post">
-                    <button type="submit" className="text-sm underline">
+                    <button type="submit" className="tab cursor-pointer border border-hd-line">
                         Sign out
                     </button>
                 </Form>
             </header>
 
-            <nav aria-label="Counts by status" className="border-b border-gray-200 px-6 py-2">
-                <ul data-testid="counts" className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            <nav aria-label="Counts by status" className="border-b border-line bg-panel px-4 py-2">
+                <ul data-testid="counts" className="flex flex-wrap gap-1.5">
                     <li>
-                        <Link href="/tasks" className="underline">
+                        <Link href="/tasks" className="pill font-medium text-ink hover:border-accent">
                             Open <strong>{openCount(counts)}</strong>
                         </Link>
                     </li>
                     {STATUSES.map((s) => (
                         <li key={s.status}>
-                            <Link href={`/tasks?status=${s.status}`} className="underline">
+                            <Link
+                                href={`/tasks?status=${s.status}`}
+                                className={countClass(s.status, counts[s.status] ?? 0)}
+                            >
                                 {s.label} <strong>{counts[s.status] ?? 0}</strong>
                             </Link>
                         </li>
@@ -89,7 +100,7 @@ export default function Frame({ view, counts, live, children }: Props) {
 
             {live.notLive && <NotLive updatedAt={live.updatedAt} />}
 
-            <main className="flex-1 px-6 py-4">{children}</main>
+            <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-4">{children}</main>
         </div>
     );
 }

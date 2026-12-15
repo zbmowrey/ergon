@@ -24,4 +24,120 @@
     --color-stuck: light-dark(#b91c1c, #f87171);
     --color-stuck-bg: light-dark(#fef2f2, #2a1215);
     --color-stuck-line: light-dark(#fca5a5, #991b1b);
+    /* The rest of the wireframes' palette, for the dashboard's views (docs/12 section 4). */
+    --color-panel2: light-dark(#f1f5f9, #1e293b);
+    --color-ink2: light-dark(#334155, #cbd5e1);
+    --color-line2: light-dark(#cbd5e1, #334155);
+    --color-accent-soft: light-dark(#eef2ff, #1e1b4b);
+    --color-ok: light-dark(#15803d, #4ade80);
+    --color-ok-bg: light-dark(#f0fdf4, #052e16);
+    --color-slow: light-dark(#a16207, #fbbf24);
+    --color-slow-bg: light-dark(#fefce8, #271d06);
+    --color-slow-line: light-dark(#facc15, #a16207);
+    --color-wait: light-dark(#6d28d9, #c4b5fd);
+    --color-wait-bg: light-dark(#f5f3ff, #1f1638);
+    --color-wait-line: light-dark(#c4b5fd, #5b21b6);
+    --color-high: light-dark(#c2410c, #fb923c);
+    --color-hd: light-dark(#0f172a, #020617);
+    --color-hd-ink: #e2e8f0;
+    --color-hd-panel: #1e293b;
+    --color-hd-line: #334155;
+    --shadow-panel: 0 1px 2px rgb(15 23 42 / 0.06), 0 1px 3px rgb(15 23 42 / 0.1);
+}
+
+/* One focus mark for every link, button and field (WCAG 2.4.7, 2.4.11). */
+@layer base {
+    :focus-visible {
+        outline: 2px solid var(--color-accent);
+        outline-offset: 2px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        *,
+        ::before,
+        ::after {
+            transition-duration: 0s !important;
+            animation-duration: 0s !important;
+        }
+    }
+}
+
+/* The dashboard's parts, after docs/wireframes: a page names one of these and the tokens above. */
+@layer components {
+    .panel {
+        @apply rounded-lg border border-line bg-panel shadow-panel;
+    }
+
+    .btn {
+        @apply inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-md border border-edge bg-panel px-3 py-1 text-sm font-medium text-ink transition-colors hover:border-accent disabled:cursor-not-allowed disabled:opacity-50;
+    }
+
+    .btn-primary {
+        @apply border-accent bg-accent text-accent-ink hover:opacity-90;
+    }
+
+    .btn-danger {
+        @apply border-stuck text-stuck hover:border-stuck hover:bg-stuck-bg;
+    }
+
+    .btn-small {
+        @apply min-h-6 px-2 py-0.5 text-xs;
+    }
+
+    .field {
+        @apply rounded-md border border-edge bg-panel px-2 py-1 text-sm text-ink;
+    }
+
+    .link {
+        @apply text-accent underline decoration-transparent underline-offset-2 transition-colors hover:decoration-current;
+    }
+
+    .key {
+        @apply font-mono text-[13px] whitespace-nowrap;
+    }
+
+    .heading {
+        @apply text-xs font-semibold tracking-wider text-ink2 uppercase;
+    }
+
+    .pill {
+        @apply inline-flex items-center gap-1 rounded-full border border-line bg-panel px-2.5 py-0.5 text-sm text-ink2 tabular-nums;
+    }
+
+    .pill-wait {
+        @apply border-wait-line bg-wait-bg text-wait;
+    }
+
+    .pill-stuck {
+        @apply border-stuck-line bg-stuck-bg text-stuck;
+    }
+
+    .empty {
+        @apply px-4 py-10 text-center text-sm text-muted;
+    }
+
+    /* The frame's header is dark in both schemes, as the wireframes' is. */
+    .top {
+        @apply sticky top-0 z-20 flex flex-wrap items-center gap-x-4 gap-y-2 bg-hd px-4 py-2.5 text-hd-ink;
+    }
+
+    .top :focus-visible {
+        outline-color: #c7d2fe;
+    }
+
+    .tab {
+        @apply inline-flex min-h-7 items-center gap-1.5 rounded-md px-2.5 py-1 text-sm font-medium text-hd-ink transition-colors hover:bg-hd-panel hover:text-white;
+    }
+
+    .tab[aria-current='page'] {
+        @apply bg-hd-line text-white;
+    }
+
+    .tab strong {
+        @apply rounded-full bg-hd-panel px-1.5 text-xs tabular-nums;
+    }
+
+    .tab[aria-current='page'] strong {
+        @apply bg-hd;
+    }
 }

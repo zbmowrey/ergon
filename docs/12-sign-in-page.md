@@ -110,6 +110,14 @@ text and 3 for the edges of controls and for focus marks).
 | `stuck-bg` | #fef2f2 | #2a1215 | The refusal's background | |
 | `stuck-line` | #fca5a5 | #991b1b | The refusal's border | decoration |
 
+The dashboard's views add the rest of the wireframes' palette under the same rule (task
+20261215-60): `panel2` (table heads, board columns), `ink2` (secondary text on `panel2`, where
+`muted` is under 4.5), `line2`, `accent-soft` (chips), `ok`, `slow`, `wait` (each with `-bg`,
+`slow` and `wait` with `-line`), `high` (priority high), and `hd`, `hd-ink`, `hd-panel`,
+`hd-line` for the frame's header, which is dark in both schemes. `resources/css/app.css` holds the
+values and the few component classes built on them (`panel`, `btn`, `field`, `pill`, `tab`); axe
+checks the pairs in both schemes.
+
 Two departures from the wireframes: field borders use `edge`, not the wireframes' lighter line
 (1.5 against the panel, under the 3 that a control's edge needs), and the names `stuck`,
 `stuck-bg` and `stuck-line` are kept because the dashboard's stuck marker uses the same three.
