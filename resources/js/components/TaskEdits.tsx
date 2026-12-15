@@ -94,45 +94,54 @@ export function FieldEditor(p: { taskKey: string; field: Editable; current: stri
             </div>
         );
     }
+    // An open editor stays a dt/dd group, so the list keeps valid markup (WCAG 1.3.1, W5-11).
     return (
-        <Form
-            action={'/t/' + p.taskKey + '/fields'}
-            method="post"
-            options={keep}
-            onSuccess={() => setOpen(false)}
-            className="flex flex-col gap-1"
-        >
-            {({ errors, processing }) => (
-                <>
-                    <label htmlFor={id} className="font-medium">
-                        {label}
-                    </label>
-                    <input type="hidden" name="field" value={p.field.name} />
-                    <input
-                        type="hidden"
-                        name="version"
-                        value={sentVersion(opened, p.version, Boolean(errors[errKey] ?? errors.version))}
-                    />
-                    <Input
-                        id={id}
-                        field={p.field}
-                        value={value}
-                        onChange={setValue}
-                        described={errors[errKey] ? id + '-refused' : undefined}
-                    />
-                    {errors[errKey] && value !== p.current && <p className="text-muted">Now: {p.current || 'none'}</p>}
-                    <Refusal id={id + '-refused'} text={errors[errKey] ?? errors.field ?? errors.version} />
-                    <div className="flex gap-2">
-                        <button type="submit" disabled={processing} className={button}>
-                            {processing ? 'Saving…' : 'Save'}
-                        </button>
-                        <button type="button" className={plain} onClick={() => setOpen(false)}>
-                            Cancel
-                        </button>
-                    </div>
-                </>
-            )}
-        </Form>
+        <div className="flex flex-col gap-1">
+            <dt>
+                <label htmlFor={id} className="font-medium">
+                    {label}
+                </label>
+            </dt>
+            <dd>
+                <Form
+                    action={'/t/' + p.taskKey + '/fields'}
+                    method="post"
+                    options={keep}
+                    onSuccess={() => setOpen(false)}
+                    className="flex flex-col gap-1"
+                >
+                    {({ errors, processing }) => (
+                        <>
+                            <input type="hidden" name="field" value={p.field.name} />
+                            <input
+                                type="hidden"
+                                name="version"
+                                value={sentVersion(opened, p.version, Boolean(errors[errKey] ?? errors.version))}
+                            />
+                            <Input
+                                id={id}
+                                field={p.field}
+                                value={value}
+                                onChange={setValue}
+                                described={errors[errKey] ? id + '-refused' : undefined}
+                            />
+                            {errors[errKey] && value !== p.current && (
+                                <p className="text-muted">Now: {p.current || 'none'}</p>
+                            )}
+                            <Refusal id={id + '-refused'} text={errors[errKey] ?? errors.field ?? errors.version} />
+                            <div className="flex gap-2">
+                                <button type="submit" disabled={processing} className={button}>
+                                    {processing ? 'Saving…' : 'Save'}
+                                </button>
+                                <button type="button" className={plain} onClick={() => setOpen(false)}>
+                                    Cancel
+                                </button>
+                            </div>
+                        </>
+                    )}
+                </Form>
+            </dd>
+        </div>
     );
 }
 

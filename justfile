@@ -17,7 +17,7 @@ bootstrap:
     go tool lefthook install
 
 # Everything CI runs as the check job.
-check: fmt-check vet lint astgrep shell-lint hygiene config-lint spell deadcode sqlc-check sqlc-vet migration-files test coverage isolation stories contract-lock tidy-check lint-workflows arch frontend test-frontend build-repro deploy-test floor-guard threshold-guard diff-budget links-offline
+check: fmt-check vet lint astgrep shell-lint hygiene config-lint spell deadcode sqlc-check sqlc-vet migration-files test coverage isolation stories contract-lock tidy-check lint-workflows arch frontend test-frontend build-repro deploy-test floor-guard threshold-guard diff-budget links-offline browser
 
 # Fail when a Go file is not gofumpt- and goimports-formatted (A1, W2-03a): `golangci-lint fmt` with
 # the formatters of .golangci.yml, which only reports (--diff) and never rewrites. `just fmt` fixes.
@@ -27,6 +27,12 @@ fmt-check:
 # Rewrite every Go file as fmt-check wants it.
 fmt:
     go tool -modfile=tools/lint/go.mod golangci-lint fmt ./...
+
+# TS-10 (03#5, E5.1, W5-11): the Observer's path in Chrome against a built Ergon with its worker and
+# socket server (sees a task move, opens its page, a break-glass edit, a stale edit refused), with
+# axe-core's WCAG 2.2 AA audit on every view it passes. Needs DATABASE_URL and Chrome (ERGON_CHROME).
+browser:
+    bash tools/browser/run.sh
 
 # The pre-commit form of fmt-check, over the given files.
 fmt-check-files +files:
