@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 
 import type { TaskRow } from '../components/TaskTable';
-import { type BoardColumn, NO_LANE, swimlanes } from './board';
+import { type BoardColumn, NO_HOLDER, NO_LANE, swimlanes } from './board';
 
 const task = (key: string, lane: string | null, status = 'inbox'): TaskRow => ({
     id: key,
@@ -30,5 +30,25 @@ describe('swimlanes', () => {
         expect(rows[0].columns[0].items.map((t) => t.key)).toEqual(['A-1']);
         expect(rows[2].columns.every((c) => c.items.length === 0)).toBe(true);
         expect(rows[3].columns[0].items.map((t) => t.key)).toEqual(['A-2']);
+    });
+
+    it('groups by holder: a row per holder with cards, the unheld row last, the lease state kept on the card', () => {
+        const held = (key: string, holder: string | null, status: string): TaskRow => ({
+            ...task(key, 'any', status),
+            holder,
+            lease_state: holder ? 'live' : null,
+        });
+        const columns: BoardColumn[] = [
+            { status: 'ready', more: false, items: [held('H-1', null, 'ready')] },
+            {
+                status: 'in_progress',
+                more: false,
+                items: [held('H-2', 'zed', 'in_progress'), held('H-3', 'amy', 'in_progress')],
+            },
+        ];
+        const rows = swimlanes(columns, ['any'], 'holder');
+        expect(rows.map((r) => r.name)).toEqual(['amy', 'zed', NO_HOLDER]);
+        expect(rows[0].columns.find((c) => c.status === 'in_progress')?.items.map((t) => t.key)).toEqual(['H-3']);
+        expect(rows[2].columns.find((c) => c.status === 'ready')?.items.map((t) => t.key)).toEqual(['H-1']);
     });
 });

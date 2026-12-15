@@ -15,7 +15,7 @@ interface Props {
     columns: BoardColumn[];
     counts: Counts;
     lanes: string[];
-    by: 'none' | 'lane';
+    by: 'none' | 'lane' | 'holder';
     closedWindowDays: number;
     problem?: string;
     now: Date;
