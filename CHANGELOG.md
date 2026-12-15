@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.21.0](https://github.com/zbmowrey/ergon/compare/v0.20.0...v0.21.0) (2026-12-15)
+
+
+### Features
+
+* **deploy:** smoke task in the stability window (W4-16) ([#354](https://github.com/zbmowrey/ergon/issues/354)) ([bb0249c](https://github.com/zbmowrey/ergon/commit/bb0249c41321ce70417d73cfa3d9c2b6ec4442d2))
+
+
+### Bug Fixes
+
+* **ui:** refuse a stale field edit while live; a11y fixes (W5-10) ([#356](https://github.com/zbmowrey/ergon/issues/356)) ([7b9d3aa](https://github.com/zbmowrey/ergon/commit/7b9d3aa52390eb37563ca50a076c8cf7f12ae2eb))
+
 ## [0.20.0](https://github.com/zbmowrey/ergon/compare/v0.19.0...v0.20.0) (2026-12-15)
 
 
