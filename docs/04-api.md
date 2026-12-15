@@ -337,9 +337,11 @@ Notes on the writes:
   `task.delete` refuses a task that is not closed (`done` or `dropped`) with 409
   `invalid_transition`; it sets `deleted_at` and leaves `status` alone. Redaction (E-7) stays the
   only way content is erased. Both are admin only and, like `admin.redact`, not on MCP.
-- The `view.*` writes (`view.save`, `view.delete`, `view.set_default`, `view.move`) have no
-  route: they are the dashboard's own (surface U, `07-dashboard-views.md` section 8). Only the
-  read `view.list` is on the API.
+- `view.save` is `POST /views` (W6-03d, owner 2026-12-15): `{id, expected_version, name, kind,
+  query, hidden, reason}`, admin. Without `id` it creates a view and answers 201; with `id` and
+  the version read it replaces that view and answers 200. The other `view.*` writes
+  (`view.delete`, `view.set_default`, `view.move`) have no route: they are the dashboard's own
+  (surface U, `07-dashboard-views.md` section 8). The read `view.list` is on the API.
 - `actor.save` and `lane.save` are upserts keyed by `handle` and `key`, which never change,
   so `PUT` fits: it replaces the writable fields and leaves out ones default as in the model.
 

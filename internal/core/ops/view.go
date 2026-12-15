@@ -11,8 +11,9 @@ import (
 	"github.com/zbmowrey/ergon/internal/core/domain"
 )
 
-// The view family (07#8, 02#16.2): the writes on the dashboard only, the read on REST too, so a
-// caller can link to a view by name; none on MCP (F-04, MCP-16).
+// The view family (07#8, 02#16.2): the writes on the dashboard; view.save and the read on REST
+// too, so an agent can save a view and a caller can link to one by name; none on MCP (F-04,
+// MCP-16, W6-03d).
 const (
 	OpViewSave       = "view.save"
 	OpViewDelete     = "view.delete"
