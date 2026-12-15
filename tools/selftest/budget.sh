@@ -77,6 +77,12 @@ jq '.packageFloors["canary/deleted"] = 99' "$cov" >"$t/tg-cov-pkg-deleted.json"
 expect G10-coverage-floor-removed bad 1 'packageFloors.tools/testframe: removed' -- tg json "$t/tg-cov-pkg-gone.json" "$cov"
 expect G10-coverage-floor-removed good 0 'looser' -- tg json "$cov" "$t/tg-cov-pkg-deleted.json"
 expect G10-coverage-exempt bad 1 'exempt canary: added' -- tg json "$t/tg-cov-exempt.json" "$cov"
+# Waiver: a lowered number passes only with an added decisions row naming it; removal never does.
+printf '+| FL-9 | 2026-12-15 | owner | **packageFloor lowered** | x |\n' >"$t/tg-rows.txt"
+printf '+| FL-9 | 2026-12-15 | owner | **another threshold lowered** | x |\n' >"$t/tg-rows-other.txt"
+expect G10-waiver good 0 'looser' -- env THRESHOLDGUARD_ADDED_DECISIONS="$t/tg-rows.txt" bash tools/thresholdguard/thresholdguard.sh json "$t/tg-cov-down.json" "$cov"
+expect G10-waiver-wrong-row bad 1 "packageFloor: lowered from $pf" -- env THRESHOLDGUARD_ADDED_DECISIONS="$t/tg-rows-other.txt" bash tools/thresholdguard/thresholdguard.sh json "$t/tg-cov-down.json" "$cov"
+expect G10-waiver-removed bad 1 'diffFloor: removed' -- env THRESHOLDGUARD_ADDED_DECISIONS="$t/tg-rows.txt" bash tools/thresholdguard/thresholdguard.sh json "$t/tg-cov-gone.json" "$cov"
 echo '[1]' >"$t/tg-notobject.json"
 expect G10-coverage-unreadable unreadable 2 'scan failed' -- tg json "$t/tg-notobject.json" "$cov"
 # The mutation floors in the justfile.

@@ -13,6 +13,11 @@
 #   thresholdguard.sh <kind> <file> <base-file>   one file, for the canaries
 #                                          (kind: json | efficacy | ceilings)
 #
+# Waiver (owner-approved by name 2026-12-15, task 20261215-83): a JSON number may be LOWERED (never
+# removed, no exemption added) when the same change adds a docs/decisions.md table row naming it (its
+# last name, e.g. Branch-Protection). Added rows: THRESHOLDGUARD_ADDED_DECISIONS (a file of added
+# lines, for the canaries) else git diff of docs/decisions.md against the base.
+#
 # The base is ERGON_FLOOR_BASE (CI: the parent of the merge commit), else the merge base with
 # origin/main. Exit 0: nothing loosened. 1: findings. 2: could not compare ("scan failed").
 # Written for bash 3.2 (macOS) too.
@@ -53,8 +58,20 @@ json() {
     echo "thresholdguard: scan failed (jq could not compare $1)"; return 2
   }
   while IFS= read -r line; do
-    [ -z "$line" ] || gone_package "$line" || echo "$line"
+    [ -z "$line" ] || gone_package "$line" || waived "$line" || echo "$line"
   done <<<"$out"
+}
+
+# waived <line>: true when the line is a lowered number and an added decisions row names its key.
+waived() {
+  local name rows
+  case "$1" in *": lowered from "*) ;; *) return 1 ;; esac
+  name="${1%%: lowered from*}"
+  name="${name##*.}"
+  [ -f "${THRESHOLDGUARD_ADDED_DECISIONS:-/nonexistent}" ] || return 1
+  rows="$(grep '^+|' "$THRESHOLDGUARD_ADDED_DECISIONS" || true)"
+  grep -qF "$name" <<<"$rows" || return 1
+  echo "thresholdguard: waived (docs/decisions.md row added naming $name): $1" >&2
 }
 
 # efficacy <file> <base-file>: the --threshold-efficacy values, in order, may not drop or go away.
@@ -129,6 +146,11 @@ fi
 git rev-parse --verify --quiet "$base^{commit}" >/dev/null || {
   echo "thresholdguard: scan failed (base $base is not a commit here; fetch more history)"; exit 2
 }
+
+if [ -z "${THRESHOLDGUARD_ADDED_DECISIONS:-}" ]; then
+  THRESHOLDGUARD_ADDED_DECISIONS="$tmpdir/added-decisions.txt"
+  git diff "$base" -- docs/decisions.md 2>/dev/null | grep '^+|' >"$THRESHOLDGUARD_ADDED_DECISIONS" || true
+fi
 
 status=0
 guard() { # <kind> <file>
