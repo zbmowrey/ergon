@@ -1,0 +1,57 @@
+import { Head, router, usePage } from '@inertiajs/react';
+import { useEffect, useState } from 'react';
+
+import Frame from '../components/Frame';
+import WaitingLists, { type Decide, type Section } from '../components/WaitingLists';
+import { useLive } from '../lib/live';
+import type { Counts } from '../lib/statuses';
+
+interface Props {
+    counts: Counts;
+    approvals: Section;
+    review: Section;
+}
+
+// Relative times are re-rendered from the timestamps the page holds (07 V-3).
+const TICK_MS = 30_000;
+
+/** Waiting on me at /waiting (07#3.3, W5-06). */
+export default function Waiting({ counts, approvals, review }: Props) {
+    const live = useLive();
+    const { flash } = usePage();
+    const [now, setNow] = useState(() => new Date());
+    const [busy, setBusy] = useState(false);
+    useEffect(() => {
+        const timer = window.setInterval(() => setNow(new Date()), TICK_MS);
+        return () => window.clearInterval(timer);
+    }, []);
+
+    const decide: Decide = (key, decision, note) =>
+        router.post(
+            `/waiting/${encodeURIComponent(key)}/decide`,
+            { decision, note },
+            { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false) },
+        );
+    const done = typeof flash.done === 'string' ? flash.done : '';
+    const problem = typeof flash.problem === 'string' ? flash.problem : '';
+
+    return (
+        <>
+            <Head title="Waiting on me" />
+            <Frame view="waiting" counts={counts} live={live}>
+                <h1 className="mb-4 text-lg font-semibold">Waiting on me</h1>
+                {done && (
+                    <p role="status" data-testid="done" className="mb-4 text-sm">
+                        ✓ {done}
+                    </p>
+                )}
+                {problem && (
+                    <p role="alert" data-testid="decide-problem" className="mb-4 text-sm">
+                        ⚠ {problem}
+                    </p>
+                )}
+                <WaitingLists approvals={approvals} review={review} now={now} onDecide={decide} busy={busy} />
+            </Frame>
+        </>
+    );
+}
