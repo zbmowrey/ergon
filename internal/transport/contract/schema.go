@@ -169,9 +169,30 @@ func LinkTool() *Schema {
 		req("from", end("The from task.")), req("to", end("The to task.")), opt("note", described(str(), "Why the link exists.")))
 }
 
+// withFlags is s with the derived flags and attention of a task read (02#15, P6-a).
+func withFlags(s *Schema) *Schema {
+	codes := make([]string, 0, 10)
+	for _, c := range []domain.FlagCode{
+		domain.FlagLeaseExpired, domain.FlagHeartbeatLate, domain.FlagAttemptsExhausted, domain.FlagDependencyDropped,
+		domain.FlagStaleCalls, domain.FlagAging, domain.FlagNotStarted, domain.FlagOverExpected, domain.FlagRetried, domain.FlagOverdue,
+	} {
+		codes = append(codes, string(c))
+	}
+	flag := object("A problem flag (02#15), computed at read from recorded data.", req("code", oneOfWords(codes...)),
+		req("level", oneOfWords("slow", "stuck")), req("since", described(when(), "When it began to hold.")),
+		req("message", described(str(), "The reason in words, such as \"no heartbeat for 14 min\".")))
+	s.Properties["flags"] = described(listOf(flag), "The task's flags at the clock, stuck ones first.")
+	s.Properties["attention"] = described(Attention(), "stuck if any flag is, else slow if any is, else none.")
+	s.PropertyOrder = append(s.PropertyOrder, "flags", "attention")
+	return s
+}
+
+// Attention is a task's attention (02#15).
+func Attention() *Schema { return oneOfWords("none", "slow", "stuck") }
+
 // TaskRow is a task in a list (04#7.3): the summary view's fields always, every field with view=full.
 func TaskRow() *Schema {
-	row := Task()
+	row := withFlags(Task())
 	row.Description = "A task in a list: the summary view's fields, or every field with view=full."
 	summary := domain.SummaryFields()
 	row.Required = slices.DeleteFunc(row.Required, func(name string) bool { return !slices.Contains(summary, name) })
@@ -180,7 +201,7 @@ func TaskRow() *Schema {
 
 // TaskGot is task.get's answer: the task, and the lists asked for with include beside its fields.
 func TaskGot() *Schema {
-	s := Task().CloneSchemas()
+	s := withFlags(Task().CloneSchemas())
 	s.Description = "A task: every field and include's lists (view=full, the default), or the summary view (view=summary)."
 	view := domain.SummaryViewFields()
 	s.Required = slices.DeleteFunc(s.Required, func(name string) bool { return !slices.Contains(view, name) })
@@ -204,13 +225,13 @@ const fieldLane = "lane"
 
 // RowFields are task_list's row (05#6 TaskRow) as far as phase 2 holds it; fields adds more.
 func RowFields() []string {
-	return []string{"id", "key", "status", "version", "last_event_seq", "title", "type", "priority", fieldLane, "parent_id", "due_at"}
+	return []string{"id", "key", "status", "version", "last_event_seq", "title", "type", "priority", fieldLane, "parent_id", "due_at", "attention"}
 }
 
 // TaskListPage is task_list's answer: its rows, next_cursor, and truncated when the page ended early
 // to stay within 32 KB (05#9).
 func TaskListPage() *Schema {
-	row := Task()
+	row := withFlags(Task())
 	row.Description = "A task's row: TaskRow, and the fields asked for."
 	row.Required = slices.DeleteFunc(row.Required, func(name string) bool { return !slices.Contains(RowFields(), name) })
 	return object("A page of tasks.", req("items", listOf(row)), opt("next_cursor", str()),

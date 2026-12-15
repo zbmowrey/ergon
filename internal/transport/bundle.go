@@ -78,7 +78,7 @@ func Fetch(surface domain.Surface, key string, c domain.Cut) string {
 }
 
 func bundleJSON(b domain.Bundle, surface domain.Surface) BundleJSON {
-	out := BundleJSON{Task: Compact(TaskJSON(b.Task)), AvailableOperations: b.Operations, Truncated: truncated(b, surface)}
+	out := BundleJSON{Task: Compact(WithFlags(TaskJSON(b.Task), b.Flags)), AvailableOperations: b.Operations, Truncated: truncated(b, surface)}
 	for _, p := range b.Parents {
 		out.Parents = append(out.Parents, Compact(map[string]any{fieldKey: p.Key, fieldTitle: p.Title, "goal": orNil(p.Goal)}))
 	}

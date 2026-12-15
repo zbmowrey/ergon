@@ -34,6 +34,7 @@ type TaskListInput struct {
 	CreatedBefore string   `json:"created_before,omitempty"`
 	UpdatedAfter  string   `json:"updated_after,omitempty"`
 	DueBefore     string   `json:"due_before,omitempty"`
+	Attention     []string `json:"attention,omitempty"`
 	Order         string   `json:"order,omitempty"`
 	Direction     string   `json:"direction,omitempty"`
 	Fields        []string `json:"fields,omitempty"`
@@ -66,6 +67,7 @@ func taskListTools(core *ops.Core) map[string]func(*sdk.Server, ops.Entry) {
 				if err == nil {
 					page, err = core.ListTasks(ctx, c, ops.TaskList{
 						Query: args.Query, Parent: args.Parent, CreatedBy: args.CreatedBy, After: args.After, Limit: args.Limit, QueryID: args.QueryID,
+						Attention: args.Attention,
 					})
 				}
 				if err != nil {
@@ -99,7 +101,7 @@ func listArgs(in TaskListInput) (transport.TaskListArgs, error) {
 		"status": in.Status, "status_group": {in.StatusGroup}, "type": in.Type, "priority": in.Priority, "lane": in.Lane,
 		"project": in.Project, "repo": in.Repo, "area": in.Area, "reasoning_effort": in.Effort, "agent_kind": in.AgentKind, "tag": in.Tags, "parent": {in.Parent},
 		"created_after": {in.CreatedAfter}, "created_before": {in.CreatedBefore}, "updated_after": {in.UpdatedAfter},
-		"due_before": {in.DueBefore}, "sort": {sort}, "cursor": {in.Cursor},
+		"due_before": {in.DueBefore}, "sort": {sort}, "cursor": {in.Cursor}, transport.KeyAttention: in.Attention,
 	} {
 		for _, x := range values {
 			if x != "" {
@@ -146,7 +148,7 @@ func listPage(p ops.TaskPage, fields []string) TaskListPage {
 	out := TaskListPage{Items: make([]map[string]any, 0, len(p.Tasks)), NextCursor: p.NextCursor()}
 	size := 0
 	for i, t := range p.Tasks {
-		full := transport.TaskJSON(t)
+		full := transport.WithFlags(transport.TaskJSON(t), transport.FlagsAt(p.Flags, i))
 		row := map[string]any{}
 		for _, name := range append(contract.RowFields(), fields...) {
 			row[name] = full[name]

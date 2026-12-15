@@ -345,6 +345,9 @@ func taskListMembers() []member {
 		opt("created_after", at("Created later than this.")), opt("created_before", at("Created earlier than this.")),
 		opt("updated_after", at("Changed later than this.")), rest(opt("closed_after", at("Closed later than this."))),
 		opt("due_before", at("Due earlier than this.")),
+	)
+	members = append(members, both("attention", oneOfWords("slow", "stuck"), "With this attention as the read finds it (02#15).")...)
+	members = append(members,
 		rest(opt("view", described(oneOfWords("summary", "full"), "summary (the default) or full: every field, as task.get."))),
 		rest(opt("sort", described(str(), "order (the default), created_at, updated_at, status_changed_at, due_at or number; - for descending; ties by number."))),
 		tool(opt("order", described(oneOfWords("order", "updated_at", "created_at", "age_in_status", "due_at"), "The one order (the default) or a time; ties by number."))),
@@ -408,7 +411,7 @@ func taskSearchOp() Operation {
 	tool := []string{"status", "status_group", fieldLane, "project", keyTags, "created_after"} // P-04 criterion 3; the tool list stays small
 	for _, m := range taskListMembers() {
 		switch {
-		case slices.Contains([]string{"deleted", "view", "sort", "order", "direction", "fields", "cursor", "limit"}, m.name):
+		case slices.Contains([]string{"deleted", "view", "sort", "order", "direction", "fields", "cursor", "limit", "attention"}, m.name):
 		case m.only != domain.SurfaceAPI && slices.Contains(tool, m.name):
 			args = append(args, m)
 		case m.only != domain.SurfaceMCP:
@@ -422,7 +425,8 @@ func taskSearchOp() Operation {
 		req("updated_at", when()), req("score", described(number(), "Relevance: higher is better.")),
 		req("matched_field", described(oneOfWords(domain.MatchTitle, domain.MatchOwnerWords, domain.MatchDescription, domain.MatchContract, domain.MatchComments),
 			"The first place holding a word of q.")),
-		req("snippet", described(str(), "Up to 200 characters of that place, on one line.")))
+		req("snippet", described(str(), "Up to 200 characters of that place, on one line.")),
+		req("attention", described(Attention(), "The task's attention as read (02#15).")))
 	return Operation{Name: ops.OpTaskSearch, args: args, Status: http.StatusOK, Result: object("The hits, best first; an empty list when none match.",
 		req("items", listOf(row)), req("truncated", described(boolean(), "Hits were left out to stay under 4,000 characters: name a limit for more.")))}
 }

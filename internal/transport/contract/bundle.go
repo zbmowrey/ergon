@@ -22,8 +22,8 @@ func taskBundleOp() Operation {
 // Bundle is the context bundle (04#8): its sections in the order of 02#16.3, a field or section
 // with no value left out, and the cuts.
 func Bundle() *Schema {
-	task := Task()
-	task.Description = "The task: every field that has a value."
+	task := withFlags(Task())
+	task.Description = "The task: every field that has a value, its flags and attention."
 	comment := Comment()
 	comment.Properties["author_handle"] = described(str(), "The author's handle.")
 	comment.PropertyOrder, comment.Required = append(comment.PropertyOrder, "author_handle"), append(comment.Required, "author_handle")

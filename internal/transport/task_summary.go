@@ -38,6 +38,7 @@ func TaskSummaryViewJSON(s ops.TaskSummary, appURL string) map[string]any {
 		cut = cutText(note, fieldBody, NoteChars) || cut
 		notes = append(notes, note)
 	}
+	WithFlags(out, s.Flags)
 	out["notes"], out["url"], out["truncated"] = notes, TaskURL(appURL, s.Task.Key), cut
 	slots := make([]slot, 0, len(notes)+3)
 	for _, note := range notes {
