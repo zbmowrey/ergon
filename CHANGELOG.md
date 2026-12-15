@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.16.0](https://github.com/zbmowrey/ergon/compare/v0.15.0...v0.16.0) (2026-12-15)
+
+
+### Features
+
+* **api:** admin.redact on REST (W3-09) ([#333](https://github.com/zbmowrey/ergon/issues/333)) ([7526320](https://github.com/zbmowrey/ergon/commit/7526320fd96159e3b8b0608e73879b680ea01b25))
+* **ui:** new task, comment, status menu and move (W5-05) ([#325](https://github.com/zbmowrey/ergon/issues/325)) ([90d230a](https://github.com/zbmowrey/ergon/commit/90d230a3e5bf12648b3527b97f7684d2c20e7f67))
+
 ## [0.15.0](https://github.com/zbmowrey/ergon/compare/v0.14.0...v0.15.0) (2026-12-15)
 
 
