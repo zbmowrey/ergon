@@ -68,6 +68,7 @@ func read(ctx context.Context, core *ops.Core, caller domain.Caller, query url.V
 	}
 	list, err := services.TaskListQuery(rest)
 	var out Page
+	holds := services.ReadHolds(ctx, core, caller)
 	switch {
 	case err != nil:
 	case phrase != "":
@@ -76,13 +77,13 @@ func read(ctx context.Context, core *ops.Core, caller domain.Caller, query url.V
 			Phrase: phrase, Filter: list.Query.Filter, Parent: list.Parent, CreatedBy: list.CreatedBy, Limit: ops.SearchMax,
 		})
 		for _, h := range hits {
-			out.Items = append(out.Items, services.TaskRow(h.Task))
+			out.Items = append(out.Items, holds.Row(h.Task))
 		}
 	default:
 		var page ops.TaskPage
 		page, err = core.ListTasks(ctx, caller, list)
 		for _, t := range page.Tasks {
-			out.Items = append(out.Items, services.TaskRow(t))
+			out.Items = append(out.Items, holds.Row(t))
 		}
 		out.NextCursor = page.NextCursor()
 	}

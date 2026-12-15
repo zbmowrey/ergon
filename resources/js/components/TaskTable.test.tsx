@@ -30,6 +30,18 @@ describe('TaskTable', () => {
         expect(html).toContain('3 h');
     });
 
+    it('shows the holder and lease state of an open attempt, and nothing without one (W5-08)', () => {
+        const html = renderToStaticMarkup(
+            <TaskTable
+                rows={[row(1, { holder: 'worker-2', lease_state: 'late' }), row(2)]}
+                filtered={false}
+                now={now}
+            />,
+        );
+        expect(html).toContain('worker-2 · heartbeat late');
+        expect(html.match(/data-testid="holder"><\/td>/g)).toHaveLength(1);
+    });
+
     it('says why it is empty: no tasks at all, or none for these filters', () => {
         expect(renderToStaticMarkup(<TaskTable rows={[]} filtered={false} now={now} />)).toContain('No tasks yet.');
         expect(renderToStaticMarkup(<TaskTable rows={[]} filtered now={now} />)).toContain(

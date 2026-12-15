@@ -1,3 +1,4 @@
+import { holdWords } from '../lib/lease';
 import { statusLabel } from '../lib/statuses';
 import { ago } from '../lib/task-query';
 
@@ -13,6 +14,10 @@ export interface TaskRow {
     project?: string | null;
     tags?: string[] | null;
     status_changed_at: string;
+    /** Who holds the task's open attempt and its lease state (W5-08); absent when none is open. */
+    holder?: string | null;
+    lease_state?: string | null;
+    last_heartbeat_at?: string | null;
 }
 
 interface Props {
@@ -24,7 +29,8 @@ interface Props {
     now: Date;
 }
 
-/** The List's rows (07#3.1): key, title, status (with its reason), priority, lane, project, tags, time in status. */
+/** The List's rows (07#3.1): key, title, status (with its reason), priority, lane, project, tags,
+ * holder and lease state, time in status. */
 export default function TaskTable({ rows, problem, filtered, now }: Props) {
     if (problem) {
         return (
@@ -53,6 +59,7 @@ export default function TaskTable({ rows, problem, filtered, now }: Props) {
                     <th scope="col">Lane</th>
                     <th scope="col">Project</th>
                     <th scope="col">Tags</th>
+                    <th scope="col">Holder</th>
                     <th scope="col">In status</th>
                 </tr>
             </thead>
@@ -77,6 +84,9 @@ export default function TaskTable({ rows, problem, filtered, now }: Props) {
                             <td>
                                 {tags.slice(0, 3).join(', ')}
                                 {tags.length > 3 ? ` +${tags.length - 3}` : ''}
+                            </td>
+                            <td className="whitespace-nowrap" data-testid="holder">
+                                {holdWords(t.holder, t.lease_state)}
                             </td>
                             <td className="whitespace-nowrap">{ago(t.status_changed_at, now)}</td>
                         </tr>

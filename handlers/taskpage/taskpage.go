@@ -1,7 +1,8 @@
 // Package taskpage is the task page /t/{key} (docs/07-dashboard-views.md section 5, roadmap row
 // W5-02): one task's header, owner's words, contract, facts, relations, comments and history as
 // one timeline, attachments, and the brief a worker is told. Every read is a catalogue read's core
-// function (V-1): task.get with include, task.bundle, comment.list, task.history, attachment.list.
+// function (V-1): task.get with include, task.bundle, comment.list, task.history, attachment.list,
+// and attempt.list for the Attempts section (W5-08).
 package taskpage
 
 import (
@@ -60,13 +61,15 @@ func Show(r *web.Request) *web.Response {
 	timeline, terr := rd.timeline()
 	attachments, aerr := rd.attachments()
 	questions, qerr := answers.List(r.Context(), core, caller, []string{got.Task.Key}, questionStates())
-	if err = errors.Join(err, terr, aerr, qerr); err != nil {
+	attempts, perr := services.TaskAttempts(r.Context(), core, caller, got.Task.Key)
+	if err = errors.Join(err, terr, aerr, qerr, perr); err != nil {
 		return web.Abort(http.StatusInternalServerError) // task.get passed, so a later read failing is not a refusal
 	}
 	props["task"] = taskJSON(got.Task, got.Children)
 	props["relations"] = rd.relations(got)
 	props["timeline"] = timeline
 	props["attachments"] = attachments
+	props["attempts"] = attempts
 	props["brief"] = text
 	props["version"] = live(got.Task)
 	props["menu"] = MenuFor(got.Task.Status)
