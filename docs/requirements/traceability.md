@@ -102,7 +102,7 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | S-23 | Only a signed release reaches the cluster | must | M | 10#6 |  | 1 | done |
 | S-25 | The dispatcher reconciles before it pulls | must | S | 08#11.4 |  | 4 |  |
 | S-26 | A journalled write is replayed once and in order | must | S | 08#11.2, 04#4 |  | 4 (from 3) |  |
-| S-27 | A filing replayed after its key expired is refused as a duplicate | should | S | 08#11.2, 04#4, 02#4.1 |  | 4 |  |
+| S-27 | A filing replayed after its key expired is refused as a duplicate | should | S | 08#11.2, 04#4, 02#4.1 |  | 4 | done |
 | S-30 | Every view is accessible | must | M | 07#12, 03#2 |  | 5 |  |
 | S-31 | Review handed-in work before it is done | should | S | 02#13.3, 02#16.2 |  | 4 |  |
 | S-32 | Set up lanes, actors and tags | must | M | 02#3, 02#6, 08#2 |  | 2 | done |
