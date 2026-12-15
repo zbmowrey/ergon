@@ -152,9 +152,9 @@ mutation part="all" out="":
     core-domain) pkgs=(./internal/core/domain/...) ;;
     core-ops) pkgs=(./internal/core/ops/...) ;;
     store) pkgs=(./internal/store/...) ;;
-    transport) pkgs=(./internal/transport/...) ;;
-    rest) pkgs=(./internal/rest/...) ;;
-    mcp) pkgs=(./internal/mcp/...) ;;
+    transport) pkgs=(./internal/transport) ;;
+    rest) pkgs=(./internal/rest) ;;
+    mcp) pkgs=(./internal/mcp) ;;
     *)
       echo "mutation: unknown part {{part}} (all, core-domain, core-ops, store, transport, rest, mcp)" >&2
       exit 2
