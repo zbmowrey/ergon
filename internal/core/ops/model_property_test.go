@@ -47,7 +47,7 @@ func modelProperty(tb testing.TB, change ...func(*ops.Ports)) func(*rapid.T) {
 	return func(rt *rapid.T) {
 		m := &model{
 			h: harness.NewCore(tb, change...), keys: map[keyID]keyed{}, tags: map[string]domain.Tag{},
-			lanes: map[string]domain.Lane{domain.LaneAny: domain.BuiltinLane()},
+			lanes: map[string]domain.Lane{domain.LaneAny: domain.BuiltinLane()}, views: domain.BuiltinViews(domain.ViewsBuiltAt()),
 		}
 		m.seed(rt)
 		rt.Repeat(m.actions())
@@ -77,6 +77,8 @@ type model struct {
 	attempts []uuid.UUID
 	// questions are those asked, as stored; see model_question_test.go.
 	questions []domain.Question
+	// views are the views as stored, the built-in ones first; see model_view_test.go.
+	views []domain.View
 }
 
 // sent is a write call made, which the model may send again: a retry with the same key.
@@ -156,6 +158,7 @@ func (m *model) actions() map[string]func(*rapid.T) {
 		ops.OpCredentialIssue:      m.credentialIssue,
 		ops.OpCredentialList:       m.credentialList,
 		ops.OpCredentialRevoke:     m.credentialRevoke,
+		ops.OpViewList:             m.viewList,
 		ops.OpMetaDescribe:         m.metaDescribe,
 		ops.OpSettingSet:           m.settingSet,
 		ops.OpAdminRedact:          m.adminRedact,

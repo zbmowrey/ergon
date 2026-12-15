@@ -2,28 +2,37 @@ import { Head, router, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 
 import BoardView from '../components/BoardView';
+import FilterBar from '../components/FilterBar';
 import Frame from '../components/Frame';
 import type { BoardColumn } from '../lib/board';
 import { useLive } from '../lib/live';
 import type { Targets } from '../lib/moves';
 import type { Counts } from '../lib/statuses';
+import { type Filters, filtersFrom } from '../lib/task-query';
 
 interface Props {
     counts: Counts;
-    board: { columns: BoardColumn[]; problem: string; closed_window_days: number };
+    board: { columns: BoardColumn[]; problem: string; closed_window_days: number; filtered?: boolean };
     lanes: string[];
+    tags?: string[];
     targets: Targets;
 }
 
 const TICK_MS = 30_000;
 
-export default function Board({ counts, board, lanes, targets }: Props) {
+/** The List's filters the Board honours (O-07 criterion 5). */
+const BOARD_FILTERS = ['status', 'priority', 'lane', 'project', 'tag'] as const;
+
+export default function Board({ counts, board, lanes, tags = [], targets }: Props) {
     const live = useLive();
     const { url } = usePage();
-    const by =
-        new URLSearchParams(url.includes('?') ? url.slice(url.indexOf('?')) : '').get('by') === 'lane'
-            ? 'lane'
-            : 'none';
+    const search = url.includes('?') ? url.slice(url.indexOf('?')) : '';
+    const by = new URLSearchParams(search).get('by') === 'lane' ? 'lane' : 'none';
+    const all = filtersFrom(search);
+    const filters: Filters = {};
+    for (const n of BOARD_FILTERS) if (all[n]) filters[n] = all[n];
+    const go = (next: Filters) =>
+        router.get('/board', by === 'lane' ? { ...next, by } : next, { preserveState: true, preserveScroll: true });
     const [now, setNow] = useState(() => new Date());
     useEffect(() => {
         const timer = window.setInterval(() => setNow(new Date()), TICK_MS);
@@ -42,7 +51,7 @@ export default function Board({ counts, board, lanes, targets }: Props) {
                             className="field h-8"
                             value={by}
                             onChange={(e) =>
-                                router.get('/board', e.target.value === 'lane' ? { by: 'lane' } : {}, {
+                                router.get('/board', e.target.value === 'lane' ? { ...filters, by: 'lane' } : filters, {
                                     preserveScroll: true,
                                 })
                             }
@@ -52,6 +61,7 @@ export default function Board({ counts, board, lanes, targets }: Props) {
                         </select>
                     </label>
                 </div>
+                <FilterBar key={url} filters={filters} lanes={lanes} tags={tags} onChange={go} board />
                 <BoardView
                     columns={board.columns}
                     counts={counts}

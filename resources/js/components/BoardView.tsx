@@ -35,6 +35,19 @@ export interface MoveBody {
 const box = 'field text-xs';
 const plain = 'btn btn-small';
 
+/** A column's header count: the filtered count when the Board is filtered ("100+" when more
+ * matched than drawn), else the frame's count for the status (O-07 criteria 1, 4, 5). */
+export function columnCount(col: BoardColumn, counts: Counts): string {
+    if (col.count !== undefined) return String(col.count) + (col.more ? '+' : '');
+    return String(counts[col.status as keyof Counts] ?? 0);
+}
+
+/** Where a column's "see more" goes: the List, filtered to the status, closed ones included (O-07 criterion 3). */
+export function seeAll(status: string): string {
+    const closed = status === 'done' || status === 'dropped';
+    return '/tasks?status=' + status + (closed ? '&include_closed=true&sort=-updated_at' : '');
+}
+
 /** The Board (07#3.2): a column per status headed by the server's count, optionally one row per lane.
  * A card moves by drag, by Alt+Up and Alt+Down, or by its "Move…" menu (07#9.3, W5-13). */
 export default function BoardView({ columns, counts, lanes, by, closedWindowDays, problem, now, targets = {} }: Props) {
@@ -116,9 +129,7 @@ export default function BoardView({ columns, counts, lanes, by, closedWindowDays
                                     <h3 className="heading flex items-center justify-between border-b border-line px-3 py-2">
                                         {statusLabel(col.status)}{' '}
                                         <b className="rounded-full bg-panel px-2 text-ink tabular-nums">
-                                            <span data-testid="column-count">
-                                                {counts[col.status as keyof Counts] ?? 0}
-                                            </span>
+                                            <span data-testid="column-count">{columnCount(col, counts)}</span>
                                         </b>
                                     </h3>
                                     {closed && (
@@ -153,7 +164,17 @@ export default function BoardView({ columns, counts, lanes, by, closedWindowDays
                                             ))}
                                         </ul>
                                     )}
-                                    {col.more && <p className="px-3 pb-2 text-xs text-ink2">more tasks than shown</p>}
+                                    {(col.more || closed) && (
+                                        <a
+                                            href={seeAll(col.status)}
+                                            data-testid="see-more"
+                                            className="link px-3 pb-2 text-xs leading-6"
+                                        >
+                                            {col.more
+                                                ? 'More than shown: see all in the List'
+                                                : 'See older in the List'}
+                                        </a>
+                                    )}
                                 </div>
                             );
                         })}
