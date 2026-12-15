@@ -58,6 +58,7 @@ func leakBodies() map[string]map[string]any {
 		ops.OpSettingSet:         {"value": 45},
 		ops.OpAdminRedact:        {"entity": "task", "id": "{task}", "field": "description"},
 		ops.OpLinkAdd:            {"from": "{task}", "to": "{other}", "kind": "follow_up_of", "note": ownersWords},
+		ops.OpAttemptFinish:      {"outcome": "partial", "summary": ownersWords, "next": ownersWords, "result_raw": ownersWords, "findings": []string{ownersWords}},
 		ops.OpTaskDrop:           {"resolution": "duplicate", "other_task": "{other}"},
 		ops.OpTaskMove:           {"after": "{other}", "expected_version": "{version}"},
 		ops.OpCommentAdd:         {"kind": "learned", "body": ownersWords},
@@ -78,8 +79,14 @@ func leakToolArgs() map[string]map[string]string {
 		ops.OpLinkAdd: {"to": "task", "from": "other"}, ops.OpLinkRemove: {"link": "link2"}, ops.OpTaskDrop: {"task": "other", "other_task": "task"},
 		ops.OpTaskClose: {"task": "other"}, ops.OpTaskReopen: {"task": "other"}, ops.OpTaskReady: {"task": "other"}, ops.OpTaskDecideApproval: {"task": "other"},
 		ops.OpTaskUnready: {"task": "other"}, ops.OpTaskBlock: {"task": "other"}, ops.OpTaskUnblock: {"task": "other"},
-		ops.OpQueueClaim: {"task": "ready2"}, ops.OpAttemptRelease: {"attempt": "attempt2"},
+		ops.OpQueueClaim: {"task": "ready2"}, ops.OpAttemptRelease: {"attempt": "attempt2"}, ops.OpAttemptFinish: {"attempt": "attempt4"},
 	}
+}
+
+// leakRestPaths are path values, by the l.paths row they name, for an operation whose REST call
+// must not use the row another operation's call needs: a finish ends its attempt.
+func leakRestPaths() map[string]map[string]string {
+	return map[string]map[string]string{ops.OpAttemptFinish: {"attempt": "attempt3"}}
 }
 
 // leakToolNames are body members a tool names otherwise, by operation: REST's names is MCP's
@@ -176,7 +183,8 @@ func (l *leakRun) setUp() {
 	link2 := l.must(http.MethodPost, "/api/v1/links", map[string]any{"from": task["key"], "to": other["key"], "kind": "supersedes"})
 	stored := l.file(task["key"])
 	ready, ready2, held, held2 := l.readyTask(), l.readyTask(), l.heldAttempt(), l.heldAttempt()
-	l.paths = map[string]string{"ready": ready, "ready2": ready2, "attempt": held, "attempt2": held2, "task": task["key"].(string), "other": other["key"].(string), "link": link["id"].(string), "link2": link2["id"].(string), "attachment": stored["id"].(string), "actor": "leak-agent", "lane": "leak-lane", "tag": "leak-tag", "credential": spare["id"].(string), "key": "dashboard.refresh_seconds"} //nolint:forcetypeassert // as above
+	held3, held4 := l.heldAttempt(), l.heldAttempt()
+	l.paths = map[string]string{"ready": ready, "ready2": ready2, "attempt": held, "attempt2": held2, "attempt3": held3, "attempt4": held4, "task": task["key"].(string), "other": other["key"].(string), "link": link["id"].(string), "link2": link2["id"].(string), "attachment": stored["id"].(string), "actor": "leak-agent", "lane": "leak-lane", "tag": "leak-tag", "credential": spare["id"].(string), "key": "dashboard.refresh_seconds"} //nolint:forcetypeassert // as above
 	l.tools = map[string][]string{}
 	_, list := l.mcp(l.owner, "tools/list", map[string]any{})
 	for _, tool := range list["result"].(map[string]any)["tools"].([]any) { //nolint:forcetypeassert // as above
@@ -228,7 +236,11 @@ func (l *leakRun) operation(e ops.Entry) {
 }
 
 func (l *leakRun) restCalls(e ops.Entry, rt rest.Route, body map[string]any) {
-	path := l.path(rt.Path, l.paths)
+	values := maps.Clone(l.paths)
+	for p, v := range leakRestPaths()[e.Name] {
+		values[p] = l.paths[v]
+	}
+	path := l.path(rt.Path, values)
 	raw := jsonOf(l.t, body)
 	if rt.Method == http.MethodGet {
 		raw = nil

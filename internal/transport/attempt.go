@@ -1,6 +1,7 @@
 package transport
 
 import (
+	"maps"
 	"strconv"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
@@ -21,11 +22,16 @@ const (
 	fieldTask        = "task"
 )
 
-// AttemptJSON is an attempt as 05#6's AttemptView: its claim and lease fields, the actors by handle
-// and the lease state the clock reads. Result and usage fields come with attempt.finish.
+// AttemptJSON is an attempt as 05#6's AttemptView: its claim and lease fields, the actors by handle,
+// the lease state the clock reads and, once attempt.finish wrote them, the result fields (05#6
+// FinishedAttempt). Usage comes with W4-11.
 func AttemptJSON(v ops.AttemptView) map[string]any {
 	a := v.Attempt
-	return map[string]any{
+	out := map[string]any{}
+	if a.Summary != nil { // every finish has a summary (R-1): only a finished attempt carries its result
+		out = resultJSON(a.Result)
+	}
+	maps.Copy(out, map[string]any{
 		"id": a.ID.String(), fieldTaskID: a.TaskID.String(), "number": a.Number, "state": string(a.State), "outcome": orNil(a.Outcome),
 		"holder": v.Holder, "claimed_by": v.ClaimedBy, fieldLane: a.Lane, "task_lane": a.TaskLane, fieldWorkerLabel: orNil(a.WorkerLabel),
 		fieldSessionRef: orNil(a.SessionRef), fieldAgentKind: orNil(a.AgentKind), fieldModel: orNil(a.Model), "claimed_at": wire(a.ClaimedAt),
@@ -33,7 +39,8 @@ func AttemptJSON(v ops.AttemptView) map[string]any {
 		"heartbeat_seconds": v.HeartbeatSeconds, "last_heartbeat_at": wire(a.LastHeartbeatAt), "heartbeat_count": a.HeartbeatCount,
 		"progress_note": orNil(a.ProgressNote), "progress_at": wire(a.ProgressAt), "nudge_count": a.NudgeCount,
 		"ended_at": wire(a.EndedAt), "ended_by": orNil(v.EndedBy), "end_note": orNil(a.EndNote),
-	}
+	})
+	return out
 }
 
 // LeaseJSON is the lease a holder keeps (CL-4), or null once the attempt has none.

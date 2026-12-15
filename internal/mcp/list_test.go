@@ -38,7 +38,7 @@ func TestMCP05_ToolsListShowsOnlyWhatTheCallerMayCall(t *testing.T) {
 	}
 	hiddenRefuses(t, reader, []string{"task_create"}, args)
 	for need, tokens := range harness.Lacking(t, h) {
-		want := allowedTools(harness.Without(need))
+		want := allowedTools(harness.LackingCaps(need))
 		for _, token := range tokens {
 			cs := session(t, srv.URL, token)
 			if got := listed(t, cs); !slices.Equal(got, want) {

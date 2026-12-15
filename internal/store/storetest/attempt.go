@@ -58,6 +58,10 @@ func attemptRoundTrip(t *testing.T, s Subject) {
 	one, two := newTask(t, 1, domain.Input{}), newTask(t, 2, domain.Input{})
 	first := newAttempt(one, 1, laneOpus)
 	first.WorkerLabel, first.SessionRef, first.AgentKind, first.Model = new("alpha"), new("s-1"), new("claude-code"), new("opus-5")
+	first.Result = domain.Result{ // a result before its finish only proves the columns round-trip (W4-04)
+		Summary: new("done"), Changed: []domain.ChangedFile{{Repo: new("ergon"), Path: "a.go", Note: new("n")}, {Path: "b.go"}},
+		Commits: []domain.CommitRef{}, Findings: []string{"one"}, Verified: new("ok"), Next: new("next"), ResultRaw: new("STATUS: done"),
+	}
 	second := newAttempt(two, 1, "sonnet")
 	second.ClaimedAt, second.LeaseExpiresAt = at.Add(time.Second), new(at.Add(time.Minute))
 	if err := insertAttempts(t, s, []domain.Task{one, two}, first, second); err != nil {

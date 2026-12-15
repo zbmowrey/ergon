@@ -31,6 +31,23 @@ sql:
             go_type:
               import: github.com/zbmowrey/ergon/internal/store/postgres/pgarray
               type: Text
+          # A nullable jsonb would be pqtype.NullRawMessage, a new dependency; a nil pointer is NULL
+          # both ways (W4-04).
+          - column: attempts.changed
+            go_type:
+              import: encoding/json
+              type: RawMessage
+              pointer: true
+          - column: attempts.commits
+            go_type:
+              import: encoding/json
+              type: RawMessage
+              pointer: true
+          - column: attempts.findings
+            go_type:
+              import: encoding/json
+              type: RawMessage
+              pointer: true
 rules:
   # (SELECT * needs no rule: sqlc writes out the columns before it vets, so the text never shows it.)
   - name: no-ddl-in-queries

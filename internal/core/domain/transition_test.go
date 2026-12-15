@@ -105,7 +105,7 @@ func transitionCases() []transitionCase {
 	}, attemptTransitionCases(held, note)...)
 }
 
-// attemptTransitionCases drive the rows of a claim and its attempt (T-05 to T-10).
+// attemptTransitionCases drive the rows of a claim and its attempt (T-05 to T-10, T-15 to T-17).
 func attemptTransitionCases(held func(*domain.Task), note *string) []transitionCase {
 	return []transitionCase{
 		{name: "claim", task: readyTask("ready"), move: domain.Move{Op: "queue.claim"}, row: "T-05", to: "claimed"},
@@ -126,6 +126,25 @@ func attemptTransitionCases(held func(*domain.Task), note *string) []transitionC
 			name: "revive a started attempt", task: readyTask("blocked"), move: domain.Move{Op: "attempt.heartbeat", Started: true},
 			row: "T-10", to: "in_progress", reason: "revived",
 		},
+		{name: "finish done", task: with(readyTask("in_progress"), held), move: domain.Move{Op: "attempt.finish", Outcome: "done", ByHolder: true}, row: "T-15", to: "done"},
+		{
+			name: "finish done, review required", task: with(readyTask("in_progress"), func(t *domain.Task) { held(t); t.ReviewRequired = true }),
+			move: domain.Move{Op: "attempt.finish", Outcome: "done", ByHolder: true}, row: "T-16", to: "in_review",
+		},
+		{
+			name: "finish partial", task: with(readyTask("in_progress"), held), move: domain.Move{Op: "attempt.finish", Outcome: "partial", Note: note, ByHolder: true},
+			row: "T-17", to: "blocked", reason: "attempt_partial", resume: "ready",
+		},
+		{
+			name: "finish blocked", task: with(readyTask("in_progress"), held), move: domain.Move{Op: "attempt.finish", Outcome: "blocked", ByHolder: true},
+			row: "T-17", to: "blocked", reason: "attempt_blocked", resume: "ready",
+		},
+		{
+			name: "finish failed", task: with(readyTask("in_progress"), held), move: domain.Move{Op: "attempt.finish", Outcome: "failed", ByHolder: true},
+			row: "T-17", to: "blocked", reason: "attempt_failed", resume: "ready",
+		},
+		{name: "finish released", task: with(readyTask("in_progress"), held), move: domain.Move{Op: "attempt.finish", Outcome: "released", ByHolder: true}, code: "validation_failed"},
+		{name: "finish a claim", task: with(readyTask("claimed"), held), move: domain.Move{Op: "attempt.finish", Outcome: "done", ByHolder: true}, code: "invalid_transition"},
 	}
 }
 
@@ -143,6 +162,9 @@ func docTransitions() []string {
 		"T-08 lease.sweep [claimed in_progress] [ready] [] [lease_expired] false",
 		"T-09 lease.sweep [claimed in_progress] [blocked] [] [attempts_exhausted] false",
 		"T-10 attempt.heartbeat [ready blocked] [claimed in_progress] [] [revived] false",
+		"T-15 attempt.finish [in_progress] [done] [] [] false",
+		"T-16 attempt.finish [in_progress] [in_review] [] [] false",
+		"T-17 attempt.finish [in_progress] [blocked] [] [attempt_partial attempt_blocked attempt_failed] false",
 		"T-13 task.decide_approval [needs_owner] [ready inbox] [admin relay] [approved] false",
 		"T-14 task.decide_approval [needs_owner] [inbox] [admin relay] [approval_declined] false",
 		"T-20 task.block [inbox ready claimed in_progress] [blocked] [produce] [manual no_response] true",

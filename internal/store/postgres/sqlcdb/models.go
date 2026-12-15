@@ -88,6 +88,13 @@ type Attempt struct {
 	EndNote            sql.NullString
 	StaleCallAt        sql.NullTime
 	StaleCallCount     int64
+	Summary            sql.NullString
+	Changed            *json.RawMessage
+	Commits            *json.RawMessage
+	Verified           sql.NullString
+	Findings           *json.RawMessage
+	Next               sql.NullString
+	ResultRaw          sql.NullString
 }
 
 type Comment struct {

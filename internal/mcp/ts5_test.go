@@ -97,7 +97,8 @@ func ts5Walk(t *testing.T, version string) {
 	holdToolTo(t, "a refusal", contract.ToolError(), res.StructuredContent)
 }
 
-// ts5Queue readies a task, peeks, claims it and starts, heartbeats and releases its attempt (W4-01).
+// ts5Queue readies a task, peeks, claims it and starts, heartbeats and releases its attempt (W4-01),
+// then claims it again and finishes the new attempt (W4-04).
 func ts5Queue(t *testing.T, cs *sdk.ClientSession, called map[string]bool) {
 	t.Helper()
 	claimable, _ := ts5Call(t, cs, ops.OpTaskCreate, map[string]any{"title": "TS-5 claim", "goal": "walk", "lane": "any"})["task"].(map[string]any)
@@ -108,7 +109,12 @@ func ts5Queue(t *testing.T, cs *sdk.ClientSession, called map[string]bool) {
 	ts5Call(t, cs, ops.OpAttemptStart, map[string]any{"attempt": held["id"], "session_ref": "walk", "reason": "walk"})
 	ts5Call(t, cs, ops.OpAttemptHeartbeat, map[string]any{"attempt": held["id"], "progress_note": "walk"})
 	ts5Call(t, cs, ops.OpAttemptRelease, map[string]any{"attempt": held["id"], "reason": "walk"})
-	for _, op := range []string{ops.OpQueuePeek, ops.OpQueueClaim, ops.OpAttemptStart, ops.OpAttemptHeartbeat, ops.OpAttemptRelease} {
+	again, _ := ts5Call(t, cs, ops.OpQueueClaim, map[string]any{"task": claimable["key"], "reason": "walk again"})["attempt"].(map[string]any)
+	ts5Call(t, cs, ops.OpAttemptFinish, map[string]any{
+		"attempt": again["id"], "outcome": "done", "summary": "walk", "changed": []any{map[string]any{"repo": "ergon", "path": "walk.go", "note": "walk"}},
+		"commits": []any{}, "verified": "walk", "findings": []any{"walk"}, "next": "walk", "result_raw": "STATUS: done", "reason": "walk",
+	})
+	for _, op := range []string{ops.OpQueuePeek, ops.OpQueueClaim, ops.OpAttemptStart, ops.OpAttemptHeartbeat, ops.OpAttemptRelease, ops.OpAttemptFinish} {
 		called[op] = true
 	}
 }

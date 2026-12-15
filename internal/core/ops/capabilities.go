@@ -33,9 +33,9 @@ func (c *Core) Capabilities(ctx context.Context, caller domain.Caller) ([]domain
 }
 
 // Allows is step 2's capability rule for a caller that may use caps: it holds the capability the
-// operation needs, or the operation lists relay, needs admin and the caller may relay, which
+// operation needs or its Also, or the operation lists relay, needs admin and the caller may relay, which
 // stands in for admin on_behalf_of the owner (A-3).
 func (e Entry) Allows(caps []domain.Capability) bool {
-	return slices.Contains(caps, e.Needs) ||
+	return slices.Contains(caps, e.Needs) || (e.Also != "" && slices.Contains(caps, e.Also)) ||
 		(e.Relay && e.Needs == domain.CapAdmin && slices.Contains(caps, domain.CapRelay))
 }

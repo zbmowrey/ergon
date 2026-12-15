@@ -255,7 +255,7 @@ func compare(t *testing.T, e ops.Entry, r row) {
 	tokens, links, admins := [2]string{}, [2]seeded{}, [2]string{}
 	for i, s := range pair {
 		links[i] = seed(t, s.h)
-		tokens[i] = harness.Token(t, s.h, "parity-lacks", domain.AllCapabilities(), harness.Without(e.Needs))
+		tokens[i] = harness.Token(t, s.h, "parity-lacks", domain.AllCapabilities(), harness.Without(e.Needs, e.Also))
 		if e.Needs == domain.CapAdmin { // the owner's operations: the environment token's actor may produce, not decide
 			admins[i] = harness.Token(t, s.h, domain.OwnerHandle, nil, domain.AllCapabilities())
 		}

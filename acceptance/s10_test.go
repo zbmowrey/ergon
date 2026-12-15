@@ -30,7 +30,7 @@ func toolsNeeding(t *testing.T, caps ...string) []string {
 	}
 	var out []string
 	for _, v := range all {
-		if m, _ := v.(map[string]any); slices.Contains(caps, str(m["needs"])) {
+		if m, _ := v.(map[string]any); slices.Contains(caps, str(m["needs"])) || slices.Contains(caps, str(m["also"])) {
 			out = append(out, str(m["name"]))
 		}
 	}

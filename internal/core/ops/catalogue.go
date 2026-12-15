@@ -19,6 +19,9 @@ type Entry struct {
 	Surfaces []domain.Surface
 	// Needs is the capability a caller's actor must hold (02#16.2, Who).
 	Needs domain.Capability
+	// Also is a second capability that lets a call through step 2; the operation then decides by
+	// the row (comment.add: consume only on a task the caller holds, C-08 criterion 4).
+	Also domain.Capability
 	// Relay says the operation lists relay (OP-8): a caller with relay may make it on_behalf_of
 	// the owner, and for an operation that needs admin, relay so stands in for it (A-3).
 	Relay   bool
@@ -114,8 +117,8 @@ var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is
 	{Name: OpTaskBlock, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP, Summary: "Stop an inbox or ready task with a reason and what it waits for (T-20)"},
 	{Name: OpTaskUnblock, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP, Summary: "Let a blocked task go on: back to inbox, or to ready while the ready rule holds (T-21)"},
 	{
-		Name: OpCommentAdd, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP, Relay: true,
-		Summary: "Add a note of a kind to a task, open or closed; a correction is a new note that replies to the old one",
+		Name: OpCommentAdd, Kind: KindWrite, Needs: domain.CapProduce, Also: domain.CapConsume, Surfaces: apiMCP, Relay: true,
+		Summary: "Add a note of a kind to a task, open or closed; a correction replies to the old one; without produce, only on a task you hold",
 	},
 	{Name: OpCommentList, Kind: KindRead, Needs: domain.CapRead, Surfaces: apiMCP, Summary: "Read a page of one task's comments, oldest first, of the kinds asked for"},
 	{Name: OpTaskClose, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP, Summary: "Mark a task done by hand, without an attempt's result, with a reason (T-23)"},
@@ -157,6 +160,10 @@ var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is
 	{
 		Name: OpAttemptHeartbeat, Kind: KindWrite, Needs: domain.CapRead, Surfaces: apiMCP,
 		Summary: "Keep an attempt's lease alive, with an optional progress note; revives an expired attempt nobody took",
+	},
+	{
+		Name: OpAttemptFinish, Kind: KindWrite, Needs: domain.CapRead, Surfaces: apiMCP,
+		Summary: "Hand in an attempt's result: done ends the task (or sends it to review), partial, blocked and failed block it for a Producer",
 	},
 	{
 		Name: OpAttemptRelease, Kind: KindWrite, Needs: domain.CapRead, Surfaces: apiMCP,
