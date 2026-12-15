@@ -48,6 +48,8 @@ type rows struct {
 	settings  map[string]ops.StoredSetting
 	// credentials are kept by id (04#3.1).
 	credentials map[uuid.UUID]domain.Credential
+	// views are kept by id (07#8).
+	views map[uuid.UUID]domain.View
 }
 
 type keyOf struct {
@@ -59,7 +61,7 @@ type keyOf struct {
 func (r rows) clone() rows {
 	return rows{
 		tasks: maps.Clone(r.tasks), actors: maps.Clone(r.actors), lanes: maps.Clone(r.lanes), tags: maps.Clone(r.tags), attachments: slices.Clone(r.attachments), blobs: maps.Clone(r.blobs), links: slices.Clone(r.links), comments: slices.Clone(r.comments), attempts: slices.Clone(r.attempts), questions: slices.Clone(r.questions), events: slices.Clone(r.events), keys: maps.Clone(r.keys),
-		settings: maps.Clone(r.settings), credentials: maps.Clone(r.credentials),
+		settings: maps.Clone(r.settings), credentials: maps.Clone(r.credentials), views: maps.Clone(r.views),
 	}
 }
 
@@ -70,12 +72,16 @@ func New() *Store {
 		lanes: map[uuid.UUID]domain.Lane{}, tags: map[string]domain.Tag{},
 		keys: map[keyOf]ops.IdempotencyRecord{}, settings: map[string]ops.StoredSetting{},
 		credentials: map[uuid.UUID]domain.Credential{}, blobs: map[uuid.UUID][]byte{},
+		views: map[uuid.UUID]domain.View{},
 	}}
 	for _, a := range append(domain.BuiltinActors(builtAt), domain.SmokeActor(builtAt)) {
 		s.rows.actors[a.ID] = a
 	}
 	anyLane := domain.BuiltinLane()
 	s.rows.lanes[anyLane.ID] = anyLane
+	for _, v := range domain.BuiltinViews(domain.ViewsBuiltAt()) {
+		s.rows.views[v.ID] = v
+	}
 	return s
 }
 
@@ -92,6 +98,7 @@ var (
 	_ ops.IdempotencyStore = (*Store)(nil)
 	_ ops.SettingStore     = (*Store)(nil)
 	_ ops.CredentialStore  = (*Store)(nil)
+	_ ops.ViewStore        = (*Store)(nil)
 )
 
 type unitKey struct{}
