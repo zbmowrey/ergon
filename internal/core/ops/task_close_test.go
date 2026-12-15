@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
+
 	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
 	"github.com/zbmowrey/ergon/internal/harness"
@@ -19,6 +21,15 @@ type brokenClose struct{ brokenLinks }
 func (b brokenClose) ListTasks(ctx context.Context, q ops.TaskListQuery) ([]domain.Task, error) {
 	ts, err := b.Store.ListTasks(ctx, q)
 	return ts, errors.Join(b.err("ListTasks"), err)
+}
+
+// Task fails as "Task", and as "Held" answers the task with an open attempt (PC-3).
+func (b brokenClose) Task(ctx context.Context, id uuid.UUID) (domain.Task, error) {
+	t, err := b.Store.Task(ctx, id)
+	if *b.fail == "Held" {
+		t.CurrentAttemptID = &id
+	}
+	return t, errors.Join(b.err("Task"), err)
 }
 
 func (b brokenClose) Lanes(ctx context.Context) ([]domain.Lane, error) {
