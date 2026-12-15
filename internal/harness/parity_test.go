@@ -128,7 +128,7 @@ func rows() map[string]row {
 		},
 		ops.OpMetaDescribe: {accepted: get("/meta", map[string]any{})},
 	}
-	for _, more := range []map[string]row{tagRows(), moveRows(), readyRows(), holdRows(), commentRows(), batchRows(), searchRows(), bundleRows()} {
+	for _, more := range []map[string]row{tagRows(), moveRows(), readyRows(), holdRows(), commentRows(), batchRows(), searchRows(), bundleRows(), attachmentRows()} {
 		maps.Copy(r, more)
 	}
 	return r
@@ -250,7 +250,7 @@ type step struct {
 func compare(t *testing.T, e ops.Entry, r row) {
 	t.Helper()
 	pair := [2]surface{restSurface(t), mcpSurface(t)}
-	tokens, links, admins := [2]string{}, [2]string{}, [2]string{}
+	tokens, links, admins := [2]string{}, [2]seeded{}, [2]string{}
 	for i, s := range pair {
 		links[i] = seed(t, s.h)
 		tokens[i] = harness.Token(t, s.h, "parity-lacks", domain.AllCapabilities(), harness.Without(e.Needs))
@@ -392,46 +392,6 @@ func snap(t *testing.T, h harness.Core) snapshot {
 	}
 	s.signals = h.Signals.Batches()
 	return s
-}
-
-// seed files ERG-1, ERG-2 and ERG-3 over REST, the same on both cores, and makes ERG-2 depend on ERG-1;
-// it returns that link's id.
-func seed(t *testing.T, h harness.Core) string {
-	t.Helper()
-	api := rest.New(h.Core, cfg)
-	var link struct {
-		ID string `json:"id"`
-	}
-	for _, c := range []call{
-		{method: http.MethodPost, path: "/tasks", body: `{"title":"Seed"}`, key: "seed-erg-1"},
-		{method: http.MethodPost, path: "/tasks", body: `{"title":"Seed two","goal":"g","lane":"any","requires_approval":true}`, key: "seed-erg-2"},
-		{method: http.MethodPost, path: "/tasks", body: `{"title":"Seed three","goal":"g","lane":"any"}`, key: "seed-erg-3"},
-		{method: http.MethodPost, path: "/links", body: `{"from":"ERG-2","to":"ERG-1","kind":"depends_on"}`, key: "seed-link"},
-	} {
-		res := restDo(t, api, cfg.Token, c)
-		if res.Code != http.StatusCreated || json.Unmarshal(res.Body.Bytes(), &link) != nil {
-			t.Fatalf("seed: %d %s", res.Code, res.Body)
-		}
-	}
-	return link.ID
-}
-
-// naming is the row with {link} in its paths and arguments replaced by the seeded link's id.
-func (r row) naming(link string) row {
-	fill := func(c *call) *call {
-		if c == nil {
-			return nil
-		}
-		out := *c
-		out.path, out.args = strings.ReplaceAll(c.path, "{link}", link), maps.Clone(c.args)
-		for k, v := range out.args {
-			if v == "{link}" {
-				out.args[k] = link
-			}
-		}
-		return &out
-	}
-	return row{accepted: *fill(&r.accepted), refused: fill(r.refused), before: fill(r.before)}
 }
 
 // configFor is the surfaces' config over h: the environment token, and tokens h issued.

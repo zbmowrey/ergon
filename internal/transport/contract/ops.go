@@ -202,7 +202,7 @@ func operations() []Operation {
 		}, page()...), Result: EventPage(), Status: ok},
 		attachmentAddOp(),
 		commentAddOp(),
-		commentListOp(),
+		commentListOp(), attachmentGetOp(),
 		{Name: ops.OpLinkAdd, args: []member{
 			req("from", described(str(), "The task that depends on, duplicates, supersedes, follows up or relates to the other: its id or key.")),
 			req("to", described(str(), "The other task: its id or key.")), req("kind", enumOf("link_kind")),
@@ -384,6 +384,13 @@ func taskSearchOp() Operation {
 	return Operation{Name: ops.OpTaskSearch, args: args, Status: http.StatusOK, Result: object("The hits, best first; an empty list when none match.",
 		req("items", listOf(row)), req("truncated", described(boolean(), "Hits were left out to stay under 4,000 characters: name a limit for more.")))}
 }
+
+// attachmentGetOp is attachment.get's contract: one attachment's fields, never its bytes.
+func attachmentGetOp() Operation {
+	return Operation{Name: ops.OpAttachmentGet, args: []member{attachmentArg()}, Result: Attachment(), Status: http.StatusOK}
+}
+
+func attachmentArg() member { return req("attachment", described(id(), "The attachment's id.")) }
 
 // linkRemoveOp is link.remove's contract: the link and the reason (LK-4).
 func linkRemoveOp() Operation {

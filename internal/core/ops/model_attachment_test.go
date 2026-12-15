@@ -42,6 +42,7 @@ func (m *model) attachmentAdd(rt *rapid.T) {
 		rt.Fatalf("attachment.add answered %+v for %+v", a, in.Attachment)
 	}
 	m.attached(rt, before, i, got)
+	m.attachments = append(m.attachments, got.Attachment)
 }
 
 // attached holds an accepted attachment.add to one event and the answer to what was asked, and the

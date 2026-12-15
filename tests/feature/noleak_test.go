@@ -167,7 +167,8 @@ func (l *leakRun) setUp() {
 	other := l.must(http.MethodPost, "/api/v1/tasks", map[string]any{"title": ownersWords, "goal": ownersWords, "lane": "any", "requires_approval": true})
 	link := l.must(http.MethodPost, "/api/v1/links", map[string]any{"from": task["key"], "to": other["key"], "kind": "depends_on", "note": ownersWords})
 	link2 := l.must(http.MethodPost, "/api/v1/links", map[string]any{"from": task["key"], "to": other["key"], "kind": "supersedes"})
-	l.paths = map[string]string{"task": task["key"].(string), "other": other["key"].(string), "link": link["id"].(string), "link2": link2["id"].(string), "actor": "leak-agent", "lane": "leak-lane", "tag": "leak-tag", "credential": spare["id"].(string), "key": "dashboard.refresh_seconds"} //nolint:forcetypeassert // as above
+	pointer := l.must(http.MethodPost, "/api/v1/tasks/"+task["key"].(string)+"/attachments", map[string]any{"kind": "link", "url": "https://example.com/leak"})                                                                                                                                                                        //nolint:forcetypeassert // as below
+	l.paths = map[string]string{"task": task["key"].(string), "other": other["key"].(string), "link": link["id"].(string), "link2": link2["id"].(string), "attachment": pointer["id"].(string), "actor": "leak-agent", "lane": "leak-lane", "tag": "leak-tag", "credential": spare["id"].(string), "key": "dashboard.refresh_seconds"} //nolint:forcetypeassert // as above
 	l.tools = map[string][]string{}
 	_, list := l.mcp(l.owner, "tools/list", map[string]any{})
 	for _, tool := range list["result"].(map[string]any)["tools"].([]any) { //nolint:forcetypeassert // as above
@@ -236,7 +237,7 @@ func (l *leakRun) restCalls(e ops.Entry, rt rest.Route, body map[string]any) {
 	for _, b := range refusals {
 		l.count(e.Name, l.send(rt.Method, path, l.owner, b), b)
 	}
-	if missing := l.path(rt.Path, map[string]string{"task": "ERG-99999", "actor": "leak-none", "lane": "leak-none", "tag": "leak-none", "credential": domain.OwnerActorID().String(), "key": "leak.none", "link": domain.OwnerActorID().String()}); missing != path {
+	if missing := l.path(rt.Path, map[string]string{"task": "ERG-99999", "actor": "leak-none", "lane": "leak-none", "tag": "leak-none", "credential": domain.OwnerActorID().String(), "key": "leak.none", "link": domain.OwnerActorID().String(), "attachment": domain.OwnerActorID().String()}); missing != path {
 		l.count(e.Name, l.send(rt.Method, missing, l.owner, raw), raw)
 	}
 }

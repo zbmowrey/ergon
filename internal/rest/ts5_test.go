@@ -37,6 +37,7 @@ func TestTS5_EveryRouteAnswersAsTheContractSays(t *testing.T) {
 		{ops.OpTaskBlock, http.MethodPost, "/tasks/{task}/block", `{"reason":"walk","reason_code":"manual","blocked_on":"walk"}`},
 		{ops.OpTaskUnblock, http.MethodPost, "/tasks/{task}/unblock", `{"reason":"walk"}`},
 		{ops.OpAttachmentAdd, http.MethodPost, "/tasks/{task}/attachments", `{"kind":"commit","repo":"zbmowrey/ergon","ref":"0123abc","title":"walk"}`},
+		{ops.OpAttachmentGet, http.MethodGet, "/attachments/{attachment}", ""},
 		{ops.OpCommentAdd, http.MethodPost, "/tasks/{task}/comments", `{"kind":"decision","body":"walk","reason":"walk"}`},
 		{ops.OpCommentList, http.MethodGet, "/tasks/{task}/comments?kind=decision,note&limit=1", ""},
 		{ops.OpTaskGet, http.MethodGet, "/tasks/{task}", ""},
@@ -79,7 +80,7 @@ func TestTS5_EveryRouteAnswersAsTheContractSays(t *testing.T) {
 		}
 		body := holdTo(t, s.op, o.Result, res.Body)
 		if id, ok := body["id"].(string); ok {
-			vars[map[string]string{ops.OpTaskCreate: "task", ops.OpCredentialIssue: "credential", ops.OpLinkAdd: "link"}[s.op]] = id
+			vars[map[string]string{ops.OpTaskCreate: "task", ops.OpCredentialIssue: "credential", ops.OpLinkAdd: "link", ops.OpAttachmentAdd: "attachment"}[s.op]] = id
 		}
 		if _, ok := vars["first"]; !ok && s.op == ops.OpTaskCreate {
 			vars["first"] = vars["task"]
