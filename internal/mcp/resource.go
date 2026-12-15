@@ -64,16 +64,10 @@ func addResources(s *sdk.Server, core *ops.Core, appURL string) {
 	}))
 }
 
-// taskOf is the task named by uri, ergon://tasks/{task} followed by suffix.
+// taskOf is the task named by uri, which the SDK matched to ergon://tasks/{task} followed by
+// suffix; a name that unescapes to one with a slash names no task.
 func taskOf(uri, suffix string) (string, bool) {
-	rest, ok := strings.CutPrefix(uri, uriTasks)
-	if !ok {
-		return "", false
-	}
-	if rest, ok = strings.CutSuffix(rest, suffix); !ok {
-		return "", false
-	}
-	key, err := url.PathUnescape(rest)
+	key, err := url.PathUnescape(strings.TrimSuffix(strings.TrimPrefix(uri, uriTasks), suffix))
 	return key, err == nil && key != "" && !strings.Contains(key, "/")
 }
 
@@ -87,10 +81,7 @@ func readResource(read func(context.Context, domain.Caller, string) (any, error)
 		if err != nil {
 			return nil, rpcError(ctx, c, uri, err)
 		}
-		b, err := json.Marshal(v)
-		if err != nil {
-			return nil, errors.Join(errors.New("mcp: a resource did not encode"), err)
-		}
+		b, _ := json.Marshal(v) //nolint:errchkjson // the read tools' answers, which their tools encode the same way
 		res := &sdk.ReadResourceResult{Contents: []*sdk.ResourceContents{{URI: uri, MIMEType: mimeJSON, Text: string(b)}}}
 		res.CacheScope = scopePrivate
 		return res, nil
@@ -113,9 +104,6 @@ func rpcError(ctx context.Context, c domain.Caller, uri string, err error) error
 	if _, refused := domain.RefusalOf(err); !refused {
 		code = jsonrpc.CodeInternalError
 	}
-	data, merr := json.Marshal(te)
-	if merr != nil {
-		data = nil
-	}
+	data, _ := json.Marshal(te) //nolint:errchkjson // a ToolError always encodes
 	return &jsonrpc.Error{Code: code, Message: te.Code + ": " + te.Message, Data: data}
 }

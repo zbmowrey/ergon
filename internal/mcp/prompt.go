@@ -13,8 +13,12 @@ import (
 	"github.com/zbmowrey/ergon/internal/transport"
 )
 
-// promptBytes caps what a prompt fills itself with (05#12).
-const promptBytes = 32 << 10
+// promptBytes caps what a prompt fills itself with (05#12); triage lists at most triageRows tasks,
+// task_list's default page (05#9.2).
+const (
+	promptBytes = 32 << 10
+	triageRows  = listDefault
+)
 
 // prompt is one prompt of 05#12: what the caller needs to see it, and what it gives the model.
 // Prompts never write; each reads with the caller's token. work_task and owner_queue come with
@@ -114,15 +118,15 @@ func fileTask(_ context.Context, _ domain.Caller, args map[string]string) (strin
 // choices for each. The last attempt's summary comes with attempts in phase 4 (W3-11a).
 func triage(core *ops.Core) func(context.Context, domain.Caller, map[string]string) (string, error) {
 	return func(ctx context.Context, c domain.Caller, args map[string]string) (string, error) {
-		in := TaskListInput{Status: []string{string(domain.StatusBlocked)}, Limit: listMax}
+		in := TaskListInput{Status: []string{string(domain.StatusBlocked)}, Limit: triageRows}
 		if lane := strings.TrimSpace(args["lane"]); lane != "" {
 			in.Lane = []string{lane}
 		}
+		var page ops.TaskPage
 		q, err := listArgs(in)
-		if err != nil {
-			return "", err
+		if err == nil {
+			page, err = core.ListTasks(ctx, c, ops.TaskList{Query: q.Query, Limit: q.Limit, QueryID: q.QueryID})
 		}
-		page, err := core.ListTasks(ctx, c, ops.TaskList{Query: q.Query, Limit: q.Limit, QueryID: q.QueryID})
 		if err != nil {
 			return "", err
 		}
@@ -132,18 +136,13 @@ func triage(core *ops.Core) func(context.Context, domain.Caller, map[string]stri
 		if len(page.Tasks) == 0 {
 			b.WriteString("No task is blocked.\n")
 		}
-		for i, t := range page.Tasks {
-			line := fmt.Sprintf("- %s · %s · %s · lane %s · waits for: %s\n", t.Key, t.Title, t.Priority, orNone(t.Lane), orNone(t.BlockedOn))
-			if b.Len()+len(line) > promptBytes-256 {
-				fmt.Fprintf(&b, "\n%d more not shown: task_list with status blocked.\n", len(page.Tasks)-i)
-				break
-			}
-			b.WriteString(line)
+		for _, t := range page.Tasks {
+			fmt.Fprintf(&b, "- %s · %s · %s · lane %s · waits for: %s\n", t.Key, t.Title, t.Priority, orNone(t.Lane), orNone(t.BlockedOn))
 		}
 		if page.More {
 			b.WriteString("\nMore are blocked than shown: task_list with status blocked pages through them.\n")
 		}
-		return b.String(), nil
+		return clip(b.String()), nil
 	}
 }
 

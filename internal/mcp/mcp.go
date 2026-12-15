@@ -246,10 +246,7 @@ func refusalDetails(ref *domain.RefusalError) map[string]any {
 // key still in flight as idempotency_in_progress (IK-5), a deadline as unavailable, anything else as internal with only the request id.
 func toolError(ctx context.Context, c domain.Caller, err error) *sdk.CallToolResult {
 	te := toolErrorOf(ctx, c, err)
-	text, merr := json.Marshal(te)
-	if merr != nil { // a ToolError always encodes; the fallback keeps the result well formed
-		text = []byte(`{"code":"internal","message":"The error could not be encoded.","retryable":true}`)
-	}
+	text, _ := json.Marshal(te) //nolint:errchkjson // a ToolError is strings and plain maps, which always encode
 	return &sdk.CallToolResult{IsError: true, StructuredContent: te, Content: []sdk.Content{&sdk.TextContent{Text: string(text)}}}
 }
 
