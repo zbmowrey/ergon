@@ -45,10 +45,12 @@ export default function Tasks({ counts, page, lanes, tags }: Props) {
         <>
             <Head title="Tasks" />
             <Frame view="list" counts={counts} live={live}>
-                <h1 className="sr-only">Tasks</h1>
-                <a href="/new" className="mb-3 inline-block text-sm underline">
-                    New task
-                </a>
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+                    <h1 className="text-xl font-semibold">Tasks</h1>
+                    <a href="/new" className="btn btn-primary">
+                        New task
+                    </a>
+                </div>
                 <FilterBar key={url} filters={filters} lanes={lanes} tags={tags} onChange={go} />
                 <TaskTable
                     rows={page.items}
@@ -57,12 +59,7 @@ export default function Tasks({ counts, page, lanes, tags }: Props) {
                     now={now}
                 />
                 {page.next_cursor && !page.problem && (
-                    <button
-                        type="button"
-                        data-testid="load-more"
-                        onClick={loadMore}
-                        className="mt-4 rounded border border-gray-300 px-3 py-1 text-sm"
-                    >
+                    <button type="button" data-testid="load-more" onClick={loadMore} className="btn mt-4">
                         Load more
                     </button>
                 )}

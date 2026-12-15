@@ -112,6 +112,111 @@
         @apply border-stuck-line bg-stuck-bg text-stuck;
     }
 
+    /* A status: a colour square beside its word (V-6). The squares are the wireframes' status colours. */
+    .st {
+        @apply inline-flex items-center gap-1.5 whitespace-nowrap;
+    }
+
+    .st i,
+    .st-dot {
+        @apply inline-block size-2 flex-none rounded-xs bg-[#94a3b8];
+    }
+
+    /* The task page's timeline: a rule down the side with a dot at each entry. */
+    .tl > li {
+        @apply relative border-l-2 border-line2 pb-1 pl-4;
+    }
+
+    .tl > li::before {
+        @apply absolute top-1.5 -left-[5px] size-2 rounded-full bg-line2 content-[''];
+    }
+
+    .words {
+        @apply rounded-r-lg border-l-[3px] border-accent bg-accent-soft px-3 py-2 font-sans text-sm whitespace-pre-wrap;
+    }
+
+    .st-ready i {
+        @apply bg-[#3b82f6];
+    }
+
+    .st-claimed i {
+        @apply bg-[#06b6d4];
+    }
+
+    .st-in_progress i {
+        @apply bg-[#6366f1];
+    }
+
+    .st-needs_owner i {
+        @apply bg-[#8b5cf6];
+    }
+
+    .st-blocked i {
+        @apply bg-[#f97316];
+    }
+
+    .st-in_review i {
+        @apply bg-[#eab308];
+    }
+
+    .st-done i {
+        @apply bg-[#22c55e];
+    }
+
+    .st-dropped i {
+        @apply bg-[#64748b];
+    }
+
+    .pr-urgent {
+        @apply font-semibold text-stuck;
+    }
+
+    .pr-high {
+        @apply font-semibold text-high;
+    }
+
+    .pr-low {
+        @apply text-muted;
+    }
+
+    .ls-live {
+        @apply text-ok;
+    }
+
+    .ls-late,
+    .ls-expired {
+        @apply font-semibold text-stuck;
+    }
+
+    .ls-stopped {
+        @apply text-wait;
+    }
+
+    .chip {
+        @apply inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-full bg-accent-soft px-2.5 text-xs font-medium text-accent;
+    }
+
+    /* The List's table: a head band, padded rows, a hover that keeps muted text readable. */
+    .rows {
+        @apply w-full min-w-[860px] border-collapse text-left text-sm;
+    }
+
+    .rows th {
+        @apply border-b border-line bg-panel2 px-3 py-2 text-xs font-semibold whitespace-nowrap text-ink2;
+    }
+
+    .rows td {
+        @apply border-b border-line px-3 py-1.5 align-middle;
+    }
+
+    .rows tbody tr {
+        @apply transition-colors hover:bg-bg;
+    }
+
+    .rows tbody tr:last-child td {
+        @apply border-b-0;
+    }
+
     .empty {
         @apply px-4 py-10 text-center text-sm text-muted;
     }
