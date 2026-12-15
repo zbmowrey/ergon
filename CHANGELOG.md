@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.31.1](https://github.com/zbmowrey/ergon/compare/v0.31.0...v0.31.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **core:** refuse a move note over status_note's limit (ERG-1330) ([#458](https://github.com/zbmowrey/ergon/issues/458)) ([1f4bcd0](https://github.com/zbmowrey/ergon/commit/1f4bcd0ccc5096d91975d9c4bc00b17165a93dad))
+* **ui:** date field focus ring; phase 6 done (W6-11) ([#456](https://github.com/zbmowrey/ergon/issues/456)) ([3844f1a](https://github.com/zbmowrey/ergon/commit/3844f1a5ef6897c673a18e16c98b6edb870d923a))
+
 ## [0.31.0](https://github.com/zbmowrey/ergon/compare/v0.30.0...v0.31.0) (2026-12-15)
 
 
