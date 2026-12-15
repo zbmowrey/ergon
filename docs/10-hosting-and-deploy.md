@@ -285,6 +285,8 @@ lane with a single consumer that dies does not alert; its task shows as stuck on
   page (the skeleton page until phase 5) loads and a change made through REST reaches it live (or after a reload if Reverb is down,
   which fails the window).
 
+The smoke task runs when the poller has an agent credential (`SMOKE_AGENT_TOKEN_FILE`, W4-16): create, claim and finish over MCP, once per window.
+
 In the skeleton form (W1-15g) the 5xx rate and the live list update are not checked yet (no
 metrics before W1-16, no list before phase 5); the poller says so in its report. The first
 window fails on any error line, since no earlier window has recorded the error kinds.

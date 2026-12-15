@@ -79,6 +79,53 @@ def answers(codes: dict[str, int]):
     return get
 
 
+def mcp_agent(fail: str = "", status: str = "done"):
+    """An http stand-in for the smoke task cycle: tools/call answers; `fail` names a tool to refuse."""
+    calls: list[str] = []
+
+    def get(method: str, url: str, headers=None, body=None, **kw) -> d.Response:
+        if not url.endswith("/mcp"):
+            return d.Response(200, {}, b"{}")
+        req = json.loads(body)
+        if req["method"] == "initialize":
+            return d.Response(200, {}, json.dumps({"result": {"protocolVersion": "2025-11-25"}}).encode())
+        name = req["params"]["name"]
+        calls.append(name)
+        if name == fail:
+            return d.Response(200, {}, json.dumps({"result": {"isError": True, "content": []}}).encode())
+        sc = {"task_create": {"task": {"key": "ERG-1"}}, "queue_claim": {"claimed": True, "attempt": {"id": "a-1"}},
+              "attempt_finish": {"task": {"status": status}}}[name]
+        return d.Response(200, {}, json.dumps({"result": {"structuredContent": sc}}).encode())
+
+    get.calls = calls  # type: ignore[attr-defined]
+    return get
+
+
+class SmokeTaskTest(unittest.TestCase):
+    def smoke(self, get) -> d.Smoke:
+        return d.Smoke("https://app", "t", get, agent_token="agent", clock=lambda: 1.0)
+
+    def test_the_cycle_creates_claims_and_finishes_in_order(self) -> None:
+        get = mcp_agent()
+        self.assertEqual(self.smoke(get).run(), [])
+        self.assertEqual(get.calls, ["task_create", "queue_claim", "attempt_finish"])
+
+    def test_each_failing_step_is_named_and_stops_the_cycle(self) -> None:
+        for step, later in (("task_create", []), ("queue_claim", ["task_create"]), ("attempt_finish", ["task_create", "queue_claim"])):
+            get = mcp_agent(fail=step)
+            problems = self.smoke(get).run()
+            self.assertEqual(len(problems), 1, step)
+            self.assertIn(step if step != "queue_claim" else "ERG-1", problems[0])
+            self.assertEqual(get.calls, [*later, step])
+
+    def test_a_task_that_does_not_end_done_fails(self) -> None:
+        self.assertIn("not done", self.smoke(mcp_agent(status="ready")).run()[0])
+
+    def test_without_an_agent_token_the_cycle_is_skipped(self) -> None:
+        get = mcp_agent()
+        self.assertEqual(d.Smoke("https://app", "t", get).run(), [])
+        self.assertEqual(get.calls, [])
+
 class Clock:
     def __init__(self) -> None:
         self.now = 0.0
@@ -286,6 +333,22 @@ class RollBackTest(Base):
         self.assertIn("roll back ergon to 0.1.0", self.store.commits[1])
         self.assertIn("ROLLED BACK v0.2.0 -> v0.1.0", self.reports[-1])
         self.assertIn("the previous image runs again", self.reports[-1])
+
+    def test_a_failed_smoke_task_puts_the_previous_pin_back(self) -> None:
+        clock = Clock()
+        smoke = d.Smoke("https://app", "t", mcp_agent(fail="queue_claim"), agent_token="agent")
+        dep = d.Deployer(self.cfg, self.store, FakeCluster(self.store, ""), smoke, self.state, self.reports.append, clock.sleep, clock)
+        self.assertEqual(dep.apply(), 1)
+        self.assertEqual(d.read_pin(self.store.path.read_text(), IMAGE), OLD)
+        self.assertIn("ROLLED BACK", self.reports[-1])
+        self.assertIn("ERG-1", self.reports[-1])
+
+    def test_a_passing_smoke_task_keeps_the_new_pin(self) -> None:
+        clock = Clock()
+        smoke = d.Smoke("https://app", "t", mcp_agent(), agent_token="agent")
+        dep = d.Deployer(self.cfg, self.store, FakeCluster(self.store, ""), smoke, self.state, self.reports.append, clock.sleep, clock)
+        self.assertEqual(dep.apply(), 0)
+        self.assertEqual(d.read_pin(self.store.path.read_text(), IMAGE), NEW)
 
     def test_a_new_error_kind_in_the_window_rolls_back(self) -> None:
         logs = '{"level":"ERROR","msg":"store: connection refused"}\n{"level":"info","msg":"ok"}\n'
