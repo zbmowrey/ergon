@@ -787,6 +787,43 @@ append-only migrations; E4.2's race test.
   sort, grouping and the open pane; a changed threshold is an audited event and moves the markers.
 - **E6.5** E5.1, E5.2 and E5.4 hold for the views this phase adds (Workers, Flow, Settings).
 
+### 5.5.1 Phase 6 cut into tasks
+
+Cut on 2026-12-15 (know task 20261215-63) while phase 5's exit (W5-15) waits on owner steps, under
+FT-a to FT-n of 5.4.1 (the owner: "Keep moving"; functional over perfect). Phase 6 may start: W4-01
+has merged. Columns as 5.2.1. `W6-nn` is a phase 6 task, `P6-x` a decision of this cut. Every row
+merges when green and, if it changes behaviour, its release pull request merges outside a pin-poller
+window (FT-k). Rows that touch the List, Board, task page or Waiting on me build on the UI polish
+tokens and component classes (`resources/css/app.css`, `Marks.tsx`; ergon #379 on) and rebase onto
+the polish pull requests (#383 Board, #384 task page, #385 Waiting) that are still open when they start.
+
+What phase 5 already left on main, so no row rebuilds it: settings for every threshold of 07#11
+(`setting.set`, audited); `lease_state` on every attempt (live, late, expired); `attempt.release`
+and `task.block` with `force` and the `attempt.stale_call` refusal (S-28, built in phase 4); the
+30 s refetch and the not-live marker (W5-04); `/t/{key}` and filter addresses in the query (W5-01).
+
+| Task | Lane | After | Covers | Goal | Done when |
+|---|---|---|---|---|---|
+| **W6-01** | opus/high | | 02#15 `flags` and `attention`; O-08 criteria 1 to 3 (core), O-09 criteria 2 and 3 (fixed thresholds); S-17 (server side) | Flags computed at read in core from stored fields, events, settings and the clock: every code of 02#15 with `code`, `level`, `since` and its sentence in words ("no heartbeat for 14 min"); `attention` from them; blocked's quiet time (DV-04). On `task.get`, `task.list`, `task.search` and `task.bundle` on both surfaces, and an `attention` filter (`stuck`, `slow`) on `task.list`. Slow thresholds are the fixed ones of 7.3 until W6-04 | A table test per flag code (on, off, cleared by the data); `needs_owner` never carries the lease flags (CL-7); the filter in the property model; parity and goldens updated |
+| **W6-02** | opus/medium | | 07#10 (definitions); E6.2 | The flow numbers as pure core code over an event history: stays and time in status, done-in-period, throughput, lead, cycle, wait before work, WIP now and per day, nearest-rank median and 85th percentile, "too few (n)" under `flow.min_samples`, days in `instance.time_zone`; parents left out (DV-10) | A golden history whose numbers were worked by hand from 07#10 (E6.2) passes; mutation and coverage floors of a new package met; no route or tool calls it yet |
+| **W6-03** | opus/medium | | O-12 criteria 2 and 4 (core), O-19 criterion 2 (core); F-04; SV-2, SV-4 | Saved views: migration `views` (07#8's fields), `view.save` (replace with `expected_version`, a name in use refused `duplicate`), `view.delete`, `view.set_default`, `view.move` on the dashboard surface and `view.list` on REST too, the three built-ins (Stuck, Active, All open: hidden, never deleted). Each with its model action, refusal and no-leak rows | Their criteria pass at the core and REST layers; deleting one leaves the others unchanged |
+| **W6-04** | opus/medium | W6-01, W6-02 | `flow.summary`; O-09 criterion 1; O-20 criteria 1, 2, 4 (core); AG-1 to AG-5 | `flow.summary` on REST and MCP (07#10: counts by status, lane, group and flag, slow and stuck, waiting on owner, the 50 that need attention; with a period, the numbers of W6-02) under the List's filters; adaptive slow thresholds from completed stays, recomputed at most every 10 minutes, the flag saying "(default threshold)" under `flow.aging.min_samples`; the frame's counts read it | E6.2 holds through the operation; AG-2's bounds tested; MCP answer within its 05#9 budget at 1,000 tasks |
+| **W6-05** | sonnet/medium | #383 for the Board part | O-18; 07#3.4 | The Workers page `/workers`: agents with their open attempts, lease state in words, time since heartbeat, progress note, nudges; idle within `dashboard.idle_window_hours`, else "Not seen recently"; hold and unhold; the lanes table with "waiting — nobody pulling". Reads only `actor.list`, `attempt.list`, `queue.peek` (all on main). The Board grouped by holder (O-18 criterion 1) as its own commit, on #383's Board | FT-h's component and page tests; a late or expired holder is not counted as working |
+| **W6-06** | sonnet/medium | | O-13; 07#3.6 (thresholds only) | The Settings page `/settings`: every threshold of 07#11 with its value, edited by `setting.set` with a reason; whole minutes, 0 only for ageing (off); a refusal names the reason and keeps the old value. Measured median and 85th percentile beside each come with W6-08 | FT-h's tests; a changed threshold shows in the task's history as `setting.set` |
+| **W6-07** | opus/medium | W6-01; #383, #384 | O-08 criteria 4 to 6, O-09 criterion 1 (page), S-17 | Stuck and slow markers on List rows, Board cards and the task page, shape and words beside colour; hover or the page says the flag's sentence; the stuck count in the frame from every view, one click to `attention=stuck`; a failed refresh keeps the last markers and says they are not current | FT-h's tests; TS-10 sees a planted late heartbeat marked and cleared after one heartbeat with no reload |
+| **W6-08** | opus/medium | W6-04, W6-06 | O-20; 07#3.5; 07#3.6 (measured values) | The Flow page `/flow`: period 7, 30, 90 days or a range, the List's filters, throughput per day, cycle and lead time, wait before work, WIP now and per day, time in status, counts by flag, each number linking to its tasks, a trend against the previous period; "too few (n = 3)"; refresh at most once a minute. The Settings page gains the measured times | FT-h's tests; each number's link opens a List of exactly the tasks it counted |
+| **W6-09** | opus/medium | W6-03; #383 | O-12, O-19; SV-1 to SV-3; 07#3.7 | Saved views in the pages: Save and Save as, "modified" after a change, the views menu, the default view opens at `/`, `/views/<slug>`, `task=<key>` opens the pane on any address, "No saved view named …" and "No task ERG-999" pages (not error pages) | E6.4's first half (reopened from its address: filters, sort, grouping, the open pane) in TS-10 |
+| **W6-10** | sonnet/medium | #384 | O-17; E6.3 | Take back in the task page: Release (with a reason, back to ready) and Stop (block with force) on a claimed task; "no longer claimed" when someone was first; the former holder's next heartbeat refused with the owner's words (core on main) | `O17_AC1` to `O17_AC4` pass; E6.3's timing (refused within one heartbeat interval) in a test |
+| **W6-11** | opus/medium | W6-01 to W6-10 | E6.1 to E6.5; DOD-P-1 to DOD-P-9; FT-c, FT-j | Phase 6's exit: the stalled-task run on the cluster (E6.1, measure M2), a changed threshold moving markers (E6.4), axe and the keyboard walk on Workers, Flow and Settings (E6.5), `property-long` green on the exit commit, the release, decisions swept into `decisions.md` (FT-d), evidence and the review | A verdict per E6 line; the pull request that marks phase 6 `done` |
+
+**Decisions of this cut** (worker defaults the owner may overrule; also in know's log):
+
+| Id | Decision | Reason |
+|---|---|---|
+| P6-a | Flags and `attention` ride on the existing task reads (W6-01); no flag operation of their own | 02#15: they are derived values of the task, read with it |
+| P6-b | Flow numbers are pure core first (W6-02) and the operation second (W6-04), as the brief was (W3-01, W3-04) | The golden of E6.2 can start now; the operation waits only on flags |
+| P6-c | The Settings page in phase 6 edits thresholds only; lanes, tag colours, deleted tasks, agents and tokens (the rest of 07#3.6) are not phase 6 stories and are left for phase 7 | Functional over perfect (owner); O-13 asks for thresholds |
+
 ### 5.6 Phase 7: v1
 
 **Goal.** Ergon has carried real work as the source of truth, and what "production" needs is on
