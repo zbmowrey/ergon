@@ -31,10 +31,10 @@ const endedPages = 5
 
 // The groups of a worker, in the order the page lists them.
 const (
-	groupWorking = "working"  // an open attempt whose lease is live
-	groupStalled = "stalled"  // open attempts, none of them live (late, expired or stopped)
-	groupIdle    = "idle"     // no open attempt, one ended inside the idle window
-	groupNotSeen = "not_seen" // no open attempt and none ended inside the window
+	GroupWorking = "working"  // an open attempt whose lease is live
+	GroupStalled = "stalled"  // open attempts, none of them live (late, expired or stopped)
+	GroupIdle    = "idle"     // no open attempt, one ended inside the idle window
+	GroupNotSeen = "not_seen" // no open attempt and none ended inside the window
 )
 
 // Page is the view: the workers table, the lanes table, or the sentence shown instead.
@@ -135,15 +135,15 @@ func (rd reader) workersTable(ctx context.Context, actors []domain.Actor, s sets
 			live = live || v.LeaseState == domain.LeaseLive
 		}
 		row["attempts"] = list
-		row["worker_label"] = label(s.open[a.Handle], s.ended[a.Handle])
-		row["group"] = group(len(list) > 0, live, s.ended[a.Handle], now)
+		row["worker_label"] = Label(s.open[a.Handle], s.ended[a.Handle])
+		row["group"] = Group(len(list) > 0, live, s.ended[a.Handle], now)
 		rows = append(rows, row)
 	}
 	return rows, nil
 }
 
-// label is the worker_label of the latest attempt, open or ended.
-func label(open, ended []ops.AttemptView) any {
+// Label is the worker_label of the latest attempt, open or ended.
+func Label(open, ended []ops.AttemptView) any {
 	var latest *ops.AttemptView
 	for _, vs := range [][]ops.AttemptView{open, ended} {
 		for i := range vs {
@@ -159,20 +159,20 @@ func label(open, ended []ops.AttemptView) any {
 	return *latest.Attempt.WorkerLabel
 }
 
-// group places a worker: one whose open attempts are late or expired is not counted as working.
-func group(hasOpen, live bool, ended []ops.AttemptView, now time.Time) string {
+// Group places a worker: one whose open attempts are late or expired is not counted as working.
+func Group(hasOpen, live bool, ended []ops.AttemptView, now time.Time) string {
 	switch {
 	case hasOpen && live:
-		return groupWorking
+		return GroupWorking
 	case hasOpen:
-		return groupStalled
+		return GroupStalled
 	}
 	for _, v := range ended {
 		if v.Attempt.EndedAt != nil && now.Sub(*v.Attempt.EndedAt) <= idleWindow {
-			return groupIdle
+			return GroupIdle
 		}
 	}
-	return groupNotSeen
+	return GroupNotSeen
 }
 
 // lanesTable is one row per lane that is not archived, in position order: queue.peek's numbers, the
