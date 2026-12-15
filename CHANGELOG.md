@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.0](https://github.com/zbmowrey/ergon/compare/v0.22.0...v0.23.0) (2026-12-15)
+
+
+### Features
+
+* **ui:** stale edit conflicts field by field (BG-2, W5-13) ([#365](https://github.com/zbmowrey/ergon/issues/365)) ([0a65e09](https://github.com/zbmowrey/ergon/commit/0a65e0949ef60bd32d5d79dd280c96a54d30029b))
+
 ## [0.22.0](https://github.com/zbmowrey/ergon/compare/v0.21.0...v0.22.0) (2026-12-15)
 
 
