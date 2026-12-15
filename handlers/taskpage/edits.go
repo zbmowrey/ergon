@@ -65,11 +65,13 @@ func editableNames() []string {
 	return out
 }
 
-// FieldForm is one field's editor: the field, its new value (empty clears it) and the version.
+// FieldForm is one field's editor: the field, its new value (empty clears it), the version, and
+// the reason the dialog prompts for (O-15 criterion 5: optional, recorded empty when left blank).
 type FieldForm struct {
 	Field   string `json:"field"`
 	Value   string `json:"value"`
 	Version string `json:"version"`
+	Reason  string `json:"reason"`
 }
 
 // Rules requires a field the page edits and a version.
@@ -95,7 +97,7 @@ func Edit(r *web.Request) *web.Response {
 	if v := text(form.Value); v != nil {
 		value = *v
 	}
-	in := ops.TaskUpdate{Task: key, Fields: domain.Input{form.Field: value}, ExpectedVersion: &version}
+	in := ops.TaskUpdate{Task: key, Fields: domain.Input{form.Field: value}, ExpectedVersion: &version, Reason: text(form.Reason)}
 	if _, err = services.From(r).Core.UpdateTask(r.Context(), frame.Caller(r), in); err != nil {
 		if ref, ok := domain.RefusalOf(err); ok && ref.Code == domain.CodeVersionConflict {
 			return stale(errKey, ref.ChangedFields)
