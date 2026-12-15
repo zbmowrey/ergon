@@ -1,9 +1,11 @@
 package feature_test
 
 import (
+	"errors"
 	"net/url"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/zbmowrey/ergon/database/factories"
@@ -101,13 +103,89 @@ func keys(ts []domain.Task) []string {
 
 func TestRefusalsAreInWords(t *testing.T) {
 	cases := map[string]error{
-		"A task that is done cannot do that. From done it can: task.reopen.": &domain.RefusalError{Code: domain.CodeInvalidTransition, Status: domain.StatusDone, Allowed: []string{"task.reopen"}},
-		"The task changed since this page was loaded. Reload and try again.": &domain.RefusalError{Code: domain.CodeVersionConflict},
-		"The reason is required. Reason: is required.":                       &domain.RefusalError{Code: domain.CodeValidationFailed, Detail: "the reason is required", Fields: []domain.FieldProblem{{Field: "reason", Problem: "is required"}}},
+		"A task that is done cannot do that. From done it can: task.reopen.":                                               &domain.RefusalError{Code: domain.CodeInvalidTransition, Status: domain.StatusDone, Allowed: []string{"task.reopen"}},
+		"A task that is blocked cannot do that. From blocked it can: nothing.":                                             &domain.RefusalError{Code: domain.CodeInvalidTransition, Status: domain.StatusBlocked},
+		"The task changed since this page was loaded. Reload and try again.":                                               &domain.RefusalError{Code: domain.CodeVersionConflict},
+		"Someone is working on this task (claude-1), so it cannot change now. Wait for the attempt to end, or release it.": &domain.RefusalError{Code: domain.CodeTaskHeld, Holder: "claude-1"},
+		"The task is not ready to start yet; it lacks: goal, lane.":                                                        &domain.RefusalError{Code: domain.CodeNotReady, Missing: []string{"goal", "lane"}},
+		"You may not do that (it needs the produce capability).":                                                           &domain.RefusalError{Code: domain.CodeForbidden, Capability: domain.CapProduce},
+		"The reason is required. Reason: is required.":                                                                     &domain.RefusalError{Code: domain.CodeValidationFailed, Detail: "the reason is required", Fields: []domain.FieldProblem{{Field: "reason", Problem: "is required"}}},
+		"": &domain.RefusalError{Code: domain.CodeNotFound},
 	}
 	for want, err := range cases {
 		if got, ok := taskpage.Words(err); !ok || got != want {
 			t.Errorf("Words = %q, want %q", got, want)
 		}
+	}
+	if _, ok := taskpage.Words(errors.New("not a refusal")); ok {
+		t.Error("an error that is not a refusal has words")
+	}
+}
+
+// Every item of the status menu, each from a status it is offered in, through the page.
+func TestTheStatusMenuWalksATask(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	client = client.ActingAs(&user).WithoutRedirects()
+	ctx := client.Context()
+	core := services.From(ctx).Core
+	task, err := core.CreateTask(ctx, ownerCaller, ops.TaskInput{Fields: domain.Input{"title": "walked", "goal": "g", "lane": domain.LaneAny}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	steps := []struct {
+		form url.Values
+		want domain.Status
+	}{
+		{url.Values{"op": {"task.ready"}}, domain.StatusReady},
+		{url.Values{"op": {"task.unready"}, "reason": {"not yet"}}, domain.StatusInbox},
+		{url.Values{"op": {"task.block"}, "reason": {"wait"}}, domain.StatusBlocked},
+		{url.Values{"op": {"task.unblock"}}, domain.StatusInbox},
+		{url.Values{"op": {"task.close"}, "reason": {"did it"}}, domain.StatusDone},
+		{url.Values{"op": {"task.reopen"}, "ready": {"1"}}, domain.StatusReady},
+		{url.Values{"op": {"task.drop"}, "resolution": {"wont_do"}, "reason": {"no"}}, domain.StatusDropped},
+		{url.Values{"op": {"task.reopen"}}, domain.StatusInbox},
+		{url.Values{"op": {"task.nope"}}, domain.StatusInbox},  // not in the menu: refused by the form's rules
+		{url.Values{"op": {"task.close"}}, domain.StatusInbox}, // no reason: refused in words
+	}
+	for i, s := range steps {
+		client.Post("/t/"+task.Key+"/status", s.form).AssertStatus(302)
+		if got, _ := core.GetTask(ctx, ownerCaller, task.Key); got.Status != s.want {
+			t.Fatalf("step %d %v: status %s, want %s", i, s.form, got.Status, s.want)
+		}
+	}
+}
+
+func TestTheActionsSayWhatTheyCannotDo(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	client = client.ActingAs(&user).WithoutRedirects()
+	ctx := client.Context()
+	core := services.From(ctx).Core
+
+	client.Post("/tasks", url.Values{"title": {strings.Repeat("long ", 400)}}).AssertStatus(302)
+	client.Post("/t/ERG-99999/comments", url.Values{"body": {"to nowhere"}}).AssertStatus(302)
+	client.Post("/t/ERG-99999/comments", url.Values{"body": {""}}).AssertStatus(302)
+	client.Post("/t/ERG-99999/move", url.Values{"direction": {"up"}}).AssertStatus(302)
+	client.Post("/t/ERG-99999/move", url.Values{"direction": {"sideways"}}).AssertStatus(302)
+
+	// The newest task of a status is at its bottom: down says so; up then down puts it back.
+	for _, title := range []string{"the older", "the newest"} {
+		if _, err := core.CreateTask(ctx, ownerCaller, ops.TaskInput{Fields: domain.Input{"title": title}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	hits, err := core.SearchTasks(ctx, ownerCaller, ops.TaskSearch{Phrase: "the newest", Limit: 1})
+	if err != nil || len(hits) != 1 {
+		t.Fatalf("search %v %v", hits, err)
+	}
+	last := hits[0].Task
+	client.Post("/t/"+last.Key+"/move", url.Values{"direction": {"down"}, "version": {"1"}}).AssertStatus(302)
+	client.Post("/t/"+last.Key+"/move", url.Values{"direction": {"up"}, "version": {"not a number"}}).AssertRedirect("/t/" + last.Key)
+	moved, _ := core.GetTask(ctx, ownerCaller, last.Key)
+	client.Post("/t/"+last.Key+"/move", url.Values{"direction": {"down"}, "version": {strconv.FormatInt(moved.Version-1, 10)}}).AssertStatus(302) // stale
+	client.Post("/t/"+last.Key+"/move", url.Values{"direction": {"down"}, "version": {strconv.FormatInt(moved.Version, 10)}}).AssertRedirect("/t/" + last.Key)
+	if got, _ := core.GetTask(ctx, ownerCaller, last.Key); got.Version != moved.Version+1 {
+		t.Errorf("version %d after moving down, want %d", got.Version, moved.Version+1)
 	}
 }

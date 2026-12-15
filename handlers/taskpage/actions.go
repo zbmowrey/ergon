@@ -271,15 +271,12 @@ func Move(r *web.Request) *web.Response {
 // tasks of t's status ("" at either end), read with task.list page by page.
 func neighbours(r *web.Request, t domain.Task) (above, below string, err error) {
 	core, caller := services.From(r).Core, frame.Caller(r)
-	q, err := services.TaskListQuery(map[string][]string{"status": {string(t.Status)}, "limit": {"200"}})
-	if err != nil {
-		return "", "", err
-	}
+	q := ops.TaskList{Query: domain.TaskQuery{Filter: domain.TaskFilter{Statuses: []domain.Status{t.Status}}}, Limit: ops.PageMax}
 	found := false
 	for {
-		page, lerr := core.ListTasks(r.Context(), caller, q)
-		if lerr != nil {
-			return "", "", lerr
+		page, err := core.ListTasks(r.Context(), caller, q)
+		if err != nil {
+			return "", "", err
 		}
 		for _, x := range page.Tasks {
 			switch {
@@ -291,12 +288,10 @@ func neighbours(r *web.Request, t domain.Task) (above, below string, err error) 
 				above = x.Key
 			}
 		}
-		next := page.NextCursor()
-		if next == "" {
+		if !page.More || len(page.Tasks) == 0 {
 			return above, "", nil
 		}
-		if q, err = services.TaskListQuery(map[string][]string{"status": {string(t.Status)}, "limit": {"200"}, "cursor": {next}}); err != nil {
-			return "", "", err
-		}
+		after := page.Sort.PositionOf(page.Tasks[len(page.Tasks)-1])
+		q.After = &after
 	}
 }
