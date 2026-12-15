@@ -46,6 +46,9 @@ export default function Tasks({ counts, page, lanes, tags }: Props) {
             <Head title="Tasks" />
             <Frame view="list" counts={counts} live={live}>
                 <h1 className="sr-only">Tasks</h1>
+                <a href="/new" className="mb-3 inline-block text-sm underline">
+                    New task
+                </a>
                 <FilterBar key={url} filters={filters} lanes={lanes} tags={tags} onChange={go} />
                 <TaskTable
                     rows={page.items}

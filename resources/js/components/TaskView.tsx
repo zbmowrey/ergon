@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 
+import TaskActions, { CommentBox } from './TaskActions';
+
 import type { Attachment, Entry, LinkRow, Related, Relations, TaskFields, TaskPageProps } from '../lib/task';
 import { CONTRACT, FACTS, changeWords, present, size, words } from '../lib/task';
 
@@ -10,9 +12,12 @@ export default function TaskView(props: TaskPageProps) {
     if (missing) return <Missing taskKey={requested} closest={missing.closest} />;
     return (
         <main className="mx-auto flex max-w-4xl flex-col gap-6 p-6 text-ink">
-            <nav className="text-sm">
+            <nav className="flex gap-4 text-sm">
                 <a href="/tasks" className="underline">
                     All tasks
+                </a>
+                <a href="/new" className="underline">
+                    New task
                 </a>
             </nav>
             {problems.length > 0 && <Problems problems={problems} />}
@@ -64,6 +69,7 @@ function Body(props: TaskPageProps & { task: TaskFields }) {
     return (
         <>
             <Header task={task} />
+            <TaskActions task={task} menu={props.menu ?? []} />
             <div role="tablist" aria-label="Task views" className="flex gap-4 border-b border-line text-sm">
                 <Tab href={'/t/' + task.key} active={tab !== 'brief'} label="Task" />
                 <Tab href={'/t/' + task.key + '?tab=brief'} active={tab === 'brief'} label="Brief" />
@@ -134,6 +140,7 @@ function Details(props: TaskPageProps & { task: TaskFields }) {
             )}
             {empty.length > 0 && <p className="text-sm text-muted">Empty fields: {empty.join(', ')}</p>}
             <RelationsSection relations={props.relations} />
+            <CommentBox taskKey={task.key} />
             <TimelineSection entries={props.timeline?.entries ?? []} more={props.timeline?.more ?? false} />
             <AttachmentsSection attachments={props.attachments ?? []} />
             <Section title="Attempts">

@@ -35,7 +35,7 @@ func Show(r *web.Request) *web.Response {
 	if r.URL.Query().Get("tab") == TabBrief {
 		tab = TabBrief
 	}
-	props := inertia.Props{"requested": key, "tab": tab, "task": nil, "missing": nil, "problems": []string{}}
+	props := inertia.Props{"requested": key, "tab": tab, "task": nil, "missing": nil, "problems": []string{}, "menu": []string{}}
 	got, err := core.GetTaskWith(r.Context(), caller, key, []string{ops.IncludeLinks, ops.IncludeChildren})
 	if err != nil {
 		refusal, isRefusal := errors.AsType[*domain.RefusalError](err)
@@ -67,6 +67,7 @@ func Show(r *web.Request) *web.Response {
 	props["attachments"] = attachments
 	props["brief"] = text
 	props["version"] = live(got.Task)
+	props["menu"] = MenuFor(got.Task.Status)
 	return inertia.Render("Task", props)
 }
 

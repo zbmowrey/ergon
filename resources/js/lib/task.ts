@@ -76,6 +76,8 @@ export interface TaskPageProps {
     timeline?: Timeline;
     attachments?: Attachment[];
     brief?: string;
+    /** The status operations the server offers for the task's status (W5-05). */
+    menu?: string[];
 }
 
 /** The work contract's fields, in 02#4.7's order, with their labels. */
