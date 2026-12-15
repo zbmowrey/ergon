@@ -97,10 +97,12 @@ func OpenAPI(routes []Route) ([]byte, error) {
 			return nil, errors.New("contract: route " + rt.Method + " " + rt.Path + " names no stated operation " + rt.Op)
 		}
 		name := resultNames()[o.Name]
-		if prev, seen := schemas[name]; seen && !sameSchema(prev, o.Result) {
+		if prev, seen := schemas[name]; !o.Bytes && seen && !sameSchema(prev, o.Result) {
 			return nil, errors.New("contract: two answers named " + name + " differ")
 		}
-		schemas[name] = o.Result
+		if !o.Bytes { // the bytes themselves are no component
+			schemas[name] = o.Result
+		}
 		item, err := operation(rt, o, e, name, schemas)
 		if err != nil {
 			return nil, err
@@ -190,6 +192,9 @@ func operation(rt Route, o Operation, e ops.Entry, result string, schemas map[st
 // problems it can return (04#10).
 func responses(rt Route, o Operation, e ops.Entry, result string) doc {
 	content := doc{{"application/json", doc{{keySchema, ref("schemas", result)}}}}
+	if o.Bytes {
+		content = doc{{"application/octet-stream", doc{{keySchema, o.Result}}}}
+	}
 	if o.Markdown {
 		content = append(content, kv{"text/markdown", doc{{keySchema, described(str(), "The Markdown brief (format=brief).")}}})
 	}

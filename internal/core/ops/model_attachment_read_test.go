@@ -3,6 +3,9 @@ package ops_test
 import (
 	"cmp"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"io"
 	"reflect"
 
 	"pgregory.net/rapid"
@@ -69,6 +72,36 @@ func (m *model) attachmentList(rt *rapid.T) {
 	limit := cmp.Or(in.Limit, ops.PageDefault)
 	if err != nil || page.More != (len(want) > limit) || !reflect.DeepEqual(page.Attachments, want[:min(len(want), limit)]) {
 		rt.Fatalf("attachment.list %+v answered %+v (error %v); the model holds %+v", in, page, err, want)
+	}
+}
+
+// attachmentDownload opens one of the model's attachments, or an id that is none: a file's bytes
+// are those it was uploaded with (their size and checksum); a pointer has none (AT-3).
+func (m *model) attachmentDownload(rt *rapid.T) {
+	c := caller(rt)
+	ref, want := "nope", (*domain.Attachment)(nil)
+	if len(m.attachments) > 0 && !sometimes(rt, 6, "an unknown attachment") {
+		a := rapid.SampledFrom(m.attachments).Draw(rt, "attachment")
+		ref, want = a.ID.String(), &a
+	}
+	before := m.written()
+	got, err := m.h.DownloadAttachment(context.Background(), c, ref)
+	var body []byte
+	if err == nil {
+		body, err = io.ReadAll(got.Body)
+		_ = got.Body.Close()
+	}
+	m.nothingWritten(rt, before, "attachment.download")
+	sum := sha256.Sum256(body)
+	switch code := m.admits(rt, c, domain.CapRead); {
+	case code != "":
+		refusedWith(rt, "attachment.download", err, code)
+	case want == nil:
+		refusedWith(rt, "attachment.download "+ref, err, domain.CodeNotFound)
+	case want.Kind != domain.AttachmentFile:
+		refusedWith(rt, "attachment.download of a "+want.Kind, err, domain.CodeValidationFailed)
+	case err != nil || int64(len(body)) != *want.SizeBytes || hex.EncodeToString(sum[:]) != *want.SHA256:
+		rt.Fatalf("attachment.download %s read %d bytes (error %v); want %+v", ref, len(body), err, *want)
 	}
 }
 

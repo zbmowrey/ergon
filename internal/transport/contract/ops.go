@@ -26,6 +26,8 @@ type Operation struct {
 	Markdown bool
 	// Raw says REST's body is the bytes themselves (04#9): the other arguments are query parameters.
 	Raw bool
+	// Bytes says REST answers the bytes themselves (04#9), whose schema Result is.
+	Bytes bool
 }
 
 // versioned says the operation must carry expected_version (04#5): REST answers 428 without it.
@@ -204,7 +206,7 @@ func operations() []Operation {
 		}, page()...), Result: EventPage(), Status: ok},
 		attachmentAddOp(),
 		commentAddOp(),
-		commentListOp(), attachmentListOp(), attachmentGetOp(), attachmentUploadOp(),
+		commentListOp(), attachmentListOp(), attachmentGetOp(), attachmentUploadOp(), attachmentDownloadOp(),
 		{Name: ops.OpLinkAdd, args: []member{
 			req("from", described(str(), "The task that depends on, duplicates, supersedes, follows up or relates to the other: its id or key.")),
 			req("to", described(str(), "The other task: its id or key.")), req("kind", enumOf("link_kind")),
@@ -408,6 +410,19 @@ func attachmentUploadOp() Operation {
 		opt("role", enumOf("attachment_role")), opt("title", str()), opt("description", str()), reason(),
 	}, Result: Attachment(), Tool: object("The file, its task, and whether the task held it already.",
 		req("attachment", Attachment()), req("task", TaskRef()), req("deduplicated", boolean())), Status: http.StatusOK, Upsert: true}
+}
+
+// attachmentDownloadOp is attachment.download's contract: REST answers the bytes (04#9); MCP a
+// text file's slice, or a small file's fields beside its bytes as an embedded resource (05#10.2).
+func attachmentDownloadOp() Operation {
+	return Operation{Name: ops.OpAttachmentDownload, Bytes: true, args: []member{
+		attachmentArg(),
+		{name: "offset", only: domain.SurfaceMCP, schema: described(integer(), "A text file's first byte to read; 0 when left out.")},
+		{name: "length", only: domain.SurfaceMCP, schema: described(integer(), "How many bytes of a text file to read: at most 256 KB, the default.")},
+	}, Result: &Schema{Type: typeString, Format: "binary", Description: "The file's bytes."}, Status: http.StatusOK, Tool: object(
+		"A text file's slice; for other bytes, the file's fields beside an embedded resource that holds them.",
+		req("attachment", Attachment()), req("offset", integer()), req("length", described(integer(), "How many bytes were read.")),
+		req("total_bytes", integer()), opt("text", described(str(), "The bytes read, for a text file.")))}
 }
 
 // attachmentGetOp is attachment.get's contract: one attachment's fields, never its bytes.

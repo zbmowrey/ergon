@@ -3,19 +3,48 @@ package ops
 import (
 	"context"
 	"errors"
+	"io"
 
 	"github.com/google/uuid"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
 )
 
-// OpAttachmentGet reads one attachment's fields (02#16.5).
-const OpAttachmentGet = "attachment.get"
+// OpAttachmentGet reads one attachment's fields (02#16.5); OpAttachmentDownload its bytes (AT-3).
+const (
+	OpAttachmentGet      = "attachment.get"
+	OpAttachmentDownload = "attachment.download"
+)
+
+// AttachmentContent is attachment.download's answer: the file, and its bytes as Body is read.
+// The caller closes Body.
+type AttachmentContent struct {
+	Attachment domain.Attachment
+	Body       io.ReadCloser
+}
 
 // GetAttachment reads one attachment's fields by its id (02#9).
 func (c *Core) GetAttachment(ctx context.Context, caller domain.Caller, ref string) (domain.Attachment, error) {
 	return read(ctx, c, caller, OpAttachmentGet, func(ctx context.Context) (domain.Attachment, error) {
 		return c.attachment(ctx, ref)
+	})
+}
+
+// DownloadAttachment opens a file's bytes (AT-3), read chunk by chunk as Body is read. Only a file
+// has bytes.
+func (c *Core) DownloadAttachment(ctx context.Context, caller domain.Caller, ref string) (AttachmentContent, error) {
+	return read(ctx, c, caller, OpAttachmentDownload, func(ctx context.Context) (AttachmentContent, error) {
+		a, err := c.attachment(ctx, ref)
+		if err != nil {
+			return AttachmentContent{}, err
+		}
+		if a.Kind != domain.AttachmentFile {
+			return AttachmentContent{}, &domain.RefusalError{Code: domain.CodeValidationFailed, Detail: "the attachment has no bytes in Ergon", Fields: []domain.FieldProblem{{
+				Field: "attachment", Code: domain.FieldNotAllowed, Problem: "is a " + a.Kind + ", not a file: its own fields say where it points",
+			}}}
+		}
+		body, err := c.ports.Blobs.OpenBlob(ctx, a.ID)
+		return AttachmentContent{Attachment: a, Body: body}, err
 	})
 }
 

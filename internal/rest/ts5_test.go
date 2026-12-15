@@ -40,6 +40,7 @@ func TestTS5_EveryRouteAnswersAsTheContractSays(t *testing.T) {
 		{ops.OpAttachmentUpload, http.MethodPost, "/tasks/{task}/attachments/upload?file_name=walk.txt&role=evidence&reason=walk", "walk bytes"},
 		{ops.OpAttachmentList, http.MethodGet, "/tasks/{task}/attachments?kind=commit&role=context&include_removed=true&limit=1", ""},
 		{ops.OpAttachmentGet, http.MethodGet, "/attachments/{attachment}", ""},
+		{ops.OpAttachmentDownload, http.MethodGet, "/attachments/{file}/content", ""},
 		{ops.OpCommentAdd, http.MethodPost, "/tasks/{task}/comments", `{"kind":"decision","body":"walk","reason":"walk"}`},
 		{ops.OpCommentList, http.MethodGet, "/tasks/{task}/comments?kind=decision,note&limit=1", ""},
 		{ops.OpTaskGet, http.MethodGet, "/tasks/{task}", ""},
@@ -80,9 +81,9 @@ func TestTS5_EveryRouteAnswersAsTheContractSays(t *testing.T) {
 			t.Errorf("%s: %d %s, want %d", s.op, res.StatusCode, res.Body, o.Status)
 			continue
 		}
-		body := holdTo(t, s.op, o.Result, res.Body)
+		body := answerOf(t, s.op, o, res.Body)
 		if id, ok := body["id"].(string); ok {
-			vars[map[string]string{ops.OpTaskCreate: "task", ops.OpCredentialIssue: "credential", ops.OpLinkAdd: "link", ops.OpAttachmentAdd: "attachment"}[s.op]] = id
+			vars[map[string]string{ops.OpTaskCreate: "task", ops.OpCredentialIssue: "credential", ops.OpLinkAdd: "link", ops.OpAttachmentAdd: "attachment", ops.OpAttachmentUpload: "file"}[s.op]] = id
 		}
 		if _, ok := vars["first"]; !ok && s.op == ops.OpTaskCreate {
 			vars["first"] = vars["task"]
@@ -95,6 +96,16 @@ func TestTS5_EveryRouteAnswersAsTheContractSays(t *testing.T) {
 		}
 	}
 	holdTo(t, "a refusal", contract.Problem(), a.do(http.MethodGet, rest.Prefix+"/tasks/ERG-404", "", nil).Body)
+}
+
+// answerOf is a step's answer held to its schema; the bytes themselves (04#9) are no JSON, and
+// TestAttachmentDownloadStreamsTheBytes holds their headers.
+func answerOf(t *testing.T, op string, o contract.Operation, raw []byte) map[string]any {
+	t.Helper()
+	if o.Bytes {
+		return nil
+	}
+	return holdTo(t, op, o.Result, raw)
 }
 
 // holdTo decodes an answer and fails unless it is valid against s and names nothing s lacks.

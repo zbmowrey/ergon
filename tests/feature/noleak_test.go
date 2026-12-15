@@ -168,8 +168,8 @@ func (l *leakRun) setUp() {
 	other := l.must(http.MethodPost, "/api/v1/tasks", map[string]any{"title": ownersWords, "goal": ownersWords, "lane": "any", "requires_approval": true})
 	link := l.must(http.MethodPost, "/api/v1/links", map[string]any{"from": task["key"], "to": other["key"], "kind": "depends_on", "note": ownersWords})
 	link2 := l.must(http.MethodPost, "/api/v1/links", map[string]any{"from": task["key"], "to": other["key"], "kind": "supersedes"})
-	pointer := l.must(http.MethodPost, "/api/v1/tasks/"+task["key"].(string)+"/attachments", map[string]any{"kind": "link", "url": "https://example.com/leak"})                                                                                                                                                                        //nolint:forcetypeassert // as below
-	l.paths = map[string]string{"task": task["key"].(string), "other": other["key"].(string), "link": link["id"].(string), "link2": link2["id"].(string), "attachment": pointer["id"].(string), "actor": "leak-agent", "lane": "leak-lane", "tag": "leak-tag", "credential": spare["id"].(string), "key": "dashboard.refresh_seconds"} //nolint:forcetypeassert // as above
+	stored := l.file(task["key"])
+	l.paths = map[string]string{"task": task["key"].(string), "other": other["key"].(string), "link": link["id"].(string), "link2": link2["id"].(string), "attachment": stored["id"].(string), "actor": "leak-agent", "lane": "leak-lane", "tag": "leak-tag", "credential": spare["id"].(string), "key": "dashboard.refresh_seconds"} //nolint:forcetypeassert // as above
 	l.tools = map[string][]string{}
 	_, list := l.mcp(l.owner, "tools/list", map[string]any{})
 	for _, tool := range list["result"].(map[string]any)["tools"].([]any) { //nolint:forcetypeassert // as above
@@ -351,6 +351,15 @@ func (l *leakRun) must(method, path string, body map[string]any) map[string]any 
 	res := l.send(method, path, l.owner, jsonOf(l.t, body))
 	if res.Status >= http.StatusBadRequest {
 		l.t.Fatalf("set-up %s %s: %d %.300s", method, path, res.Status, res.Body)
+	}
+	return decode(l.t, res)
+}
+
+// file stores the owner's words as a file on task, so the attachment operations have bytes to read.
+func (l *leakRun) file(task any) map[string]any {
+	res := l.send(http.MethodPost, fmt.Sprintf("/api/v1/tasks/%v/attachments/upload?file_name=leak.txt", task), l.owner, []byte(ownersWords))
+	if res.Status != http.StatusCreated {
+		l.t.Fatalf("set-up upload: %d %.300s", res.Status, res.Body)
 	}
 	return decode(l.t, res)
 }
