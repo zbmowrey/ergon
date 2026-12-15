@@ -31,7 +31,7 @@ func expiryRig(t *testing.T) (*queueRig, *[]string) {
 
 // F-07, FX-30, S-19 AC3/AC4: an expiry with a lane-mate heartbeating is lane_live; the whole lane
 // silent (the consumer machine asleep) is lane_quiet.
-func TestS19_LeaseExpiriesAreLabelledByTheLanesState(t *testing.T) {
+func TestS19_AC3LeaseExpiriesAreLabelledByTheLanesState(t *testing.T) {
 	r, states := expiryRig(t)
 	r.ready("a", "opus", domain.PriorityNormal)
 	r.ready("b", "opus", domain.PriorityNormal)
@@ -119,7 +119,7 @@ func TestS19_ASweepThatCannotLabelAnExpiryEndsNothing(t *testing.T) {
 }
 
 // A whole lane asleep: every expiry in one sweep is lane_quiet.
-func TestS19_ASleepingLaneExpiresQuiet(t *testing.T) {
+func TestS19_AC4ASleepingLaneExpiresQuiet(t *testing.T) {
 	r, states := expiryRig(t)
 	r.ready("a", "opus", domain.PriorityNormal)
 	r.ready("b", "opus", domain.PriorityNormal)
