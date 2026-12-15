@@ -55,6 +55,8 @@ func TestO16_AC1_TheBoardMovesCards(t *testing.T) {
 		t.Fatalf("after drop: %s", got.Status)
 	}
 	post.Post("/board/"+a.Key+"/move", url.Values{"to": {"inbox"}, "reason": {"needed after all"}, "by": {"lane"}}).AssertRedirect("/board?by=lane")
+	// O-18 criterion 1: swimlanes by holder are kept the same way.
+	post.Post("/board/"+a.Key+"/move", url.Values{"to": {"inbox"}, "before": {b.Key}, "by": {"holder"}}).AssertRedirect("/board?by=holder")
 	if got, _ := core.GetTask(ctx, ownerCaller, a.Key); got.Status != domain.StatusInbox {
 		t.Fatalf("after reopen: %s", got.Status)
 	}

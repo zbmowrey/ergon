@@ -113,8 +113,8 @@ func Move(r *web.Request) *web.Response {
 	if err != nil {
 		return refused(err)
 	}
-	if form.By == "lane" {
-		return web.Redirect("/board?by=lane")
+	if form.By == "lane" || form.By == "holder" {
+		return web.Redirect("/board?by=" + form.By)
 	}
 	return web.Redirect("/board")
 }
