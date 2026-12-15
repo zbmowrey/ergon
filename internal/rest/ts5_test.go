@@ -71,6 +71,8 @@ func TestTS5_EveryRouteAnswersAsTheContractSays(t *testing.T) {
 		{ops.OpLinkRemove, http.MethodDelete, "/links/{link}?reason=walk", ""},
 		{ops.OpTaskDrop, http.MethodPost, "/tasks/{first}/drop", `{"resolution":"duplicate","other_task":"{task}","reason":"walk"}`},
 		{ops.OpTaskClose, http.MethodPost, "/tasks/{task}/close", `{"reason":"walk"}`},
+		{ops.OpTaskDelete, http.MethodPost, "/tasks/{task}/delete", `{"reason":"walk"}`},
+		{ops.OpTaskRestore, http.MethodPost, "/tasks/{task}/restore", `{"reason":"walk back"}`},
 		{ops.OpTaskReopen, http.MethodPost, "/tasks/{task}/reopen", `{"ready":true}`},
 		{ops.OpActorSave, http.MethodPut, "/actors/ts5-worker", `{"display_name":"TS-5","kind":"agent","agent_kind":"claude-code","capabilities":["read"]}`},
 		{ops.OpActorList, http.MethodGet, "/actors", ""},

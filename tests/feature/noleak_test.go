@@ -99,7 +99,7 @@ func leakToolArgs() map[string]map[string]string {
 func leakRestPaths() map[string]map[string]string {
 	return map[string]map[string]string{
 		ops.OpAttemptFinish: {"attempt": "attempt3"}, ops.OpReviewAccept: {"task": "review1"}, ops.OpReviewRequestChanges: {"task": "review3"},
-		ops.OpQuestionWithdraw: {"question": "question2"},
+		ops.OpQuestionWithdraw: {"question": "question2"}, ops.OpTaskDelete: {"task": "gone"},
 	}
 }
 
@@ -183,6 +183,13 @@ func newLeakRun(t *testing.T) *leakRun {
 
 // setUp makes, through the API, the rows the operations' paths name and the tokens that lack a
 // capability; their text fields carry the words too.
+// closedTask files a task and closes it, for task.delete, which takes only a closed task (DL-1).
+func (l *leakRun) closedTask() string {
+	key := fmt.Sprint(l.must(http.MethodPost, "/api/v1/tasks", map[string]any{"title": ownersWords})["key"])
+	l.must(http.MethodPost, "/api/v1/tasks/"+key+"/close", map[string]any{"reason": ownersWords})
+	return key
+}
+
 func (l *leakRun) setUp() {
 	for _, a := range []struct {
 		handle string
@@ -212,7 +219,8 @@ func (l *leakRun) setUp() {
 	held3, held4 := l.heldAttempt(), l.heldAttempt()
 	review1, review2, review3, review4 := l.reviewTask(), l.reviewTask(), l.reviewTask(), l.reviewTask()
 	l.paths = map[string]string{"ready": ready, "ready2": ready2, "attempt": held, "attempt2": held2, "attempt3": held3, "attempt4": held4, "review1": review1, "review2": review2, "review3": review3, "review4": review4, "task": task["key"].(string), "other": other["key"].(string), "link": link["id"].(string), "link2": link2["id"].(string), "attachment": stored["id"].(string), "comment": comment["id"].(string), "actor": "leak-agent", "lane": "leak-lane", "tag": "leak-tag", "credential": spare["id"].(string), "key": "dashboard.refresh_seconds"} //nolint:forcetypeassert // as above
-	for _, name := range []string{"question", "question2", "question3"} {                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            // not blocking: the task stays in the inbox
+	l.paths["gone"] = l.closedTask()
+	for _, name := range []string{"question", "question2", "question3"} { // not blocking: the task stays in the inbox
 		asked := l.must(http.MethodPost, "/api/v1/tasks/"+l.paths["task"]+"/questions", map[string]any{"body": ownersWords, "blocking": false})
 		l.paths[name] = fmt.Sprint(asked["key"])
 	}

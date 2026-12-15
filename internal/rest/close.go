@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
+	"github.com/zbmowrey/ergon/internal/core/ops"
 	"github.com/zbmowrey/ergon/internal/transport"
 )
 
@@ -16,6 +17,16 @@ func (a *api) taskClose(w http.ResponseWriter, r *http.Request) {
 // taskReopen is POST /tasks/{task}/reopen: {ready, reason}. It answers 200 with the task reopened.
 func (a *api) taskReopen(w http.ResponseWriter, r *http.Request) {
 	move(w, r, transport.DecodeTaskReopen, a.core.ReopenTask)
+}
+
+// taskDelete is POST /tasks/{task}/delete (04#6.1): {reason}. It answers 200 with the task, deleted_at set.
+func (a *api) taskDelete(w http.ResponseWriter, r *http.Request) {
+	move(w, r, transport.DecodeTaskDeletion(ops.OpTaskDelete), a.core.DeleteTask)
+}
+
+// taskRestore is POST /tasks/{task}/restore: {reason}. It answers 200 with the task, deleted_at cleared.
+func (a *api) taskRestore(w http.ResponseWriter, r *http.Request) {
+	move(w, r, transport.DecodeTaskDeletion(ops.OpTaskRestore), a.core.RestoreTask)
 }
 
 // move reads a status move's body beside the path's task, makes it and answers 200 with the task.

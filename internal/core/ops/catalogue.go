@@ -135,6 +135,8 @@ var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is
 	{Name: OpCommentList, Kind: KindRead, Needs: domain.CapRead, Surfaces: apiMCP, Summary: "Read a page of one task's comments, oldest first, of the kinds asked for"},
 	{Name: OpTaskClose, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP, Summary: "Mark a task done by hand, without an attempt's result, with a reason (T-23)"},
 	{Name: OpTaskReopen, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP, Summary: "Bring a done or dropped task back to inbox, or to ready when asked and the ready rule holds (T-24)"},
+	{Name: OpTaskDelete, Kind: KindWrite, Needs: domain.CapAdmin, Surfaces: apiUI, Summary: "Hide a done or dropped task from every list, board and count, with a reason; nothing is removed (DL-1)"},
+	{Name: OpTaskRestore, Kind: KindWrite, Needs: domain.CapAdmin, Surfaces: apiUI, Summary: "Bring a deleted task back as it was (DL-3)"},
 	{Name: OpTaskDrop, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP, Summary: "Close a task that will not be worked, with a resolution and a reason; duplicate and superseded name the other task and link it"},
 	{Name: OpTaskMove, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP, Summary: "Place a task just before or after another task, taking its priority, or at the top or bottom of a priority"},
 	{Name: OpLinkAdd, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP, Summary: "Relate two tasks: depends_on, duplicate_of, supersedes, follow_up_of or related_to"},

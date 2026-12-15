@@ -145,6 +145,8 @@ func (m *model) actions() map[string]func(*rapid.T) {
 		ops.OpTaskClose:            m.close,
 		ops.OpTaskReopen:           m.reopen,
 		ops.OpTaskDrop:             m.drop,
+		ops.OpTaskDelete:           m.taskDelete,
+		ops.OpTaskRestore:          m.taskRestore,
 		ops.OpTaskMove:             m.move,
 		ops.OpActorSave:            m.actorSave,
 		ops.OpActorDisable:         m.actorDisable,
@@ -414,15 +416,15 @@ func (m *model) count(rt *rapid.T) {
 	m.nothingWritten(rt, before, "task.count")
 	if c.ActorID == uuid.Nil {
 		refusedWith(rt, "task.count", err, domain.CodeForbidden)
-	} else if err != nil || n != len(m.tasks) {
-		rt.Fatalf("task.count answered %d (error %v); want %d", n, err, len(m.tasks))
+	} else if err != nil || n != m.live() {
+		rt.Fatalf("task.count answered %d (error %v); want %d", n, err, m.live())
 	}
 }
 
 // check is run after every step: the invariants of E2.3 over everything the store holds.
 func (m *model) check(rt *rapid.T) {
 	ctx := context.Background()
-	if w := m.written(); w.events != int64(len(m.events)) || w.tasks != int64(len(m.tasks)) || w.signals != w.events {
+	if w := m.written(); w.events != int64(len(m.events)) || w.tasks != int64(m.live()) || w.signals != w.events {
 		rt.Fatalf("the store holds %d events, %d tasks and %d signals; the model %d events and %d tasks, one signal per event",
 			w.events, w.tasks, w.signals, len(m.events), len(m.tasks))
 	}
