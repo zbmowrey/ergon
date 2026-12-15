@@ -354,7 +354,7 @@ All need `read` (section 3.2). None writes an event (E-5). Safe to retry; no ide
 | `task.search` | `GET /tasks/search?q=` | A page of tasks with `match` (which fields matched, a snippet) |
 | `task.bundle` | `GET /tasks/{task}/bundle` | The context bundle (section 8); `format=brief` for the Markdown brief (8.1) |
 | `task.history` | `GET /tasks/{task}/history` | A page of the task's events in `seq` order |
-| `queue.peek` | `GET /queue/peek?lane=` | Per lane: counts, the task that would be pulled next, open attempts with lease state. With no `lane`: every lane, empty ones included (C-17) |
+| `queue.peek` | `GET /queue/peek?lane=` | Per lane: `counts` (ready, waiting, claimed, needs_owner, oldest_ready_age_seconds), the task that would be pulled next, open attempts with lease state. With no `lane`: every lane, empty ones included (C-17) |
 | `attempt.get` | `GET /attempts/{attempt}` | One attempt with result, usage, derived `lease_state` and `wall_seconds` |
 | `attempt.list` | `GET /attempts` | A page of attempts; filters `task`, `holder`, `claimed_by`, `state`, `outcome`, `lease_state`, `lane` (FX-25) |
 | `question.list` | `GET /questions` | A page; default: open questions, oldest first; filters `state`, `task`, `blocking` |

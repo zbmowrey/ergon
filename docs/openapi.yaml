@@ -4335,6 +4335,21 @@ components:
                 type: string
               eligible_count:
                 type: integer
+              counts:
+                type: object
+                properties:
+                  ready:
+                    type: integer
+                  waiting:
+                    type: integer
+                  claimed:
+                    type: integer
+                  needs_owner:
+                    type: integer
+                  oldest_ready_age_seconds:
+                    type: [integer, "null"]
+                description: Tasks in the lane by where they stand (C-17).
+                required: [ready, waiting, claimed, needs_owner]
               next:
                 type: array
                 items:
@@ -4438,7 +4453,7 @@ components:
                     - heartbeat_count
                     - nudge_count
             description: One lane's queue.
-            required: [lane, eligible_count, next, open_attempts]
+            required: [lane, eligible_count, counts, next, open_attempts]
       description: Each lane's queue.
       required: [lanes]
     Problem:

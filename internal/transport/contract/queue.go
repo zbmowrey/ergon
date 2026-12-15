@@ -141,5 +141,7 @@ func Peek() *Schema {
 	row := object("A task a claim would take.", req("id", id()), req("key", str()), req("title", str()),
 		req("priority", enumOf("priority")), maybe("lane", str()))
 	return object("Each lane's queue.", req("lanes", listOf(object("One lane's queue.",
-		req("lane", str()), req("eligible_count", integer()), req("next", listOf(row)), req("open_attempts", listOf(AttemptView()))))))
+		req("lane", str()), req("eligible_count", integer()), req("counts", object("Tasks in the lane by where they stand (C-17).",
+			req("ready", integer()), req("waiting", integer()), req("claimed", integer()), req("needs_owner", integer()),
+			maybe("oldest_ready_age_seconds", integer()))), req("next", listOf(row)), req("open_attempts", listOf(AttemptView()))))))
 }
