@@ -153,8 +153,17 @@ func (c *Core) claim(ctx context.Context, caller domain.Caller, in QueueClaim, n
 // claimHolder is CL-5: the caller holds its own claim; naming another actor needs dispatch.
 func (c *Core) claimHolder(ctx context.Context, caller domain.Caller, handle *string) (domain.Actor, error) {
 	me, err := c.ports.Actors.Actor(ctx, caller.ActorID)
-	if err != nil || handle == nil || *handle == me.Handle {
+	if err != nil {
 		return me, err
+	}
+	if handle == nil || *handle == me.Handle {
+		// A claim for oneself needs consume; dispatch alone only names another holder (CL-5).
+		if !me.Can(domain.CapConsume) || (caller.Scopes != nil && !slices.Contains(caller.Scopes, domain.CapConsume)) {
+			return domain.Actor{}, &domain.RefusalError{
+				Code: domain.CodeForbidden, Capability: domain.CapConsume, Detail: "claiming for yourself needs the consume capability; a dispatcher names the holder (CL-5)",
+			}
+		}
+		return me, nil
 	}
 	if !me.Can(domain.CapDispatch) || (caller.Scopes != nil && !slices.Contains(caller.Scopes, domain.CapDispatch)) {
 		return domain.Actor{}, &domain.RefusalError{

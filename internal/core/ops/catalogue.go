@@ -146,7 +146,8 @@ var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is
 	{Name: OpCredentialList, Kind: KindRead, Needs: domain.CapRead, Surfaces: apiUI, Summary: "Read the credentials, newest first and without secrets: all for an admin, else the caller's own"},
 	{Name: OpCredentialRevoke, Kind: KindWrite, Needs: domain.CapRead, Surfaces: apiUI, Summary: "Revoke a credential with a reason: the next call with it is refused, and its row stays"},
 	{
-		Name: OpQueueClaim, Kind: KindWrite, Needs: domain.CapConsume, Surfaces: apiMCP,
+		// Also dispatch: a dispatcher claims for a named holder without consume of its own (CL-5, 08#2.1).
+		Name: OpQueueClaim, Kind: KindWrite, Needs: domain.CapConsume, Also: domain.CapDispatch, Surfaces: apiMCP,
 		Summary: "Claim the next ready task of a lane, or one by id, with a lease to keep by heartbeat; nothing ready is an answer, not an error",
 	},
 	{

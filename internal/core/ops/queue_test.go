@@ -185,6 +185,25 @@ func TestQueueClaimForAnotherHolder(t *testing.T) {
 	}
 }
 
+// CL-5, 08#2.1: a dispatcher without consume (Conductor: read, produce, dispatch, relay) claims for
+// a named holder, but not for itself.
+func TestQueueClaimByADispatcherWithoutConsume(t *testing.T) {
+	r := newQueueRig(t)
+	saved, err := r.h.SaveActor(r.ctx, ownerOnUI, ops.ActorSaveInput{Actor: domain.ActorSave{
+		Handle: "conductor", DisplayName: "Conductor", Kind: domain.ActorAgent, AgentKind: new("claude-code"),
+		Capabilities: []domain.Capability{domain.CapRead, domain.CapProduce, domain.CapDispatch, domain.CapRelay},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.ready("work", "opus", domain.PriorityNormal)
+	crew := domain.Caller{ActorID: saved.Actor.ID, Surface: domain.SurfaceAPI, RequestID: "r"}
+	r.refused("a dispatcher claiming for itself", domain.CodeForbidden, errOf(r.h.ClaimTask(r.ctx, crew, ops.QueueClaim{Lane: new("opus")})))
+	if a := r.claim(crew, ops.QueueClaim{Lane: new("opus"), Holder: new("agent-2")}); !a.Claimed || a.Attempt.Holder != "agent-2" || a.Attempt.ClaimedBy != "conductor" {
+		t.Errorf("a dispatched claim without consume: %+v", a)
+	}
+}
+
 // C-01 criterion 5, CL-2, 02#18: an archived lane gives no claims; a task for another kind of
 // agent waits and says so; a lane's own lease length wins over the setting.
 func TestQueueClaimLanesKindsAndLeases(t *testing.T) {
