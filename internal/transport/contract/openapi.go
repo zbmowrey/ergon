@@ -56,7 +56,7 @@ func resultNames() map[string]string {
 		ops.OpLinkAdd: "Link", ops.OpLinkRemove: "Link",
 		ops.OpActorSave: actor, ops.OpActorDisable: actor, ops.OpActorList: "ActorList", ops.OpActorMe: "ActorMe",
 		ops.OpLaneSave: "Lane", ops.OpLaneArchive: "Lane", ops.OpLaneList: "LaneList", ops.OpTagUpdate: "Tag",
-		ops.OpAttachmentAdd: attachment, ops.OpCommentAdd: "Comment", ops.OpCommentList: "CommentPage", ops.OpAttachmentList: "AttachmentPage", ops.OpAttachmentUpload: attachment, ops.OpAttachmentUpdate: attachment, ops.OpAttachmentRemove: attachment, ops.OpAttachmentGet: attachment, ops.OpTagList: "TagPage", ops.OpSettingSet: "Setting", ops.OpMetaDescribe: "Meta",
+		ops.OpAttachmentAdd: attachment, ops.OpCommentAdd: "Comment", ops.OpCommentEdit: "Comment", ops.OpCommentList: "CommentPage", ops.OpAttachmentList: "AttachmentPage", ops.OpAttachmentUpload: attachment, ops.OpAttachmentUpdate: attachment, ops.OpAttachmentRemove: attachment, ops.OpAttachmentGet: attachment, ops.OpTagList: "TagPage", ops.OpSettingSet: "Setting", ops.OpMetaDescribe: "Meta",
 		ops.OpCredentialIssue: "Credential", ops.OpCredentialList: "CredentialList", ops.OpCredentialRevoke: "Credential", ops.OpAdminRedact: "Redaction",
 		ops.OpQueueClaim: "Claim", ops.OpQueuePeek: "Peek", ops.OpAttemptStart: attemptAnswer, ops.OpAttemptHeartbeat: attemptAnswer, ops.OpAttemptRelease: attemptAnswer, ops.OpAttemptNudge: attemptAnswer,
 		ops.OpAttemptFinish: "AttemptFinished", ops.OpAttemptRecordUsage: "AttemptRecorded", ops.OpActorHold: actor, ops.OpActorUnhold: actor,

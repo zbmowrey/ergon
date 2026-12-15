@@ -42,6 +42,7 @@ type Comment struct {
 	Body       string
 	ReplyTo    *uuid.UUID
 	CreatedAt  time.Time
+	EditedAt   *time.Time
 	Version    int64
 }
 
@@ -51,6 +52,29 @@ type CommentInput struct {
 	Kind    *string
 	Body    *string
 	ReplyTo *string
+}
+
+// CheckCommentEdit is the validation of comment.edit's new body, as comment.add checks it.
+func CheckCommentEdit(body *string) error {
+	var p problems
+	p.add(fieldBody, bodyProblem(body))
+	return p.refusal("comment")
+}
+
+// EditedComment is c with its body replaced at now: edited_at is set and the version goes up by
+// one (CM-2). The old body stays in the event.
+func EditedComment(c Comment, body string, now time.Time) Comment {
+	at := StorageTime(now)
+	c.Body, c.EditedAt = body, &at
+	c.Version++
+	return c
+}
+
+// CommentEditChanges is what an event about an edited comment records (E-1): the body before and
+// after, so the old text stays in the history (CM-2).
+func CommentEditChanges(before, after Comment) []Change {
+	return rowChanges(&row{names: []string{fieldBody}, values: map[string]any{fieldBody: before.Body}},
+		row{names: []string{fieldBody}, values: map[string]any{fieldBody: after.Body}})
 }
 
 // CommentKindValid reports whether s is a value of comment_kind.

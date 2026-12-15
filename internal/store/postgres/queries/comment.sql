@@ -2,6 +2,9 @@
 INSERT INTO comments (id, task_id, author, on_behalf_of, kind, body, reply_to, created_at, version)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9);
 
+-- name: UpdateComment :exec
+UPDATE comments SET body = $2, edited_at = $3, version = $4 WHERE id = $1;
+
 -- name: GetComment :one
 SELECT * FROM comments WHERE id = $1;
 

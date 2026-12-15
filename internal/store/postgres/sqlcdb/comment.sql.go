@@ -14,7 +14,7 @@ import (
 )
 
 const getComment = `-- name: GetComment :one
-SELECT id, task_id, author, on_behalf_of, kind, body, reply_to, created_at, version FROM comments WHERE id = $1
+SELECT id, task_id, author, on_behalf_of, kind, body, reply_to, created_at, version, edited_at FROM comments WHERE id = $1
 `
 
 func (q *Queries) GetComment(ctx context.Context, id uuid.UUID) (Comment, error) {
@@ -30,6 +30,7 @@ func (q *Queries) GetComment(ctx context.Context, id uuid.UUID) (Comment, error)
 		&i.ReplyTo,
 		&i.CreatedAt,
 		&i.Version,
+		&i.EditedAt,
 	)
 	return i, err
 }
@@ -67,7 +68,7 @@ func (q *Queries) InsertComment(ctx context.Context, arg InsertCommentParams) er
 }
 
 const lastTaskComments = `-- name: LastTaskComments :many
-SELECT id, task_id, author, on_behalf_of, kind, body, reply_to, created_at, version FROM comments
+SELECT id, task_id, author, on_behalf_of, kind, body, reply_to, created_at, version, edited_at FROM comments
 WHERE id IN (
 SELECT c.id FROM comments c WHERE c.task_id = $1 ORDER BY c.created_at DESC, c.id DESC LIMIT $2
 )
@@ -99,6 +100,7 @@ func (q *Queries) LastTaskComments(ctx context.Context, arg LastTaskCommentsPara
 			&i.ReplyTo,
 			&i.CreatedAt,
 			&i.Version,
+			&i.EditedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -114,7 +116,7 @@ func (q *Queries) LastTaskComments(ctx context.Context, arg LastTaskCommentsPara
 }
 
 const listTaskComments = `-- name: ListTaskComments :many
-SELECT id, task_id, author, on_behalf_of, kind, body, reply_to, created_at, version FROM comments
+SELECT id, task_id, author, on_behalf_of, kind, body, reply_to, created_at, version, edited_at FROM comments
 WHERE task_id = $1
 AND ($2::text IS NULL OR kind = ANY(string_to_array($2::text, ',')))
 AND ($3::timestamptz IS NULL OR (created_at, id) > ($3::timestamptz, $4::uuid))
@@ -157,6 +159,7 @@ func (q *Queries) ListTaskComments(ctx context.Context, arg ListTaskCommentsPara
 			&i.ReplyTo,
 			&i.CreatedAt,
 			&i.Version,
+			&i.EditedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -187,4 +190,25 @@ func (q *Queries) RedactComment(ctx context.Context, arg RedactCommentParams) (i
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const updateComment = `-- name: UpdateComment :exec
+UPDATE comments SET body = $2, edited_at = $3, version = $4 WHERE id = $1
+`
+
+type UpdateCommentParams struct {
+	ID       uuid.UUID
+	Body     string
+	EditedAt sql.NullTime
+	Version  int64
+}
+
+func (q *Queries) UpdateComment(ctx context.Context, arg UpdateCommentParams) error {
+	_, err := q.db.ExecContext(ctx, updateComment,
+		arg.ID,
+		arg.Body,
+		arg.EditedAt,
+		arg.Version,
+	)
+	return err
 }

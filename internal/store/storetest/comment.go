@@ -17,6 +17,7 @@ var commentCases = []struct { //nolint:gochecknoglobals // a read-only table of 
 	fn   func(t *testing.T, s Subject)
 }{
 	{"CommentsAreKeptByTaskOldestFirstInPages", commentsByTask},
+	{"AnEditedCommentKeepsItsBodyEditTimeAndVersion", commentEdited},
 }
 
 func commentsByTask(t *testing.T, s Subject) {
@@ -58,6 +59,20 @@ func commentsByTask(t *testing.T, s Subject) {
 	}
 	if _, err := s.Comments.Comment(ctx, uuid.Must(uuid.NewV7())); !errors.Is(err, ops.ErrNotFound) {
 		t.Errorf("Comment of an unknown id: %v", err)
+	}
+}
+
+func commentEdited(t *testing.T, s Subject) {
+	ctx := context.Background()
+	one := newTask(t, 1, domain.Input{})
+	note := domain.Comment{ID: uuid.Must(uuid.NewV7()), TaskID: one.ID, Author: domain.OwnerActorID(), Kind: domain.CommentNote, Body: "Original", CreatedAt: at, Version: 1}
+	insertComments(t, s, []domain.Task{one}, []domain.Comment{note})
+	edited := domain.EditedComment(note, "Original, edited", at.Add(5000))
+	if err := unit(t, s, func(ctx context.Context) error { return s.Comments.UpdateComment(ctx, edited) }); err != nil {
+		t.Fatalf("UpdateComment: %v", err)
+	}
+	if got, err := s.Comments.Comment(ctx, note.ID); err != nil || !reflect.DeepEqual(got, edited) || got.EditedAt == nil || got.Version != 2 {
+		t.Errorf("Comment after an edit:\n got %+v %v\nwant %+v", got, err, edited)
 	}
 }
 

@@ -128,6 +128,10 @@ var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is
 		Name: OpCommentAdd, Kind: KindWrite, Needs: domain.CapProduce, Also: domain.CapConsume, Surfaces: apiMCP, Relay: true,
 		Summary: "Add a note of a kind to a task, open or closed; a correction replies to the old one; without produce, only on a task you hold",
 	},
+	{
+		Name: OpCommentEdit, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP, Relay: true,
+		Summary: "Replace the body of a comment you wrote (the owner's, for one made for the owner); the old body stays in the history",
+	},
 	{Name: OpCommentList, Kind: KindRead, Needs: domain.CapRead, Surfaces: apiMCP, Summary: "Read a page of one task's comments, oldest first, of the kinds asked for"},
 	{Name: OpTaskClose, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP, Summary: "Mark a task done by hand, without an attempt's result, with a reason (T-23)"},
 	{Name: OpTaskReopen, Kind: KindWrite, Needs: domain.CapProduce, Surfaces: apiMCP, Summary: "Bring a done or dropped task back to inbox, or to ready when asked and the ready rule holds (T-24)"},

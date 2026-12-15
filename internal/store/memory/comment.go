@@ -26,6 +26,19 @@ func (s *Store) InsertComment(_ context.Context, c domain.Comment) error {
 	return nil
 }
 
+// UpdateComment replaces the stored comment with c's id, or returns ops.ErrNotFound.
+func (s *Store) UpdateComment(_ context.Context, c domain.Comment) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i, k := range s.rows.comments {
+		if k.ID == c.ID {
+			s.rows.comments[i] = c
+			return nil
+		}
+	}
+	return ops.ErrNotFound
+}
+
 // Comment returns the comment with id, or ops.ErrNotFound.
 func (s *Store) Comment(_ context.Context, id uuid.UUID) (domain.Comment, error) {
 	s.mu.Lock()
