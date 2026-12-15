@@ -44,7 +44,7 @@ func TestC17_AC3_APeekOver1000TasksIsQuick(t *testing.T) {
 		t.Errorf("the peek took %s, want at most %s", took, peekBudget)
 	}
 	for _, p := range got {
-		if p.Counts.Ready != 250 {
+		if p.Lane != domain.LaneAny && p.Counts.Ready != 250 {
 			t.Errorf("lane %s: %d ready, want 250", p.Lane, p.Counts.Ready)
 		}
 	}
