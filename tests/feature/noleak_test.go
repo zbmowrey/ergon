@@ -53,6 +53,7 @@ func leakBodies() map[string]map[string]any {
 		ops.OpReviewAccept:       {"note": ownersWords}, ops.OpReviewRequestChanges: {"note": ownersWords},
 		ops.OpActorSave:          {"display_name": ownersWords, "kind": "agent", "agent_kind": "test", "capabilities": []string{"read"}},
 		ops.OpLaneSave:           {"name": ownersWords, "description": ownersWords},
+		ops.OpViewSave:           {"name": ownersWords, "kind": "list", "query": "q=" + url.QueryEscape(ownersWords)},
 		ops.OpAttachmentAdd:      {"kind": "link", "url": "https://example.com/leak", "title": ownersWords, "description": ownersWords},
 		ops.OpTagUpdate:          {"description": ownersWords},
 		ops.OpTaskTag:            {"names": []string{"leak-tag-2"}},
@@ -118,11 +119,8 @@ func leakUICalls() map[string]func(l *leakRun) *webtest.Response {
 			user := l.client.Create(factories.User)
 			return l.client.ActingAs(&user).Get("/tasks")
 		},
-		// The views' writes (W6-03): the owner's words are the view's name, and each write takes a
-		// different built-in view so the order the suite calls them in does not matter.
-		ops.OpViewSave: func(l *leakRun) *webtest.Response {
-			return l.dashboard("/views", url.Values{"name": {ownersWords}, "kind": {"list"}, "query": {"q=" + url.QueryEscape(ownersWords)}})
-		},
+		// The views' dashboard-only writes (W6-03): each takes a different built-in view so the
+		// order the suite calls them in does not matter. view.save is on REST (W6-03d, leakBodies).
 		ops.OpViewDelete: func(l *leakRun) *webtest.Response {
 			return l.dashboard("/views/00000000-0000-4000-8000-000000000201/delete", url.Values{})
 		},
