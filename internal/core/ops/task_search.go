@@ -47,10 +47,16 @@ func (c *Core) SearchTasks(ctx context.Context, caller domain.Caller, in TaskSea
 		if err = errors.Join(err, perr); err != nil {
 			return nil, err
 		}
+		tasks := make([]domain.Task, len(hits))
 		for i := range hits {
 			hits[i].Task.Key = domain.TaskKey(prefix, hits[i].Task.Number)
+			tasks[i] = hits[i].Task
 		}
-		return hits, nil
+		flags, err := c.flagsOf(ctx, tasks)
+		for i := range flags {
+			hits[i].Flags = flags[i]
+		}
+		return hits, err
 	})
 }
 

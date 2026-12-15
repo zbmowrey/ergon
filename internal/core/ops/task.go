@@ -242,6 +242,7 @@ type TaskWith struct {
 	Children    *ChildCounts
 	ChildList   []domain.Task
 	Questions   []QuestionView
+	Flags       domain.FlagSet
 }
 
 // GetTaskWith is GetTask with the lists named in include (04#7.4).
@@ -249,6 +250,9 @@ func (c *Core) GetTaskWith(ctx context.Context, caller domain.Caller, ref string
 	return read(ctx, c, caller, OpTaskGet, func(ctx context.Context) (TaskWith, error) {
 		t, err := c.taskOrClosest(ctx, ref)
 		out := TaskWith{Task: t}
+		if err == nil {
+			out.Flags, err = c.flagOf(ctx, t)
+		}
 		if err == nil && slices.Contains(include, IncludeAttachments) {
 			out.Attachments, err = c.ports.Attachments.ListAttachments(ctx, AttachmentQuery{Task: t.ID, Limit: IncludeMax}) // removed ones hidden (02#9)
 		}

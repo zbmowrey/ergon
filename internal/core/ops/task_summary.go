@@ -22,6 +22,7 @@ const (
 type TaskSummary struct {
 	Task  domain.Task
 	Notes []domain.Comment
+	Flags domain.FlagSet
 }
 
 // SummarizeTask reads one task by its id or key for the summary view (P-20 criterion 1).
@@ -32,7 +33,11 @@ func (c *Core) SummarizeTask(ctx context.Context, caller domain.Caller, ref stri
 			return TaskSummary{}, err
 		}
 		notes, err := c.ports.Comments.LastComments(ctx, t.ID, SummaryNotes)
-		return TaskSummary{Task: t, Notes: notes}, err
+		if err != nil {
+			return TaskSummary{}, err
+		}
+		flags, err := c.flagOf(ctx, t)
+		return TaskSummary{Task: t, Notes: notes, Flags: flags}, err
 	})
 }
 

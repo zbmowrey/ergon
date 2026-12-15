@@ -59,7 +59,9 @@ func (c *Core) ReadBundle(ctx context.Context, caller domain.Caller, in TaskBund
 				return BundleRead{}, ferr
 			}
 		}
-		b.Operations, err = c.taskOperations(ctx, caller)
+		if b.Operations, err = c.taskOperations(ctx, caller); err == nil {
+			b.Flags, err = c.flagOf(ctx, t)
+		}
 		return BundleRead{Bundle: b, Budget: budget}, err
 	})
 }
