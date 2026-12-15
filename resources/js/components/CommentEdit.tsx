@@ -8,9 +8,9 @@ import { sentVersion } from './TaskEdits';
  * a stale edit says so, the page reloads and the text stays, so saving again replaces the new
  * words. The old words stay in the history below. */
 
-const box = 'rounded-md border border-edge bg-panel px-2 py-1 text-sm';
-const button = 'rounded-md bg-accent px-3 py-1 text-sm font-medium text-accent-ink disabled:opacity-50';
-const plain = 'rounded-md border border-edge px-3 py-1 text-sm disabled:opacity-50';
+const box = 'field';
+const button = 'btn btn-primary';
+const plain = 'btn';
 const keep = { preserveScroll: true, preserveState: true };
 
 export default function CommentEdit(p: { taskKey: string; id: string; version: number; body: string }) {

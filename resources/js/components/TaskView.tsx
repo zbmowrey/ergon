@@ -5,6 +5,7 @@ import AttemptsSection, { openAttempt } from './AttemptsSection';
 import CommentEdit from './CommentEdit';
 import TaskActions, { CommentBox } from './TaskActions';
 import TaskEdits from './TaskEdits';
+import TopBar from './TopBar';
 
 import type { Attachment, Attempt, Entry, LinkRow, Related, Relations, TaskFields, TaskPageProps } from '../lib/task';
 import { CONTRACT, FACTS, changeWords, present, size, words } from '../lib/task';
@@ -16,43 +17,41 @@ export default function TaskView(props: TaskPageProps) {
     const { requested, task, missing, problems } = props;
     if (missing) return <Missing taskKey={requested} closest={missing.closest} />;
     return (
-        <main className="mx-auto flex max-w-4xl flex-col gap-6 p-6 text-ink">
-            <nav className="flex gap-4 text-sm">
-                <a href="/tasks" className="underline">
-                    All tasks
-                </a>
-                <a href="/new" className="underline">
-                    New task
-                </a>
-            </nav>
-            {problems.length > 0 && <Problems problems={problems} />}
-            {task && <Body {...props} task={task} />}
-        </main>
+        <>
+            <TopBar />
+            <main className="mx-auto flex max-w-4xl flex-col gap-4 p-4 text-ink">
+                {problems.length > 0 && <Problems problems={problems} />}
+                {task && <Body {...props} task={task} />}
+            </main>
+        </>
     );
 }
 
 function Missing({ taskKey, closest }: { taskKey: string; closest: string[] }) {
     return (
-        <main className="mx-auto flex max-w-4xl flex-col gap-4 p-6 text-ink">
-            <h1 className="text-lg font-medium">No task {taskKey}</h1>
-            {closest.length > 0 && (
-                <p className="text-sm">
-                    Did you mean{' '}
-                    {closest.map((k, i) => (
-                        <span key={k}>
-                            {i > 0 && ', '}
-                            <a href={'/t/' + k} className="underline">
-                                {k}
-                            </a>
-                        </span>
-                    ))}
-                    ?
-                </p>
-            )}
-            <a href="/tasks" className="text-sm underline">
-                Go to the task list
-            </a>
-        </main>
+        <>
+            <TopBar />
+            <main className="panel mx-auto mt-8 flex max-w-xl flex-col gap-3 p-6 text-ink">
+                <h1 className="text-xl font-semibold">No task {taskKey}</h1>
+                {closest.length > 0 && (
+                    <p className="text-sm">
+                        Did you mean{' '}
+                        {closest.map((k, i) => (
+                            <span key={k}>
+                                {i > 0 && ', '}
+                                <a href={'/t/' + k} className="link key">
+                                    {k}
+                                </a>
+                            </span>
+                        ))}
+                        ?
+                    </p>
+                )}
+                <a href="/tasks" className="btn self-start">
+                    Go to the task list
+                </a>
+            </main>
+        </>
     );
 }
 
@@ -76,15 +75,15 @@ function Body(props: TaskPageProps & { task: TaskFields }) {
             <Header task={task} attempts={props.attempts ?? []} />
             <TaskActions task={task} menu={props.menu ?? []} />
             {props.review && (
-                <section aria-label="Review" className="flex flex-col gap-1 rounded-md border border-line p-3">
-                    <h2 className="text-base font-medium">Review</h2>
+                <section aria-label="Review" className="panel flex flex-col gap-1 border-wait-line p-4">
+                    <h2 className="heading">Review</h2>
                     <p className="text-sm">The work on this task waits for your review.</p>
                     <ReviewForm taskKey={task.key} back="task" />
                 </section>
             )}
             {props.questions && (props.questions.items.length > 0 || props.questions.problem) && (
-                <section aria-label="Questions" className="flex flex-col gap-2 rounded-md border border-line p-3">
-                    <h2 className="text-base font-medium">Questions</h2>
+                <section aria-label="Questions" className="panel flex flex-col gap-2 border-wait-line p-4">
+                    <h2 className="heading">Questions</h2>
                     <QuestionList questions={props.questions} back="task" showTask={false} />
                 </section>
             )}
@@ -103,7 +102,9 @@ function Tab({ href, active, label }: { href: string; active: boolean; label: st
             role="tab"
             aria-selected={active}
             href={href}
-            className={'-mb-px pb-2 ' + (active ? 'border-b-2 border-accent font-medium' : 'text-muted')}
+            className={
+                '-mb-px px-1 pb-2 ' + (active ? 'border-b-2 border-accent font-medium' : 'text-muted hover:text-ink')
+            }
         >
             {label}
             {active && <span className="sr-only"> (shown)</span>}
@@ -116,18 +117,19 @@ function Header({ task, attempts }: { task: TaskFields; attempts: Attempt[] }) {
     const reason = present(task.status_reason) ? ' · ' + words(task.status_reason) : '';
     return (
         <header className="flex flex-col gap-1">
-            <p className="text-sm text-muted">
+            <p className="key text-muted">
                 <span data-testid="task-key">{task.key}</span>
             </p>
-            <h1 className="text-xl font-semibold">{task.title}</h1>
-            <p className="text-sm" data-testid="task-status">
+            <h1 className="text-2xl leading-tight font-semibold">{task.title}</h1>
+            <p className={'text-sm st-' + words(task.status)} data-testid="task-status">
+                <i aria-hidden="true" className="st-dot mr-1.5" />
                 Status: <strong>{task.status}</strong>
                 {reason}
                 {present(task.priority) && <> · Priority {words(task.priority)}</>}
                 {present(task.lane) && <> · Lane {words(task.lane)}</>}
             </p>
             {held && (
-                <p className="text-sm" data-testid="task-holder">
+                <p className={'text-sm ls-' + (held.lease_state ?? 'none')} data-testid="task-holder">
                     Held by {holdWords(held.holder, held.lease_state)}
                 </p>
             )}
@@ -144,25 +146,25 @@ function Details(props: TaskPageProps & { task: TaskFields }) {
         <>
             <Section title="Owner's words">
                 {present(task.owner_words) ? (
-                    <pre className="whitespace-pre-wrap font-sans text-sm">{words(task.owner_words)}</pre>
+                    <pre className="words">{words(task.owner_words)}</pre>
                 ) : (
                     <p className="text-sm text-muted">None recorded.</p>
                 )}
                 {present(task.description) && (
                     <>
-                        <h3 className="mt-3 text-sm font-medium">Description</h3>
+                        <h3 className="heading mt-2">Description</h3>
                         <pre className="whitespace-pre-wrap font-sans text-sm">{words(task.description)}</pre>
                     </>
                 )}
             </Section>
             <Fields title="Work contract" task={task} fields={CONTRACT} multiline />
             <Fields title="Facts" task={task} fields={FACTS} />
-            {present(task.custom) && (
+            {present(task.custom) && task.custom !== '{}' && (
                 <Section title="Custom fields">
                     <pre className="whitespace-pre-wrap text-sm">{JSON.stringify(task.custom, null, 2)}</pre>
                 </Section>
             )}
-            {empty.length > 0 && <p className="text-sm text-muted">Empty fields: {empty.join(', ')}</p>}
+            {empty.length > 0 && <p className="px-1 text-xs text-muted">Empty fields: {empty.join(', ')}</p>}
             <RelationsSection relations={props.relations} />
             {props.editable && (
                 <TaskEdits
@@ -186,8 +188,8 @@ function Details(props: TaskPageProps & { task: TaskFields }) {
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
     return (
-        <section aria-label={title} className="flex flex-col gap-2">
-            <h2 className="text-base font-medium">{title}</h2>
+        <section aria-label={title} className="panel flex flex-col gap-2 p-4">
+            <h2 className="heading">{title}</h2>
             {children}
         </section>
     );
@@ -198,7 +200,7 @@ function Fields(p: { title: string; task: TaskFields; fields: [string, string][]
     if (shown.length === 0) return null;
     return (
         <Section title={p.title}>
-            <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
+            <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-[max-content_1fr]">
                 {shown.map(([f, label]) => (
                     <div key={f} className="contents">
                         <dt className="text-muted">{label}</dt>
@@ -213,7 +215,7 @@ function Fields(p: { title: string; task: TaskFields; fields: [string, string][]
 function TaskLink({ t }: { t: Related }) {
     return (
         <>
-            <a href={'/t/' + t.key} className="underline">
+            <a href={'/t/' + t.key} className="link key">
                 {t.key}
             </a>{' '}
             {t.title} <span className="text-muted">({t.status})</span>
@@ -264,9 +266,9 @@ function TimelineSection({ entries, more, taskKey }: { entries: Entry[]; more: b
             {entries.length === 0 ? (
                 <p className="text-sm text-muted">No comments or history yet.</p>
             ) : (
-                <ol className="flex flex-col gap-3 text-sm">
+                <ol className="tl flex flex-col gap-3 text-sm">
                     {entries.map((e, i) => (
-                        <li key={e.kind + e.at + String(i)} className="border-l-2 border-line pl-3">
+                        <li key={e.kind + e.at + String(i)}>
                             {e.kind === 'comment' ? <CommentEntry e={e} taskKey={taskKey} /> : <EventEntry e={e} />}
                         </li>
                     ))}
@@ -279,7 +281,7 @@ function TimelineSection({ entries, more, taskKey }: { entries: Entry[]; more: b
 
 function When({ e }: { e: Entry }) {
     return (
-        <span className="text-muted">
+        <span className="text-xs text-muted">
             <time dateTime={e.at}>{e.at.replace('T', ' ').replace('Z', ' UTC')}</time> · {e.who}
         </span>
     );
@@ -294,7 +296,7 @@ function CommentEntry({ e, taskKey }: { e: Entry; taskKey: string }) {
                     <span className="text-muted"> · edited {e.edited_at.replace('T', ' ').replace('Z', ' UTC')}</span>
                 )}
             </p>
-            <pre className="whitespace-pre-wrap font-sans">{e.body}</pre>
+            <pre className="mt-0.5 font-sans whitespace-pre-wrap">{e.body}</pre>
             {e.mine && e.id && <CommentEdit taskKey={taskKey} id={e.id} version={e.version ?? 1} body={e.body ?? ''} />}
         </>
     );
@@ -313,17 +315,32 @@ function EventEntry({ e }: { e: Entry }) {
                     Status {e.from_status} → {e.to_status}
                 </p>
             )}
-            {(e.changes ?? []).length > 0 && (
-                <ul className="pl-4">
-                    {(e.changes ?? []).map((c) => (
-                        <li key={c.field}>
-                            {c.field}: {changeWords(c.before)} → {changeWords(c.after)}
-                        </li>
-                    ))}
-                </ul>
-            )}
+            <Changes changes={e.changes ?? []} />
             {e.reason && <p>Reason: {e.reason}</p>}
         </>
+    );
+}
+
+/** An event's field changes; a long list (a task's creation) is folded so the timeline stays readable. */
+function Changes({ changes }: { changes: NonNullable<Entry['changes']> }) {
+    if (changes.length === 0) return null;
+    const list = (
+        <ul className="text-xs text-ink2">
+            {changes.map((c) => (
+                <li key={c.field}>
+                    {c.field}: {changeWords(c.before)} → {changeWords(c.after)}
+                </li>
+            ))}
+        </ul>
+    );
+    if (changes.length <= 4) return list;
+    return (
+        <details>
+            <summary className="link inline-block cursor-pointer text-xs leading-6">
+                {changes.length} fields set
+            </summary>
+            {list}
+        </details>
     );
 }
 
@@ -342,7 +359,7 @@ function AttachmentsSection({ attachments }: { attachments: Attachment[] }) {
                         <li key={a.id}>
                             <span className="text-muted">[{a.role}]</span>{' '}
                             {a.url ? (
-                                <a href={a.url} className="underline" rel="noreferrer noopener">
+                                <a href={a.url} className="link" rel="noreferrer noopener">
                                     {attachmentName(a)}
                                 </a>
                             ) : (
@@ -364,7 +381,12 @@ function Brief({ text }: { text: string }) {
     return (
         <section aria-label="Brief" className="flex flex-col gap-2">
             <p className="text-sm text-muted">What a worker is told: task.bundle as the Markdown brief.</p>
-            <pre data-testid="brief" className="overflow-x-auto rounded-md border border-line bg-panel p-4 text-sm">
+            <pre
+                data-testid="brief"
+                // A region that scrolls sideways must take keyboard focus (WCAG 2.1.1).
+                tabIndex={0}
+                className="panel overflow-x-auto p-4 text-sm"
+            >
                 {text}
             </pre>
         </section>

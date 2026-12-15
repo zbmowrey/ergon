@@ -19,9 +19,9 @@ const LABELS: Record<string, string> = {
     ...Object.fromEntries(CONTRACT),
 };
 
-const box = 'rounded-md border border-edge bg-panel px-2 py-1 text-sm';
-const button = 'rounded-md bg-accent px-3 py-1 text-sm font-medium text-accent-ink disabled:opacity-50';
-const plain = 'rounded-md border border-edge px-3 py-1 text-sm disabled:opacity-50';
+const box = 'field';
+const button = 'btn btn-primary';
+const plain = 'btn';
 // Keep the page's state (the editor's text) when a refusal comes back (FT-n).
 const keep = { preserveScroll: true, preserveState: true };
 
@@ -44,8 +44,8 @@ export default function TaskEdits(p: {
 }) {
     const version = typeof p.task.version === 'number' ? String(p.task.version) : '';
     return (
-        <section aria-label="Edit" className="flex flex-col gap-3 rounded-md border border-line p-3">
-            <h2 className="text-base font-medium">Edit</h2>
+        <section aria-label="Edit" className="panel flex flex-col gap-3 p-4">
+            <h2 className="heading">Edit</h2>
             <dl className="flex flex-col gap-2 text-sm">
                 {p.editable.map((f) => (
                     <FieldEditor
