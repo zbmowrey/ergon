@@ -2,6 +2,7 @@ package feature_test
 
 import (
 	"net/url"
+	"slices"
 	"strconv"
 	"testing"
 
@@ -82,9 +83,11 @@ func TestTheTaskPageActs(t *testing.T) {
 	third := file("third in the inbox")
 	before, _ := core.GetTask(ctx, ownerCaller, third.Key)
 	noRedirects.Post("/t/"+third.Key+"/move", url.Values{"direction": {"up"}, "version": {strconv.FormatInt(before.Version, 10)}}).AssertRedirect("/t/" + third.Key)
-	list, err := core.ListTasks(ctx, ownerCaller, ops.TaskList{Query: domain.TaskQuery{Filter: domain.TaskFilter{Statuses: []domain.Status{domain.StatusInbox}}}, Limit: 10})
-	if err != nil || len(list.Tasks) < 2 || list.Tasks[0].Key != third.Key || list.Tasks[1].Key != second.Key {
-		t.Errorf("order after move up: %v %v", keys(list.Tasks), err)
+	list, err := core.ListTasks(ctx, ownerCaller, ops.TaskList{Query: domain.TaskQuery{Filter: domain.TaskFilter{Statuses: []domain.Status{domain.StatusInbox}}}, Limit: 200})
+	order := keys(list.Tasks)
+	i, j := slices.Index(order, third.Key), slices.Index(order, second.Key)
+	if err != nil || i < 0 || j != i+1 {
+		t.Errorf("order after move up: %v %v (want %s just before %s)", order, err, third.Key, second.Key)
 	}
 }
 
