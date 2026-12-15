@@ -4,13 +4,15 @@ id, task_id, number, state, outcome, claimed_by, holder, worker_label, session_r
 lane, task_lane, task_version_at_claim, contract_snapshot, claimed_at, started_at, lease_expires_at,
 last_heartbeat_at, heartbeat_count, progress_note, progress_at, nudge_count, last_nudge_at, notified_seq,
 ended_at, ended_by, end_note, stale_call_at, stale_call_count, summary, changed, commits, verified,
-findings, next, result_raw
+findings, next, result_raw, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_usd,
+tool_calls, turns, active_seconds, usage_detail
 ) VALUES (
 $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
 $12, $13, $14, $15, $16, $17, $18,
 $19, $20, $21, $22, $23, $24, $25,
 $26, $27, $28, $29, $30, $31, $32, $33, $34,
-$35, $36, $37
+$35, $36, $37, $38, $39, $40, $41, $42,
+$43, $44, $45, $46
 );
 
 -- name: UpdateAttempt :exec
@@ -21,7 +23,8 @@ state = $2, outcome = $3, worker_label = $4, session_ref = $5, model = $6, start
 lease_expires_at = $8, last_heartbeat_at = $9, heartbeat_count = $10, progress_note = $11, progress_at = $12,
 nudge_count = $13, last_nudge_at = $14, notified_seq = $15, ended_at = $16, ended_by = $17, end_note = $18,
 stale_call_at = $19, stale_call_count = $20, summary = $21, changed = $22, commits = $23, verified = $24,
-findings = $25, next = $26, result_raw = $27
+findings = $25, next = $26, result_raw = $27, input_tokens = $28, output_tokens = $29, cache_read_tokens = $30,
+cache_write_tokens = $31, cost_usd = $32, tool_calls = $33, turns = $34, active_seconds = $35, usage_detail = $36
 WHERE id = $1;
 
 -- name: GetAttempt :one

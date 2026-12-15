@@ -893,7 +893,7 @@ never accepted in a write.
 |---|---|---|
 | `age_in_status` | task | now minus `status_changed_at` |
 | `time_in_status` | task | For each status, the total time the task has spent in it, from its status events |
-| `lease_state` | attempt | `live`: the lease has not run out and the last heartbeat (or the claim) is newer than the late threshold · `late`: the lease has not run out, the heartbeat is older than that · `expired`: the lease has run out and the sweep has not ended the attempt yet · `stopped`: the attempt is `waiting` · `none`: the attempt has ended |
+| `lease_state` | attempt | `live`: the lease has not run out and the last heartbeat (or the claim) is newer than the late threshold · `late`: the lease has not run out, the heartbeat is older than that, and the holder is not held (a held holder's lease reads `live` until it runs out, C-18, W4-11c) · `expired`: the lease has run out and the sweep has not ended the attempt yet · `stopped`: the attempt is `waiting` · `none`: the attempt has ended |
 | `wall_seconds` | attempt | `ended_at` (or now) minus `started_at`; null if it never started |
 | `eligible` | task | Rule CL-1, without the parts that depend on who asks |
 | `not_eligible_because` | task | Why not, as codes: `status`, `parent`, `dependency_open`, `dependency_dropped`, `not_before`, `lane_archived` |

@@ -57,6 +57,7 @@ func actorBuiltins(t *testing.T, s Subject) {
 func actorRoundTrip(t *testing.T, s Subject) {
 	a := worker("worker-1")
 	a.LastSeenAt = new(at)
+	a.HeldAt, a.HeldBy, a.HeldReason = new(at), new(domain.OwnerActorID()), new("lunch") // C-18
 	if err := putActor(t, s, a); err != nil {
 		t.Fatalf("PutActor: %v", err)
 	}
@@ -73,6 +74,7 @@ func actorRoundTrip(t *testing.T, s Subject) {
 	changed := a
 	changed.Handle, changed.DisplayName, changed.Capabilities, changed.DisabledAt = "renamed", "Worker one", []domain.Capability{}, new(at)
 	changed.AgentKind, changed.LastSeenAt = new("codex"), nil
+	changed.HeldAt, changed.HeldBy, changed.HeldReason = nil, nil, nil // the hold is let go
 	if err := putActor(t, s, changed); err != nil {
 		t.Fatalf("PutActor again: %v", err)
 	}

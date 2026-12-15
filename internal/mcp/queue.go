@@ -68,6 +68,9 @@ func queueTools(core *ops.Core) map[string]func(*sdk.Server, ops.Entry) {
 		ops.OpAttemptFinish: func(s *sdk.Server, e ops.Entry) {
 			addTool(s, e, write, attemptHandler(transport.DecodeAttemptFinish, core.FinishAttempt))
 		},
+		ops.OpAttemptRecordUsage: func(s *sdk.Server, e ops.Entry) {
+			addTool(s, e, &sdk.ToolAnnotations{DestructiveHint: new(false), OpenWorldHint: closedWorld}, attemptHandler(transport.DecodeAttemptRecordUsage, core.RecordUsage))
+		},
 	}
 }
 

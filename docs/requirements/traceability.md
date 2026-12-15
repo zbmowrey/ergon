@@ -52,8 +52,8 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | C-15 | Retry safely after a lost connection | must | S | 04#4, 05#5.5, 08#11 |  | 4 |  |
 | C-16 | Act under my own identity | must | S | 02#3, 04#3, 08#2.1 |  | 4 (from 2) |  |
 | C-17 | See the queue for each lane | should | S | 02#16.3, 08#5 |  | 4 | done |
-| C-18 | Pause handing work to a borrowed worker | could | S | 02#14, 05#7.5, 08#9.3 |  | 4 |  |
-| C-19 | Record what an attempt cost | could | S | 02#10.3 |  | 4 |  |
+| C-18 | Pause handing work to a borrowed worker | could | S | 02#14, 05#7.5, 08#9.3 |  | 4 | done |
+| C-19 | Record what an attempt cost | could | S | 02#10.3 |  | 4 | done |
 | O-01 | See every task in a list | must | M | 07#3.1, 07#12 |  | 5 |  |
 | O-02 | Filter and sort the list | must | M | 04#7.2, 07#3.1 |  | 5 |  |
 | O-03 | Open any task in a detail pane | must | M | 07#5 |  | 5 |  |

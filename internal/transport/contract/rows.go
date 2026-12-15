@@ -46,7 +46,8 @@ func Actor() *Schema {
 	return object("An actor (domain model section 3).",
 		req("id", id()), req("handle", str()), req("display_name", str()), req("kind", enumOf("actor_kind")),
 		maybe("agent_kind", str()), req("capabilities", listOf(enumOf("capability"))), req("is_owner", boolean()),
-		req("created_at", when()), maybe("disabled_at", when()), maybe("last_seen_at", when()))
+		req("created_at", when()), maybe("disabled_at", when()), maybe("last_seen_at", when()),
+		maybe("held_at", when()), maybe("held_by", id()), maybe("held_reason", str()))
 }
 
 // Lane is a lane (02#6).

@@ -47,7 +47,7 @@ func (s *Store) PutActor(ctx context.Context, a domain.Actor) error {
 	return s.q(ctx).PutActor(ctx, sqlcdb.PutActorParams{
 		ID: a.ID, Handle: a.Handle, DisplayName: a.DisplayName, Kind: string(a.Kind), AgentKind: nstr(a.AgentKind),
 		Capabilities: caps, IsOwner: a.IsOwner, CreatedAt: a.CreatedAt, DisabledAt: ntime(a.DisabledAt),
-		LastSeenAt: ntime(a.LastSeenAt),
+		LastSeenAt: ntime(a.LastSeenAt), HeldAt: ntime(a.HeldAt), HeldBy: nuuid(a.HeldBy), HeldReason: nstr(a.HeldReason),
 	})
 }
 
@@ -71,5 +71,6 @@ func actorOf(r sqlcdb.Actor) domain.Actor {
 		ID: r.ID, Handle: r.Handle, DisplayName: r.DisplayName, Kind: domain.ActorKind(r.Kind),
 		AgentKind: pstr[string](r.AgentKind), Capabilities: caps, IsOwner: r.IsOwner, CreatedAt: r.CreatedAt.UTC(),
 		DisabledAt: ptime(r.DisabledAt), LastSeenAt: ptime(r.LastSeenAt),
+		HeldAt: ptime(r.HeldAt), HeldBy: puuid(r.HeldBy), HeldReason: pstr[string](r.HeldReason),
 	}
 }

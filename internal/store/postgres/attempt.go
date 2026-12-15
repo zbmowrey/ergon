@@ -47,6 +47,9 @@ func (s *Store) UpdateAttempt(ctx context.Context, a domain.Attempt) error {
 		LastNudgeAt: r.LastNudgeAt, NotifiedSeq: r.NotifiedSeq, EndedAt: r.EndedAt, EndedBy: r.EndedBy, EndNote: r.EndNote,
 		StaleCallAt: r.StaleCallAt, StaleCallCount: r.StaleCallCount, Summary: r.Summary, Changed: r.Changed,
 		Commits: r.Commits, Verified: r.Verified, Findings: r.Findings, Next: r.Next, ResultRaw: r.ResultRaw,
+		InputTokens: r.InputTokens, OutputTokens: r.OutputTokens, CacheReadTokens: r.CacheReadTokens,
+		CacheWriteTokens: r.CacheWriteTokens, CostUsd: r.CostUsd, ToolCalls: r.ToolCalls, Turns: r.Turns,
+		ActiveSeconds: r.ActiveSeconds, UsageDetail: r.UsageDetail,
 	})
 }
 
@@ -140,7 +143,7 @@ func attempts(rows []sqlcdb.Attempt, err error) ([]domain.Attempt, error) {
 }
 
 func attemptRow(a domain.Attempt) sqlcdb.Attempt {
-	r := resultRow(a.Result)
+	r, u := resultRow(a.Result), usageRow(a.Usage)
 	return sqlcdb.Attempt{
 		ID: a.ID, TaskID: a.TaskID, Number: a.Number, State: string(a.State), Outcome: nstr(a.Outcome),
 		ClaimedBy: a.ClaimedBy, Holder: a.Holder, WorkerLabel: nstr(a.WorkerLabel), SessionRef: nstr(a.SessionRef),
@@ -151,7 +154,22 @@ func attemptRow(a domain.Attempt) sqlcdb.Attempt {
 		NudgeCount: a.NudgeCount, LastNudgeAt: ntime(a.LastNudgeAt), NotifiedSeq: a.NotifiedSeq, EndedAt: ntime(a.EndedAt),
 		EndedBy: nuuid(a.EndedBy), EndNote: nstr(a.EndNote), StaleCallAt: ntime(a.StaleCallAt), StaleCallCount: a.StaleCallCount,
 		Summary: r.Summary, Changed: r.Changed, Commits: r.Commits, Verified: r.Verified, Findings: r.Findings, Next: r.Next,
-		ResultRaw: r.ResultRaw,
+		ResultRaw: r.ResultRaw, InputTokens: u.InputTokens, OutputTokens: u.OutputTokens, CacheReadTokens: u.CacheReadTokens,
+		CacheWriteTokens: u.CacheWriteTokens, CostUsd: u.CostUsd, ToolCalls: u.ToolCalls, Turns: u.Turns,
+		ActiveSeconds: u.ActiveSeconds, UsageDetail: u.UsageDetail,
+	}
+}
+
+// usageRow is usage as its columns: a figure not known is NULL, never 0.
+func usageRow(u domain.Usage) sqlcdb.Attempt {
+	var detail *json.RawMessage
+	if len(u.Detail) > 0 {
+		detail = new(u.Detail)
+	}
+	return sqlcdb.Attempt{
+		InputTokens: nint(u.InputTokens), OutputTokens: nint(u.OutputTokens), CacheReadTokens: nint(u.CacheReadTokens),
+		CacheWriteTokens: nint(u.CacheWriteTokens), CostUsd: nstr(u.CostUSD), ToolCalls: nint(u.ToolCalls), Turns: nint(u.Turns),
+		ActiveSeconds: nint(u.ActiveSeconds), UsageDetail: detail,
 	}
 }
 
@@ -195,6 +213,19 @@ func attemptOf(r sqlcdb.Attempt) domain.Attempt {
 		EndNote: pstr[string](r.EndNote), StaleCallAt: ptime(r.StaleCallAt), StaleCallCount: r.StaleCallCount,
 		Summary: pstr[string](r.Summary), Changed: listOf[domain.ChangedFile](r.Changed), Commits: listOf[domain.CommitRef](r.Commits),
 		Verified: pstr[string](r.Verified), Findings: listOf[string](r.Findings), Next: pstr[string](r.Next),
-		ResultRaw: pstr[string](r.ResultRaw),
+		ResultRaw: pstr[string](r.ResultRaw), Usage: usageOf(r),
 	}
+}
+
+// usageOf reads the usage columns back.
+func usageOf(r sqlcdb.Attempt) domain.Usage {
+	u := domain.Usage{
+		InputTokens: pint(r.InputTokens), OutputTokens: pint(r.OutputTokens), CacheReadTokens: pint(r.CacheReadTokens),
+		CacheWriteTokens: pint(r.CacheWriteTokens), CostUSD: pstr[string](r.CostUsd), ToolCalls: pint(r.ToolCalls),
+		Turns: pint(r.Turns), ActiveSeconds: pint(r.ActiveSeconds),
+	}
+	if r.UsageDetail != nil {
+		u.Detail = *r.UsageDetail
+	}
+	return u
 }

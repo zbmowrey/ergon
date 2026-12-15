@@ -77,6 +77,11 @@ func (a *api) attemptNudge(w http.ResponseWriter, r *http.Request) {
 	attemptCall(w, r, transport.DecodeAttemptNudge, a.core.NudgeAttempt)
 }
 
+// attemptRecordUsage is POST /attempts/{attempt}/record_usage: the usage figures (C-19).
+func (a *api) attemptRecordUsage(w http.ResponseWriter, r *http.Request) {
+	attemptCall(w, r, transport.DecodeAttemptRecordUsage, a.core.RecordUsage)
+}
+
 // attemptGet is GET /attempts/{attempt}: the attempt with its lease state at the clock, and its task.
 func (a *api) attemptGet(w http.ResponseWriter, r *http.Request) {
 	got, err := a.core.GetAttempt(r.Context(), transport.Caller(r, domain.SurfaceAPI), r.PathValue("attempt"))

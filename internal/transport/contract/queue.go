@@ -49,7 +49,54 @@ func queueOperations() []Operation {
 			attempt(), req("reason", described(str(), "Why the task goes back (T-07).")),
 			opt("force", described(boolean(), "Take back a task another holds (F-1); needs produce.")),
 		}, Result: AttemptAnswer(), Status: ok},
+		{Name: ops.OpAttemptRecordUsage, args: usageArgs(attempt(), why), Result: RecordedAnswer(), Status: ok},
+		{Name: ops.OpActorHold, args: []member{
+			req("actor", described(str(), "The worker's actor handle.")),
+			req("reason", described(str(), "Why the worker is held: a claim for it is refused with this (C-18).")),
+		}, Result: Actor(), Status: ok},
+		{Name: ops.OpActorUnhold, args: []member{req("actor", described(str(), "The worker's actor handle.")), why("Why the hold ends (OP-7).")}, Result: Actor(), Status: ok},
 	}
+}
+
+// usageArgs are attempt.record_usage's members (02#10.3, C-19): each figure optional, none sent stays empty.
+func usageArgs(attempt member, why func(string) member) []member {
+	count := func(name, about string) member { return opt(name, described(integer(), about+" Not negative.")) }
+	return []member{
+		attempt,
+		count("input_tokens", "Input tokens."), count("output_tokens", "Output tokens."), count("cache_read_tokens", "Tokens read from the cache."),
+		count("cache_write_tokens", "Tokens written to the cache."),
+		opt("cost_usd", described(str(), "The cost in US dollars as a plain decimal string, such as \"0.4120\"; leave it out when the work ran on a subscription: it is never zero.")),
+		count("tool_calls", "Tool calls."), count("turns", "Turns."), count("active_seconds", "Seconds the agent spent working, as it reports them."),
+		opt("usage_detail", described(&Schema{Type: typeObject}, "Anything else the agent kind reports, an object.")),
+		why("The event's reason (OP-7)."),
+	}
+}
+
+// usageMembers are an attempt's usage as it reads back (02#10.3): each null until recorded.
+func usageMembers() []member {
+	return []member{
+		maybe("input_tokens", integer()), maybe("output_tokens", integer()), maybe("cache_read_tokens", integer()),
+		maybe("cache_write_tokens", integer()), maybe("cost_usd", str()), maybe("tool_calls", integer()), maybe("turns", integer()),
+		maybe("active_seconds", integer()), maybe("usage_detail", &Schema{Type: typeObject}),
+	}
+}
+
+// RecordedAttempt is an attempt whose usage attempt.record_usage wrote: usage is mostly recorded after
+// the finish, so the result fields are on it too, each null when not there.
+func RecordedAttempt() *Schema {
+	s := func(name string) member { return maybe(name, str()) }
+	more := append([]member{
+		s("summary"), maybe("changed", listOf(&Schema{Type: typeObject})), maybe("commits", listOf(&Schema{Type: typeObject})),
+		s("verified"), maybe("findings", listOf(str())), s("next"), s("result_raw"),
+	}, usageMembers()...)
+	return attemptView(more...)
+}
+
+// RecordedAnswer is attempt.record_usage's answer: the attempt answer with the usage on the attempt.
+func RecordedAnswer() *Schema {
+	s := AttemptAnswer()
+	s.Properties["attempt"] = RecordedAttempt()
+	return s
 }
 
 // finishArgs are attempt.finish's members (04#6.1): the outcome, the result fields of 02#10.2, what

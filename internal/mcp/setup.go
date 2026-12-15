@@ -41,6 +41,12 @@ func actorTools(core *ops.Core) map[string]func(*sdk.Server, ops.Entry) {
 					return nil, out, nil
 				})
 		},
+		ops.OpActorHold: func(s *sdk.Server, e ops.Entry) {
+			addTool(s, e, &sdk.ToolAnnotations{DestructiveHint: new(true), IdempotentHint: true, OpenWorldHint: closedWorld}, actorHold(core.HoldActor))
+		},
+		ops.OpActorUnhold: func(s *sdk.Server, e ops.Entry) {
+			addTool(s, e, &sdk.ToolAnnotations{DestructiveHint: new(true), IdempotentHint: true, OpenWorldHint: closedWorld}, actorHold(core.UnholdActor))
+		},
 		ops.OpActorMe: func(s *sdk.Server, e ops.Entry) {
 			addTool(s, e, readOnly(),
 				func(ctx context.Context, req *sdk.CallToolRequest, _ NoArgs) (*sdk.CallToolResult, map[string]any, error) {

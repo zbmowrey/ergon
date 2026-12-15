@@ -90,6 +90,80 @@ func (m *model) actorDisable(rt *rapid.T) {
 	}
 }
 
+// holdAdmits is the refusal step 2 gives c for actor.hold and actor.unhold: dispatch or admin.
+func (m *model) holdAdmits(rt *rapid.T, c domain.Caller) domain.Code {
+	if m.admits(rt, c, domain.CapDispatch) == "" || m.admits(rt, c, domain.CapAdmin) == "" {
+		return ""
+	}
+	return domain.CodeForbidden
+}
+
+// actorHold is actor.hold (C-18): a hold with a reason, on an agent; a second hold with the same
+// reason changes nothing (E-2).
+func (m *model) actorHold(rt *rapid.T) {
+	c := setupCaller(rt)
+	handle := rapid.SampledFrom([]string{"worker-1", "worker-2", domain.OwnerHandle, domain.SystemHandle, "nobody"}).Draw(rt, "handle")
+	reason := rapid.SampledFrom([]*string{nil, new("lunch"), new("lunch"), new("a call")}).Draw(rt, "reason")
+	known := m.actorsKnown(rt)
+	before := m.written()
+	got, err := m.h.HoldActor(context.Background(), c, ops.ActorHoldInput{Handle: handle, Reason: reason})
+	code := m.holdAdmits(rt, c)
+	prev, ok := known[handle]
+	switch {
+	case code != "":
+	case reason == nil:
+		code = domain.CodeValidationFailed
+	case !ok:
+		code = domain.CodeNotFound
+	}
+	var want domain.Actor
+	var changed bool
+	if code == "" {
+		var refusal error
+		want, changed, refusal = domain.HoldActor(prev, c.ActorID, *reason, m.h.Clock.Now())
+		code = codeOf(refusal)
+	}
+	switch {
+	case code != "":
+		refusedWith(rt, "actor.hold", err, code)
+		m.nothingWritten(rt, before, "a refused actor.hold")
+	case err != nil || !reflect.DeepEqual(got, want):
+		rt.Fatalf("actor.hold %s answered %+v (error %v); want %+v", handle, got, err, want)
+	case !changed:
+		m.nothingWritten(rt, before, "holding a worker for the reason it is held")
+	default:
+		m.oneEvent(rt, before, ops.OpActorHold, domain.EntityActor)
+		known[handle] = want
+	}
+}
+
+// actorUnhold is actor.unhold: the hold goes; an actor not held stays as it was (E-2).
+func (m *model) actorUnhold(rt *rapid.T) {
+	c := setupCaller(rt)
+	handle := rapid.SampledFrom([]string{"worker-1", "worker-2", domain.OwnerHandle, "nobody"}).Draw(rt, "handle")
+	known := m.actorsKnown(rt)
+	before := m.written()
+	got, err := m.h.UnholdActor(context.Background(), c, ops.ActorHoldInput{Handle: handle})
+	code := m.holdAdmits(rt, c)
+	prev, ok := known[handle]
+	if code == "" && !ok {
+		code = domain.CodeNotFound
+	}
+	want, changed := domain.UnholdActor(prev)
+	switch {
+	case code != "":
+		refusedWith(rt, "actor.unhold", err, code)
+		m.nothingWritten(rt, before, "a refused actor.unhold")
+	case err != nil || !reflect.DeepEqual(got, want):
+		rt.Fatalf("actor.unhold %s answered %+v (error %v); want %+v", handle, got, err, want)
+	case !changed:
+		m.nothingWritten(rt, before, "unholding a worker not held")
+	default:
+		m.oneEvent(rt, before, ops.OpActorUnhold, domain.EntityActor)
+		known[handle] = want
+	}
+}
+
 // oneEvent holds an accepted set-up write to exactly one event and one signal, about no task.
 func (m *model) oneEvent(rt *rapid.T, before written, action string, entity domain.Entity) {
 	after := m.written()

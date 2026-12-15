@@ -251,6 +251,8 @@ func attemptDetails(ref *domain.RefusalError) map[string]any {
 		return map[string]any{"not_eligible_because": append([]string{}, ref.NotEligibleBecause...)}
 	case domain.CodeTaskHeld:
 		return map[string]any{"holder": ref.Holder, "attempt": ref.Attempt, "lease_expires_at": ref.LeaseExpiresAt}
+	case domain.CodeActorHeld:
+		return map[string]any{"held_reason": ref.HeldReason}
 	case domain.CodeAttemptEnded:
 		return map[string]any{
 			"outcome": ref.Outcome, "ended_by": ref.EndedBy, "ended_at": ref.EndedAt, "end_note": ref.EndNote, "current_holder": ref.CurrentHolder,

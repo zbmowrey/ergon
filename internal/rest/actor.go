@@ -1,6 +1,7 @@
 package rest
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 
@@ -60,6 +61,29 @@ func (a *api) actorDisable(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	actor, err := a.core.DisableActor(r.Context(), transport.Caller(r, domain.SurfaceAPI), ops.ActorDisableInput{Handle: r.PathValue("actor"), Reason: reason})
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, transport.ActorJSON(actor))
+}
+
+// actorHold is POST /actors/{actor}/hold: {reason}, required (C-18).
+func (a *api) actorHold(w http.ResponseWriter, r *http.Request) {
+	a.hold(w, r, a.core.HoldActor)
+}
+
+// actorUnhold is POST /actors/{actor}/unhold; the body, if any, carries the reason.
+func (a *api) actorUnhold(w http.ResponseWriter, r *http.Request) {
+	a.hold(w, r, a.core.UnholdActor)
+}
+
+func (a *api) hold(w http.ResponseWriter, r *http.Request, do func(context.Context, domain.Caller, ops.ActorHoldInput) (domain.Actor, error)) {
+	reason, ok := optionalReason(w, r)
+	if !ok {
+		return
+	}
+	actor, err := do(r.Context(), transport.Caller(r, domain.SurfaceAPI), ops.ActorHoldInput{Handle: r.PathValue("actor"), Reason: reason})
 	if err != nil {
 		fail(w, r, err)
 		return

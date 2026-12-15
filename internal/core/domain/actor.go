@@ -19,7 +19,7 @@ const (
 
 // Actor is an authenticated identity and what it may do (docs/02-domain-model.md section 3). A
 // nullable field is a pointer and nil is null. An actor is never deleted: events point at it.
-// The hold fields (C-18) come with actor.hold.
+// HeldAt, HeldBy and HeldReason are the hold (C-18): set while the owner has borrowed the worker.
 type Actor struct {
 	ID           uuid.UUID
 	Handle       string
@@ -31,6 +31,9 @@ type Actor struct {
 	CreatedAt    time.Time
 	DisabledAt   *time.Time
 	LastSeenAt   *time.Time
+	HeldAt       *time.Time
+	HeldBy       *uuid.UUID
+	HeldReason   *string
 }
 
 // Can says whether the actor holds capability c.
@@ -177,6 +180,62 @@ func DisableActor(a Actor, now time.Time) (Actor, bool, error) {
 	}
 	a.DisabledAt = &now
 	return a, true, nil
+}
+
+// OpActorHold and OpActorUnhold are the operations that set and clear an actor's hold (C-18).
+const (
+	OpActorHold   = "actor.hold"
+	OpActorUnhold = "actor.unhold"
+)
+
+// holdable refuses the actors that cannot be borrowed: the owner and the system actor.
+func holdable(a Actor) error {
+	if a.IsOwner || a.Kind == ActorSystem {
+		return invalid("actor", a.Handle+" is built in and cannot be held")
+	}
+	return nil
+}
+
+// HoldActor sets the hold on a by who, with the reason (C-18), and reports whether anything changed:
+// a hold with the same reason changes nothing (E-2); a new reason replaces the old one and keeps the
+// time and who first held it.
+func HoldActor(a Actor, by uuid.UUID, reason string, now time.Time) (Actor, bool, error) {
+	if err := holdable(a); err != nil {
+		return Actor{}, false, err
+	}
+	if a.HeldAt != nil && a.HeldReason != nil && *a.HeldReason == reason {
+		return a, false, nil
+	}
+	if a.HeldAt == nil {
+		a.HeldAt, a.HeldBy = new(StorageTime(now)), &by
+	}
+	a.HeldReason = &reason
+	return a, true, nil
+}
+
+// UnholdActor clears the hold on a, and reports whether it changed: an actor not held stays as it was (E-2).
+func UnholdActor(a Actor) (Actor, bool) {
+	if a.HeldAt == nil {
+		return a, false
+	}
+	a.HeldAt, a.HeldBy, a.HeldReason = nil, nil, nil
+	return a, true
+}
+
+// HoldChanges is what an event about a hold records (E-1): the hold's three fields that differ.
+func HoldChanges(before, after Actor) []Change {
+	values := func(a Actor) row {
+		var by any
+		if a.HeldBy != nil {
+			by = a.HeldBy.String()
+		}
+		return row{
+			names:  []string{"held_at", "held_by", "held_reason"},
+			values: map[string]any{"held_at": optional(a.HeldAt), "held_by": by, "held_reason": optional(a.HeldReason)},
+		}
+	}
+	was := values(before)
+	return rowChanges(&was, values(after))
 }
 
 // invalid is the validation_failed refusal of one field of a set-up row.

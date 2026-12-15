@@ -668,8 +668,8 @@ For T16 unless another doc is named. None of these was changed by this task.
    reason code `no_response` and the attempt ends" (9.2, CL-12).
 3. **Story C-18 criterion 2** (a held worker's task is never listed as late) is not covered by
    the lease rules or the flags of the domain model: a held holder's attempt can go late and
-   expire. Here crew renews it on the clock (L-5). Either the story or section 15 of the domain
-   model should say so.
+   expire. Here crew renews it on the clock (L-5). Decided in W4-11c: section 15 of the domain
+   model says a held holder's lease reads `live` until it runs out.
 4. **Story C-07** says the brief has the label "output"; the field is `deliverable` (B-1). C-07
    criterion 3 (round trip) holds with the one exception in B-4.
 5. **`02-domain-model.md` section 19** lacked STATUS `failed`, `approval` and `checkpoint` and the

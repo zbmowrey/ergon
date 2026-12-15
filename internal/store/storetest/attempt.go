@@ -65,6 +65,9 @@ func attemptRoundTrip(t *testing.T, s Subject) {
 		Summary: new("done"), Changed: []domain.ChangedFile{{Repo: new("ergon"), Path: "a.go", Note: new("n")}, {Path: "b.go"}},
 		Commits: []domain.CommitRef{}, Findings: []string{"one"}, Verified: new("ok"), Next: new("next"), ResultRaw: new("STATUS: done"),
 	}
+	first.Usage = domain.Usage{ // C-19: a figure not known stays null, never 0
+		InputTokens: new(int64(1200)), Turns: new(int64(0)), CostUSD: new("0.412"), Detail: json.RawMessage(`{"model": "opus"}`),
+	}
 	second := newAttempt(two, 1, laneSonnet)
 	second.ClaimedAt, second.LeaseExpiresAt = at.Add(time.Second), new(at.Add(time.Minute))
 	if err := insertAttempts(t, s, []domain.Task{one, two}, first, second); err != nil {

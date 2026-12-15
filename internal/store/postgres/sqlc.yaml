@@ -43,6 +43,11 @@ sql:
               import: encoding/json
               type: RawMessage
               pointer: true
+          - column: attempts.usage_detail
+            go_type:
+              import: encoding/json
+              type: RawMessage
+              pointer: true
           - column: attempts.findings
             go_type:
               import: encoding/json
