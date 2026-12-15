@@ -34,21 +34,24 @@ export default function Board({ counts, board, lanes, targets }: Props) {
         <>
             <Head title="Board" />
             <Frame view="board" counts={counts} live={live}>
-                <h1 className="sr-only">Board</h1>
-                <label className="mb-3 block text-sm">
-                    Swimlanes{' '}
-                    <select
-                        value={by}
-                        onChange={(e) =>
-                            router.get('/board', e.target.value === 'lane' ? { by: 'lane' } : {}, {
-                                preserveScroll: true,
-                            })
-                        }
-                    >
-                        <option value="none">None</option>
-                        <option value="lane">Lane</option>
-                    </select>
-                </label>
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+                    <h1 className="text-xl font-semibold">Board</h1>
+                    <label className="flex items-center gap-2 text-sm text-ink2">
+                        Swimlanes{' '}
+                        <select
+                            className="field h-8"
+                            value={by}
+                            onChange={(e) =>
+                                router.get('/board', e.target.value === 'lane' ? { by: 'lane' } : {}, {
+                                    preserveScroll: true,
+                                })
+                            }
+                        >
+                            <option value="none">None</option>
+                            <option value="lane">Lane</option>
+                        </select>
+                    </label>
+                </div>
                 <BoardView
                     columns={board.columns}
                     counts={counts}
