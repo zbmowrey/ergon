@@ -11,6 +11,7 @@ export const VIEWS = [
     { id: 'list', label: 'List', href: '/tasks', ready: true },
     { id: 'board', label: 'Board', href: '/board', ready: true },
     { id: 'waiting', label: 'Waiting on me', href: '/waiting', ready: true },
+    { id: 'workers', label: 'Workers', href: '/workers', ready: true },
 ] as const;
 
 export type ViewId = (typeof VIEWS)[number]['id'];
