@@ -7,6 +7,9 @@
 #
 # file defaults to .github/scorecard-floor.json. Without base-file the base copy is read from git at
 # ERGON_FLOOR_BASE (CI: the parent of the merge commit), else the merge base with origin/main.
+# Waiver (owner-approved 2026-12-15, task 20261215-83): a floor may be LOWERED (never removed) when the same
+# change adds a docs/decisions.md table row naming that check. Added rows come from FLOORGUARD_ADDED_DECISIONS
+# (a file of added lines; for the self-test) or else from git diff of docs/decisions.md against the base.
 # Exit 0: no value lowered. 1: findings. 2: could not compare ("scan failed", never clean).
 # Written for bash 3.2 (macOS) too.
 set -uo pipefail
@@ -32,6 +35,11 @@ if [ -z "$base_file" ]; then
   tmp="$(mktemp)"
   git show "$base:$file" >"$tmp"
   base_file="$tmp"
+  if [ -z "${FLOORGUARD_ADDED_DECISIONS:-}" ]; then
+    added="$(mktemp)"
+    git diff "$base" -- docs/decisions.md 2>/dev/null | grep '^+|' >"$added" || true
+    FLOORGUARD_ADDED_DECISIONS="$added"
+  fi
 fi
 
 for f in "$base_file" "$file"; do
@@ -49,6 +57,21 @@ bad="$(jq -r --slurpfile b "$base_file" '
   | if $now[.key] == null then "\(.key): removed (was \(.value))"
     elif $now[.key] < .value then "\(.key): lowered from \(.value) to \($now[.key])"
     else empty end' "$file")"
+if [ -n "$bad" ]; then
+  kept=""
+  nl=$'\n'
+  while IFS= read -r line; do
+    name="${line%%: lowered from*}"
+    rows=""
+    [ -f "${FLOORGUARD_ADDED_DECISIONS:-/nonexistent}" ] && rows="$(grep '^+|' "$FLOORGUARD_ADDED_DECISIONS" || true)"
+    if [ "$name" != "$line" ] && grep -qF "$name" <<<"$rows"; then
+      echo "floor-guard: waived (docs/decisions.md row added naming $name): $line"
+    else
+      kept="$kept$line$nl"
+    fi
+  done <<<"$bad"
+  bad="${kept%"$nl"}"
+fi
 if [ -n "$bad" ]; then
   echo "$bad"
   echo "floor-guard: findings (a floor in $file may only move up)"; exit 1
