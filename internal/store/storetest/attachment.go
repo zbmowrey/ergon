@@ -2,12 +2,14 @@ package storetest
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"testing"
 
 	"github.com/google/uuid"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
+	"github.com/zbmowrey/ergon/internal/core/ops"
 )
 
 var attachmentCases = []struct { //nolint:gochecknoglobals // a read-only table of the suite's cases
@@ -15,6 +17,9 @@ var attachmentCases = []struct { //nolint:gochecknoglobals // a read-only table 
 	fn   func(t *testing.T, s Subject)
 }{
 	{"AttachmentsAreKeptByTaskOldestFirst", attachmentsByTask},
+	{"AFileKeepsItsFieldsAndIsFoundByChecksum", fileFields},
+	{"AnAttachmentUpdateWritesRoleTitleDescriptionAndRemoval", attachmentUpdate},
+	{"AttachmentPagesFilterByKindRoleAndRemoval", attachmentPages},
 }
 
 func attachmentsByTask(t *testing.T, s Subject) {
@@ -33,13 +38,26 @@ func attachmentsByTask(t *testing.T, s Subject) {
 		ID: uuid.Must(uuid.NewV7()), TaskID: two.ID, Kind: domain.AttachmentKnowledge, Role: domain.RoleOther,
 		ExternalSystem: new("know"), ExternalID: new("ergon-map"), AddedBy: domain.OwnerActorID(), CreatedAt: at,
 	}
+	attach(t, s, []domain.Task{one, two}, commit, link, elsewhere)
+	got, err := s.Attachments.TaskAttachments(ctx, one.ID)
+	if want := []domain.Attachment{link, commit}; err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("TaskAttachments:\n got %+v %v\nwant %+v", got, err, want)
+	}
+	if none, err := s.Attachments.TaskAttachments(ctx, uuid.Must(uuid.NewV7())); err != nil || len(none) != 0 {
+		t.Errorf("TaskAttachments of a task with none: %v %v", none, err)
+	}
+}
+
+// attach stores the tasks and then the attachments, in one unit.
+func attach(t *testing.T, s Subject, tasks []domain.Task, as ...domain.Attachment) {
+	t.Helper()
 	if err := unit(t, s, func(ctx context.Context) error {
-		for _, tk := range []domain.Task{one, two} {
+		for _, tk := range tasks {
 			if err := s.Tasks.InsertTask(ctx, tk); err != nil {
 				return err
 			}
 		}
-		for _, a := range []domain.Attachment{commit, link, elsewhere} {
+		for _, a := range as {
 			if err := s.Attachments.InsertAttachment(ctx, a); err != nil {
 				return err
 			}
@@ -48,11 +66,102 @@ func attachmentsByTask(t *testing.T, s Subject) {
 	}); err != nil {
 		t.Fatalf("InsertAttachment: %v", err)
 	}
-	got, err := s.Attachments.TaskAttachments(ctx, one.ID)
-	if want := []domain.Attachment{link, commit}; err != nil || !reflect.DeepEqual(got, want) {
-		t.Fatalf("TaskAttachments:\n got %+v %v\nwant %+v", got, err, want)
+}
+
+const sumA = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+
+func fileOn(task uuid.UUID, sum string, size int64) domain.Attachment {
+	return domain.Attachment{
+		ID: uuid.Must(uuid.NewV7()), TaskID: task, Kind: domain.AttachmentFile, Role: domain.RoleContext, Title: new("log.txt"),
+		AddedBy: domain.OwnerActorID(), CreatedAt: at, FileName: new("log.txt"), MediaType: new("text/plain; charset=utf-8"),
+		SizeBytes: &size, SHA256: &sum,
 	}
-	if none, err := s.Attachments.TaskAttachments(ctx, uuid.Must(uuid.NewV7())); err != nil || len(none) != 0 {
-		t.Errorf("TaskAttachments of a task with none: %v %v", none, err)
+}
+
+func fileFields(t *testing.T, s Subject) {
+	ctx := context.Background()
+	tk := newTask(t, 1, domain.Input{})
+	f := fileOn(tk.ID, sumA, 3)
+	g := fileOn(tk.ID, "00"+sumA[2:], 4)
+	attach(t, s, []domain.Task{tk}, f, g)
+	if got, err := s.Attachments.Attachment(ctx, f.ID); err != nil || !reflect.DeepEqual(got, f) {
+		t.Fatalf("Attachment:\n got %+v %v\nwant %+v", got, err, f)
+	}
+	if got, err := s.Attachments.TaskFile(ctx, tk.ID, sumA); err != nil || got.ID != f.ID {
+		t.Errorf("TaskFile by its checksum: %+v %v", got, err)
+	}
+	if _, err := s.Attachments.TaskFile(ctx, tk.ID, "ff"+sumA[2:]); !errors.Is(err, ops.ErrNotFound) {
+		t.Errorf("TaskFile of a checksum not there: %v, want ops.ErrNotFound", err)
+	}
+	if _, err := s.Attachments.Attachment(ctx, uuid.Must(uuid.NewV7())); !errors.Is(err, ops.ErrNotFound) {
+		t.Errorf("Attachment of an id not there: %v, want ops.ErrNotFound", err)
+	}
+	if n, err := s.Attachments.FileBytes(ctx); err != nil || n != 7 {
+		t.Errorf("FileBytes: %d %v, want 7", n, err)
+	}
+}
+
+func attachmentUpdate(t *testing.T, s Subject) {
+	ctx := context.Background()
+	tk := newTask(t, 1, domain.Input{})
+	f := fileOn(tk.ID, sumA, 3)
+	attach(t, s, []domain.Task{tk}, f)
+	removed, by := at.Add(5000), domain.OwnerActorID()
+	want := f
+	want.Role, want.Title, want.Description, want.RemovedAt, want.RemovedBy = domain.RoleEvidence, nil, new("Why"), &removed, &by
+	changed := want
+	changed.Kind, changed.FileName = domain.AttachmentLink, new("other") // not written
+	if err := unit(t, s, func(ctx context.Context) error { return s.Attachments.UpdateAttachment(ctx, changed) }); err != nil {
+		t.Fatalf("UpdateAttachment: %v", err)
+	}
+	if got, err := s.Attachments.Attachment(ctx, f.ID); err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("after UpdateAttachment:\n got %+v %v\nwant %+v", got, err, want)
+	}
+	missing := f
+	missing.ID = uuid.Must(uuid.NewV7())
+	if err := unit(t, s, func(ctx context.Context) error { return s.Attachments.UpdateAttachment(ctx, missing) }); !errors.Is(err, ops.ErrNotFound) {
+		t.Errorf("UpdateAttachment of an id not there: %v, want ops.ErrNotFound", err)
+	}
+}
+
+func attachmentPages(t *testing.T, s Subject) {
+	ctx := context.Background()
+	tk := newTask(t, 1, domain.Input{})
+	a, b, c := fileOn(tk.ID, sumA, 3), fileOn(tk.ID, "00"+sumA[2:], 3), fileOn(tk.ID, "11"+sumA[2:], 3)
+	b.CreatedAt, c.CreatedAt = at.Add(1000), at.Add(2000)
+	b.Kind, b.Role, b.SHA256, b.SizeBytes = domain.AttachmentLink, domain.RoleEvidence, nil, nil
+	attach(t, s, []domain.Task{tk}, c, b, a)
+	removed := at.Add(3000)
+	c.RemovedAt, c.RemovedBy = &removed, new(domain.OwnerActorID())
+	if err := unit(t, s, func(ctx context.Context) error { return s.Attachments.UpdateAttachment(ctx, c) }); err != nil {
+		t.Fatalf("UpdateAttachment: %v", err)
+	}
+	ids := func(q ops.AttachmentQuery) []uuid.UUID {
+		t.Helper()
+		got, err := s.Attachments.ListAttachments(ctx, q)
+		if err != nil {
+			t.Fatalf("ListAttachments(%+v): %v", q, err)
+		}
+		out := []uuid.UUID{}
+		for _, g := range got {
+			out = append(out, g.ID)
+		}
+		return out
+	}
+	for _, c := range []struct {
+		name string
+		q    ops.AttachmentQuery
+		want []uuid.UUID
+	}{
+		{"not removed", ops.AttachmentQuery{Task: tk.ID, Limit: 10}, []uuid.UUID{a.ID, b.ID}},
+		{"with removed", ops.AttachmentQuery{Task: tk.ID, Removed: true, Limit: 10}, []uuid.UUID{a.ID, b.ID, c.ID}},
+		{"of a kind", ops.AttachmentQuery{Task: tk.ID, Kind: new(domain.AttachmentFile), Removed: true, Limit: 10}, []uuid.UUID{a.ID, c.ID}},
+		{"of a role", ops.AttachmentQuery{Task: tk.ID, Role: new(domain.RoleEvidence), Limit: 10}, []uuid.UUID{b.ID}},
+		{"after", ops.AttachmentQuery{Task: tk.ID, Removed: true, After: &a, Limit: 10}, []uuid.UUID{b.ID, c.ID}},
+		{"limit", ops.AttachmentQuery{Task: tk.ID, Removed: true, Limit: 1}, []uuid.UUID{a.ID}},
+	} {
+		if got := ids(c.q); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
+		}
 	}
 }

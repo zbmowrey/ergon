@@ -13,13 +13,97 @@ import (
 	"github.com/google/uuid"
 )
 
+const fileBytes = `-- name: FileBytes :one
+SELECT coalesce(sum(size_bytes), 0)::bigint AS total FROM attachments WHERE kind = 'file'
+`
+
+// Every stored file's bytes, removed ones included: their chunks stay (attachments.max_total_bytes).
+func (q *Queries) FileBytes(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, fileBytes)
+	var total int64
+	err := row.Scan(&total)
+	return total, err
+}
+
+const getAttachment = `-- name: GetAttachment :one
+SELECT id, task_id, kind, role, title, description, url, repo, path, ref, locator, external_system, external_id, added_by, created_at, file_name, media_type, size_bytes, sha256, removed_at, removed_by FROM attachments WHERE id = $1
+`
+
+func (q *Queries) GetAttachment(ctx context.Context, id uuid.UUID) (Attachment, error) {
+	row := q.db.QueryRowContext(ctx, getAttachment, id)
+	var i Attachment
+	err := row.Scan(
+		&i.ID,
+		&i.TaskID,
+		&i.Kind,
+		&i.Role,
+		&i.Title,
+		&i.Description,
+		&i.Url,
+		&i.Repo,
+		&i.Path,
+		&i.Ref,
+		&i.Locator,
+		&i.ExternalSystem,
+		&i.ExternalID,
+		&i.AddedBy,
+		&i.CreatedAt,
+		&i.FileName,
+		&i.MediaType,
+		&i.SizeBytes,
+		&i.Sha256,
+		&i.RemovedAt,
+		&i.RemovedBy,
+	)
+	return i, err
+}
+
+const getTaskFile = `-- name: GetTaskFile :one
+SELECT id, task_id, kind, role, title, description, url, repo, path, ref, locator, external_system, external_id, added_by, created_at, file_name, media_type, size_bytes, sha256, removed_at, removed_by FROM attachments WHERE task_id = $1 AND kind = 'file' AND sha256 = $2
+`
+
+type GetTaskFileParams struct {
+	TaskID uuid.UUID
+	Sha256 sql.NullString
+}
+
+// The task's file with a checksum (AT-2).
+func (q *Queries) GetTaskFile(ctx context.Context, arg GetTaskFileParams) (Attachment, error) {
+	row := q.db.QueryRowContext(ctx, getTaskFile, arg.TaskID, arg.Sha256)
+	var i Attachment
+	err := row.Scan(
+		&i.ID,
+		&i.TaskID,
+		&i.Kind,
+		&i.Role,
+		&i.Title,
+		&i.Description,
+		&i.Url,
+		&i.Repo,
+		&i.Path,
+		&i.Ref,
+		&i.Locator,
+		&i.ExternalSystem,
+		&i.ExternalID,
+		&i.AddedBy,
+		&i.CreatedAt,
+		&i.FileName,
+		&i.MediaType,
+		&i.SizeBytes,
+		&i.Sha256,
+		&i.RemovedAt,
+		&i.RemovedBy,
+	)
+	return i, err
+}
+
 const insertAttachment = `-- name: InsertAttachment :exec
 INSERT INTO attachments (
 id, task_id, kind, role, title, description, url, repo, path, ref, locator,
-external_system, external_id, added_by, created_at
+external_system, external_id, added_by, created_at, file_name, media_type, size_bytes, sha256
 ) VALUES (
 $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
-$12, $13, $14, $15
+$12, $13, $14, $15, $16, $17, $18, $19
 )
 `
 
@@ -39,6 +123,10 @@ type InsertAttachmentParams struct {
 	ExternalID     sql.NullString
 	AddedBy        uuid.UUID
 	CreatedAt      time.Time
+	FileName       sql.NullString
+	MediaType      sql.NullString
+	SizeBytes      sql.NullInt64
+	Sha256         sql.NullString
 }
 
 func (q *Queries) InsertAttachment(ctx context.Context, arg InsertAttachmentParams) error {
@@ -58,12 +146,16 @@ func (q *Queries) InsertAttachment(ctx context.Context, arg InsertAttachmentPara
 		arg.ExternalID,
 		arg.AddedBy,
 		arg.CreatedAt,
+		arg.FileName,
+		arg.MediaType,
+		arg.SizeBytes,
+		arg.Sha256,
 	)
 	return err
 }
 
 const listTaskAttachments = `-- name: ListTaskAttachments :many
-SELECT id, task_id, kind, role, title, description, url, repo, path, ref, locator, external_system, external_id, added_by, created_at FROM attachments WHERE task_id = $1 ORDER BY created_at, id
+SELECT id, task_id, kind, role, title, description, url, repo, path, ref, locator, external_system, external_id, added_by, created_at, file_name, media_type, size_bytes, sha256, removed_at, removed_by FROM attachments WHERE task_id = $1 ORDER BY created_at, id
 `
 
 // One task's attachments, oldest first.
@@ -92,6 +184,12 @@ func (q *Queries) ListTaskAttachments(ctx context.Context, taskID uuid.UUID) ([]
 			&i.ExternalID,
 			&i.AddedBy,
 			&i.CreatedAt,
+			&i.FileName,
+			&i.MediaType,
+			&i.SizeBytes,
+			&i.Sha256,
+			&i.RemovedAt,
+			&i.RemovedBy,
 		); err != nil {
 			return nil, err
 		}
@@ -104,4 +202,110 @@ func (q *Queries) ListTaskAttachments(ctx context.Context, taskID uuid.UUID) ([]
 		return nil, err
 	}
 	return items, nil
+}
+
+const pageTaskAttachments = `-- name: PageTaskAttachments :many
+SELECT id, task_id, kind, role, title, description, url, repo, path, ref, locator, external_system, external_id, added_by, created_at, file_name, media_type, size_bytes, sha256, removed_at, removed_by FROM attachments
+WHERE task_id = $1
+AND ($2::text IS NULL OR kind = $2::text)
+AND ($3::text IS NULL OR role = $3::text)
+AND ($4::boolean OR removed_at IS NULL)
+AND ($5::timestamptz IS NULL OR (created_at, id) > ($5::timestamptz, $6::uuid))
+ORDER BY created_at, id
+LIMIT $7
+`
+
+type PageTaskAttachmentsParams struct {
+	TaskID      uuid.UUID
+	Kind        sql.NullString
+	Role        sql.NullString
+	WithRemoved bool
+	AfterAt     sql.NullTime
+	AfterID     uuid.NullUUID
+	RowLimit    int32
+}
+
+// A page of one task's attachments, oldest first: of the kind and role when set, removed ones only
+// when asked, after the position (created_at, id) when it is set.
+func (q *Queries) PageTaskAttachments(ctx context.Context, arg PageTaskAttachmentsParams) ([]Attachment, error) {
+	rows, err := q.db.QueryContext(ctx, pageTaskAttachments,
+		arg.TaskID,
+		arg.Kind,
+		arg.Role,
+		arg.WithRemoved,
+		arg.AfterAt,
+		arg.AfterID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Attachment
+	for rows.Next() {
+		var i Attachment
+		if err := rows.Scan(
+			&i.ID,
+			&i.TaskID,
+			&i.Kind,
+			&i.Role,
+			&i.Title,
+			&i.Description,
+			&i.Url,
+			&i.Repo,
+			&i.Path,
+			&i.Ref,
+			&i.Locator,
+			&i.ExternalSystem,
+			&i.ExternalID,
+			&i.AddedBy,
+			&i.CreatedAt,
+			&i.FileName,
+			&i.MediaType,
+			&i.SizeBytes,
+			&i.Sha256,
+			&i.RemovedAt,
+			&i.RemovedBy,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const updateAttachment = `-- name: UpdateAttachment :execrows
+UPDATE attachments SET role = $2, title = $3, description = $4, removed_at = $5, removed_by = $6
+WHERE id = $1
+`
+
+type UpdateAttachmentParams struct {
+	ID          uuid.UUID
+	Role        string
+	Title       sql.NullString
+	Description sql.NullString
+	RemovedAt   sql.NullTime
+	RemovedBy   uuid.NullUUID
+}
+
+// What changes on an attachment: role, title, description and removal (02#9).
+func (q *Queries) UpdateAttachment(ctx context.Context, arg UpdateAttachmentParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, updateAttachment,
+		arg.ID,
+		arg.Role,
+		arg.Title,
+		arg.Description,
+		arg.RemovedAt,
+		arg.RemovedBy,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
