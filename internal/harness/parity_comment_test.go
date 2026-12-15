@@ -23,6 +23,16 @@ func commentRows() map[string]row {
 				args: map[string]any{"task": "ERG-1", "kind": "question", "body": " "}, key: "parity-8",
 			},
 		},
+		ops.OpCommentEdit: {
+			accepted: call{
+				method: http.MethodPatch, path: "/comments/{comment}", body: `{"body":"Parity, edited","expected_version":1,"reason":"TS-6"}`,
+				args: map[string]any{"comment": "{comment}", "body": "Parity, edited", "expected_version": 1, "reason": "TS-6"}, key: "parity-9",
+			},
+			refused: &call{
+				method: http.MethodPatch, path: "/comments/{comment}", body: `{"body":" ","expected_version":1}`,
+				args: map[string]any{"comment": "{comment}", "body": " ", "expected_version": 1}, key: "parity-10",
+			},
+		},
 		ops.OpCommentList: {
 			accepted: get("/tasks/ERG-1/comments?kind=decision&limit=1", map[string]any{"task": "ERG-1", "kinds": []any{"decision"}, "limit": 1}),
 			refused:  new(get("/tasks/ERG-404/comments", map[string]any{"task": "ERG-404"})),

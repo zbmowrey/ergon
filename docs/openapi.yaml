@@ -734,6 +734,46 @@ paths:
         "429": {$ref: '#/components/responses/TooManyRequests'}
         "503": {$ref: '#/components/responses/Unavailable'}
         default: {$ref: '#/components/responses/Internal'}
+  /comments/{comment}:
+    patch:
+      operationId: comment.edit
+      summary: Replace the body of a comment you wrote (the owner's, for one made for the owner); the old body stays in the history
+      tags: [comment]
+      x-ergon-capability: [produce]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+        - name: comment
+          in: path
+          required: true
+          schema:
+            type: string
+            description: The comment's id.
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CommentEdit'}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Comment'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "404": {$ref: '#/components/responses/NotFound'}
+        "409": {$ref: '#/components/responses/Conflict'}
+        "413": {$ref: '#/components/responses/ContentTooLarge'}
+        "415": {$ref: '#/components/responses/UnsupportedMediaType'}
+        "428": {$ref: '#/components/responses/PreconditionRequired'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
   /credentials:
     post:
       operationId: credential.issue
@@ -4852,6 +4892,23 @@ components:
           type: [string, "null"]
           description: 'Why: recorded on the event (OP-7).'
       required: [body]
+      additionalProperties: false
+    CommentEdit:
+      type: object
+      properties:
+        body:
+          type: string
+          description: The new words of the comment, never empty; at most 64 KB of Markdown. The old words stay in the history.
+        expected_version:
+          type: integer
+          description: The comment's version as read; when it has moved on, nothing is written (OP-5, 04#5).
+        reason:
+          type: string
+          description: The event's reason.
+        on_behalf_of:
+          type: string
+          description: The owner's handle, when a relay edits the owner's comment (A-3).
+      required: [body, expected_version]
       additionalProperties: false
     CommentPage:
       type: object

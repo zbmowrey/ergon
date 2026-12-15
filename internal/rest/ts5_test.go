@@ -58,6 +58,7 @@ func TestTS5_EveryRouteAnswersAsTheContractSays(t *testing.T) {
 		{ops.OpAttachmentUpdate, http.MethodPatch, "/attachments/{attachment}", `{"title":"walk two","role":"evidence","reason":"walk"}`},
 		{ops.OpAttachmentRemove, http.MethodPost, "/attachments/{attachment}/remove", `{"reason":"walk"}`},
 		{ops.OpCommentAdd, http.MethodPost, "/tasks/{task}/comments", `{"kind":"decision","body":"walk","reason":"walk"}`},
+		{ops.OpCommentEdit, http.MethodPatch, "/comments/{comment}", `{"body":"walk again","expected_version":1,"reason":"walk"}`},
 		{ops.OpCommentList, http.MethodGet, "/tasks/{task}/comments?kind=decision,note&limit=1", ""},
 		{ops.OpTaskGet, http.MethodGet, "/tasks/{task}", ""},
 		{ops.OpTaskList, http.MethodGet, "/tasks?status_group=backlog&tag=ts5&sort=-created_at&limit=1&view=full", ""},
@@ -142,7 +143,7 @@ func ts5QueueSteps() []ts5Step {
 // (and the first one as first), the credential, link, attachment, file and the claimed attempt.
 func remember(vars map[string]string, op string, body map[string]any) {
 	if id, ok := body["id"].(string); ok {
-		vars[map[string]string{ops.OpTaskCreate: "task", ops.OpCredentialIssue: "credential", ops.OpLinkAdd: "link", ops.OpAttachmentAdd: "attachment", ops.OpAttachmentUpload: "file", ops.OpQuestionAsk: "question"}[op]] = id
+		vars[map[string]string{ops.OpTaskCreate: "task", ops.OpCredentialIssue: "credential", ops.OpLinkAdd: "link", ops.OpAttachmentAdd: "attachment", ops.OpAttachmentUpload: "file", ops.OpQuestionAsk: "question", ops.OpCommentAdd: "comment"}[op]] = id
 	}
 	if held, ok := body["attempt"].(map[string]any); ok && op == ops.OpQueueClaim {
 		vars["attempt"], _ = held["id"].(string)

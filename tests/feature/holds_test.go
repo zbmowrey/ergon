@@ -68,7 +68,7 @@ func TestAHeldTaskShowsItsHolderOnTheListAndTheBoard(t *testing.T) {
 	}
 }
 
-func TestTheTaskPageListsItsAttempts(t *testing.T) {
+func TestO05_AC1_TheTaskPageListsItsAttempts(t *testing.T) {
 	client := ownerOnList(t)
 	key := claimFor(t, client, "w508-page", "Held on its page")
 

@@ -5,17 +5,19 @@ import BoardView from '../components/BoardView';
 import Frame from '../components/Frame';
 import type { BoardColumn } from '../lib/board';
 import { useLive } from '../lib/live';
+import type { Targets } from '../lib/moves';
 import type { Counts } from '../lib/statuses';
 
 interface Props {
     counts: Counts;
     board: { columns: BoardColumn[]; problem: string; closed_window_days: number };
     lanes: string[];
+    targets: Targets;
 }
 
 const TICK_MS = 30_000;
 
-export default function Board({ counts, board, lanes }: Props) {
+export default function Board({ counts, board, lanes, targets }: Props) {
     const live = useLive();
     const { url } = usePage();
     const by =
@@ -55,6 +57,7 @@ export default function Board({ counts, board, lanes }: Props) {
                     closedWindowDays={board.closed_window_days}
                     problem={board.problem}
                     now={now}
+                    targets={targets}
                 />
             </Frame>
         </>

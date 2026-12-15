@@ -103,61 +103,68 @@ export function FieldEditor(p: {
             </div>
         );
     }
+    // An open editor stays a dt/dd group, so the list keeps valid markup (WCAG 1.3.1, W5-11).
     return (
-        <Form
-            action={'/t/' + p.taskKey + '/fields'}
-            method="post"
-            options={keep}
-            onSuccess={() => setOpen(false)}
-            className="flex flex-col gap-1"
-        >
-            {({ errors, processing }) => (
-                <>
-                    <label htmlFor={id} className="font-medium">
-                        {label}
-                    </label>
-                    <input type="hidden" name="field" value={p.field.name} />
-                    <input
-                        type="hidden"
-                        name="version"
-                        value={sentVersion(opened, p.version, Boolean(errors[errKey] ?? errors.version))}
-                    />
-                    <Input
-                        id={id}
-                        field={p.field}
-                        value={value}
-                        onChange={setValue}
-                        described={errors[errKey] ? id + '-refused' : undefined}
-                    />
-                    <Refusal id={id + '-refused'} text={errors[errKey] ?? errors.field ?? errors.version} />
-                    {errors[errKey] && (
-                        <Conflict
-                            field={p.field.name}
-                            changed={changedFields(errors[errKey + '_changed'], p.field.name)}
-                            opened={openedText}
-                            now={p.current}
-                            mine={value}
-                            nowOf={p.nowOf ?? (() => '')}
-                        />
+        <div className="flex flex-col gap-1">
+            <dt>
+                <label htmlFor={id} className="font-medium">
+                    {label}
+                </label>
+            </dt>
+            <dd>
+                <Form
+                    action={'/t/' + p.taskKey + '/fields'}
+                    method="post"
+                    options={keep}
+                    onSuccess={() => setOpen(false)}
+                    className="flex flex-col gap-1"
+                >
+                    {({ errors, processing }) => (
+                        <>
+                            <input type="hidden" name="field" value={p.field.name} />
+                            <input
+                                type="hidden"
+                                name="version"
+                                value={sentVersion(opened, p.version, Boolean(errors[errKey] ?? errors.version))}
+                            />
+                            <Input
+                                id={id}
+                                field={p.field}
+                                value={value}
+                                onChange={setValue}
+                                described={errors[errKey] ? id + '-refused' : undefined}
+                            />
+                            <Refusal id={id + '-refused'} text={errors[errKey] ?? errors.field ?? errors.version} />
+                            {errors[errKey] && (
+                                <Conflict
+                                    field={p.field.name}
+                                    changed={changedFields(errors[errKey + '_changed'], p.field.name)}
+                                    opened={openedText}
+                                    now={p.current}
+                                    mine={value}
+                                    nowOf={p.nowOf ?? (() => '')}
+                                />
+                            )}
+                            <div className="flex gap-2">
+                                <button type="submit" disabled={processing} className={button}>
+                                    {processing ? 'Saving…' : errors[errKey] ? 'Apply mine on top' : 'Save'}
+                                </button>
+                                <button
+                                    type="button"
+                                    className={plain}
+                                    onClick={() => {
+                                        setValue(p.current);
+                                        setOpen(false);
+                                    }}
+                                >
+                                    {errors[errKey] ? 'Discard mine' : 'Cancel'}
+                                </button>
+                            </div>
+                        </>
                     )}
-                    <div className="flex gap-2">
-                        <button type="submit" disabled={processing} className={button}>
-                            {processing ? 'Saving…' : errors[errKey] ? 'Apply mine on top' : 'Save'}
-                        </button>
-                        <button
-                            type="button"
-                            className={plain}
-                            onClick={() => {
-                                setValue(p.current);
-                                setOpen(false);
-                            }}
-                        >
-                            {errors[errKey] ? 'Discard mine' : 'Cancel'}
-                        </button>
-                    </div>
-                </>
-            )}
-        </Form>
+                </Form>
+            </dd>
+        </div>
     );
 }
 

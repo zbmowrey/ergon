@@ -296,6 +296,8 @@ type CommentStore interface {
 	InsertComment(ctx context.Context, c domain.Comment) error
 	// Comment reads one comment by its id, or returns ErrNotFound.
 	Comment(ctx context.Context, id uuid.UUID) (domain.Comment, error)
+	// UpdateComment stores an edited comment's body, edited_at and version.
+	UpdateComment(ctx context.Context, c domain.Comment) error
 	// TaskComments reads at most q.Limit of one task's comments that q matches, oldest first
 	// (created_at, then id), after q.After when it is set, in one statement.
 	TaskComments(ctx context.Context, q CommentQuery) ([]domain.Comment, error)

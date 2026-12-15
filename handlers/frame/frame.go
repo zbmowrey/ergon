@@ -25,5 +25,6 @@ func With(r *web.Request, props inertia.Props) inertia.Props {
 	props["counts"] = inertia.Lazy(func(ctx context.Context) (map[domain.Status]int, error) {
 		return core.CountTasksByStatus(ctx, caller)
 	}).LiveOn(realtime.Instance, realtime.Signal{})
+	props["seq"] = inertia.Lazy(func(ctx context.Context) (int64, error) { return Seq(ctx, core, caller) })
 	return props
 }

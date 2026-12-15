@@ -2,7 +2,9 @@ package feature_test
 
 import (
 	"net/url"
+	"strconv"
 	"testing"
+	"time"
 
 	"go.laravel.com/laraveltest"
 
@@ -56,7 +58,7 @@ func ownerOnList(t *testing.T) *laraveltest.Client {
 	return client.ActingAs(&user)
 }
 
-func TestTheListFiltersAndSortsByTheAddress(t *testing.T) {
+func TestO02_AC1_O02_AC3_TheListFiltersAndSortsByTheAddress(t *testing.T) {
 	client := ownerOnList(t)
 	fileIn(t, client, "w501-filter", "Low one", "low")
 	fileIn(t, client, "w501-filter", "Urgent one", "urgent")
@@ -72,7 +74,7 @@ func TestTheListFiltersAndSortsByTheAddress(t *testing.T) {
 	}
 }
 
-func TestTheListLoadsMoreAfterItsCursor(t *testing.T) {
+func TestO01_AC2_TheListLoadsMoreAfterItsCursorNoneTwice(t *testing.T) {
 	client := ownerOnList(t)
 	for _, title := range []string{"First", "Second", "Third"} {
 		fileIn(t, client, "w501-more", title, "normal")
@@ -90,7 +92,21 @@ func TestTheListLoadsMoreAfterItsCursor(t *testing.T) {
 	}
 }
 
-func TestTheListSearchesForQ(t *testing.T) {
+// O-01 criterion 3 at the page layer: with 1,000 open tasks the List's first screen of rows is read
+// and sent within 1 second (E5.3 measures the browser on the cluster).
+func TestO01_AC3_TheFirstScreenOfAThousandTasksWithinOneSecond(t *testing.T) {
+	client := ownerOnList(t)
+	for i := range 1000 {
+		fileIn(t, client, "w511-thousand", "Made-up task "+strconv.Itoa(i), "normal")
+	}
+	start := time.Now()
+	got := titles(t, listPage(t, client, url.Values{"project": {"w511-thousand"}}))
+	if took := time.Since(start); len(got) == 0 || took > time.Second {
+		t.Errorf("first screen: %d rows in %s, want rows within 1 s", len(got), took)
+	}
+}
+
+func TestO02_AC2_TheListSearchesForQ(t *testing.T) {
 	client := ownerOnList(t)
 	fileIn(t, client, "w501-search", "Rotate the kiwi credentials", "normal")
 	fileIn(t, client, "w501-search", "Something else", "normal")

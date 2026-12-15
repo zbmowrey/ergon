@@ -31,13 +31,17 @@ describe('Frame', () => {
         expect(html).toContain('Open <strong>0</strong>');
     });
 
-    it('links Waiting on me with the count of tasks needing the owner or in review', () => {
+    it('O10_AC1 links Waiting on me with the count of tasks needing the owner or in review', () => {
         const html = render({ needs_owner: 2, in_review: 3, inbox: 9 });
         expect(html).toContain('href="/waiting"');
         expect(html).toContain('<strong data-testid="waiting-count">5</strong>');
     });
 
-    it('says Live in words, and Not live when the socket is gone', () => {
+    it('O10_AC4 shows a waiting count of 0 rather than leaving it out', () => {
+        expect(render({ inbox: 4 })).toContain('<strong data-testid="waiting-count">0</strong>');
+    });
+
+    it('O06_AC4 says Live in words, and Not live when the socket is gone', () => {
         expect(render({})).toMatch(/data-testid="live"[^>]*>.*Live<\/p>/);
         expect(render({}, { status: 'failed', notLive: true })).toContain('Not live: reload to refresh');
     });

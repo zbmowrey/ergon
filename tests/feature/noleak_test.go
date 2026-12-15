@@ -65,6 +65,7 @@ func leakBodies() map[string]map[string]any {
 		ops.OpTaskDrop:           {"resolution": "duplicate", "other_task": "{other}"},
 		ops.OpTaskMove:           {"after": "{other}", "expected_version": "{version}"},
 		ops.OpCommentAdd:         {"kind": "learned", "body": ownersWords},
+		ops.OpCommentEdit:        {"body": ownersWords, "expected_version": 1},
 		ops.OpTaskCreateBatch:    {"items": []any{map[string]any{"local_name": "leak", "title": ownersWords, "description": ownersWords}}},
 		ops.OpTaskSearch:         {"q": ownersWords},
 		ops.OpAttachmentUpload:   {"file_name": "leak.txt", "text": ownersWords},
@@ -124,7 +125,7 @@ var pathParam = regexp.MustCompile(`\{([a-z]+)\}`)
 // leakRunSize is how many operations one run calls: each write costs its actor about eight writes,
 // and one application's rate allows an actor 300 writes a minute (04#11), so the catalogue is called
 // in parts, each part on its own application (W4-06).
-const leakRunSize = 30
+const leakRunSize = 31
 
 func TestS20_AC1_S20_AC2_NoTokenOrOwnersWordsInLogsOrErrors(t *testing.T) {
 	for part := range slices.Chunk(ops.Catalogue(), leakRunSize) {
@@ -206,11 +207,12 @@ func (l *leakRun) setUp() {
 	link := l.must(http.MethodPost, "/api/v1/links", map[string]any{"from": task["key"], "to": other["key"], "kind": "depends_on", "note": ownersWords})
 	link2 := l.must(http.MethodPost, "/api/v1/links", map[string]any{"from": task["key"], "to": other["key"], "kind": "supersedes"})
 	stored := l.file(task["key"])
+	comment := l.must(http.MethodPost, "/api/v1/tasks/"+task["key"].(string)+"/comments", map[string]any{"body": "to edit"}) //nolint:forcetypeassert // as above
 	ready, ready2, held, held2 := l.readyTask(), l.readyTask(), l.heldAttempt(), l.heldAttempt()
 	held3, held4 := l.heldAttempt(), l.heldAttempt()
 	review1, review2, review3, review4 := l.reviewTask(), l.reviewTask(), l.reviewTask(), l.reviewTask()
-	l.paths = map[string]string{"ready": ready, "ready2": ready2, "attempt": held, "attempt2": held2, "attempt3": held3, "attempt4": held4, "review1": review1, "review2": review2, "review3": review3, "review4": review4, "task": task["key"].(string), "other": other["key"].(string), "link": link["id"].(string), "link2": link2["id"].(string), "attachment": stored["id"].(string), "actor": "leak-agent", "lane": "leak-lane", "tag": "leak-tag", "credential": spare["id"].(string), "key": "dashboard.refresh_seconds"} //nolint:forcetypeassert // as above
-	for _, name := range []string{"question", "question2", "question3"} {                                                                                                                                                                                                                                                                                                                                                                                                                                                         // not blocking: the task stays in the inbox
+	l.paths = map[string]string{"ready": ready, "ready2": ready2, "attempt": held, "attempt2": held2, "attempt3": held3, "attempt4": held4, "review1": review1, "review2": review2, "review3": review3, "review4": review4, "task": task["key"].(string), "other": other["key"].(string), "link": link["id"].(string), "link2": link2["id"].(string), "attachment": stored["id"].(string), "comment": comment["id"].(string), "actor": "leak-agent", "lane": "leak-lane", "tag": "leak-tag", "credential": spare["id"].(string), "key": "dashboard.refresh_seconds"} //nolint:forcetypeassert // as above
+	for _, name := range []string{"question", "question2", "question3"} {                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            // not blocking: the task stays in the inbox
 		asked := l.must(http.MethodPost, "/api/v1/tasks/"+l.paths["task"]+"/questions", map[string]any{"body": ownersWords, "blocking": false})
 		l.paths[name] = fmt.Sprint(asked["key"])
 	}
@@ -287,7 +289,7 @@ func (l *leakRun) restCalls(e ops.Entry, rt rest.Route, body map[string]any) {
 	for _, b := range refusals {
 		l.count(e.Name, l.send(rt.Method, path, l.bearer, b), b)
 	}
-	if missing := l.path(rt.Path, map[string]string{"task": "ERG-99999", "actor": "leak-none", "lane": "leak-none", "tag": "leak-none", "credential": domain.OwnerActorID().String(), "key": "leak.none", "link": domain.OwnerActorID().String(), "attachment": domain.OwnerActorID().String(), "attempt": domain.OwnerActorID().String(), "question": "Q-99999"}); missing != path {
+	if missing := l.path(rt.Path, map[string]string{"task": "ERG-99999", "actor": "leak-none", "lane": "leak-none", "tag": "leak-none", "credential": domain.OwnerActorID().String(), "key": "leak.none", "link": domain.OwnerActorID().String(), "attachment": domain.OwnerActorID().String(), "attempt": domain.OwnerActorID().String(), "question": "Q-99999", "comment": domain.OwnerActorID().String()}); missing != path {
 		l.count(e.Name, l.send(rt.Method, missing, l.bearer, raw), raw)
 	}
 }
@@ -316,6 +318,9 @@ func (l *leakRun) toolCalls(e ops.Entry, body map[string]any) {
 	}
 	if _, ok := args["expected_version"]; ok { // REST's accepted call moved the version on
 		args["expected_version"] = l.must(http.MethodGet, l.path("/tasks/{task}", l.paths), nil)["version"]
+		if e.Name == ops.OpCommentEdit { // the comment's own version: REST's edit made it 2
+			args["expected_version"] = 2
+		}
 	}
 	accepted, msg := l.mcp(l.bearer, "tools/call", call(args))
 	if res, _ := msg["result"].(map[string]any); res == nil || res["isError"] == true {

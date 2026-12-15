@@ -272,7 +272,7 @@ func operations() []Operation {
 		}, Result: Credential(), Status: created},
 		{Name: ops.OpCredentialList, Result: Items(Credential()), Status: ok},
 		{Name: ops.OpCredentialRevoke, args: []member{req("credential", id()), reason()}, Result: Credential(), Status: ok},
-	}, append(append(append(holdOperations(), reviewOperations()...), batchOperation(), taskSearchOp(), taskBundleOp(), redactOperation()), append(queueOperations(), questionOperations()...)...)...)
+	}, append(append(append(holdOperations(), reviewOperations()...), batchOperation(), commentEditOp(), taskSearchOp(), taskBundleOp(), redactOperation()), append(queueOperations(), questionOperations()...)...)...)
 }
 
 // attachmentAddMembers are attachment.add's arguments: the kind, the fields a kind needs and the
@@ -374,6 +374,18 @@ func commentAddOp() Operation {
 func attachmentAddOp() Operation {
 	return Operation{Name: ops.OpAttachmentAdd, args: attachmentAddMembers(), Result: Attachment(), Tool: object("The attachment and the task it is on.",
 		req("attachment", Attachment()), req("task", TaskRef())), Status: http.StatusCreated}
+}
+
+// commentEditOp is comment.edit's contract (CM-2, PH-10): the comment, its new body and the
+// comment's version as read; on_behalf_of for the owner's own words (relay).
+func commentEditOp() Operation {
+	return Operation{Name: ops.OpCommentEdit, args: []member{
+		req("comment", described(id(), "The comment's id.")),
+		req("body", described(str(), "The new words of the comment, never empty; at most 64 KB of Markdown. The old words stay in the history.")),
+		req(domain.FieldExpectedVersion, described(integer(), "The comment's version as read; when it has moved on, nothing is written (OP-5, 04#5).")),
+		opt("reason", described(str(), "The event's reason.")),
+		opt("on_behalf_of", described(str(), "The owner's handle, when a relay edits the owner's comment (A-3).")),
+	}, Result: Comment(), Tool: object("The comment as edited and the task it is on.", req("comment", Comment()), req("task", TaskRef())), Status: http.StatusOK}
 }
 
 // commentListOp is comment.list's contract: the task, the kinds (REST's kind, any of; MCP's kinds,

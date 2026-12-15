@@ -22,7 +22,7 @@ const props = {
 };
 
 describe('BoardView', () => {
-    it('heads each status column with the server count, not the cards drawn', () => {
+    it('O07_AC1 heads each status column with the server count, not the cards drawn', () => {
         const columns = [{ ...empty[0], items: [row] }, ...empty.slice(1)];
         const html = renderToStaticMarkup(<BoardView {...props} columns={columns} by="none" />);
         expect(html).toContain('<span data-testid="column-count">12</span>');
@@ -44,6 +44,19 @@ describe('BoardView', () => {
         const html = renderToStaticMarkup(<BoardView {...props} columns={columns} by="lane" />);
         expect(html.match(/data-testid="swimlane"/g)).toHaveLength(2);
         expect(html).toContain('>sonnet<');
+    });
+
+    it('gives a card a Move menu with the columns it may go to, and none without targets (W5-13)', () => {
+        const columns = [{ ...empty[0], items: [row] }, ...empty.slice(1)];
+        const targets = { inbox: ['ready', 'blocked', 'dropped'] };
+        const html = renderToStaticMarkup(<BoardView {...props} columns={columns} by="none" targets={targets} />);
+        expect(html).toContain('data-testid="move-menu"');
+        expect(html).toContain('draggable="true"');
+        expect(html).toContain('Ready (Ready)');
+        expect(html).toContain('Blocked (Block)');
+        expect(html).toContain('Move E-1 up');
+        const still = renderToStaticMarkup(<BoardView {...props} columns={columns} by="none" />);
+        expect(still).not.toContain('data-testid="move-menu"');
     });
 
     it('says the problem instead of columns', () => {

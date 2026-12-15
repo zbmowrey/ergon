@@ -28,7 +28,7 @@ describe('withFilter', () => {
 });
 
 describe('chips', () => {
-    it('names each active filter in words, in the bar order', () => {
+    it('O02_AC1 names each active filter in words, in the bar order', () => {
         expect(chips({ q: 'x', status: 'ready', sort: '-updated_at', include_closed: 'true' })).toEqual([
             { name: 'status', text: 'Status: ready' },
             { name: 'include_closed', text: 'Closed too' },

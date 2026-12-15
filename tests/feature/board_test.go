@@ -6,7 +6,7 @@ import (
 
 // The Board at /board (07#3.2, W5-03): nine columns in status order, each with its cards, and the
 // lanes for the swimlanes. Counts come from the frame's counts prop (W5-01).
-func TestTheBoardHasAColumnPerStatusWithItsCards(t *testing.T) {
+func TestO07_AC1_TheBoardHasAColumnPerStatusWithItsCards(t *testing.T) {
 	client := ownerOnList(t)
 	fileIn(t, client, "w503-board", "On the board", "normal")
 

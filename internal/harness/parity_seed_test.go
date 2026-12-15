@@ -12,7 +12,7 @@ import (
 )
 
 // seeded is what seed made that a row names: the link, the attachment, the file and the attempt.
-type seeded struct{ link, attachment, file, held string }
+type seeded struct{ link, attachment, file, held, comment string }
 
 // seed files ERG-1 to ERG-7 over REST, the same on both cores, makes ERG-2 depend on ERG-1, points
 // ERG-1 at a web page and stores a file on it, readies ERG-4 and ERG-5 and claims ERG-5 (the
@@ -33,6 +33,7 @@ func seed(t *testing.T, h harness.Core) seeded {
 		{method: http.MethodPost, path: "/tasks", body: `{"title":"Seed three","goal":"g","lane":"any"}`, key: "seed-erg-3"},
 		{method: http.MethodPost, path: "/links", body: `{"from":"ERG-2","to":"ERG-1","kind":"depends_on"}`, key: "seed-link"},
 		{method: http.MethodPost, path: "/tasks/ERG-1/attachments", body: `{"kind":"link","url":"https://example.com/seed"}`, key: "seed-attachment"},
+		{method: http.MethodPost, path: "/tasks/ERG-1/comments", body: `{"body":"Seed comment"}`, key: "seed-comment"},
 		{method: http.MethodPost, path: "/tasks/ERG-1/attachments/upload?file_name=seed.txt", body: "Seed file", key: "seed-file"},
 		{method: http.MethodPost, path: "/tasks", body: `{"title":"Seed four","goal":"g","lane":"any"}`, key: "seed-erg-4"},
 		{method: http.MethodPost, path: "/tasks/ERG-4/ready", body: `{}`, key: "seed-ready-4"},
@@ -49,6 +50,8 @@ func seed(t *testing.T, h harness.Core) seeded {
 			out.link = made.ID
 		case "seed-attachment":
 			out.attachment = made.ID
+		case "seed-comment":
+			out.comment = made.ID
 		case "seed-file":
 			out.file = made.ID
 		case "seed-claim":
@@ -86,16 +89,16 @@ func seedReviews(t *testing.T, api http.Handler) {
 	}
 }
 
-// naming is the row with {link}, {attachment}, {file} and {held} in its paths and arguments
+// naming is the row with {link}, {attachment}, {file}, {held} and {comment} in its paths and arguments
 // replaced by the seeded rows' ids.
 func (r row) naming(s seeded) row {
-	ids := map[string]string{"{link}": s.link, "{attachment}": s.attachment, "{file}": s.file, "{held}": s.held}
+	ids := map[string]string{"{link}": s.link, "{attachment}": s.attachment, "{file}": s.file, "{held}": s.held, "{comment}": s.comment}
 	fill := func(c *call) *call {
 		if c == nil {
 			return nil
 		}
 		out := *c
-		out.path, out.args = strings.NewReplacer("{link}", s.link, "{attachment}", s.attachment, "{file}", s.file, "{held}", s.held).Replace(c.path), maps.Clone(c.args)
+		out.path, out.args = strings.NewReplacer("{link}", s.link, "{attachment}", s.attachment, "{file}", s.file, "{held}", s.held, "{comment}", s.comment).Replace(c.path), maps.Clone(c.args)
 		for k, v := range out.args {
 			if s, ok := v.(string); ok && ids[s] != "" {
 				out.args[k] = ids[s]

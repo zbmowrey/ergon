@@ -52,7 +52,7 @@ func count(t *testing.T, v any) int {
 	return len(l)
 }
 
-func TestTheTaskPageShowsEverySection(t *testing.T) {
+func TestO03_AC1_TheTaskPageShowsEverySection(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
 	client = client.ActingAs(&user)
