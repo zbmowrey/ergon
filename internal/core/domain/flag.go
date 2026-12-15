@@ -49,17 +49,20 @@ type FlagSet struct {
 	Attention Attention
 }
 
-// Aging is one status's ageing thresholds (07#7.3); 0 is off.
-type Aging struct{ Slow, Stuck time.Duration }
+// Aging is one status's ageing thresholds (07#7.3); 0 is off. DefaultSlow says Slow is the fixed
+// default standing in for an adaptive one with too few stays (AG-2: "(default threshold)").
+type Aging struct {
+	Slow, Stuck time.Duration
+	DefaultSlow bool
+}
 
-// FlagThresholds are the settings the flags read (07#7.1). DefaultSlow says the slow thresholds
-// are the fixed defaults standing in for adaptive ones (AG-2: "(default threshold)").
+// FlagThresholds are the settings the flags read (07#7.1), with the slow thresholds in use
+// (adaptive or fixed, 07#7.4).
 type FlagThresholds struct {
 	LateAfter, StartAfter time.Duration
 	OverExpectedFactor    float64
 	RetriedAfter          int64
 	Aging                 map[Status]Aging
-	DefaultSlow           bool
 }
 
 // FlagFacts are what a task's flags are computed from: the task, its attempts by number (the open
@@ -226,7 +229,7 @@ func agingFlag(f FlagFacts, th FlagThresholds, now time.Time) []Flag {
 		return []Flag{{FlagAging, AttentionStuck, start.Add(limits.Stuck), what + Span(age) + ", stuck after " + Span(limits.Stuck)}}
 	case limits.Slow > 0 && age >= limits.Slow:
 		msg := what + Span(age) + ", slow after " + Span(limits.Slow)
-		if th.DefaultSlow {
+		if limits.DefaultSlow {
 			msg += " (default threshold)"
 		}
 		return []Flag{{FlagAging, AttentionSlow, start.Add(limits.Slow), msg}}

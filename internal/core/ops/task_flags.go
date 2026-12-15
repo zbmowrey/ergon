@@ -9,10 +9,12 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
+	"github.com/zbmowrey/ergon/internal/core/domain/flow"
 )
 
-// flagThresholds are the settings the flags read (07#7.1). Slow thresholds are the fixed ones of
-// 07#7.3 until the adaptive ones come (W6-04), so in adaptive mode a slow flag says so (AG-2).
+// flagThresholds are the settings the flags read (07#7.1). In adaptive mode (07#7.4) each slow
+// threshold follows the completed stays of the window (AG-1, AG-2), the fixed one standing in, and
+// saying so, under flow.aging.min_samples; stuck thresholds never move (AG-3).
 func (c *Core) flagThresholds(ctx context.Context) (domain.FlagThresholds, error) {
 	set, err := c.storedSettings(ctx)
 	if err != nil {
@@ -29,12 +31,24 @@ func (c *Core) flagThresholds(ctx context.Context) (domain.FlagThresholds, error
 	th := domain.FlagThresholds{
 		LateAfter: sec("lease.late_after_seconds"), StartAfter: sec("flow.start_after_seconds"),
 		OverExpectedFactor: num("flow.over_expected_factor"), RetriedAfter: int64(num("flow.retried_after_attempts")),
-		Aging: map[domain.Status]domain.Aging{}, DefaultSlow: mode != "fixed",
+		Aging: map[domain.Status]domain.Aging{},
+	}
+	adaptive := mode != "fixed"
+	var samples map[domain.Status]flow.StaySample
+	if adaptive {
+		if samples, err = c.staySamples(ctx, time.Duration(num("flow.aging.window_days"))*24*time.Hour); err != nil {
+			return domain.FlagThresholds{}, err
+		}
 	}
 	open, _ := domain.StatusesOf(domain.GroupOpen)
 	for _, s := range open {
-		if key := "flow.aging." + string(s); hasSetting(key + ".slow_seconds") {
-			th.Aging[s] = domain.Aging{Slow: sec(key + ".slow_seconds"), Stuck: sec(key + ".stuck_seconds")}
+		key := "flow.aging." + string(s)
+		if !hasSetting(key + ".slow_seconds") {
+			continue
+		}
+		th.Aging[s] = domain.Aging{Slow: sec(key + ".slow_seconds"), Stuck: sec(key + ".stuck_seconds")}
+		if adaptive {
+			th.Aging[s] = flow.AdaptiveSlow(th.Aging[s], samples[s], num("flow.aging.adaptive_factor"), int(num("flow.aging.min_samples")))
 		}
 	}
 	return th, nil
