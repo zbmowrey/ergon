@@ -33,15 +33,17 @@ type Transition struct {
 	Force bool
 }
 
-// Transitions returns the transition table as data: the rows of 13.3 that phase 2 ships (T-01
-// to T-04, T-13, T-14, T-20 to T-25). Any other change of status is refused (invalid_transition).
-// The claim and attempt rows come with the phases that build claims.
+// Transitions returns the transition table as data: the rows of 13.3 built so far (T-01 to T-10,
+// T-13, T-14, T-20 to T-25). Any other change of status is refused (invalid_transition). A row
+// with no Who is the attempt's actors' (T-06, T-10) or the system's (T-08, T-09). The question,
+// finish and review rows come with the tasks that build them.
 func Transitions() []Transition {
 	open := []Status{
 		StatusInbox, StatusReady, StatusClaimed, StatusInProgress, StatusNeedsOwner,
 		StatusBlocked, StatusInReview,
 	}
 	produce, owner := []Capability{CapProduce}, []Capability{CapAdmin, CapRelay}
+	held := []Status{StatusClaimed, StatusInProgress}
 	return []Transition{
 		{ID: "T-01", Op: OpTaskCreate, From: []Status{StatusNew}, To: []Status{StatusInbox}, Who: produce},
 		{ID: "T-02", Op: OpTaskReady, From: []Status{StatusInbox}, To: []Status{StatusReady}, Who: produce},
@@ -52,6 +54,21 @@ func Transitions() []Transition {
 		{
 			ID: "T-04", Op: OpTaskUnready, From: []Status{StatusReady, StatusClaimed, StatusInProgress},
 			To: []Status{StatusInbox}, Who: produce, Reasons: []StatusReason{ReasonUnreadied}, Force: true,
+		},
+		{
+			ID: "T-05", Op: OpQueueClaim, From: []Status{StatusReady}, To: []Status{StatusClaimed},
+			Who: []Capability{CapConsume, CapDispatch},
+		},
+		{ID: "T-06", Op: OpAttemptStart, From: []Status{StatusClaimed}, To: []Status{StatusInProgress}},
+		{
+			ID: "T-07", Op: OpAttemptRelease, From: held, To: []Status{StatusReady}, Who: produce,
+			Reasons: []StatusReason{ReasonReleased}, Force: true,
+		},
+		{ID: "T-08", Op: OpLeaseSweep, From: held, To: []Status{StatusReady}, Reasons: []StatusReason{ReasonLeaseExpired}},
+		{ID: "T-09", Op: OpLeaseSweep, From: held, To: []Status{StatusBlocked}, Reasons: []StatusReason{ReasonAttemptsExhausted}},
+		{
+			ID: "T-10", Op: OpAttemptHeartbeat, From: []Status{StatusReady, StatusBlocked}, To: held,
+			Reasons: []StatusReason{ReasonRevived},
 		},
 		{
 			ID: "T-13", Op: OpTaskDecideApproval, From: []Status{StatusNeedsOwner}, To: []Status{StatusReady, StatusInbox},
@@ -96,6 +113,8 @@ type Move struct {
 	Ready      bool         // task.reopen: go on to ready if the ready rule holds
 	Force      bool         // F-1
 	ByHolder   bool         // the caller is one of the open attempt's actors
+	Started    bool         // attempt.heartbeat's revival: the attempt had started (T-10)
+	Exhausted  bool         // lease.sweep: the task has reached the limit of expired attempts (T-09)
 	Facts      ReadyFacts
 }
 
@@ -159,9 +178,38 @@ func decide(t *Task, m Move) (Step, error) {
 		return closing("T-23", StatusDone, ResolutionCompleted, m.Note)
 	case OpTaskReopen:
 		return reopen(t, m), nil
+	case OpQueueClaim, OpAttemptStart, OpAttemptRelease, OpLeaseSweep, OpAttemptHeartbeat:
+		return attemptStep(m)
 	default: // task.update, the only other operation with a row (T-25, rule AP-3)
 		return waitFor(ReasonApproval, "T-25"), nil
 	}
+}
+
+// attemptStep decides the rows of a claim and its attempt (T-05 to T-10).
+func attemptStep(m Move) (Step, error) {
+	switch m.Op {
+	case OpQueueClaim:
+		return Step{Transition: "T-05", To: StatusClaimed}, nil
+	case OpAttemptStart:
+		return Step{Transition: "T-06", To: StatusInProgress}, nil
+	case OpAttemptRelease:
+		if m.Note == nil {
+			return Step{}, invalidField("reason", FieldRequired, "is required")
+		}
+		return Step{Transition: "T-07", To: StatusReady, Reason: new(ReasonReleased)}, nil
+	case OpLeaseSweep:
+		if m.Exhausted {
+			return Step{
+				Transition: "T-09", To: StatusBlocked, Reason: new(ReasonAttemptsExhausted), ResumeStatus: new(StatusReady),
+			}, nil
+		}
+		return Step{Transition: "T-08", To: StatusReady, Reason: new(ReasonLeaseExpired)}, nil
+	}
+	to := StatusClaimed // T-10: back where the attempt was
+	if m.Started {
+		to = StatusInProgress
+	}
+	return Step{Transition: "T-10", To: to, Reason: new(ReasonRevived)}, nil
 }
 
 func ready(t *Task, m Move) (Step, error) {
@@ -243,7 +291,15 @@ func ApplyStep(t *Task, s Step, now time.Time) {
 		}
 	case StatusDone, StatusDropped:
 		t.ClosedAt = &now
-	case StatusNew, StatusInbox, StatusClaimed, StatusInProgress, StatusNeedsOwner, StatusBlocked, StatusInReview:
+	case StatusClaimed:
+		if t.FirstClaimedAt == nil {
+			t.FirstClaimedAt = &now
+		}
+	case StatusInProgress:
+		if t.FirstStartedAt == nil {
+			t.FirstStartedAt = &now
+		}
+	case StatusNew, StatusInbox, StatusNeedsOwner, StatusBlocked, StatusInReview:
 	}
 }
 

@@ -56,6 +56,39 @@ type AttachmentChunk struct {
 	Data         []byte
 }
 
+type Attempt struct {
+	ID                 uuid.UUID
+	TaskID             uuid.UUID
+	Number             int64
+	State              string
+	Outcome            sql.NullString
+	ClaimedBy          uuid.UUID
+	Holder             uuid.UUID
+	WorkerLabel        sql.NullString
+	SessionRef         sql.NullString
+	AgentKind          sql.NullString
+	Model              sql.NullString
+	Lane               string
+	TaskLane           string
+	TaskVersionAtClaim int64
+	ContractSnapshot   json.RawMessage
+	ClaimedAt          time.Time
+	StartedAt          sql.NullTime
+	LeaseExpiresAt     sql.NullTime
+	LastHeartbeatAt    sql.NullTime
+	HeartbeatCount     int64
+	ProgressNote       sql.NullString
+	ProgressAt         sql.NullTime
+	NudgeCount         int64
+	LastNudgeAt        sql.NullTime
+	NotifiedSeq        int64
+	EndedAt            sql.NullTime
+	EndedBy            uuid.NullUUID
+	EndNote            sql.NullString
+	StaleCallAt        sql.NullTime
+	StaleCallCount     int64
+}
+
 type Comment struct {
 	ID         uuid.UUID
 	TaskID     uuid.UUID

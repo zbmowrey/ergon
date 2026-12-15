@@ -85,7 +85,7 @@ func TestReasonsForEachStatus(t *testing.T) {
 	}{
 		{"inbox", "unreadied approval_declined reopened unblocked approved answered", true},
 		{"ready", "released lease_expired changes_requested unblocked answered approved reopened", true},
-		{"claimed", "", true},
+		{"claimed", "revived", true}, // T-10 revives to claimed (decision W4-01b)
 		{"in_progress", "answered revived", true},
 		{"needs_owner", "question approval", false},
 		{"blocked", "manual no_response attempt_blocked attempt_partial attempt_failed attempts_exhausted", false},
