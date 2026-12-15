@@ -141,7 +141,7 @@ Targets for each check (check list and scoring from ossf/scorecard `docs/checks.
 | Check (risk) | Day 1 | v1 | How | Why not 10, where not |
 |---|---|---|---|---|
 | Binary-Artifacts (high) | 10 | 10 | A5 large and binary file check; `dist/` ignored | |
-| Branch-Protection (high) | ~4 | ~4 | ruleset in 2.2 | Tier 2 needs at least one required reviewer, and Q5 = A sets none (section 11). Tier 4 needs two reviewers. Estimate, not measured |
+| Branch-Protection (high) | ~3 | ~4 | ruleset in 2.2 | Tier 2 needs at least one required reviewer, and Q5 = A sets none (section 11). Tier 4 needs two reviewers. Estimate, not measured |
 | CI-Tests (low) | 10 | 10 | GitHub Actions check runs on every PR | |
 | CII-Best-Practices (low) | 0 | 5 | passing badge at bestpractices.dev, self-certified | registering is an outward act: owner approves it when v1 nears |
 | Code-Review (high) | 0 | 0 | none: agents merge their own PRs (Q5 = A) | Review by a bot or an AI does not count; with one human, nothing else can. Accepted and said so in the README (section 8) |

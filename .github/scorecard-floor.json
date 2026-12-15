@@ -15,7 +15,7 @@
     "Vulnerabilities": 10,
     "Fuzzing": 10,
     "SAST": 10,
-    "Branch-Protection": 4,
+    "Branch-Protection": 3,
     "Contributors": 0,
     "CI-Tests": 10
   }
