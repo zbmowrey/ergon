@@ -3,6 +3,7 @@ package mcp_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -108,13 +109,15 @@ func ts5Queue(t *testing.T, cs *sdk.ClientSession, called map[string]bool) {
 	held, _ := ts5Call(t, cs, ops.OpQueueClaim, claim)["attempt"].(map[string]any)
 	ts5Call(t, cs, ops.OpAttemptStart, map[string]any{"attempt": held["id"], "session_ref": "walk", "reason": "walk"})
 	ts5Call(t, cs, ops.OpAttemptHeartbeat, map[string]any{"attempt": held["id"], "progress_note": "walk"})
+	ts5Call(t, cs, ops.OpAttemptGet, map[string]any{"attempt": held["id"]})
+	ts5Call(t, cs, ops.OpAttemptList, map[string]any{"task": []string{fmt.Sprint(claimable["key"])}, "state": []string{"running"}, "lease_state": []string{"live"}, "limit": 1})
 	ts5Call(t, cs, ops.OpAttemptRelease, map[string]any{"attempt": held["id"], "reason": "walk"})
 	again, _ := ts5Call(t, cs, ops.OpQueueClaim, map[string]any{"task": claimable["key"], "reason": "walk again"})["attempt"].(map[string]any)
 	ts5Call(t, cs, ops.OpAttemptFinish, map[string]any{
 		"attempt": again["id"], "outcome": "done", "summary": "walk", "changed": []any{map[string]any{"repo": "ergon", "path": "walk.go", "note": "walk"}},
 		"commits": []any{}, "verified": "walk", "findings": []any{"walk"}, "next": "walk", "result_raw": "STATUS: done", "reason": "walk",
 	})
-	for _, op := range []string{ops.OpQueuePeek, ops.OpQueueClaim, ops.OpAttemptStart, ops.OpAttemptHeartbeat, ops.OpAttemptRelease, ops.OpAttemptFinish} {
+	for _, op := range []string{ops.OpQueuePeek, ops.OpQueueClaim, ops.OpAttemptStart, ops.OpAttemptHeartbeat, ops.OpAttemptRelease, ops.OpAttemptFinish, ops.OpAttemptGet, ops.OpAttemptList} {
 		called[op] = true
 	}
 }

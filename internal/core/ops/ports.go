@@ -165,6 +165,8 @@ type AttemptStore interface {
 	// OpenAttempts reads the attempts not ended, oldest claim first: of the lanes named, or of every
 	// lane when lanes is nil.
 	OpenAttempts(ctx context.Context, lanes []string) ([]domain.Attempt, error)
+	// ListAttempts reads the attempts the query keeps, oldest claim first (attempt.list, W4-05).
+	ListAttempts(ctx context.Context, q AttemptQuery) ([]domain.Attempt, error)
 	// ExpiredAttempts reads at most limit claimed or running attempts whose lease ran out by now,
 	// soonest expiry first (CL-8).
 	ExpiredAttempts(ctx context.Context, now time.Time, limit int) ([]domain.Attempt, error)

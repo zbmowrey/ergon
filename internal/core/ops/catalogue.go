@@ -169,6 +169,11 @@ var catalogue = []Entry{ //nolint:gochecknoglobals // the operation catalogue is
 		Name: OpAttemptRelease, Kind: KindWrite, Needs: domain.CapRead, Surfaces: apiMCP,
 		Summary: "Give a claimed task back with a reason: it is ready again in its old place; another's only with force",
 	},
+	{Name: OpAttemptGet, Kind: KindRead, Needs: domain.CapRead, Surfaces: apiMCP, Summary: "Read one attempt by its id: holder, session, lease state at the clock, progress and how it ended, with its task"},
+	{
+		Name: OpAttemptList, Kind: KindRead, Needs: domain.CapRead, Surfaces: apiMCP,
+		Summary: "Read a page of attempts by task, holder, claimer, lane, state, outcome or lease state, oldest heartbeat first",
+	},
 }
 
 // Catalogue returns every operation the core offers, in a stable order.

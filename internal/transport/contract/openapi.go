@@ -60,6 +60,7 @@ func resultNames() map[string]string {
 		ops.OpCredentialIssue: "Credential", ops.OpCredentialList: "CredentialList", ops.OpCredentialRevoke: "Credential", ops.OpAdminRedact: "Redaction",
 		ops.OpQueueClaim: "Claim", ops.OpQueuePeek: "Peek", ops.OpAttemptStart: attemptAnswer, ops.OpAttemptHeartbeat: attemptAnswer, ops.OpAttemptRelease: attemptAnswer,
 		ops.OpAttemptFinish: "AttemptFinished",
+		ops.OpAttemptGet:    "AttemptGot", ops.OpAttemptList: "AttemptPage",
 	}
 }
 

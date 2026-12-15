@@ -16,7 +16,10 @@ import (
 )
 
 // laneOpus is the lane most of the attempt cases claim in.
-const laneOpus = "opus"
+const (
+	laneOpus   = "opus"
+	laneSonnet = "sonnet"
+)
 
 var attemptCases = []struct { //nolint:gochecknoglobals // a read-only table of the suite's cases
 	name string
@@ -62,7 +65,7 @@ func attemptRoundTrip(t *testing.T, s Subject) {
 		Summary: new("done"), Changed: []domain.ChangedFile{{Repo: new("ergon"), Path: "a.go", Note: new("n")}, {Path: "b.go"}},
 		Commits: []domain.CommitRef{}, Findings: []string{"one"}, Verified: new("ok"), Next: new("next"), ResultRaw: new("STATUS: done"),
 	}
-	second := newAttempt(two, 1, "sonnet")
+	second := newAttempt(two, 1, laneSonnet)
 	second.ClaimedAt, second.LeaseExpiresAt = at.Add(time.Second), new(at.Add(time.Minute))
 	if err := insertAttempts(t, s, []domain.Task{one, two}, first, second); err != nil {
 		t.Fatalf("insert: %v", err)
@@ -79,10 +82,41 @@ func attemptRoundTrip(t *testing.T, s Subject) {
 	if got, _ := s.Attempts.OpenAttempts(ctx, nil); len(got) != 2 || got[0].ID != first.ID {
 		t.Errorf("OpenAttempts: %+v", got)
 	}
-	if got, _ := s.Attempts.OpenAttempts(ctx, []string{"sonnet"}); len(got) != 1 || got[0].ID != second.ID {
+	if got, _ := s.Attempts.OpenAttempts(ctx, []string{laneSonnet}); len(got) != 1 || got[0].ID != second.ID {
 		t.Errorf("OpenAttempts of sonnet: %+v", got)
 	}
+	attemptFilters(t, s, one, first, second)
 	attemptLife(t, s, one, first)
+}
+
+// attemptFilters is ListAttempts: each filter any of its values, nil for none, oldest claim first.
+func attemptFilters(t *testing.T, s Subject, one domain.Task, first, second domain.Attempt) {
+	t.Helper()
+	ctx := context.Background()
+	other := uuid.Must(uuid.NewV7())
+	for _, c := range []struct {
+		name string
+		q    ops.AttemptQuery
+		want []uuid.UUID
+	}{
+		{"none", ops.AttemptQuery{}, []uuid.UUID{first.ID, second.ID}},
+		{"a task", ops.AttemptQuery{Tasks: []uuid.UUID{one.ID}}, []uuid.UUID{first.ID}},
+		{"a lane", ops.AttemptQuery{Lanes: []string{laneSonnet, "nothing"}}, []uuid.UUID{second.ID}},
+		{"a state", ops.AttemptQuery{States: []string{"claimed"}}, []uuid.UUID{first.ID, second.ID}},
+		{"no such state", ops.AttemptQuery{States: []string{"ended"}}, nil},
+		{"an outcome", ops.AttemptQuery{Outcomes: []string{"done"}}, nil},
+		{"the holder", ops.AttemptQuery{Holders: []uuid.UUID{domain.OwnerActorID()}, ClaimedBy: []uuid.UUID{domain.OwnerActorID()}}, []uuid.UUID{first.ID, second.ID}},
+		{"another holder", ops.AttemptQuery{Holders: []uuid.UUID{other}}, nil},
+	} {
+		got, err := s.Attempts.ListAttempts(ctx, c.q)
+		var ids []uuid.UUID
+		for _, a := range got {
+			ids = append(ids, a.ID)
+		}
+		if err != nil || !slices.Equal(ids, c.want) {
+			t.Errorf("ListAttempts by %s: %v (error %v), want %v", c.name, ids, err, c.want)
+		}
+	}
 }
 
 // attemptLife writes an attempt's whole life over it and reads it back.

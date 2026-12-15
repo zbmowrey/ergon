@@ -58,7 +58,7 @@ func (c *Core) ListComments(ctx context.Context, caller domain.Caller, in Commen
 func checkKinds(kinds []string) error {
 	for _, k := range kinds {
 		if !domain.CommentKindValid(k) {
-			return &domain.RefusalError{Code: domain.CodeValidationFailed, Detail: "the filter is not valid", Fields: []domain.FieldProblem{{
+			return &domain.RefusalError{Code: domain.CodeValidationFailed, Detail: filterNotValid, Fields: []domain.FieldProblem{{
 				Field: "kind", Code: domain.FieldNotAllowed, Problem: "must be one of note, decision, tried, failed, worked, learned or next",
 			}}}
 		}
@@ -71,8 +71,8 @@ func (c *Core) commentCursor(ctx context.Context, task uuid.UUID, cursor string)
 	if cursor == "" {
 		return nil, nil
 	}
-	bad := &domain.RefusalError{Code: domain.CodeValidationFailed, Detail: "the page is not valid", Fields: []domain.FieldProblem{{
-		Field: "cursor", Code: domain.FieldMalformed, Problem: "must be the next_cursor of a page of this task's comments",
+	bad := &domain.RefusalError{Code: domain.CodeValidationFailed, Detail: pageNotValid, Fields: []domain.FieldProblem{{
+		Field: fieldCursor, Code: domain.FieldMalformed, Problem: "must be the next_cursor of a page of this task's comments",
 	}}}
 	id, err := uuid.Parse(cursor)
 	if err != nil {

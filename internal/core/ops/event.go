@@ -29,7 +29,7 @@ func (p Page) check() (int, error) {
 		problems = append(problems, domain.FieldProblem{Field: "limit", Code: domain.FieldOutOfRange, Problem: "must be from 1 to 200"})
 	}
 	if len(problems) > 0 {
-		return 0, &domain.RefusalError{Code: domain.CodeValidationFailed, Detail: "the page is not valid", Fields: problems}
+		return 0, &domain.RefusalError{Code: domain.CodeValidationFailed, Detail: pageNotValid, Fields: problems}
 	}
 	if p.Limit == 0 {
 		return PageDefault, nil
@@ -65,7 +65,7 @@ func (c *Core) ListEvents(ctx context.Context, caller domain.Caller, f EventFilt
 		}
 		if e, _ := domain.EnumNamed("entity"); f.Entity != nil && !e.Has(string(*f.Entity)) {
 			return EventPage{}, &domain.RefusalError{
-				Code: domain.CodeValidationFailed, Detail: "the filter is not valid",
+				Code: domain.CodeValidationFailed, Detail: filterNotValid,
 				Fields: []domain.FieldProblem{{Field: "entity", Code: domain.FieldNotAllowed, Problem: "is not a value of entity"}},
 			}
 		}

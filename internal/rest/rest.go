@@ -52,6 +52,8 @@ var routes = []Route{ //nolint:gochecknoglobals // a read-only route and status 
 	{Op: ops.OpAttemptHeartbeat, Method: http.MethodPost, Path: "/attempts/{attempt}/heartbeat", Limit: transport.LimitJSON, handle: (*api).attemptHeartbeat},
 	{Op: ops.OpAttemptFinish, Method: http.MethodPost, Path: "/attempts/{attempt}/finish", Limit: transport.LimitJSON, handle: (*api).attemptFinish},
 	{Op: ops.OpAttemptRelease, Method: http.MethodPost, Path: "/attempts/{attempt}/release", Limit: transport.LimitJSON, handle: (*api).attemptRelease},
+	{Op: ops.OpAttemptGet, Method: http.MethodGet, Path: "/attempts/{attempt}", Limit: transport.LimitJSON, handle: (*api).attemptGet},
+	{Op: ops.OpAttemptList, Method: http.MethodGet, Path: "/attempts", Limit: transport.LimitJSON, handle: (*api).attemptList},
 	{Op: ops.OpTaskBundle, Method: http.MethodGet, Path: "/tasks/{task}/bundle", Limit: transport.LimitJSON, handle: (*api).taskBundle},
 	{Op: ops.OpTaskTag, Method: http.MethodPost, Path: "/tasks/{task}/tag", Limit: transport.LimitJSON, handle: (*api).taskTag},
 	{Op: ops.OpTaskUntag, Method: http.MethodPost, Path: "/tasks/{task}/untag", Limit: transport.LimitJSON, handle: (*api).taskUntag},

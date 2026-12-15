@@ -3,6 +3,7 @@ package transport
 import (
 	"maps"
 	"strconv"
+	"strings"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
@@ -91,6 +92,43 @@ func AttemptAnswerJSON(ans ops.AttemptAnswer) map[string]any {
 		fieldAttempt: AttemptJSON(ans.Attempt), fieldTask: TaskRefJSON(*ans.Task), "lease": LeaseJSON(ans.Lease),
 		"notices": []any{}, "revived": ans.Revived,
 	}
+}
+
+// AttemptGotJSON is attempt.get's answer (05#7.4): the attempt's fields and its task.
+func AttemptGotJSON(g ops.AttemptGot) map[string]any {
+	out := AttemptJSON(g.Attempt)
+	out[fieldTask] = TaskRefJSON(g.Task)
+	return out
+}
+
+// ParseAttemptList reads attempt.list's query (04#7, FX-25): each filter is any of its values,
+// repeated or separated by commas; order, limit and cursor.
+func ParseAttemptList(values func(string) []string) (ops.AttemptList, *ParamError) {
+	many := func(name string) []string {
+		var out []string
+		for _, v := range values(name) {
+			out = append(out, strings.Split(v, ",")...)
+		}
+		return out
+	}
+	one := func(name string) string {
+		if v := values(name); len(v) > 0 {
+			return v[0]
+		}
+		return ""
+	}
+	in := ops.AttemptList{
+		Tasks: many(fieldTask), Holders: many("holder"), ClaimedBy: many("claimed_by"), Lanes: many(fieldLane),
+		States: many("state"), Outcomes: many("outcome"), LeaseStates: many("lease_state"), Order: one("order"), Cursor: one("cursor"),
+	}
+	if s := one(argLimit); s != "" {
+		n, err := strconv.ParseInt(s, 10, 32)
+		if err != nil {
+			return in, &ParamError{Name: argLimit, Code: domain.FieldWrongType, Problem: "must be a whole number"}
+		}
+		in.Limit = int(n)
+	}
+	return in, nil
 }
 
 // PeekJSON is queue.peek's answer (W4-01d): one entry a lane, with its next tasks as short rows.

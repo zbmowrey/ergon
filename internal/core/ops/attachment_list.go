@@ -82,7 +82,7 @@ func (c *Core) attachmentCursor(ctx context.Context, task uuid.UUID, cursor stri
 	a, err := c.attachment(ctx, cursor)
 	if _, refused := domain.RefusalOf(err); refused || (err == nil && a.TaskID != task) {
 		return nil, &domain.RefusalError{Code: domain.CodeValidationFailed, Detail: pageNotValid, Fields: []domain.FieldProblem{{
-			Field: "cursor", Code: domain.FieldMalformed, Problem: "must be the next_cursor of a page of this task's attachments",
+			Field: fieldCursor, Code: domain.FieldMalformed, Problem: "must be the next_cursor of a page of this task's attachments",
 		}}}
 	}
 	return &a, err

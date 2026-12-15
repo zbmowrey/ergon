@@ -66,6 +66,23 @@ func TestEventReadsRefuseBadPages(t *testing.T) {
 	}
 }
 
+func TestAttemptReadsRefuseBadQueries(t *testing.T) {
+	a := newAPI(t)
+	for _, c := range []struct {
+		path   string
+		status int
+		code   string
+	}{
+		{"/api/v1/attempts?limit=many", 400, "invalid_parameter"},
+		{"/api/v1/attempts?limit=500", 422, "validation_failed"},
+		{"/api/v1/attempts?state=stuck", 422, "validation_failed"},
+		{"/api/v1/attempts?task=ERG-9", 404, "not_found"},
+		{"/api/v1/attempts/x", 422, "validation_failed"},
+	} {
+		wantProblem(t, a.do(http.MethodGet, c.path, "", nil), c.status, c.code)
+	}
+}
+
 func seqOf(item any) float64 {
 	m, _ := item.(map[string]any)
 	n, _ := m["seq"].(float64)

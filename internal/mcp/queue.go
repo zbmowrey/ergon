@@ -46,6 +46,17 @@ func queueTools(core *ops.Core) map[string]func(*sdk.Server, ops.Entry) {
 				return nil, transport.PeekJSON(got), nil
 			})
 		},
+		ops.OpAttemptGet: func(s *sdk.Server, e ops.Entry) {
+			addTool(s, e, readOnly(), func(ctx context.Context, req *sdk.CallToolRequest, in AttemptGetInput) (*sdk.CallToolResult, map[string]any, error) {
+				c := caller(req)
+				got, err := core.GetAttempt(ctx, c, in.Attempt)
+				if err != nil {
+					return toolError(ctx, c, err), nil, nil
+				}
+				return nil, transport.Compact(transport.AttemptGotJSON(got)), nil
+			})
+		},
+		ops.OpAttemptList:      func(s *sdk.Server, e ops.Entry) { addTool(s, e, readOnly(), attemptList(core)) },
 		ops.OpAttemptStart:     attemptTool(write, core.StartAttempt, ops.OpAttemptStart),
 		ops.OpAttemptHeartbeat: attemptTool(write, core.Heartbeat, ops.OpAttemptHeartbeat),
 		ops.OpAttemptRelease: func(s *sdk.Server, e ops.Entry) {

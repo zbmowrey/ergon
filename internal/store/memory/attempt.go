@@ -71,6 +71,16 @@ func (s *Store) OpenAttempts(_ context.Context, lanes []string) ([]domain.Attemp
 		func(a, b domain.Attempt) int { return a.ClaimedAt.Compare(b.ClaimedAt) }), nil
 }
 
+// ListAttempts returns the attempts the query keeps, oldest claim first.
+func (s *Store) ListAttempts(_ context.Context, q ops.AttemptQuery) ([]domain.Attempt, error) {
+	in := func(set []uuid.UUID, id uuid.UUID) bool { return set == nil || slices.Contains(set, id) }
+	return s.attempts(func(a domain.Attempt) bool {
+		return in(q.Tasks, a.TaskID) && in(q.Holders, a.Holder) && in(q.ClaimedBy, a.ClaimedBy) &&
+			(q.Lanes == nil || slices.Contains(q.Lanes, a.Lane)) && (q.States == nil || slices.Contains(q.States, string(a.State))) &&
+			(q.Outcomes == nil || (a.Outcome != nil && slices.Contains(q.Outcomes, string(*a.Outcome))))
+	}, func(a, b domain.Attempt) int { return a.ClaimedAt.Compare(b.ClaimedAt) }), nil
+}
+
 // ExpiredAttempts returns the claimed or running attempts whose lease ran out by now, soonest first.
 func (s *Store) ExpiredAttempts(_ context.Context, now time.Time, limit int) ([]domain.Attempt, error) {
 	out := s.attempts(func(a domain.Attempt) bool {
