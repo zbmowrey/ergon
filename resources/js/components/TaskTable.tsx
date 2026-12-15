@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 
 import { useFresh } from '../lib/fresh';
+import { movedWords, useMoved } from '../lib/moved';
 import { ago } from '../lib/task-query';
 import { HoldMark, PriorityMark, StatusMark } from './Marks';
 
@@ -22,6 +23,20 @@ export interface TaskRow {
     last_heartbeat_at?: string | null;
 }
 
+/** What a reader would notice changing in a row or card; a live refresh that changes it marks it briefly. */
+export function rowSignature(t: TaskRow): string {
+    return [t.title, t.status, t.status_reason, t.priority, t.lane, t.holder, t.lease_state].join('|');
+}
+
+/** A row's or card's moved up or down marker, for a minute after a reorder (O-11 criterion 1). */
+export function Moved({ dir }: { dir?: 'up' | 'down' }) {
+    return dir ? (
+        <span className="moved" data-testid="moved">
+            {movedWords(dir)}
+        </span>
+    ) : null;
+}
+
 interface Props {
     rows: TaskRow[];
     /** The sentence shown instead of rows when the address could not be read. */
@@ -35,17 +50,9 @@ interface Props {
  * holder and lease state, time in status. */
 export default function TaskTable({ rows, problem, filtered, now }: Props) {
     // What a reader would notice changing in a row; a live refresh that changes it marks the row briefly.
-    const signatures = useMemo(
-        () =>
-            new Map(
-                rows.map((t) => [
-                    t.id,
-                    [t.title, t.status, t.status_reason, t.priority, t.lane, t.holder, t.lease_state].join('|'),
-                ]),
-            ),
-        [rows],
-    );
+    const signatures = useMemo(() => new Map(rows.map((t) => [t.id, rowSignature(t)])), [rows]);
     const fresh = useFresh(signatures);
+    const moved = useMoved(rows);
     if (problem) {
         return (
             <p
@@ -91,6 +98,7 @@ export default function TaskTable({ rows, problem, filtered, now }: Props) {
                                     <a href={`/t/${t.key}`} className="link key inline-block leading-6">
                                         {t.key}
                                     </a>
+                                    <Moved dir={moved.get(t.id)} />
                                 </td>
                                 <td className="font-medium">{t.title}</td>
                                 <td>
