@@ -9,6 +9,10 @@ import (
 
 // Ports is everything the core needs from outside, given once when it is built.
 type Ports struct {
+	// LeaseExpired, when set, is told after each lease the sweep ends, with the lane's state at the
+	// time (lane_live or lane_quiet, 10#7 FX-30). It feeds ergon_lease_expiries_total.
+	LeaseExpired func(laneState string)
+
 	Clock       Clock
 	IDs         IDs
 	Unit        UnitOfWork

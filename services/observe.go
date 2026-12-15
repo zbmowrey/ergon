@@ -304,6 +304,27 @@ func registerStoreValues(reg *metrics.Registry, tables func() Queryer) {
 		}
 		return counts, query(func(ctx context.Context, q Queryer) error { return countTasks(ctx, q, counts) })
 	})
+	reg.NewCounterFunc("ergon_claims_total", "Attempts claimed since Ergon began (every attempt row).", func() (float64, bool) {
+		var n int64
+		ok := query(func(ctx context.Context, q Queryer) error {
+			return q.QueryRowContext(ctx, "select count(*) from attempts").Scan(&n)
+		})
+		return float64(n), ok
+	})
+	reg.NewCounterFunc("ergon_heartbeats_total", "Heartbeats accepted since Ergon began (the attempts' heartbeat counts).", func() (float64, bool) {
+		var n int64
+		ok := query(func(ctx context.Context, q Queryer) error {
+			return q.QueryRowContext(ctx, "select coalesce(sum(heartbeat_count), 0)::bigint from attempts").Scan(&n)
+		})
+		return float64(n), ok
+	})
+	reg.NewGaugeFunc("ergon_oldest_heartbeat_age_seconds", "Age in seconds of the oldest last heartbeat (or claim, before the first) among open attempts that hold a lease; 0 when none.", func() (float64, bool) {
+		var age float64
+		ok := query(func(ctx context.Context, q Queryer) error {
+			return q.QueryRowContext(ctx, "select coalesce(max(extract(epoch from now() - coalesce(last_heartbeat_at, claimed_at))), 0)::float8 from attempts where state in ('claimed', 'running')").Scan(&age)
+		})
+		return age, ok
+	})
 	reg.NewGaugeFunc("ergon_attachment_bytes", "Bytes of stored attachment files, removed ones included (their chunks stay).", func() (float64, bool) {
 		var total int64
 		ok := query(func(ctx context.Context, q Queryer) error {

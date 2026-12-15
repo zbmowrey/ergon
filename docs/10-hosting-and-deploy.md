@@ -221,9 +221,9 @@ Every stable release deploys (D-34); pre-releases never do. Rollback is revertin
   | `ergon_db_pool_in_use`, `ergon_db_pool_open` | gauge | none | web, worker |
   | `ergon_db_pool_wait_seconds_total` | counter | none | web, worker |
   | `ergon_tasks` | gauge | `status` (every status, 0 when none) | web, worker (read at scrape; W4-03) |
-  | `ergon_claims_total`, `ergon_heartbeats_total` | counter | none | phase 4 (W4-01) |
-  | `ergon_lease_expiries_total` | counter | `lane_state` (lane_live, lane_quiet) | phase 4 (W4-01) |
-  | `ergon_oldest_heartbeat_age_seconds` | gauge | none | phase 4 (W4-01) |
+  | `ergon_claims_total`, `ergon_heartbeats_total` | counter | none | web, worker (read at scrape from the attempts table; W4-18a) |
+  | `ergon_lease_expiries_total` | counter | `lane_state` (lane_live, lane_quiet) | web (the sweep counts each lease it ends; both states exported at 0; W4-18b) |
+  | `ergon_oldest_heartbeat_age_seconds` | gauge | none | web, worker (read at scrape: open attempts holding a lease, 0 when none; W4-18a) |
   | `ergon_attachment_bytes`, `ergon_attachment_cap_bytes` | gauge | none | web, worker (read at scrape; W4-03) |
 
   Reverb connections have no series: the framework's Reverb server exposes no count (W1-16g).

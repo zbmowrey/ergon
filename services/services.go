@@ -61,10 +61,11 @@ func New(env *config.Env, app *laravel.App) Services {
 func Ports() ops.Ports {
 	store := postgres.New(func(ctx context.Context) postgres.DBTX { return db.From(ctx) })
 	return ops.Ports{
-		Clock:   systemClock{},
-		IDs:     uuidV7{},
-		Unit:    bridge.Unit{Attempts: bridge.DefaultAttempts},
-		Signals: realtime.Adapter{},
+		LeaseExpired: func(laneState string) { metrics.LeaseExpiries.Inc(laneState) },
+		Clock:        systemClock{},
+		IDs:          uuidV7{},
+		Unit:         bridge.Unit{Attempts: bridge.DefaultAttempts},
+		Signals:      realtime.Adapter{},
 
 		Tasks:       store,
 		Actors:      store,
