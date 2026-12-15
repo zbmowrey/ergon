@@ -66,3 +66,16 @@ func TestO02_AC4_AnUnknownFilterValueDoesNotFailTheView(t *testing.T) {
 		t.Errorf("inbox under an unknown tag: want none, got %v", got)
 	}
 }
+
+// A filter the Board cannot read is the page's problem in words, not a failed view.
+func TestO07_AC5_AFilterTheBoardCannotReadShowsAProblem(t *testing.T) {
+	client := ownerOnList(t)
+	body := client.Get("/board?" + url.Values{"priority": {"sideways"}}.Encode()).AssertOK().AssertInertia("Board").Body
+	board, _ := pageObject(t, body).Props["board"].(map[string]any)
+	if p, _ := board["problem"].(string); p == "" {
+		t.Fatalf("priority=sideways: want a problem, got %v", board)
+	}
+	if cols, _ := board["columns"].([]any); len(cols) != 0 {
+		t.Errorf("priority=sideways: want no columns, got %v", cols)
+	}
+}
