@@ -29,6 +29,10 @@ func attachmentRows() map[string]row {
 			accepted: call{method: http.MethodPatch, path: "/attachments/{attachment}", body: `{"title":"Parity","description":null,"reason":"TS-6"}`, args: map[string]any{"attachment": "{attachment}", "title": "Parity", "description": nil, "reason": "TS-6"}, key: "parity-update-1"},
 			refused:  &call{method: http.MethodPatch, path: "/attachments/{attachment}", body: `{"role":"boss"}`, args: map[string]any{"attachment": "{attachment}", "role": "boss"}, key: "parity-update-2"},
 		},
+		ops.OpAttachmentRemove: {
+			accepted: call{method: http.MethodPost, path: "/attachments/{attachment}/remove", body: `{"reason":"TS-6"}`, args: map[string]any{"attachment": "{attachment}", "reason": "TS-6"}, key: "parity-remove-1"},
+			refused:  &call{method: http.MethodPost, path: "/attachments/ERG-1/remove", body: `{"reason":"TS-6"}`, args: map[string]any{"attachment": "ERG-1", "reason": "TS-6"}, key: "parity-remove-2"},
+		},
 		ops.OpAttachmentDownload: {
 			accepted: get("/attachments/{file}/content", map[string]any{"attachment": "{file}"}),
 			refused:  new(get("/attachments/{attachment}/content", map[string]any{"attachment": "{attachment}"})),

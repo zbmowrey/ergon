@@ -45,6 +45,38 @@ func (m *model) attachmentUpdate(rt *rapid.T) {
 	m.changed(rt, before, change{j: j, want: in.Edit.Edited(m.attachments[j]), got: got, err: err, op: ops.OpAttachmentUpdate})
 }
 
+// The model's attachment.remove: the actor who added an attachment, or an admin, hides it; a
+// second removal changes nothing.
+func (m *model) attachmentRemove(rt *rapid.T) {
+	c := caller(rt)
+	in := ops.AttachmentRemove{Attachment: "nope"}
+	j := -1
+	if len(m.attachments) > 0 && !sometimes(rt, 6, "an unknown attachment") {
+		j = rapid.IntRange(0, len(m.attachments)-1).Draw(rt, "attachment")
+		in.Attachment = m.attachments[j].ID.String()
+	}
+	code := m.admits(rt, c, domain.CapProduce)
+	if code == "" && j < 0 {
+		code = domain.CodeNotFound
+	}
+	if code == "" && m.attachments[j].AddedBy != c.ActorID && m.admits(rt, c, domain.CapAdmin) != "" {
+		code = domain.CodeForbidden
+	}
+	before := m.written()
+	got, err := m.h.RemoveAttachment(context.Background(), c, in)
+	if code != "" {
+		refusedWith(rt, "attachment.remove", err, code)
+		m.nothingWritten(rt, before, "a refused attachment.remove")
+		return
+	}
+	want := m.attachments[j]
+	if want.RemovedAt == nil {
+		at := domain.StorageTime(m.h.Clock.Now())
+		want.RemovedAt, want.RemovedBy = &at, &c.ActorID
+	}
+	m.changed(rt, before, change{j: j, want: want, got: got, err: err, op: ops.OpAttachmentRemove})
+}
+
 // change is one change of the model's attachment j: what the model wants it to be and what the
 // operation answered.
 type change struct {
