@@ -14,6 +14,7 @@ import (
 	"github.com/zbmowrey/ergon/handlers/tasks"
 	"github.com/zbmowrey/ergon/handlers/views"
 	"github.com/zbmowrey/ergon/handlers/waiting"
+	"github.com/zbmowrey/ergon/handlers/workers"
 )
 
 // Web registers the pages: sign-in and sign-out, and the dashboard's views (the skeleton's /live
@@ -43,6 +44,9 @@ func Web(route *routing.Router, _ *config.Config) {
 		route.Post("/t/{key}/links", taskpage.Link)
 		route.Post("/t/{key}/links/remove", taskpage.Unlink)
 		route.Get("/waiting", waiting.Index).Name("waiting")
+		route.Get("/workers", workers.Show).Name("workers")
+		route.Post("/workers/{handle}/hold", workers.Place)
+		route.Post("/workers/{handle}/unhold", workers.Release)
 		route.Get("/frame/since", frame.Since)
 		route.Post("/waiting/{key}/decide", waiting.Decide)
 		route.Post("/questions/{question}/answer", answers.Answer)
