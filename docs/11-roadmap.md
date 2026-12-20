@@ -574,6 +574,24 @@ classes are retired (FT-i).
 
 ### 5.3 Phase 4: queue and dispatch
 
+**Status (2026-12-20). Phase 4 is done on 0.31.1** (`0d1a3a2`). The W4-17 review
+confirmed E4.1–E4.4 and E4.6–E4.8. W4-17d moved the restore drill (E4.5) to E7.3.
+The owner has yet to authorize G2. Production remains at `register`.
+
+- **E4.4.** A scratch Mac slept continuously for 293 seconds. Heartbeats were 312 seconds
+  apart against a 120-second lease. The same attempt continued because the co-located
+  server received a heartbeat before it swept the lease. In a separate test the watcher
+  paused while the server stayed awake. The server swept the lease and the next heartbeat
+  revived the same attempt without a second claim.
+- **Hand-in.** The first finish omitted structured evidence from Markdown sections.
+  Ergon returned HTTP 422. The conductor manually resubmitted the original summary and
+  verification on the same attempt, which recorded one accepted finish. A second task
+  using the standard labels finished automatically on the repaired scratch build.
+  The Markdown variant passed parser tests.
+- **E4.8.** The audit found a historical streak of 47 consecutive passes against a
+  target of 20. The current streak at review was zero after two brief mismatches.
+  W7-03 covers the separate production pilot, starting with one lane.
+
 **Goal.** A Consumer can pull, hold, report, ask and finish; the dispatcher's loop runs on
 Ergon; and Ergon is fit to be the source of truth for work in motion.
 
@@ -642,7 +660,7 @@ W3-05 and W3-08 did. **Start now** marks a row whose true dependencies are alrea
 | **W4-14** | opus/high | W4-01, W4-04 (rehearsal only) | S-25, S-26; 08#13 stage 2, part 1 | **Start now** in the dispatcher's repository (rule 8), against `openapi-draft.yaml` and a fake: `crew pull` per lane behind the switch `pull` (per-lane pilot), reconcile before pull (08#11.4), heartbeats in the watch loop, the result file handed in as `attempt.finish`, the journal for attempt writes (a claim never journalled) | Rehearsed on a scratch instance once W4-01 and W4-04 are on main: `S25_AC1` to `S25_AC3`, `S26_AC1` to `S26_AC4` hold |
 | **W4-15** | opus/medium | W4-06, W4-08, W4-09, W4-11, W4-14 | 08#13 stage 2, part 2; E4.4 | crew's event follower, `resume` (the answer pointer), `giveup`, probes and holds through Ergon, usage from the transcript; the `conduct` skill's stage 2 lines (08#13) | E4.4 passes on a scratch instance |
 | **W4-16** | opus/medium | W4-04, W4-13 | E4.7; S-22 criteria 1, 3 and the Consumer half of 2 | The deploy smoke pulls, claims and completes a smoke task over MCP in the stability window; a failed window rolls the pin back | A deploy's window shows the smoke task done; an induced failure rolls back. **Done** (W4-16a to c; deploy/ergon_deploy.py, `SMOKE_AGENT_TOKEN_FILE`) |
-| **W4-17** | opus/medium | W4-01 to W4-16 | E4.1 to E4.8; DOD-P-1 to DOD-P-9 | Phase 4's exit as one Opus row (FT-c): the exit release on the cluster, E4.3's whole path over MCP, one green `property-long` on the exit commit (FT-j), E4.8 from stage 1's real work, evidence and review, `decisions.md` swept (FT-d), phase 4 `done` in traceability | A verdict per E4 line; G2 put to the owner. **Reviewed 2026-12-15 (W4-17b; verdicts in know projects/ergon/evidence/w4-17): phase 4 stays open** on E4.5 (owner credential for the restore drill, W4-02), E4.6 (W4-18), E4.8 (G1 not switched yet) and S-25/S-26 (W4-19) |
+| **W4-17** | opus/medium | W4-01 to W4-16 | E4.1 to E4.8; DOD-P-1 to DOD-P-9 | Phase 4's exit as one Opus row (FT-c): the exit release on the cluster, E4.3's whole path over MCP, one green `property-long` on the exit commit (FT-j), E4.8 from stage 1's real work, evidence and review, `decisions.md` swept (FT-d), phase 4 `done` in traceability | **Done 2026-12-20.** Section 5.3 records the exit review, the manual hand-in repair and the remaining G2 decision. |
 | **W4-18** | sonnet/medium | W4-01, W4-03 | E4.6; S-19 (the lease alert); F-07 | The lease series owed since W4-03: `ergon_claims_total`, `ergon_heartbeats_total`, `ergon_lease_expiries_total{lane_state}` (the sweep labels each expiry `lane_live` or `lane_quiet`, 10#7 FX-30) and `ergon_oldest_heartbeat_age_seconds`; `task_id` on attempt log lines; the Grafana rule Leases Expiring (k8s, group `ergon`) with a promtool test | The rule fires on more than 3 `lane_live` expiries in 30 min and stays quiet on `lane_quiet` ones (the consumer machine asleep, F-07); S-19 done. **Done** (W4-18a to W4-18d; rule in k8s group `ergon`, promtool test in know projects/ergon/evidence/w4-18) |
 | **W4-19** | sonnet/low | W4-14, W4-15 | S-25, S-26 | The dispatcher stories are proved by crew's tests and the W4-14 rehearsal in know, but `just stories` (CT-1) looks for `S25_AC1` and the like in this repository: name the tests in this repository (a harness test of the server side of each criterion) or let the check read a list of outside tests with their location | S-25 and S-26 `done` with `just stories` green |
 | **W4-20** | opus/medium | W4-06, W4-17 | C-06 criterion 1; E4.3 | The bundle's `earlier_attempts` (decision W3-04a deferred it here; E4.3's whole path found it missing): every ended attempt with its result, newest first, on REST, MCP and `format=brief`, cut 3rd to the latest 3 | A second claim's bundle holds the first attempt's result. **Done** (W4-20a) |
