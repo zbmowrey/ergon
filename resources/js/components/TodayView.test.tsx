@@ -43,6 +43,7 @@ const page = (extra: Partial<TodayPage> = {}): TodayPage => ({
     waiting: section([]),
     asked: section([]),
     next: section([]),
+    runs: { open: section([]), ended: section([]), ended_states: {}, last_report_at: null },
     problem: '',
     ...extra,
 });
@@ -85,7 +86,7 @@ describe('TodayView', () => {
         const html = render(page({ done: section([]), active: section([]) }));
         expect(html).toContain('Nothing finished on this day.');
         expect(html).toContain('No worker holds a task.');
-        expect(html).toContain('scheduled jobs run outside it');
+        expect(html).toContain('The totals count tasks only, never scheduled jobs.');
     });
 
     it('shows only what a past day finished, with the way back to today', () => {

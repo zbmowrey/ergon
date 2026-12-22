@@ -18,6 +18,8 @@ import {
     workingWords,
 } from '../lib/today';
 import { HoldMark, PriorityMark, StatusMark } from './Marks';
+import { Panel, Problem } from './TodayPanel';
+import TodayRuns from './TodayRuns';
 
 interface Props {
     page: TodayPage;
@@ -118,9 +120,10 @@ export default function TodayView({ page, now, zone, browserZone }: Props) {
                     </div>
                 )}
             </div>
+            <TodayRuns runs={page.runs} day={day} asOf={new Date(page.as_of)} />
             <p className="mt-4 text-sm text-ink2" data-testid="gap">
-                Only work claimed through Ergon is shown. Conductor’s scheduled jobs run outside it, and a plan
-                Conductor keeps elsewhere may order the next tasks differently.
+                The totals count tasks only, never scheduled jobs. A plan Conductor keeps elsewhere may order the next
+                tasks differently.
             </p>
         </>
     );
@@ -149,50 +152,12 @@ function WaitPanel({ id, title, section, now }: WaitProps) {
     );
 }
 
-function Problem({ words }: { words: string }) {
-    return (
-        <p
-            role="alert"
-            data-testid="problem"
-            className="rounded-md border border-stuck-line bg-stuck-bg p-3 text-sm text-stuck"
-        >
-            ⚠ {words}
-        </p>
-    );
-}
-
 function Total({ label, value }: { label: string; value: string }) {
     return (
         <div className="panel p-3">
             <dt className="text-sm text-ink2">{label}</dt>
             <dd className="text-xl font-semibold">{value}</dd>
         </div>
-    );
-}
-
-interface PanelProps<T> {
-    id: string;
-    title: string;
-    section: TodaySection<T>;
-    empty: string;
-    children: (row: T) => ReactNode;
-}
-
-/** One list with its heading: its rows, why it could not be read, or that it is empty. */
-function Panel<T>({ id, title, section, empty, children }: PanelProps<T>) {
-    const left = section.total - section.items.length;
-    return (
-        <section aria-labelledby={id + '-h'} data-testid={'today-' + id} className="panel min-w-0 p-3">
-            <h2 id={id + '-h'} className="mb-2 font-semibold">
-                {title}
-            </h2>
-            {section.problem && <Problem words={section.problem} />}
-            {!section.problem && section.items.length === 0 && <p className="text-sm text-ink2">{empty}</p>}
-            <ul className="divide-y divide-line">{section.items.map(children)}</ul>
-            {(left > 0 || section.more) && (
-                <p className="mt-2 text-sm text-ink2">{left > 0 ? `${left} more not listed.` : 'More not listed.'}</p>
-            )}
-        </section>
     );
 }
 
