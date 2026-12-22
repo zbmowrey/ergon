@@ -255,6 +255,9 @@ type RunStore interface {
 	// PutRun stores r, as a new run or over the one with its id. A stored run that has ended, or
 	// whose seq is not lower than r's, is left as it is (RU-3, RU-4).
 	PutRun(ctx context.Context, r domain.ScheduledRun) error
+	// RedactRun writes r's job, title, model and outcome over the stored run with its id, ended or
+	// not (E-7). ErrNotFound when there is none.
+	RedactRun(ctx context.Context, r domain.ScheduledRun) error
 	// ListRuns reads at most q.Limit runs that q matches, newest start first, then by id.
 	ListRuns(ctx context.Context, q RunQuery) ([]domain.ScheduledRun, error)
 	// LastRunReport is when the source (nil: any) last had a report applied, or ErrNotFound.

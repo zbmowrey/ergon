@@ -20,6 +20,7 @@ const (
 	fieldDescription = "description"
 	fieldColor       = "color"
 	notUTF8          = "is not valid UTF-8"
+	hasNUL           = "must not hold a NUL character" // PostgreSQL's text cannot store one
 )
 
 // slugRule says SlugValid's rule in a field problem.
@@ -48,6 +49,8 @@ func lineProblem(s *string, limit int) issue {
 		return issue{}
 	case !utf8.ValidString(*s):
 		return bad(FieldMalformed, notUTF8)
+	case strings.ContainsRune(*s, 0):
+		return bad(FieldMalformed, hasNUL)
 	case strings.TrimSpace(*s) == "":
 		return bad(FieldMalformed, "is empty; send null for no value")
 	case strings.ContainsAny(*s, "\r\n"):

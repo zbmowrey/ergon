@@ -637,7 +637,7 @@ rules, `expected_version` and `force`, the bundle's cut order, and every error c
 | `credential.issue` | none (MCP-16) | write | yes | REST and dashboard only (`04-api.md` section 3.1) |
 | `credential.revoke` | none (MCP-16) | write | yes | REST and dashboard only (`04-api.md` section 3.1) |
 | `credential.list` | none (MCP-16) | read | yes | REST and dashboard only (`04-api.md` section 3.1) |
-| `run.list` | none | read | yes | REST only (`GET /runs`): runs are for the owner's page, not for agents at work |
+| `run.list` | none | read | yes | REST only (`GET /runs`): runs are for the owner's page, not for agents at work. `event_list` shows that a run changed state, its job and its model, never its title or outcome (RU-7) |
 | `run.report` | none | write | none | REST only (`POST /runs`): a scheduler reports, an agent does not (`02-domain-model.md` section 22) |
 | `view.save` | none | write | none | Dashboard and REST (`POST /views`, W6-03d); no MCP tool: views are the dashboard's (`07-dashboard-views.md` section 8) |
 | `view.delete` | none | write | none | Dashboard only (U), as `view.save` |

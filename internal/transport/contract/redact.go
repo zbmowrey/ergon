@@ -14,9 +14,9 @@ func redactOperation() Operation {
 // redactMembers are admin.redact's arguments (04#6, E-7).
 func redactMembers() []member {
 	return []member{
-		req("entity", described(oneOfWords("task", "comment", "attachment"), "The kind of row that holds the content.")),
+		req("entity", described(oneOfWords("task", "comment", "attachment", "run"), "The kind of row that holds the content.")),
 		req("id", described(str(), "The row's id; a task may be named by its key.")),
-		req("field", described(str(), "The field to redact: a text field of the task, a comment's body, or an attachment's text field or content (its bytes).")),
+		req("field", described(str(), "A text field of a task or attachment, a file's content (its bytes), a comment's body, or a run's job, title, model or outcome.")),
 		req("reason", described(str(), "Why the content is redacted; the event keeps it, never the content.")),
 	}
 }

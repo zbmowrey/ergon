@@ -47,6 +47,8 @@ func TestCheckRunReport(t *testing.T) {
 		"run id too long":       {func(r *domain.RunReport) { r.RunID = long }, "run_id"},
 		"seq zero":              {func(r *domain.RunReport) { r.Seq = 0 }, "seq"},
 		"no job":                {func(r *domain.RunReport) { r.Job = "" }, "job"},
+		"NUL in the job":        {func(r *domain.RunReport) { r.Job = "a\x00b" }, "job"},
+		"NUL in the outcome":    {func(r *domain.RunReport) { r.Outcome = new("a\x00") }, "outcome"},
 		"title of two lines":    {func(r *domain.RunReport) { r.Title = new("a\nb") }, "title"},
 		"model too long":        {func(r *domain.RunReport) { r.Model = &long }, "model"},
 		"outcome too long":      {func(r *domain.RunReport) { r.Outcome = &long }, "outcome"},
@@ -147,10 +149,33 @@ func TestApplyRunReportStoresUTC(t *testing.T) {
 	}
 }
 
+// TestApplyRunReportKeepsARedaction: after a redaction the scheduler goes on as before, and no
+// report brings a text back or reads as a collision (RU-7).
+func TestApplyRunReportKeepsARedaction(t *testing.T) {
+	in := runReport(1, domain.RunRunning)
+	in.Title = new("private")
+	run, _ := applyRun(t, nil, in)
+	run = domain.RedactRun(domain.RedactRun(domain.RedactRun(run, "job"), "title"), "outcome")
+	if again, verdict := applyRun(t, &run, in); verdict != domain.RunDuplicate || !reflect.DeepEqual(again, run) {
+		t.Errorf("the same report again: %s %+v", verdict, again)
+	}
+	in.Seq, in.State, in.Outcome = 2, domain.RunWaiting, new("Asks for a yes")
+	after, verdict := applyRun(t, &run, in)
+	if verdict != domain.RunApplied || after.Job != domain.RedactedMarker || *after.Title != domain.RedactedMarker || *after.Outcome != "Asks for a yes" {
+		t.Errorf("a later report: %s %+v", verdict, after)
+	}
+	in.StartedAt = in.StartedAt.Add(-time.Hour)
+	if _, _, err := domain.ApplyRunReport(&run, in, domain.OwnerActorID(), uuid.Nil, runStart); err == nil {
+		t.Error("another start under a redacted job was taken")
+	}
+}
+
 func TestRunChanges(t *testing.T) {
-	first, _ := applyRun(t, nil, runReport(1, domain.RunRunning))
+	in := runReport(1, domain.RunRunning)
+	in.Title, in.Outcome = new("Sample"), new("All well")
+	first, _ := applyRun(t, nil, in)
 	if got := domain.RunChanges(nil, first); len(got) != 5 {
-		t.Errorf("a new run records its five set fields: %+v", got)
+		t.Errorf("a new run records its five set fields, never its title or outcome: %+v", got)
 	}
 	still, _ := applyRun(t, &first, runReport(2, domain.RunRunning))
 	if got := domain.RunChanges(&first, still); len(got) != 0 {

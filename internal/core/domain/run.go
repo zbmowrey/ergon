@@ -31,6 +31,12 @@ func (s RunState) Ended() bool {
 	return s != RunRunning && s != RunWaiting && slices.Contains(RunStates(), s)
 }
 
+// The names of a run's fields that others do not share.
+const (
+	fieldJob   = "job"
+	fieldModel = "model"
+)
+
 // The limits of a run report's texts, in characters.
 const (
 	RunIDMax    = 200
@@ -137,6 +143,9 @@ func (p *problems) runTimes(in RunReport) {
 // one source, or a run id was used twice (RU-5).
 func ApplyRunReport(before *ScheduledRun, in RunReport, reporter, id uuid.UUID, now time.Time) (ScheduledRun, RunVerdict, error) {
 	in = in.stored()
+	if before != nil {
+		in = in.keepRedacted(before.RunReport)
+	}
 	if before == nil {
 		now = StorageTime(now)
 		return ScheduledRun{ID: id, Reporter: reporter, RunReport: in, FirstReportedAt: now, LastReportedAt: now}, RunApplied, nil
@@ -177,22 +186,40 @@ func (r RunReport) same(o RunReport) bool {
 	return len(rowChanges(&was, runRow(r))) == 0 && r.ObservedAt.Equal(o.ObservedAt)
 }
 
+// keepRedacted is the report with the marker in every text the owner redacted on the stored run was,
+// so no later report brings the text back or, for the job, reads as another run (RU-7).
+func (r RunReport) keepRedacted(was RunReport) RunReport {
+	if was.Job == RedactedMarker {
+		r.Job = was.Job
+	}
+	now, old := redactableRunFields(&r), redactableRunFields(&was)
+	for name, p := range old {
+		if *p != nil && **p == RedactedMarker {
+			*now[name] = *p
+		}
+	}
+	return r
+}
+
 // RunChanges is what an event about a run records (E-1): the fields that differ. The seq and the
-// report's times are not among them, so a report that only says "still so" writes no event.
+// report's times are not among them, so a report that only says "still so" writes no event. Nor are
+// the title and the outcome: they are free text, and every reader may list events (RU-7).
 func RunChanges(before *ScheduledRun, after ScheduledRun) []Change {
+	now := runRow(after.RunReport)
+	now.names = slices.DeleteFunc(now.names, func(n string) bool { return n == fieldTitle || n == fieldOutcome })
 	if before == nil {
-		return rowChanges(nil, runRow(after.RunReport))
+		return rowChanges(nil, now)
 	}
 	was := runRow(before.RunReport)
-	return rowChanges(&was, runRow(after.RunReport))
+	return rowChanges(&was, now)
 }
 
 func runRow(r RunReport) row {
 	return row{
-		names: []string{"source", "run_id", "job", fieldTitle, "model", "state", "started_at", "ended_at", "outcome"},
+		names: []string{"source", "run_id", fieldJob, fieldTitle, fieldModel, fieldState, "started_at", "ended_at", fieldOutcome},
 		values: map[string]any{
-			"source": r.Source, "run_id": r.RunID, "job": r.Job, fieldTitle: optional(r.Title), "model": optional(r.Model),
-			"state": string(r.State), "started_at": r.StartedAt, "ended_at": optional(r.EndedAt), "outcome": optional(r.Outcome),
+			"source": r.Source, "run_id": r.RunID, fieldJob: r.Job, fieldTitle: optional(r.Title), fieldModel: optional(r.Model),
+			fieldState: string(r.State), "started_at": r.StartedAt, "ended_at": optional(r.EndedAt), fieldOutcome: optional(r.Outcome),
 		},
 	}
 }

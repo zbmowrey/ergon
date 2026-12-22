@@ -1341,3 +1341,8 @@ can see it beside the tasks; it is not work Ergon hands out (ERG-1637).
   source.
 - **RU-6 Age.** How old a run's news is counts from `last_reported_at`, so it does not depend on the
   scheduler's clock. Silence is not an end: Ergon never closes a run by itself.
+- **RU-7 A run's text can be removed.** `admin.redact` (E-7) takes the `job`, `title`, `model` or
+  `outcome` of a run, by its `id`, ended or not. From then on the marker stays: a later report changes
+  the rest of the run but does not bring that text back, and is compared (RU-3, RU-5) as if it held
+  the marker. A run's events never hold its `title` or `outcome`: every reader may list events, over
+  MCP too. The scheduler's own idempotency records keep their answers until they expire (W3-09d).

@@ -1,6 +1,7 @@
 package rest_test
 
 import (
+	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
@@ -17,13 +18,7 @@ import (
 func TestPostRunsTakesAReport(t *testing.T) {
 	h := harness.NewCore(t)
 	srv := rest.New(h.Core, transport.Config{Verify: h.Authenticate})
-	as := func(handle string, caps ...domain.Capability) api {
-		token := harness.Token(t, h, handle, caps, caps)
-		return api{t: t, h: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			r.Header.Set("Authorization", "Bearer "+token)
-			srv.ServeHTTP(w, r)
-		})}
-	}
+	as := func(handle string, caps ...domain.Capability) api { return bearer(t, h, srv, handle, caps...) }
 	a := as("sample-scheduler", domain.CapReport)
 	post := func(a api, seq, state, ended string) *reply {
 		return a.do(http.MethodPost, "/api/v1/runs", "application/json", strings.NewReader(
@@ -63,4 +58,58 @@ func TestPostRunsTakesAReport(t *testing.T) {
 		wantProblem(t, reader.do(http.MethodGet, "/api/v1/runs?"+bad, "", nil), http.StatusBadRequest, "invalid_parameter")
 	}
 	wantProblem(t, a.do(http.MethodGet, "/api/v1/runs", "", nil), http.StatusForbidden, "forbidden")
+}
+
+// TestARunIsRedactedOverREST: only admin redacts a run's text; then no reader finds it, in the run or
+// in the events, and the scheduler's own repeat is still a duplicate (RU-7). A NUL is a 422, which
+// SR-4 does not repeat.
+func TestARunIsRedactedOverREST(t *testing.T) {
+	h := harness.NewCore(t)
+	srv := rest.New(h.Core, transport.Config{Verify: h.Authenticate})
+	scheduler, reader := bearer(t, h, srv, "sample-scheduler", domain.CapReport), bearer(t, h, srv, "sample-reader", domain.CapRead)
+	admin := bearer(t, h, srv, "sample-admin", domain.CapAdmin)
+	report := func(title string) *reply {
+		quoted, err := json.Marshal(title)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return scheduler.do(http.MethodPost, "/api/v1/runs", "application/json", strings.NewReader(
+			`{"source":"sched-a","run_id":"run-1","seq":1,"job":"private-job","state":"succeeded","started_at":"2026-01-05T09:00:00Z",`+
+				`"ended_at":"2026-01-05T09:30:00Z","observed_at":"2026-01-05T09:30:00Z","title":`+string(quoted)+`,"outcome":"private-outcome"}`))
+	}
+	nul := report("a\x00b")
+	wantProblem(t, nul, http.StatusUnprocessableEntity, "validation_failed")
+	if !strings.Contains(string(nul.Body), `"malformed"`) {
+		t.Errorf("a NUL: %s", nul.Body)
+	}
+	run, _ := decode(t, report("private-title"))["run"].(map[string]any)
+	id, _ := run["id"].(string)
+	for _, field := range []string{"job", "title", "outcome"} {
+		body := `{"entity":"run","id":"` + id + `","field":"` + field + `","reason":"by mistake"}`
+		for _, a := range []api{scheduler, reader} {
+			wantProblem(t, a.do(http.MethodPost, "/api/v1/admin/redact", "application/json", strings.NewReader(body)), http.StatusForbidden, "forbidden")
+		}
+		if res := admin.do(http.MethodPost, "/api/v1/admin/redact", "application/json", strings.NewReader(body)); res.StatusCode != http.StatusOK {
+			t.Fatalf("redact %s: %d %s", field, res.StatusCode, res.Body)
+		}
+	}
+	for _, path := range []string{"/runs", "/events?entity=run"} {
+		res := reader.do(http.MethodGet, "/api/v1"+path, "", nil)
+		if body := string(res.Body); res.StatusCode != http.StatusOK || strings.Contains(body, "private") || !strings.Contains(body, domain.RedactedMarker) {
+			t.Errorf("%s after the redaction: %d %s", path, res.StatusCode, body)
+		}
+	}
+	if again := report("private-title"); again.StatusCode != http.StatusOK || strings.Contains(string(again.Body), "private") || decode(t, again)["verdict"] != "duplicate" {
+		t.Errorf("the same report again: %d %s", again.StatusCode, again.Body)
+	}
+}
+
+// bearer is the API as a new actor that holds caps, by its own token.
+func bearer(t *testing.T, h harness.Core, srv http.Handler, handle string, caps ...domain.Capability) api {
+	t.Helper()
+	token := harness.Token(t, h, handle, caps, caps)
+	return api{t: t, h: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Header.Set("Authorization", "Bearer "+token)
+		srv.ServeHTTP(w, r)
+	})}
 }

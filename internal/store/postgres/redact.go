@@ -26,6 +26,11 @@ func (s *Store) RedactComment(ctx context.Context, c domain.Comment) error {
 	return updated(s.q(ctx).RedactComment(ctx, sqlcdb.RedactCommentParams{ID: c.ID, Body: c.Body}))
 }
 
+// RedactRun writes the run's texts.
+func (s *Store) RedactRun(ctx context.Context, r domain.ScheduledRun) error {
+	return updated(s.q(ctx).RedactRun(ctx, sqlcdb.RedactRunParams{ID: r.ID, Job: r.Job, Title: nstr(r.Title), Model: nstr(r.Model), Outcome: nstr(r.Outcome)}))
+}
+
 // RedactAttachment writes the attachment's text fields and redacted_at, and deletes a redacted
 // file's chunks.
 func (s *Store) RedactAttachment(ctx context.Context, a domain.Attachment) error {
