@@ -149,6 +149,10 @@ async function main() {
         await page.goto(base + '/workers');
         await audit(page, 'Workers');
         await keyboardWalk(page, 'Workers');
+        await page.goto(base + '/today');
+        await page.getByTestId('today-done').waitFor();
+        await audit(page, 'Today');
+        await keyboardWalk(page, 'Today');
         await page.goto(base + '/flow?project=' + project);
         await audit(page, 'Flow');
         await keyboardWalk(page, 'Flow');

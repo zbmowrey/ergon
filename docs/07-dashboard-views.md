@@ -40,7 +40,7 @@ and where their code lives (`01-architecture.md`), what they look like (`wirefra
 
 Every view sits in one frame:
 
-- **Top bar:** the view switcher (List, Board, Waiting on me, Workers, Flow), the saved views menu
+- **Top bar:** the view switcher (Today, List, Board, Waiting on me, Workers, Flow), the saved views menu
   (section 8), a text search box (O-02 criterion 2), and three counts that are always visible:
   **Stuck** (tasks with `attention` = `stuck`), **Slow** (`attention` = `slow`) and **Waiting on
   me** (tasks with `waiting_on_owner`). Each count is a link that filters the current view to those
@@ -60,6 +60,7 @@ Every view sits in one frame:
 | **Board** | Work moving through the statuses, a column each | O-07, O-11, O-16, O-18 | `/board` |
 | **Detail pane** | All of one task: fields, timeline, attempts, history; break-glass edits | O-03 to O-05, O-14, O-15, O-17 | `?task=ERG-142` on any view; `/t/ERG-142` opens the List with it |
 | **Waiting on me** | Every question, approval and review that waits for the owner, oldest first | O-10 | `/waiting` |
+| **Today** | What one local day finished; now: who works, what waits, what is next | ERG-1628 (owner, 2026-12-22) | `/today` |
 | **Workers** | Who holds what, how each lease is doing, which lanes are waiting with nobody pulling | O-18 | `/workers` |
 | **Flow** | Throughput, cycle time, lead time, WIP for a period | O-20 | `/flow` |
 | **Settings** | Slow and stuck thresholds, lanes, tags | O-13 | `/settings` |
@@ -215,6 +216,37 @@ actor lacks; the scope boxes the actor lacks are disabled, not hidden (`04-api.m
 
 An address with an unknown key shows "No task ERG-999" with a link to the List (O-19 criterion 3);
 an unknown saved view shows "No saved view named …". Neither is an error page.
+
+### 3.8 Today
+
+**Purpose** (ERG-1628, owner 2026-12-22): one page that says what was done today and what is next.
+
+**Data.** One local day, today by default: `date` (YYYY-MM-DD) and `zone` (an IANA name) in the
+address, `instance.time_zone` when no zone is named. A day runs from its first instant to the next
+day's, so it has 23 or 25 hours when the clocks change; a day that has not begun is refused.
+- **Done:** tasks that are `done` with `closed_at` inside the day (`task.list`), latest first, with
+  the result that stands (`attempt.get`). A task counts once however many attempts it took; one in
+  review or reopened since does not count, nor does a task of type `group`. Dropped tasks are a
+  separate count. This list and Waiting show 50 rows and say how many more there are. Flow (3.5) leaves out every
+  parent and reads the history of moves, so its number for the day can differ.
+- **Active work:** every open attempt (`attempt.list`) with holder, tab, model, time since the claim
+  and lease state. Only a live lease counts as working; a model not recorded is said to be so.
+- **Waiting or blocked:** tasks in `needs_owner`, `in_review` or `blocked`, longest wait first, each
+  with its reason and open questions. A task that has an open question but waits for nothing (it
+  moves, or is closed: Q-8) is listed apart, under "Open questions on other tasks", and not counted.
+- **Next in the queue:** the first 10 tasks a claim would take (`queue.peek` over every lane, each
+  task once, in the order of 02#13.5).
+
+All but Done say how things stand now, so a past day does not show them.
+
+**Not shown:** Conductor's scheduled jobs hold no Ergon attempt, and a plan Conductor keeps
+elsewhere is not the queue's order. The page says so (decision ERG-1628).
+
+**Live:** as section 6: on a signal, and every 30 seconds while shown. With no `date` the server
+works out the day at each read, so a page left open moves to the next day. A past day refreshes
+only the frame's counts. **Empty, error and
+offline:** each list says it is empty or why it could not be read, never 0 for a failed read; a page
+that cannot reach Ergon is marked not current, with the time it was read.
 
 ## 4. Markers and words
 
