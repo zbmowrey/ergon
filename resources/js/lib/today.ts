@@ -80,7 +80,8 @@ export function totalWords(s: TodaySection<unknown>): string {
 
 /** How many open attempts have a live lease: a late or expired one is not counted as working. */
 export function workingWords(s: TodaySection<ActiveRow>): string {
-    return s.problem ? 'unavailable' : String(s.items.filter((a) => a.lease_state === 'live').length);
+    if (s.problem) return 'unavailable';
+    return s.items.filter((a) => a.lease_state === 'live').length + (s.more ? '+' : '');
 }
 
 /** Who worked on it: the holder, its tab and its model, saying so when no model was recorded. */
