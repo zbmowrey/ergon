@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/url"
 	"slices"
+	"strings"
 	"time"
 
 	"go.laravel.com/inertia"
@@ -19,6 +20,8 @@ import (
 const (
 	// ListRows is how many finished, and how many waiting, tasks the page lists; the totals count them all.
 	ListRows = 50
+	// summaryMax is how much of a result's summary a row holds, in characters.
+	summaryMax = 280
 )
 
 // Day says which day the page covers and how to reach the ones beside it.
@@ -85,8 +88,10 @@ func (rd reader) page(ctx context.Context, query url.Values, now time.Time) (Pag
 		return out, nil
 	}
 	out.Day = w.day()
-	out.Done, err = SectionOf(rd.done(ctx, w, &out.Dropped))
-	return out, err
+	if out.Done, err = SectionOf(rd.done(ctx, w, &out.Dropped)); err != nil || !w.IsToday {
+		return out, err
+	}
+	return out, rd.now(ctx, &out)
 }
 
 func unless(ok bool, err error) error {
@@ -168,4 +173,16 @@ func taskRow(t domain.Task) map[string]any {
 	return map[string]any{
 		"key": t.Key, "title": t.Title, "status": t.Status, "priority": t.Priority, "project": t.Project, "lane": t.Lane,
 	}
+}
+
+// Short is the start of a text, cut at summaryMax characters.
+func Short(s *string) *string {
+	if s == nil {
+		return nil
+	}
+	text := []rune(strings.TrimSpace(*s))
+	if len(text) > summaryMax {
+		return new(strings.TrimSpace(string(text[:summaryMax])) + "…")
+	}
+	return new(string(text))
 }
