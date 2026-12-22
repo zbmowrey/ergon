@@ -229,8 +229,8 @@ day's, so it has 23 or 25 hours when the clocks change; a day that has not begun
   review or reopened since does not count, nor does a task of type `group`. Dropped tasks are a
   separate count. This list and Waiting show 50 rows and say how many more there are. Flow (3.5) leaves out every
   parent and reads the history of moves, so its number for the day can differ.
-- **Active work:** every open attempt (`attempt.list`) with holder, tab, model, time since the claim
-  and lease state. Only a live lease counts as working; a model not recorded is said to be so.
+- **Active work:** the open attempts (`attempt.list`, at most the 200 oldest claims) with holder, tab,
+  model, time since the claim and lease state. Only a live lease counts as working; a model not recorded is said to be so.
 - **Waiting or blocked:** tasks in `needs_owner`, `in_review` or `blocked`, longest wait first, each
   with its reason and open questions. A task that has an open question but waits for nothing (it
   moves, or is closed: Q-8) is listed apart, under "Open questions on other tasks", and not counted.
