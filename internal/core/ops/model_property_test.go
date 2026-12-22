@@ -49,6 +49,7 @@ func modelProperty(tb testing.TB, change ...func(*ops.Ports)) func(*rapid.T) {
 		m := &model{
 			h: harness.NewCore(tb, change...), keys: map[keyID]keyed{}, tags: map[string]domain.Tag{},
 			lanes: map[string]domain.Lane{domain.LaneAny: domain.BuiltinLane()}, views: domain.BuiltinViews(domain.ViewsBuiltAt()),
+			runs: map[string]domain.ScheduledRun{},
 		}
 		m.seed(rt)
 		rt.Repeat(m.actions())
@@ -80,6 +81,8 @@ type model struct {
 	questions []domain.Question
 	// views are the views as stored, the built-in ones first; see model_view_test.go.
 	views []domain.View
+	// runs are the runs reported, by run id; see model_run_test.go.
+	runs map[string]domain.ScheduledRun
 }
 
 // sent is a write call made, which the model may send again: a retry with the same key.
@@ -182,6 +185,7 @@ func (m *model) actions() map[string]func(*rapid.T) {
 		ops.OpQuestionAnswer:       m.questionAnswer,
 		ops.OpQuestionWithdraw:     m.questionWithdraw,
 		ops.OpQuestionList:         m.questionList,
+		ops.OpRunReport:            m.runReport,
 		"clock":                    m.clock,
 	}
 	maps.Copy(a, m.viewActions())

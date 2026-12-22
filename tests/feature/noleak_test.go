@@ -54,6 +54,7 @@ func leakBodies() map[string]map[string]any {
 		ops.OpActorSave:          {"display_name": ownersWords, "kind": "agent", "agent_kind": "test", "capabilities": []string{"read"}},
 		ops.OpLaneSave:           {"name": ownersWords, "description": ownersWords},
 		ops.OpViewSave:           {"name": ownersWords, "kind": "list", "query": "q=" + url.QueryEscape(ownersWords)},
+		ops.OpRunReport:          {"source": "leak", "run_id": "leak-1", "seq": 1, "job": ownersWords, "outcome": ownersWords, "state": "running", "started_at": "2026-01-05T09:00:00Z", "observed_at": "2026-01-05T09:00:00Z"},
 		ops.OpAttachmentAdd:      {"kind": "link", "url": "https://example.com/leak", "title": ownersWords, "description": ownersWords},
 		ops.OpTagUpdate:          {"description": ownersWords},
 		ops.OpTaskTag:            {"names": []string{"leak-tag-2"}},

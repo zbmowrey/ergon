@@ -1018,6 +1018,7 @@ dashboard each offer them under their own shapes and names, and add nothing of t
 | `task.restore` | admin | | DL-3: clears `deleted_at` | A U |
 | `credential.issue` | admin | Actor, `name`, `scopes`, `expires_at` | Issues a token and returns its secret once (`04-api.md` section 3.1) | A U |
 | `credential.revoke` | admin; any actor for its own | Credential; `reason` | Sets `revoked_at` (`04-api.md` section 3.1) | A U |
+| `run.report` | report | A whole report of one run (section 22) | Creates or moves on a scheduled run (RU-2 to RU-5); touches no task | A |
 | `view.save` | admin | The view's fields (`07-dashboard-views.md` section 8); `expected_version` when replacing | Creates or replaces a saved view | A U |
 | `view.delete`, `view.set_default`, `view.move` | admin | The view; for `move`, its new `position` | `07-dashboard-views.md` section 8 (SV-4: built-in views are hidden, not deleted) | U |
 | `lease.sweep` | system | | CL-8. Not callable from outside | none |

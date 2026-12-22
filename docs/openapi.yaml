@@ -1425,6 +1425,42 @@ paths:
         "429": {$ref: '#/components/responses/TooManyRequests'}
         "503": {$ref: '#/components/responses/Unavailable'}
         default: {$ref: '#/components/responses/Internal'}
+  /runs:
+    post:
+      operationId: run.report
+      summary: 'Report a scheduler''s run: its state, times and outcome; a late or repeated report changes nothing (RU-3)'
+      tags: [run]
+      x-ergon-capability: [report]
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RunReport'}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RunReported'}
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RunReported'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "409": {$ref: '#/components/responses/Conflict'}
+        "413": {$ref: '#/components/responses/ContentTooLarge'}
+        "415": {$ref: '#/components/responses/UnsupportedMediaType'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
   /settings/{key}:
     put:
       operationId: setting.set
@@ -6426,6 +6462,113 @@ components:
           description: The owner's handle, when a relay records the owner's review (A-3).
       required: [note]
       additionalProperties: false
+    RunReport:
+      type: object
+      properties:
+        source:
+          type: string
+          description: The scheduler's instance, a slug that stays the same across restarts.
+        run_id:
+          type: string
+          description: 'The run''s stable id in the source: at most 200 printable ASCII characters, no spaces.'
+        seq:
+          type: integer
+          description: From 1, higher with every new report of the run; the same when a report is sent again.
+        job:
+          type: string
+          description: The job's name, at most 200 characters; never changes for a run.
+        title:
+          type: [string, "null"]
+        model:
+          type: [string, "null"]
+        state:
+          type: string
+          enum: [running, waiting, succeeded, failed, cancelled, lost]
+        started_at:
+          type: string
+          description: Never changes for a run.
+          format: date-time
+        ended_at:
+          type: [string, "null"]
+          description: Required once the state is an end, null before.
+          format: date-time
+        observed_at:
+          type: string
+          description: The scheduler's clock when it saw what this report says.
+          format: date-time
+        outcome:
+          type: [string, "null"]
+          description: One line, at most 500 characters.
+        reason:
+          type: [string, "null"]
+          description: 'Why: recorded on the event (OP-7).'
+      required: [source, run_id, seq, job, state, started_at, observed_at]
+      additionalProperties: false
+    RunReported:
+      type: object
+      properties:
+        verdict:
+          type: string
+          description: Only applied changed the run; send none of them again.
+          enum: [applied, duplicate, stale, ended]
+        run:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            reporter:
+              type: string
+              format: uuid
+            source:
+              type: string
+            run_id:
+              type: string
+            seq:
+              type: integer
+            job:
+              type: string
+            title:
+              type: [string, "null"]
+            model:
+              type: [string, "null"]
+            state:
+              type: string
+              enum: [running, waiting, succeeded, failed, cancelled, lost]
+            started_at:
+              type: string
+              format: date-time
+            ended_at:
+              type: [string, "null"]
+              format: date-time
+            observed_at:
+              type: string
+              description: The scheduler's clock when it saw this.
+              format: date-time
+            outcome:
+              type: [string, "null"]
+            first_reported_at:
+              type: string
+              format: date-time
+            last_reported_at:
+              type: string
+              description: Ergon's clock at the last applied report.
+              format: date-time
+          description: A scheduled run as its scheduler last reported it (domain model section 22). Not a task or an attempt.
+          required:
+            - id
+            - reporter
+            - source
+            - run_id
+            - seq
+            - job
+            - state
+            - started_at
+            - observed_at
+            - first_reported_at
+            - last_reported_at
+      description: The run as it now stands and what became of the report.
+      required: [verdict, run]
     SearchHits:
       type: object
       properties:
