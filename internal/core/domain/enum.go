@@ -152,6 +152,8 @@ const (
 	CapDispatch Capability = "dispatch"
 	CapRelay    Capability = "relay"
 	CapAdmin    Capability = "admin"
+	// CapReport lets a scheduler report its runs (02#22), and nothing else.
+	CapReport Capability = "report"
 )
 
 // Entity is what kind of row an audit event is about (02#5, 02#12).
@@ -171,6 +173,7 @@ const (
 	EntitySetting    Entity = "setting"
 	EntityView       Entity = "view"
 	EntityCredential Entity = "credential"
+	EntityRun        Entity = "run"
 )
 
 // ReasonsFor returns the status reasons a task in status s may carry (02#5), and whether it may
@@ -247,7 +250,7 @@ func Enums() []Enum {
 		enum("source_kind", SourceConversation, SourceAgentSession, SourceSchedule, SourceDashboard,
 			SourceImport, SourceAPI),
 		words("actor_kind", "human agent system"),
-		enum("capability", CapRead, CapProduce, CapConsume, CapDispatch, CapRelay, CapAdmin),
+		enum("capability", CapRead, CapProduce, CapConsume, CapDispatch, CapRelay, CapAdmin, CapReport),
 		words("link_kind", "depends_on duplicate_of supersedes follow_up_of related_to"),
 		words("comment_kind", "note decision tried failed worked learned next"),
 		words("attachment_kind", "file link path commit pull_request knowledge"),
@@ -257,7 +260,8 @@ func Enums() []Enum {
 		words("question_state", "open answered withdrawn"),
 		enum("surface", SurfaceAPI, SurfaceMCP, SurfaceUI, SurfaceSystem),
 		enum("entity", EntityTask, EntityComment, EntityAttachment, EntityLink, EntityAttempt, EntityQuestion,
-			EntityActor, EntityLane, EntityTag, EntitySetting, EntityView, EntityCredential),
+			EntityActor, EntityLane, EntityTag, EntitySetting, EntityView, EntityCredential, EntityRun),
+		enum("run_state", RunStates()...),
 	}
 }
 

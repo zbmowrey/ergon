@@ -135,8 +135,8 @@ expired or revoked token (the `detail` differs; the code does not), so a probe l
 
 ### 3.2 Scopes
 
-Scopes are the six capabilities of `02-domain-model.md` section 3, by the same names: `read`,
-`produce`, `consume`, `dispatch`, `relay`, `admin` (API-06). A call is allowed when the
+Scopes are the seven capabilities of `02-domain-model.md` section 3, by the same names: `read`,
+`produce`, `consume`, `dispatch`, `relay`, `admin`, `report` (API-06). A call is allowed when the
 token's scopes **and** the actor's capabilities both include what the operation needs, so
 narrowing an actor narrows every token it holds at once. A token cannot be issued with a scope its
 actor lacks. A refused call answers 403 `forbidden` naming the missing capability.
@@ -147,7 +147,8 @@ Typical tokens (examples, not built-in):
 |---|---|
 | `conductor` (dispatcher, talks with the owner) | read, produce, dispatch, relay |
 | `worker-1` to `worker-4` | read, consume |
-| the owner's script token | all six |
+| the owner's script token | all seven |
+| a scheduler that reports its runs | report |
 | a read-only dashboard export | read |
 
 ### 3.3 Session context and speaking for the owner

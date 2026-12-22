@@ -117,6 +117,7 @@ An **actor** is an authenticated identity. How it proves who it is (token, sessi
 | `dispatch` | Claim a task for another actor, act on attempts it claimed, record nudges, hold a worker | Consumer (dispatcher) |
 | `relay` | Record the owner's words, answers, approvals and review decisions on the owner's behalf | Producer talking with the owner |
 | `admin` | Answer, approve and review in its own name; manage actors, lanes and settings; redact | Observer |
+| `report` | Report the runs of a scheduler (section 22), and nothing else: not even `read` comes with it | none: a scheduler |
 
 Rules:
 
@@ -305,7 +306,7 @@ grows by adding values; a value is never renamed or reused.
 | `reasoning_effort` | `low` · `medium` · `high` · `xhigh` · `max` |
 | `source_kind` | `conversation` · `agent_session` · `schedule` · `dashboard` · `import` · `api` |
 | `actor_kind` | `human` · `agent` · `system` |
-| `capability` | `read` · `produce` · `consume` · `dispatch` · `relay` · `admin` |
+| `capability` | `read` · `produce` · `consume` · `dispatch` · `relay` · `admin` · `report` |
 | `link_kind` | `depends_on` · `duplicate_of` · `supersedes` · `follow_up_of` · `related_to` |
 | `comment_kind` | `note` · `decision` · `tried` · `failed` · `worked` · `learned` · `next` |
 | `attachment_kind` | `file` · `link` · `path` · `commit` · `pull_request` · `knowledge` |
@@ -314,7 +315,8 @@ grows by adding values; a value is never renamed or reused.
 | `attempt_outcome` | `done` · `partial` · `blocked` · `failed` · `released` · `expired` · `cancelled` |
 | `question_state` | `open` · `answered` · `withdrawn` |
 | `surface` | `api` · `mcp` · `ui` · `system` |
-| `entity` | `task` · `comment` · `attachment` · `link` · `attempt` · `question` · `actor` · `lane` · `tag` · `setting` · `view` · `credential` (FX-04) |
+| `entity` | `task` · `comment` · `attachment` · `link` · `attempt` · `question` · `actor` · `lane` · `tag` · `setting` · `view` · `credential` (FX-04) · `run` |
+| `run_state` | `running` · `waiting` · `succeeded` · `failed` · `cancelled` · `lost` (section 22) |
 
 ## 6. Tags and lanes
 

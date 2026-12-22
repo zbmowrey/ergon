@@ -17,7 +17,7 @@ func TestBuiltinsHaveTheirFixedIDs(t *testing.T) {
 	if actors[0].ID != domain.SystemActorID() || actors[0].Can(domain.CapAdmin) || !actors[0].Can(domain.CapRead) {
 		t.Errorf("system: %+v", actors[0])
 	}
-	if owner := actors[1]; owner.ID != domain.OwnerActorID() || !owner.IsOwner || owner.Kind != domain.ActorHuman || len(owner.Capabilities) != 6 {
+	if owner := actors[1]; owner.ID != domain.OwnerActorID() || !owner.IsOwner || owner.Kind != domain.ActorHuman || len(owner.Capabilities) != 7 {
 		t.Errorf("owner: %+v", owner)
 	}
 }
