@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/zbmowrey/ergon/internal/core/ops"
+	"github.com/zbmowrey/ergon/internal/harness"
 	"github.com/zbmowrey/ergon/internal/store/postgres"
 )
 
@@ -17,7 +18,7 @@ func TestThePruneLeavesAKeyInUse(t *testing.T) {
 	store := postgres.New(unit.Handle)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	now := time.Now()
+	now := harness.Epoch
 	r := ops.IdempotencyRecord{Actor: actor, Key: "again", Operation: "run.report", Answer: []byte("{}"), CreatedAt: now.Add(-2 * ops.IdempotencyRetention)}
 	if err := store.PutIdempotencyRecord(ctx, r); err != nil {
 		t.Fatal(err)
