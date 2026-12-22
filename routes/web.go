@@ -13,6 +13,7 @@ import (
 	"github.com/zbmowrey/ergon/handlers/settings"
 	"github.com/zbmowrey/ergon/handlers/taskpage"
 	"github.com/zbmowrey/ergon/handlers/tasks"
+	"github.com/zbmowrey/ergon/handlers/today"
 	"github.com/zbmowrey/ergon/handlers/views"
 	"github.com/zbmowrey/ergon/handlers/waiting"
 	"github.com/zbmowrey/ergon/handlers/workers"
@@ -46,6 +47,7 @@ func Web(route *routing.Router, _ *config.Config) {
 		route.Post("/t/{key}/links", taskpage.Link)
 		route.Post("/t/{key}/links/remove", taskpage.Unlink)
 		route.Get("/waiting", waiting.Index).Name("waiting")
+		route.Get("/today", today.Show).Name("today")
 		route.Get("/flow", flow.Show).Name("flow")
 		route.Get("/workers", workers.Show).Name("workers")
 		route.Post("/workers/{handle}/hold", workers.Place)
