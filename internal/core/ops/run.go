@@ -62,15 +62,13 @@ func (c *Core) ReportRun(ctx context.Context, caller domain.Caller, in RunReport
 // reportedRun is the caller's stored run the report is about, under the runs' lock; nil when it is
 // the first report of it.
 func (c *Core) reportedRun(ctx context.Context, caller domain.Caller, in domain.RunReport) (*domain.ScheduledRun, error) {
-	if err := c.ports.Runs.LockRuns(ctx); err != nil {
-		return nil, err
+	var r domain.ScheduledRun
+	err := c.ports.Runs.LockRuns(ctx)
+	if err == nil {
+		r, err = c.ports.Runs.FindRun(ctx, caller.ActorID, in.Source, in.RunID)
 	}
-	r, err := c.ports.Runs.FindRun(ctx, caller.ActorID, in.Source, in.RunID)
-	switch {
-	case errors.Is(err, ErrNotFound):
+	if errors.Is(err, ErrNotFound) {
 		return nil, nil //nolint:nilnil // no run yet is not an error: the report makes it
-	case err != nil:
-		return nil, err
 	}
-	return &r, nil
+	return &r, err
 }
