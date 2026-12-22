@@ -247,6 +247,31 @@ type ViewStore interface {
 	LockViews(ctx context.Context) error
 }
 
+// RunStore keeps the scheduled runs (02#22). No task, attempt or queue read touches them (RU-1).
+type RunStore interface {
+	// Run and FindRun read one run, or return ErrNotFound.
+	Run(ctx context.Context, id uuid.UUID) (domain.ScheduledRun, error)
+	FindRun(ctx context.Context, reporter uuid.UUID, source, runID string) (domain.ScheduledRun, error)
+	// PutRun stores r, as a new run or over the one with its id. A stored run that has ended, or
+	// whose seq is not lower than r's, is left as it is (RU-3, RU-4).
+	PutRun(ctx context.Context, r domain.ScheduledRun) error
+	// ListRuns reads at most q.Limit runs that q matches, newest start first, then by id.
+	ListRuns(ctx context.Context, q RunQuery) ([]domain.ScheduledRun, error)
+	// LockRuns holds the runs for the unit of work of ctx, so first reports of one run queue up.
+	LockRuns(ctx context.Context) error
+}
+
+// RunQuery selects a page of runs: of the source when set, of the states named (every one when
+// none), that ended at or after EndedFrom and before EndedBefore when set, after the run the page
+// before ended with.
+type RunQuery struct {
+	Source                 *string
+	States                 []domain.RunState
+	EndedFrom, EndedBefore *time.Time
+	After                  *domain.ScheduledRun
+	Limit                  int
+}
+
 // TagStore keeps the tags (02#6). A tag is created the first time a task uses it.
 type TagStore interface {
 	// Tag reads one tag by name, or returns ErrNotFound.

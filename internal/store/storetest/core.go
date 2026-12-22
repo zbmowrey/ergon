@@ -47,7 +47,7 @@ func newRig(t *testing.T, s Subject, change ...func(*ops.Ports)) rig {
 	ports := ops.Ports{
 		Clock: r.clock, IDs: ids{}, Unit: s.Unit, Signals: r.signals, Tasks: s.Tasks, Actors: s.Actors, Lanes: s.Lanes,
 		Tags: s.Tags, Attachments: s.Attachments, Links: s.Links, Comments: s.Comments, Attempts: s.Attempts, Questions: s.Questions, Queue: s.Queue, Events: s.Events, Idempotency: s.Idempotency, Settings: s.Settings,
-		Credentials: s.Credentials, Views: s.Views, Secrets: secrets{}, Blobs: s.Blobs, Media: ops.MediaTypeFunc(func([]byte) string { return "application/octet-stream" }),
+		Credentials: s.Credentials, Views: s.Views, Runs: s.Runs, Secrets: secrets{}, Blobs: s.Blobs, Media: ops.MediaTypeFunc(func([]byte) string { return "application/octet-stream" }),
 	}
 	filer := worker("filer")
 	filer.ID, filer.Capabilities = user, []domain.Capability{domain.CapRead, domain.CapProduce}

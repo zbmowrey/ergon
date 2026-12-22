@@ -84,6 +84,7 @@ func Ports() ops.Ports {
 		Settings:    store,
 		Credentials: store,
 		Views:       store,
+		Runs:        store,
 		Secrets:     cryptoSecrets{},
 	}
 }
