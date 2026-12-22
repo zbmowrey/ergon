@@ -30,11 +30,12 @@ func TestADayIsMidnightToMidnightInItsZoneAlsoWhenTheClocksChange(t *testing.T) 
 	}{
 		{url.Values{}, "2026-12-21T05:00:00Z", "2026-12-22T05:00:00Z", true},
 		{url.Values{"zone": {"UTC"}}, "2026-12-22T00:00:00Z", "2026-12-23T00:00:00Z", true},
-		{url.Values{"date": {"2026-03-08"}}, "2026-03-08T05:00:00Z", "2026-03-09T04:00:00Z", false},                               // 23 hours
-		{url.Values{"date": {"2026-11-01"}}, "2026-11-01T04:00:00Z", "2026-11-02T05:00:00Z", false},                               // 25 hours
-		{url.Values{"date": {"2026-09-06"}, "zone": {"America/Santiago"}}, "2026-09-06T04:00:00Z", "2026-09-07T03:00:00Z", false}, // no midnight
-		{url.Values{"date": {"2026-09-05"}, "zone": {"America/Santiago"}}, "2026-09-05T04:00:00Z", "2026-09-06T04:00:00Z", false},
-		{url.Values{"date": {"2026-11-01"}, "zone": {"America/Havana"}}, "2026-11-01T04:00:00Z", "2026-11-02T05:00:00Z", false}, // two midnights
+		{url.Values{"date": {"2026-03-08"}}, "2026-03-08T05:00:00Z", "2026-03-09T04:00:00Z", false}, // 23 hours
+		{url.Values{"date": {"2026-11-01"}}, "2026-11-01T04:00:00Z", "2026-11-02T05:00:00Z", false}, // 25 hours
+		// Past years: a zone's rules for a coming change differ between copies of the zone data.
+		{url.Values{"date": {"2024-09-08"}, "zone": {"America/Santiago"}}, "2024-09-08T04:00:00Z", "2024-09-09T03:00:00Z", false}, // no midnight
+		{url.Values{"date": {"2024-09-07"}, "zone": {"America/Santiago"}}, "2024-09-07T04:00:00Z", "2024-09-08T04:00:00Z", false},
+		{url.Values{"date": {"2024-11-03"}, "zone": {"America/Havana"}}, "2024-11-03T04:00:00Z", "2024-11-04T05:00:00Z", false}, // two midnights
 	} {
 		w, problem := today.WindowOf(c.query, newYork, now)
 		if problem != "" || !w.From.Equal(instant(t, c.from)) || !w.To.Equal(instant(t, c.to)) || w.IsToday != c.today {
