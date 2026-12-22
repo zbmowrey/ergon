@@ -1048,6 +1048,7 @@ this table says what must be answerable.
 | `flow.summary` | Counts of tasks by status and lane, counts by flag, and the tasks that need attention. The numbers themselves are defined in `07-dashboard-views.md` |
 | `lane.list`, `tag.list`, `actor.list`, `actor.me` | The lanes, tags and actors; who the caller is and what it may do |
 | `credential.list` | Credentials without secrets, newest first; an actor sees its own, an admin all (`04-api.md` section 3.1) |
+| `run.list` | Scheduled runs, newest start first, by source, state and when they ended, with when the last report came (section 22) |
 | `view.list` | The owner's saved views and the built-in ones, in menu order (`07-dashboard-views.md` section 8) |
 | `meta.describe` | The enums, the fields with their rules, the limits and the settings, so that an agent can learn what is valid without this doc |
 | `system.health` | Whether Ergon is up, and when the lease sweep last ran |

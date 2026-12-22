@@ -93,6 +93,7 @@ func TestTS5_EveryRouteAnswersAsTheContractSays(t *testing.T) {
 		{ops.OpViewSave, http.MethodPost, "/views", `{"name":"TS-5 walk","kind":"list","query":"tag=ts5"}`},
 		{ops.OpViewList, http.MethodGet, "/views", ""},
 		{ops.OpRunReport, http.MethodPost, "/runs", `{"source":"ts5","run_id":"walk","seq":1,"job":"walk","state":"running","started_at":"2026-01-05T09:00:00Z","observed_at":"2026-01-05T09:00:00Z"}`},
+		{ops.OpRunList, http.MethodGet, "/runs?source=ts5&state=running,waiting&limit=1", ""},
 	}, ts5QueueSteps(), ts5Reviews(), ts5QuestionSteps()) {
 		path, sent := s.path, s.body
 		for name, v := range vars {

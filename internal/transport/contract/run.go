@@ -30,3 +30,15 @@ func runReportOp() Operation {
 		req("verdict", described(oneOfWords("applied", "duplicate", "stale", "ended"), "Only applied changed the run; send none of them again.")),
 		req("run", Run())), Status: http.StatusOK, Upsert: true}
 }
+
+func runListOp() Operation {
+	answer := object("A page of runs, newest start first, with how old the news is.",
+		req("items", listOf(Run())), maybe("next_cursor", str()), req("as_of", described(when(), "Ergon's clock at the read.")),
+		maybe("last_report_at", when()), maybe("last_report_age_seconds", integer()))
+	return Operation{Name: ops.OpRunList, args: append([]member{
+		opt("source", described(str(), "Only this source's runs; the last report is then this source's too.")),
+		opt("state", described(listOf(enumOf("run_state")), "Only runs in these states.")),
+		opt("ended_from", described(when(), "Only runs that ended at or after this time.")),
+		opt("ended_before", described(when(), "Only runs that ended before this time.")),
+	}, page()...), Result: answer, Status: http.StatusOK}
+}

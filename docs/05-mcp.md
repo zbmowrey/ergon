@@ -38,7 +38,7 @@ setup · 16 versioning and the contract lock · 17 tests and observability · 18
 |---|---|
 | MCP-01 | Streamable HTTP, stateless, POST only, JSON responses, at `/mcp` |
 | MCP-02 | Serve protocol versions 2026-07-28 and 2025-11-25 only |
-| MCP-03 | One tool per catalogue operation that section 16.2 marks M, plus every read (except `credential.list` and `view.list`, section 7.5); no other tools |
+| MCP-03 | One tool per catalogue operation that section 16.2 marks M, plus every read (except `credential.list`, `view.list` and `run.list`, section 7.5); no other tools |
 | MCP-04 | Tool name = operation name with `.` replaced by `_` (`task.create` is `task_create`) |
 | MCP-05 | `tools/list` shows a caller only the tools its capabilities allow |
 | MCP-06 | Schemas come from the core's operation descriptors; tools are registered with the low-level `Server.AddTool` and validated by the core's validator |
@@ -317,7 +317,8 @@ own administration; an agent token that could redact or change settings would wi
 token can do, for no workflow that needs it. `credential.*` and `view.*` are not on MCP either
 (`04-api.md` section 3.1, `07-dashboard-views.md` section 8), the reads `credential.list` and
 `view.list` included: credentials are the owner's administration, and saved views are the
-dashboard's (`view.list` is on REST so a caller can link to a view by name).
+dashboard's (`view.list` is on REST so a caller can link to a view by name). `run.*` is not either
+(`02-domain-model.md` section 22).
 
 ## 8. Read tools
 
@@ -636,6 +637,7 @@ rules, `expected_version` and `force`, the bundle's cut order, and every error c
 | `credential.issue` | none (MCP-16) | write | yes | REST and dashboard only (`04-api.md` section 3.1) |
 | `credential.revoke` | none (MCP-16) | write | yes | REST and dashboard only (`04-api.md` section 3.1) |
 | `credential.list` | none (MCP-16) | read | yes | REST and dashboard only (`04-api.md` section 3.1) |
+| `run.list` | none | read | yes | REST only (`GET /runs`): runs are for the owner's page, not for agents at work |
 | `run.report` | none | write | none | REST only (`POST /runs`): a scheduler reports, an agent does not (`02-domain-model.md` section 22) |
 | `view.save` | none | write | none | Dashboard and REST (`POST /views`, W6-03d); no MCP tool: views are the dashboard's (`07-dashboard-views.md` section 8) |
 | `view.delete` | none | write | none | Dashboard only (U), as `view.save` |

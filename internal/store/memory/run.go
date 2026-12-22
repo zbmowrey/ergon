@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -82,6 +83,22 @@ func runMatches(r domain.ScheduledRun, q ops.RunQuery) bool {
 // newerRun orders runs by start and then id, the newest first.
 func newerRun(a, b domain.ScheduledRun) int {
 	return cmp.Or(b.StartedAt.Compare(a.StartedAt), bytes.Compare(b.ID[:], a.ID[:]))
+}
+
+// LastRunReport returns when the source, or any source, last had a report applied.
+func (s *Store) LastRunReport(_ context.Context, source *string) (time.Time, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var last time.Time
+	for _, r := range s.rows.runs {
+		if (source == nil || r.Source == *source) && r.LastReportedAt.After(last) {
+			last = r.LastReportedAt
+		}
+	}
+	if last.IsZero() {
+		return last, ops.ErrNotFound
+	}
+	return last, nil
 }
 
 // LockRuns does nothing: units of this store run one at a time.

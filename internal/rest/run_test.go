@@ -54,4 +54,13 @@ func TestPostRunsTakesAReport(t *testing.T) {
 	}
 	worker := as("sample-worker", domain.CapRead, domain.CapProduce, domain.CapConsume, domain.CapDispatch, domain.CapRelay, domain.CapAdmin)
 	wantProblem(t, post(worker, "9", "running", "null"), http.StatusForbidden, "forbidden")
+	reader := as("sample-reader", domain.CapRead)
+	page := decode(t, reader.do(http.MethodGet, "/api/v1/runs?source=sched-a&state=succeeded,failed&ended_from=2026-01-05T00:00:00Z&limit=1", "", nil))
+	if items, _ := page["items"].([]any); len(items) != 1 || page["last_report_at"] == nil || page["last_report_age_seconds"] == nil || page["next_cursor"] != nil {
+		t.Errorf("the list: %v", page)
+	}
+	for _, bad := range []string{"state=claimed", "limit=x", "ended_before=yesterday", "source=a&source=b"} {
+		wantProblem(t, reader.do(http.MethodGet, "/api/v1/runs?"+bad, "", nil), http.StatusBadRequest, "invalid_parameter")
+	}
+	wantProblem(t, a.do(http.MethodGet, "/api/v1/runs", "", nil), http.StatusForbidden, "forbidden")
 }

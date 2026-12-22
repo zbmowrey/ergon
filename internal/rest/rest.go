@@ -101,6 +101,7 @@ var routes = []Route{ //nolint:gochecknoglobals // a read-only route and status 
 	{Op: ops.OpCredentialRevoke, Method: http.MethodPost, Path: "/credentials/{credential}/revoke", Limit: transport.LimitJSON, handle: (*api).credentialRevoke},
 	{Op: ops.OpViewSave, Method: http.MethodPost, Path: "/views", Limit: transport.LimitJSON, handle: (*api).viewSave},
 	{Op: ops.OpViewList, Method: http.MethodGet, Path: "/views", Limit: transport.LimitJSON, handle: (*api).viewList},
+	{Op: ops.OpRunList, Method: http.MethodGet, Path: "/runs", Limit: transport.LimitJSON, handle: (*api).runList},
 	{Op: ops.OpRunReport, Method: http.MethodPost, Path: "/runs", Limit: transport.LimitJSON, handle: (*api).runReport},
 }
 

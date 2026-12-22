@@ -257,6 +257,8 @@ type RunStore interface {
 	PutRun(ctx context.Context, r domain.ScheduledRun) error
 	// ListRuns reads at most q.Limit runs that q matches, newest start first, then by id.
 	ListRuns(ctx context.Context, q RunQuery) ([]domain.ScheduledRun, error)
+	// LastRunReport is when the source (nil: any) last had a report applied, or ErrNotFound.
+	LastRunReport(ctx context.Context, source *string) (time.Time, error)
 	// LockRuns holds the runs for the unit of work of ctx, so first reports of one run queue up.
 	LockRuns(ctx context.Context) error
 }

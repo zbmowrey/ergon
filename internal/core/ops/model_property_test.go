@@ -186,6 +186,7 @@ func (m *model) actions() map[string]func(*rapid.T) {
 		ops.OpQuestionWithdraw:     m.questionWithdraw,
 		ops.OpQuestionList:         m.questionList,
 		ops.OpRunReport:            m.runReport,
+		ops.OpRunList:              m.listRuns,
 		"clock":                    m.clock,
 	}
 	maps.Copy(a, m.viewActions())

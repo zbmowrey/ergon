@@ -73,6 +73,20 @@ func (q *Queries) GetRun(ctx context.Context, id uuid.UUID) (ScheduledRun, error
 	return i, err
 }
 
+const lastRunReport = `-- name: LastRunReport :one
+SELECT last_reported_at FROM scheduled_runs
+WHERE $1::text IS NULL OR source = $1::text
+ORDER BY last_reported_at DESC LIMIT 1
+`
+
+// The newest report of the source, or of any source when it is null.
+func (q *Queries) LastRunReport(ctx context.Context, source sql.NullString) (time.Time, error) {
+	row := q.db.QueryRowContext(ctx, lastRunReport, source)
+	var last_reported_at time.Time
+	err := row.Scan(&last_reported_at)
+	return last_reported_at, err
+}
+
 const listRuns = `-- name: ListRuns :many
 SELECT id, reporter, source, run_id, seq, job, title, model, state, started_at, ended_at, observed_at, outcome, first_reported_at, last_reported_at FROM scheduled_runs
 WHERE ($1::text IS NULL OR source = $1::text)

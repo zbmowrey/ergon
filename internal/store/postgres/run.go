@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -69,6 +70,15 @@ func (s *Store) ListRuns(ctx context.Context, q ops.RunQuery) ([]domain.Schedule
 		out = append(out, runOf(r))
 	}
 	return out, nil
+}
+
+// LastRunReport reads when the source, or any source, last had a report applied.
+func (s *Store) LastRunReport(ctx context.Context, source *string) (time.Time, error) {
+	at, err := s.q(ctx).LastRunReport(ctx, nstr(source))
+	if errors.Is(err, sql.ErrNoRows) {
+		return time.Time{}, ops.ErrNotFound
+	}
+	return at.UTC(), err
 }
 
 // LockRuns takes the runs' advisory lock until the transaction ends.
