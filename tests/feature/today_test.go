@@ -129,8 +129,56 @@ func TestTodayCountsATaskOnTheLocalDayItClosed(t *testing.T) {
 	if at(t, got, "done", "items", 0, "key") != last || at(t, got, "done", "items", 1, "key") != first {
 		t.Errorf("want the latest first, %s then %s: %v", last, first, at(t, got, "done", "items"))
 	}
+	if at(t, got, "done", "items", 0, "result") != nil {
+		t.Errorf("a task closed by hand shows a worker's result")
+	}
 	if at(t, got, "day", "previous") != "2026-03-07" || at(t, got, "day", "next") != "2026-03-09" {
 		t.Errorf("the days beside it: %v", got["day"])
+	}
+}
+
+// tryOnce claims the task for the holder today-worker and finishes the attempt.
+func tryOnce(t *testing.T, client *laraveltest.Client, key, outcome, summary string) {
+	t.Helper()
+	ctx, core := client.Context(), coreAt(t, client, "2026-03-08T13:00:00Z")
+	got, err := core.ClaimTask(ctx, ownerCaller, ops.QueueClaim{Task: &key, Holder: new("today-worker"), Model: new("opus")})
+	if err != nil || !got.Claimed {
+		t.Fatalf("ClaimTask: %+v %v", got, err)
+	}
+	in := ops.AttemptFinish{Attempt: got.Attempt.Attempt.ID.String(), Outcome: &outcome, Summary: &summary, Verified: new("ran it"), Reason: new("so far")}
+	if _, err = core.FinishAttempt(ctx, ownerCaller, in); err != nil {
+		t.Fatalf("FinishAttempt %s: %v", outcome, err)
+	}
+}
+
+func TestTodayListsARetriedTaskOnceWithTheResultThatStands(t *testing.T) {
+	client := ownerOnList(t)
+	ctx := client.Context()
+	asActor(ctx, t, "today-worker", domain.CapRead, domain.CapConsume)
+	key := todayTask(t, client, domain.Input{"title": "tried twice"})
+	core := coreAt(t, client, "2026-03-08T13:00:00Z")
+	if _, err := core.ReadyTask(ctx, ownerCaller, ops.TaskReady{Task: key}); err != nil {
+		t.Fatal(err)
+	}
+	for i, try := range []struct{ outcome, summary string }{{"partial", "half of it"}, {"done", strings.Repeat("all of it ", 60)}} {
+		if i > 0 {
+			if _, err := core.UnblockTask(ctx, ownerCaller, ops.TaskUnblock{Task: key}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		tryOnce(t, client, key, try.outcome, try.summary)
+	}
+	got := todayProp(t, client, url.Values{"date": {"2026-03-08"}, "zone": {newYork}})
+	if at(t, got, "done", "total") != float64(1) {
+		t.Fatalf("want the task once: %v", got["done"])
+	}
+	row := rowsByKey(t, got["done"])[key]
+	summary, _ := at(t, row, "result", "summary").(string)
+	if row["attempts"] != float64(2) || at(t, row, "result", "outcome") != "done" || at(t, row, "result", "model") != "opus" {
+		t.Errorf("row: %v", row)
+	}
+	if !strings.HasPrefix(summary, "all of it") || !strings.HasSuffix(summary, "…") || len(summary) > 300 {
+		t.Errorf("the summary is not cut: %q", summary)
 	}
 }
 

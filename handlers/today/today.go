@@ -144,7 +144,13 @@ func (rd reader) done(ctx context.Context, w Window, dropped *int) (Section, err
 			break
 		}
 		row := taskRow(t)
-		row["closed_at"], row["attempts"] = t.ClosedAt, t.AttemptCount
+		row["closed_at"], row["attempts"], row["result"] = t.ClosedAt, t.AttemptCount, nil
+		if t.ResultAttemptID != nil {
+			var got ops.AttemptGot
+			if got, err = rd.core.GetAttempt(ctx, rd.caller, t.ResultAttemptID.String()); err == nil {
+				row["result"] = resultRow(got.Attempt)
+			}
+		}
 		out.Items = append(out.Items, row)
 	}
 	return out, err
@@ -172,6 +178,13 @@ func (rd reader) eachTask(ctx context.Context, in ops.TaskList, keep func(domain
 func taskRow(t domain.Task) map[string]any {
 	return map[string]any{
 		"key": t.Key, "title": t.Title, "status": t.Status, "priority": t.Priority, "project": t.Project, "lane": t.Lane,
+	}
+}
+
+func resultRow(v ops.AttemptView) map[string]any {
+	a := v.Attempt
+	return map[string]any{
+		"outcome": a.Outcome, "summary": Short(a.Summary), "holder": v.Holder, "worker_label": a.WorkerLabel, "model": a.Model,
 	}
 }
 
