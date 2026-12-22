@@ -754,14 +754,18 @@ section 22). Nothing in crew does this yet.
   from a dead one.
 - **SR-7 Titles are read by people.** `title` and `outcome` are one line each: no secret, no path, no
   text of the brief or of the result.
+- **SR-8 A run ends when its work does.** For `succeeded`, `ended_at` is when the result was recorded
+  (crew's `done_at`), not when the tab closed, which can be hours later. For every other end it is
+  the time of the `end` line. `observed_at` is the time of the `end` line in both.
 
 | crew's run log | Report |
 |---|---|
 | `start` | `running` |
-| `status` blocked, question, approval, partial, failed, stalled, failed-to-start | `waiting`: the tab is open and needs somebody |
-| `status` running, done-awaiting-close | `running` |
+| `status` running | `running` |
+| `status` done-awaiting-close | `running`, with the outcome "Finished, tab still open". Not an end: such a run can go back to blocked, and an end stays (RU-4) |
+| `status` exited, blocked, question, approval, checkpoint, partial, failed, stalled, failed-to-start, or any other | `waiting`: the run is open and needs somebody |
 | `end` done | `succeeded` |
-| `end` closed | `failed` when the last status was failed or failed-to-start, else `cancelled` |
+| `end` closed | By the last `status` before it: `succeeded` after done-awaiting-close, `failed` after failed or failed-to-start, else `cancelled` |
 | `end` gone | `lost` |
 | any other event | none |
 
