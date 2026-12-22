@@ -2,6 +2,7 @@ package today
 
 import (
 	"context"
+	"errors"
 	"net/url"
 	"slices"
 	"strings"
@@ -53,6 +54,7 @@ type Page struct {
 	Waiting *Section  `json:"waiting"`
 	Asked   *Section  `json:"asked"`
 	Next    *Section  `json:"next"`
+	Runs    Runs      `json:"runs"`
 	Problem string    `json:"problem"`
 }
 
@@ -88,7 +90,10 @@ func (rd reader) page(ctx context.Context, query url.Values, now time.Time) (Pag
 		return out, nil
 	}
 	out.Day = w.day()
-	if out.Done, err = SectionOf(rd.done(ctx, w, &out.Dropped)); err != nil || !w.IsToday {
+	done, derr := SectionOf(rd.done(ctx, w, &out.Dropped))
+	runs, rerr := rd.runs(ctx, w)
+	out.Done, out.Runs = done, runs
+	if err = errors.Join(derr, rerr); err != nil || !w.IsToday {
 		return out, err
 	}
 	return out, rd.now(ctx, &out)

@@ -237,10 +237,19 @@ day's, so it has 23 or 25 hours when the clocks change; a day that has not begun
 - **Next in the queue:** the first 10 tasks a claim would take (`queue.peek` over every lane, each
   task once, in the order of 02#13.5).
 
-All but Done say how things stand now, so a past day does not show them.
+- **Scheduled jobs** (ERG-1639): what an outside scheduler reported of its runs (`run.list`,
+  02#22), in a section of its own: the runs open now (at most the 200 latest started) and those whose
+  `ended_at` falls in the day, latest end first, 50 listed and all counted by their end. A run is not
+  a task and is in none of the page's totals (RU-1). Each shows job, title, model, state and outcome.
+  An open run with no report for 30 minutes, two missed under SR-6, is counted as "silent", not as running.
+  The section gives the age of the last report, judged at the time the page was read: "no scheduler
+  has ever reported", or that the feed may be disconnected when a run is open and nothing came for 30
+  minutes. With no run open an old report proves nothing, and the page says that.
 
-**Not shown:** Conductor's scheduled jobs hold no Ergon attempt, and a plan Conductor keeps
-elsewhere is not the queue's order. The page says so (decision ERG-1628).
+All but Done and the runs that ended say how things stand now, so a past day does not show them.
+
+**Not shown:** a job that is due but has not started, which no scheduler reports, and a plan
+Conductor keeps elsewhere, which is not the queue's order. The page says so (decision ERG-1628).
 
 **Live:** as section 6: on a signal, and every 30 seconds while shown. With no `date` the server
 works out the day at each read, so a page left open moves to the next day. A past day refreshes
