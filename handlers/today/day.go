@@ -4,9 +4,12 @@
 package today
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"time"
+
+	"github.com/zbmowrey/ergon/internal/core/ops"
 )
 
 // The address's own names: the day (YYYY-MM-DD, today when absent) and the time zone it is read in
@@ -15,6 +18,8 @@ const (
 	DateParam = "date"
 	ZoneParam = "zone"
 )
+
+const zoneSetting = "instance.time_zone"
 
 const dateLayout = "2006-01-02"
 
@@ -64,4 +69,26 @@ func startOf(date time.Time, loc *time.Location) time.Time {
 		_, at = at.ZoneBounds()
 	}
 	return at
+}
+
+// day is the window as the page shows it, with the days on either side; next is "" on today.
+func (w Window) day() Day {
+	out := Day{
+		Date: w.Date.Format(dateLayout), Zone: w.Zone, IsToday: w.IsToday, Previous: w.Date.AddDate(0, 0, -1).Format(dateLayout),
+	}
+	if !w.IsToday {
+		out.Next = w.Date.AddDate(0, 0, 1).Format(dateLayout)
+	}
+	return out
+}
+
+// instanceZone is instance.time_zone as meta.describe gives it, "" when it does not.
+func instanceZone(settings []ops.SettingValue) string {
+	zone := ""
+	for _, s := range settings {
+		if s.Key == zoneSetting {
+			_ = json.Unmarshal(s.Value, &zone) // a stored setting passed CheckSetting
+		}
+	}
+	return zone
 }

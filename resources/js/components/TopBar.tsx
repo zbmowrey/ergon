@@ -1,4 +1,5 @@
 const LINKS = [
+    ['/today', 'Today'],
     ['/tasks', 'List'],
     ['/board', 'Board'],
     ['/waiting', 'Waiting on me'],

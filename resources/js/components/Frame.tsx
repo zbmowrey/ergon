@@ -11,6 +11,7 @@ import ViewsBar from './ViewsBar';
 
 /** The views of the dashboard (07#3); one not built yet shows its name without a link. */
 export const VIEWS = [
+    { id: 'today', label: 'Today', href: '/today', ready: true },
     { id: 'list', label: 'List', href: '/tasks', ready: true },
     { id: 'board', label: 'Board', href: '/board', ready: true },
     { id: 'waiting', label: 'Waiting on me', href: '/waiting', ready: true },
