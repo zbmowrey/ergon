@@ -12,7 +12,8 @@ import (
 // attempt or queue (RU-1).
 const OpRunReport = "run.report"
 
-// RunReportInput is what run.report takes: the report and the reason.
+// RunReportInput is what run.report takes: the report and the reason, which is checked and not kept:
+// it is free text, an event's reason cannot be redacted, and every reader may list events (RU-7).
 type RunReportInput struct {
 	Report domain.RunReport `json:"report"`
 	Reason *string          `json:"reason,omitempty"`
@@ -53,7 +54,7 @@ func (c *Core) ReportRun(ctx context.Context, caller domain.Caller, in RunReport
 				return out, nil, nil // still so: the report's age moves, the run does not
 			}
 			return out, []effect{{event: &domain.Event{
-				Action: OpRunReport, Entity: domain.EntityRun, EntityID: after.ID, Changes: changes, Reason: in.Reason,
+				Action: OpRunReport, Entity: domain.EntityRun, EntityID: after.ID, Changes: changes,
 			}}}, nil
 		},
 	})

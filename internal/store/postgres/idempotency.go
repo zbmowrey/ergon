@@ -43,6 +43,12 @@ func (s *Store) PutIdempotencyRecord(ctx context.Context, r ops.IdempotencyRecor
 	})
 }
 
+// DeleteIdempotencyRecords deletes at most limit records created at or before through.
+func (s *Store) DeleteIdempotencyRecords(ctx context.Context, through time.Time, limit int) (int, error) {
+	n, err := s.q(ctx).DeleteIdempotencyRecords(ctx, sqlcdb.DeleteIdempotencyRecordsParams{Through: through, MaxRows: int32(limit)}) //nolint:gosec // the limit is ops.PruneBatch
+	return int(n), err
+}
+
 // Setting reads a setting's value, or returns ops.ErrNotFound when it was never set.
 func (s *Store) Setting(ctx context.Context, key string) (json.RawMessage, error) {
 	v, err := s.q(ctx).GetSetting(ctx, key)

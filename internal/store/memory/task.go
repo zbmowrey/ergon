@@ -278,6 +278,24 @@ func (s *Store) PutIdempotencyRecord(_ context.Context, r ops.IdempotencyRecord)
 	return nil
 }
 
+// DeleteIdempotencyRecords deletes at most limit records created at or before through, oldest first.
+func (s *Store) DeleteIdempotencyRecords(_ context.Context, through time.Time, limit int) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var old []ops.IdempotencyRecord
+	for _, r := range s.rows.keys {
+		if !r.CreatedAt.After(through) {
+			old = append(old, r)
+		}
+	}
+	slices.SortFunc(old, func(a, b ops.IdempotencyRecord) int { return a.CreatedAt.Compare(b.CreatedAt) })
+	old = old[:min(len(old), limit)]
+	for _, r := range old {
+		delete(s.rows.keys, keyOf{r.Actor, r.Key})
+	}
+	return len(old), nil
+}
+
 // Setting returns a setting's value, or ops.ErrNotFound when it was never set.
 func (s *Store) Setting(_ context.Context, key string) (json.RawMessage, error) {
 	s.mu.Lock()

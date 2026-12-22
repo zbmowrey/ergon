@@ -25,7 +25,8 @@ func runReportOp() Operation {
 		req("started_at", described(when(), "Never changes for a run.")),
 		opt("ended_at", described(nullable(when()), "Required once the state is an end, null before.")),
 		req("observed_at", described(when(), "The scheduler's clock when it saw what this report says.")),
-		opt("outcome", described(nullable(str()), "One line, at most 500 characters.")), reason(),
+		opt("outcome", described(nullable(str()), "One line, at most 500 characters.")),
+		opt("reason", nullable(described(str(), "Checked but not kept: a run's events hold no free text (RU-7)."))),
 	}, Result: object("The run as it now stands and what became of the report.",
 		req("verdict", described(oneOfWords("applied", "duplicate", "stale", "ended"), "Only applied changed the run; send none of them again.")),
 		req("run", Run())), Status: http.StatusOK, Upsert: true}

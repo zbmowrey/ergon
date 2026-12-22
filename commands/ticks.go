@@ -11,8 +11,7 @@ import (
 )
 
 // The two ticks of docs/01-architecture.md section 3 (AR-10, SP-9). The lease sweep runs
-// lease.sweep (CL-8, W4-01); housekeeping runs task.count as system until the pruning joins it
-// (W1-09c).
+// lease.sweep (CL-8, W4-01); housekeeping prunes the expired idempotency records (IK-7).
 const (
 	// SweepEvery is lease.sweep_seconds (02#settings).
 	SweepEvery = 30 * time.Second
@@ -38,12 +37,12 @@ func LeaseSweep(ctx context.Context) error {
 	return nil
 }
 
-// Housekeeping prunes idempotency records and refreshes the flow aggregates (01#3).
+// Housekeeping deletes the idempotency records past their retention (01#3, IK-7).
 func Housekeeping(ctx context.Context) error {
-	n, err := services.From(ctx).Core.CountTasks(ctx, services.SystemCaller("tick:housekeeping"))
+	n, err := services.From(ctx).Core.PruneIdempotency(ctx)
 	if err != nil {
 		return err
 	}
-	slog.DebugContext(ctx, "housekeeping: ran", "tasks", n)
+	slog.DebugContext(ctx, "housekeeping: ran", "pruned", n)
 	return nil
 }

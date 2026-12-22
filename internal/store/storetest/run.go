@@ -140,7 +140,7 @@ func runRedacted(t *testing.T, s Subject) {
 const private = "private-by-mistake"
 
 func holdsPrivate(e domain.Event) bool {
-	return slices.ContainsFunc(e.Changes, func(c domain.Change) bool {
+	return e.Reason != nil && *e.Reason == private || slices.ContainsFunc(e.Changes, func(c domain.Change) bool {
 		return bytes.Contains(c.Before, []byte(private)) || bytes.Contains(c.After, []byte(private))
 	})
 }
@@ -152,7 +152,7 @@ func redactedRun(t *testing.T, s Subject, r rig, in domain.RunReport) domain.Sch
 	ctx := context.Background()
 	in.Job, in.Title, in.Model, in.Outcome = private, new(private), new(private), new(private)
 	in.ObservedAt = in.StartedAt.Add(time.Minute)
-	was, err := r.core.ReportRun(ctx, r.caller, ops.RunReportInput{Report: in})
+	was, err := r.core.ReportRun(ctx, r.caller, ops.RunReportInput{Report: in, Reason: new(private)})
 	if err != nil {
 		t.Fatalf("run.report: %v", err)
 	}

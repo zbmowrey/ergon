@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -115,6 +116,13 @@ func (b broken) PutIdempotencyRecord(ctx context.Context, r ops.IdempotencyRecor
 	return b.Store.PutIdempotencyRecord(ctx, r)
 }
 
+func (b broken) DeleteIdempotencyRecords(ctx context.Context, through time.Time, limit int) (int, error) {
+	if err := b.err("DeleteIdempotencyRecords"); err != nil {
+		return 0, err
+	}
+	return b.Store.DeleteIdempotencyRecords(ctx, through, limit)
+}
+
 func (b broken) Setting(ctx context.Context, key string) (json.RawMessage, error) {
 	if err := b.err("Setting"); err != nil {
 		return nil, err
@@ -127,7 +135,7 @@ func (b broken) Setting(ctx context.Context, key string) (json.RawMessage, error
 func TestAStoreFailureIsAnInternalErrorAndLeavesNothing(t *testing.T) {
 	for _, method := range []string{
 		"NextTaskNumber", "LockOrder", "LastOrdinal", "InsertTask", "Task", "TaskIDByNumber", "TaskIDByExternalRef",
-		"Events", "HighWaterSeq", "TryLockIdempotencyKey", "IdempotencyRecord", "PutIdempotencyRecord", "Setting",
+		"Events", "HighWaterSeq", "TryLockIdempotencyKey", "IdempotencyRecord", "PutIdempotencyRecord", "DeleteIdempotencyRecords", "Setting",
 	} {
 		t.Run(method, func(t *testing.T) {
 			var store *memory.Store
@@ -158,6 +166,7 @@ func runEveryOperation(t *testing.T, h harness.Core) bool {
 		func() error { _, err := h.GetTask(ctx, filer, "ERG-1"); return err },
 		func() error { _, err := h.TaskHistory(ctx, filer, "ERG-1", ops.Page{}); return err },
 		func() error { _, err := h.ListEvents(ctx, filer, ops.EventFilter{}); return err },
+		func() error { _, err := h.PruneIdempotency(ctx); return err },
 	}
 	failed := false
 	for _, call := range calls {

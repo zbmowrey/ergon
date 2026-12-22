@@ -460,6 +460,9 @@ type IdempotencyStore interface {
 	IdempotencyRecord(ctx context.Context, actor uuid.UUID, key string) (IdempotencyRecord, error)
 	// PutIdempotencyRecord stores r, in place of an earlier record of the same actor and key.
 	PutIdempotencyRecord(ctx context.Context, r IdempotencyRecord) error
+	// DeleteIdempotencyRecords deletes at most limit records created at or before through, oldest
+	// first, and returns how many; one that a running call holds is left for the next time.
+	DeleteIdempotencyRecords(ctx context.Context, through time.Time, limit int) (int, error)
 }
 
 // StoredSetting is a setting that was set: its key, its JSON value and when it was set.

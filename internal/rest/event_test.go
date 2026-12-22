@@ -58,6 +58,8 @@ func TestEventReadsRefuseBadPages(t *testing.T) {
 		{"/api/v1/events?limit=500", 422, "validation_failed"},
 		{"/api/v1/events?after_seq=-1", 422, "validation_failed"},
 		{"/api/v1/events?entity=nope", 422, "validation_failed"},
+		{"/api/v1/events?action=a%00b", 400, "invalid_parameter"},
+		{"/api/v1/tasks?project=a&project=%00", 400, "invalid_parameter"},
 		{"/api/v1/events?task=ERG-9", 404, "not_found"},
 		{"/api/v1/tasks/ERG-9/history", 404, "not_found"},
 		{"/api/v1/tasks/ERG-9/history?cursor=x", 400, "invalid_parameter"},

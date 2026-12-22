@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
+	"slices"
 	"strings"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -40,6 +42,9 @@ func addTool[In, Out any](s *sdk.Server, e ops.Entry, ann *sdk.ToolAnnotations, 
 			return toolError(ctx, caller(req), invalid(argIdempotencyKey, domain.FieldRequired,
 				"is required on every write: a fresh key for each call, the same key only to retry it (OP-4)")), nil
 		}
+		if name, found := nulArgument(req.Params.Arguments); found && e.Kind == ops.KindRead {
+			return toolError(ctx, caller(req), invalid(name, domain.FieldMalformed, "must not hold a NUL character")), nil
+		}
 		res, out, err := h(ctx, req, in)
 		if res != nil || err != nil {
 			return res, err
@@ -50,6 +55,31 @@ func addTool[In, Out any](s *sdk.Server, e ops.Entry, ann *sdk.ToolAnnotations, 
 		}
 		return &sdk.CallToolResult{StructuredContent: json.RawMessage(b), Content: []sdk.Content{&sdk.TextContent{Text: string(b)}}}, nil
 	})
+}
+
+// nulArgument is the first argument, by name, with a NUL character in it: no stored text has one, and
+// PostgreSQL answers a filter that does with an error.
+func nulArgument(raw json.RawMessage) (string, bool) {
+	var args map[string]any
+	if json.Unmarshal(raw, &args) != nil {
+		return "", false
+	}
+	for _, name := range slices.Sorted(maps.Keys(args)) {
+		if holdsNUL(args[name]) {
+			return name, true
+		}
+	}
+	return "", false
+}
+
+func holdsNUL(v any) bool {
+	switch v := v.(type) {
+	case string:
+		return strings.ContainsRune(v, 0)
+	case []any:
+		return slices.ContainsFunc(v, holdsNUL)
+	}
+	return false
 }
 
 // keyed reports whether a write's arguments carry a non-empty idempotency key (05#5.3, W2-25c).

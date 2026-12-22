@@ -2,6 +2,7 @@ package feature_test
 
 import (
 	"context"
+	"errors"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -60,24 +61,6 @@ func TestTheTicksAreRegisteredWhereTheyRun(t *testing.T) {
 	}
 }
 
-// countingTasks counts the ticks' queries and runs each on the real store.
-type countingTasks struct {
-	ops.TaskStore
-	counts atomic.Int32
-}
-
-func (c *countingTasks) CountTasks(ctx context.Context) (int, error) {
-	c.counts.Add(1)
-	return c.TaskStore.CountTasks(ctx)
-}
-
-func countTicks(t *testing.T, s *services.Services) *countingTasks {
-	t.Helper()
-	tasks := &countingTasks{TaskStore: s.Ports.Tasks}
-	s.Core = rebuild(t, s, func(p *ops.Ports) { p.Tasks = tasks })
-	return tasks
-}
-
 // countingAttempts counts the sweep's reads of expired attempts and runs each on the real store.
 type countingAttempts struct {
 	ops.AttemptStore
@@ -112,14 +95,26 @@ func TestTheLeaseSweepWaitsOutItsGraceThenSweeps(t *testing.T) {
 	}
 }
 
-func TestHousekeepingRunsItsQuery(t *testing.T) {
+// TestHousekeepingPrunesExpiredKeys: IK-7. A key past its retention leaves the database, a younger
+// one stays.
+func TestHousekeepingPrunesExpiredKeys(t *testing.T) {
 	client := tests.New(t)
-	tasks := countTicks(t, services.From(client.Context()))
+	ctx, keys := client.Context(), services.From(client.Context()).Ports.Idempotency
+	owner, now := domain.OwnerActorID(), time.Now()
+	for key, age := range map[string]time.Duration{"old": ops.IdempotencyRetention + time.Minute, "young": ops.IdempotencyRetention - time.Minute} {
+		r := ops.IdempotencyRecord{Actor: owner, Key: key, Operation: ops.OpRunReport, Answer: []byte("{}"), CreatedAt: now.Add(-age)}
+		if err := keys.PutIdempotencyRecord(ctx, r); err != nil {
+			t.Fatal(err)
+		}
+	}
 
 	if err := client.Tick("housekeeping"); err != nil {
 		t.Fatal(err)
 	}
-	if n := tasks.counts.Load(); n != 1 {
-		t.Fatalf("housekeeping ran %d queries; want 1", n)
+	if _, err := keys.IdempotencyRecord(ctx, owner, "old"); !errors.Is(err, ops.ErrNotFound) {
+		t.Errorf("the expired key: %v; want it deleted", err)
+	}
+	if _, err := keys.IdempotencyRecord(ctx, owner, "young"); err != nil {
+		t.Errorf("the young key: %v", err)
 	}
 }

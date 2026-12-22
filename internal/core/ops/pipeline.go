@@ -16,7 +16,7 @@ import (
 )
 
 // IdempotencyRetention is how long a key is remembered after its call (IK-7). After that the
-// same key is a new call; the worker prunes old records (W2-15's housekeeping tick).
+// same key is a new call, and the housekeeping tick deletes the record (PruneIdempotency).
 const IdempotencyRetention = 24 * time.Hour
 
 // idempotencyKeyMax is the longest key a caller may send (IK-2).

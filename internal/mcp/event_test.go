@@ -47,6 +47,8 @@ func TestEventToolsRefuseBadPages(t *testing.T) {
 	}{
 		{"event_list", map[string]any{"after_seq": 0, "cursor": "x"}, "validation_failed"},
 		{"event_list", map[string]any{"after_seq": 0, "limit": 500}, "validation_failed"},
+		{"event_list", map[string]any{"after_seq": 0, "action": "a\x00b"}, "validation_failed"},
+		{"task_list", map[string]any{"project": []string{"a", "\x00"}}, "validation_failed"},
 		{"event_list", map[string]any{"after_seq": 0, "task": "ERG-9"}, "not_found"},
 		{"task_history", map[string]any{"task": "ERG-9"}, "not_found"},
 		{"task_history", map[string]any{"task": "ERG-1", "cursor": "x"}, "validation_failed"},

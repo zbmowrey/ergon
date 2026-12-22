@@ -13,6 +13,30 @@ import (
 	"github.com/google/uuid"
 )
 
+const deleteIdempotencyRecords = `-- name: DeleteIdempotencyRecords :execrows
+DELETE FROM idempotency_keys WHERE (actor_id, key) IN (
+SELECT k.actor_id, k.key FROM idempotency_keys AS k
+WHERE k.created_at <= $1
+ORDER BY k.created_at LIMIT $2
+FOR UPDATE SKIP LOCKED
+)
+`
+
+type DeleteIdempotencyRecordsParams struct {
+	Through time.Time
+	MaxRows int32
+}
+
+// IK-7: the oldest records created at or before through. A row another transaction holds is a key in
+// use again: skipped, not waited for.
+func (q *Queries) DeleteIdempotencyRecords(ctx context.Context, arg DeleteIdempotencyRecordsParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteIdempotencyRecords, arg.Through, arg.MaxRows)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const getIdempotencyRecord = `-- name: GetIdempotencyRecord :one
 SELECT actor_id, key, operation, fingerprint, answer, created_at FROM idempotency_keys WHERE actor_id = $1 AND key = $2
 `

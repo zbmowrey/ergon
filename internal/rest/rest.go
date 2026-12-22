@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"maps"
 	"net/http"
 	"path"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
@@ -160,8 +162,11 @@ func New(core *ops.Core, cfg transport.Config) http.Handler {
 	for _, rt := range routes {
 		handle := rt.handle
 		var h http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { handle(a, w, r) })
-		if e, ok := ops.EntryNamed(rt.Op); ok && e.Kind == ops.KindWrite {
+		switch e, ok := ops.EntryNamed(rt.Op); {
+		case ok && e.Kind == ops.KindWrite:
 			h = replays(h)
+		case ok:
+			h = storable(h)
 		}
 		mux.Handle(rt.Method+" "+Prefix+rt.Path, transport.RateLimited(cfg.Rates, rt.Class(), transport.Limited(rt.Limit, h)))
 	}
@@ -174,6 +179,21 @@ func New(core *ops.Core, cfg transport.Config) http.Handler {
 		}
 		guarded.ServeHTTP(w, r)
 	}))
+}
+
+// storable refuses a read whose query holds a NUL character with 400 invalid_parameter: no stored
+// text has one, and PostgreSQL answers a filter that does with an error.
+func storable(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		for _, name := range slices.Sorted(maps.Keys(q)) {
+			if slices.ContainsFunc(q[name], func(v string) bool { return strings.ContainsRune(v, 0) }) {
+				badParameter(w, r, name, domain.FieldMalformed, name+" must not hold a NUL character.")
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // replays refuses a write sent without an Idempotency-Key with 400 idempotency_key_required
