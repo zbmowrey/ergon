@@ -85,7 +85,7 @@ func TestO19_AC1_TaskWordOpensTheTaskOnAnyAddress(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
 	client = client.ActingAs(&user).WithoutRedirects()
-	for _, p := range []string{"/tasks", "/board", "/waiting", "/workers"} {
+	for _, p := range []string{"/today", "/tasks", "/board", "/waiting", "/workers"} {
 		client.Get(p + "?task=ERG-9").AssertRedirect("/t/ERG-9")
 	}
 }
