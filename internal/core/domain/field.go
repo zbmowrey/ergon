@@ -150,6 +150,7 @@ func (f Field) checkValue(v any) issue {
 		if x.IsZero() {
 			return bad(FieldMalformed, "may not be the zero time")
 		}
+		return timeProblem(x)
 	case uuid.UUID:
 		if x == uuid.Nil {
 			return bad(FieldMalformed, "may not be the nil id")

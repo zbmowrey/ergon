@@ -102,7 +102,7 @@ An **actor** is an authenticated identity. How it proves who it is (token, sessi
 | `is_owner` | bool | req | S | P C O | True for exactly one human actor in v1 (D-10) |
 | `held_at` | time | null | P O | C O | Set while the owner has borrowed this worker: no claim is given to it or made for it. (Story C-18, a "could"; `08-conductor-integration.md` may drop it) |
 | `held_by` | ref(actor) | null | S | O | Who set the hold |
-| `held_reason` | text | null | P O | C O | |
+| `held_reason` | text | null | P O | C O | At most 500 characters |
 | `created_at` | time | req | S | O | |
 | `disabled_at` | time | null | O | O | A disabled actor cannot call Ergon. It is never deleted, because events point at it |
 | `last_seen_at` | time | null | S | O | Time of its last call |
@@ -249,8 +249,8 @@ finishes.
 | `first_claimed_at` | time | null | S | O | |
 | `first_started_at` | time | null | S | O | The first time any attempt started |
 | `closed_at` | time | null* | S | P O | When it became `done` or `dropped`. Cleared by a reopen; the history keeps it |
-| `due_at` | time | null | P | P C O | When the owner wants it done. Never stops a claim. Never before `not_before` (P-21, W2-39b) |
-| `not_before` | time | null | P | P C O | The task is not handed out before this time |
+| `due_at` | time | null | P | P C O | When the owner wants it done. Never stops a claim. Never before `not_before` (P-21, W2-39b). Its year in UTC is 0000 to 9999 |
+| `not_before` | time | null | P | P C O | The task is not handed out before this time. Its year in UTC is 0000 to 9999 |
 | `deleted_at` | time | null | S | O | Set by `task.delete`, cleared by `task.restore` (section 13.7). Null on every live task. Storage keeps a partial index on live rows (`deleted_at` null) so lists and the board stay fast (owner, PQ-2; FX-01) |
 
 These times are copies kept for fast reads. The events are the truth: each can be recomputed from
@@ -444,7 +444,7 @@ An attachment is either bytes that Ergon stores (`file`) or a pointer to somethi
 | `attempt_id` | ref(attempt) | null | S | P C O | Set when it was added while working that attempt |
 | `kind` | enum(attachment_kind) | req | P C O | P C O | Fixed once created |
 | `role` | enum(attachment_role) | req | P C O | P C O | Default `evidence` when `attempt_id` is set, else `context` |
-| `title` | text | null* | P C O | P C O | Defaults to the file name for a `file` |
+| `title` | text | null* | P C O | P C O | Defaults to the file name for a `file`, cut to 200 characters |
 | `description` | text | null | P C O | P C O | Why it is attached and what to look at |
 | `url` | text | null* | P C O | P C O | |
 | `repo` | text | null* | P C O | P C O | |
@@ -1163,7 +1163,7 @@ are kept the same (RF-11).
 | Limit | Value |
 |---|---|
 | `title` | 200 characters |
-| One-line text fields (`status_note`, `progress_note`, notes on links) | 500 characters |
+| One-line text fields (`status_note`, `progress_note`, notes on links); an actor's `held_reason` | 500 characters |
 | Each markdown field; a comment body | 64 KB |
 | `custom`; `usage_detail` | 16 KB, numbers written out in full |
 | Keys in `custom` | 50 |

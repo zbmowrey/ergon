@@ -84,15 +84,23 @@ type StoredFile struct {
 	SHA256    string
 }
 
+// firstRunes is s cut to its first limit characters.
+func firstRunes(s string, limit int) string {
+	if r := []rune(s); len(r) > limit {
+		return string(r[:limit])
+	}
+	return s
+}
+
 // NewFile is a checked file input and its stored bytes as the attachment they make: the title
-// defaults to the file name and the role to context (02#9).
+// defaults to the file name, cut to a title's length, and the role to context (02#9).
 func NewFile(task, by uuid.UUID, in FileInput, f StoredFile, now time.Time) Attachment {
 	role, title := RoleContext, in.Title
 	if in.Role != nil {
 		role = *in.Role
 	}
 	if title == nil {
-		title = &in.FileName
+		title = new(firstRunes(in.FileName, TitleMax))
 	}
 	return Attachment{
 		ID: f.ID, TaskID: task, Kind: AttachmentFile, Role: role, Title: title, Description: in.Description,
