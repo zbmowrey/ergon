@@ -308,8 +308,9 @@ Notes on the writes:
   not a key) among them, plus `inherit` (a list of the PC-6 field groups to copy from the parent).
   It does not take `ready`, `links` or `attachments`: call `task.ready`, `link.add` and
   `attachment.add` afterwards. `task.create_batch` takes `{items: [...]}` where each item is
-  `task.create`'s fields plus a `local_name`, `parent` (an id or a key) and `links` (`[{kind, to,
-  note}]`); `parent` or a link's `to` may name another item's `local_name` as `"@name"`.
+  `task.create`'s fields (not `inherit`) plus a `local_name`, `parent` (an id or a key) and
+  `links` (`[{kind, to, note}]`); `parent` or a link's `to` may name another item's `local_name`
+  as `"@name"`.
 - `task.tag` and `task.untag` take `{names: [...]}`; an unchanged set is not an error and
   writes no event (E-2).
 - `task.move` takes exactly one of `{before: task}`, `{after: task}`, `{top: priority}`,
