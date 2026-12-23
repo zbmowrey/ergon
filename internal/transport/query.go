@@ -13,11 +13,11 @@ func Unstorable(s string) bool {
 	return !utf8.ValidString(s) || strings.ContainsRune(s, 0)
 }
 
-// UnstorableParam is the first query argument, by name, that holds unstorable text, so that such a
-// query is refused before the store.
+// UnstorableParam is the first query argument, by name, whose name or value is unstorable text, so
+// that such a query is refused before the store or a page that repeats the name.
 func UnstorableParam(q map[string][]string) (string, bool) {
 	for _, name := range slices.Sorted(maps.Keys(q)) {
-		if slices.ContainsFunc(q[name], Unstorable) {
+		if Unstorable(name) || slices.ContainsFunc(q[name], Unstorable) {
 			return name, true
 		}
 	}
