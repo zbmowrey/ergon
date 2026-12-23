@@ -37,6 +37,7 @@ func TestRESTRefusesUnstorableText(t *testing.T) {
 		{"custom lone surrogate", "POST", "/api/v1/tasks", `{"title":"t","custom":{"k":"` + string(rune(92)) + `ud800"}}`, 422},
 		{"custom lone surrogate key", "POST", "/api/v1/tasks", `{"title":"t","custom":{"` + string(rune(92)) + `udc00":1}}`, 422},
 		{"title lone surrogate", "POST", "/api/v1/tasks", `{"title":"a` + string(rune(92)) + `ud800"}`, 422},
+		{"lone surrogate before a tail", "POST", "/api/v1/tasks", `{"title":"a` + string(rune(92)) + `ud800"} x`, 422},
 		{"comment lone surrogate", "POST", "/api/v1/tasks/ERG-1/comments", `{"body":"` + string(rune(92)) + `udc00"}`, 422},
 		{"a whole pair", "POST", "/api/v1/tasks", `{"title":"` + string(rune(92)) + `ud83d` + string(rune(92)) + `ude80"}`, 201},
 		{"a number past numeric", "POST", "/api/v1/tasks", `{"title":"t","custom":{"k":1e200000}}`, 422},

@@ -42,6 +42,9 @@ func textBody(next http.Handler) http.Handler {
 			return
 		}
 		b, err := io.ReadAll(r.Body)
+		// the value the handlers decode: they leave what follows it alone
+		var value json.RawMessage
+		decoded := json.NewDecoder(bytes.NewReader(b)).Decode(&value) == nil
 		switch {
 		case transport.TooLarge(err):
 			fail(w, r, err)
@@ -49,11 +52,11 @@ func textBody(next http.Handler) http.Handler {
 			badParameter(w, r, "", domain.FieldWrongType, "The body could not be read.")
 		case !utf8.Valid(b):
 			badParameter(w, r, "", domain.FieldMalformed, "The body must be UTF-8.")
-		case json.Valid(b) && domain.ChangedByDecoding(b): // a NUL is the core's to refuse
+		case decoded && domain.ChangedByDecoding(value): // a NUL is the core's to refuse
 			fail(w, r, &domain.RefusalError{
 				Code: domain.CodeValidationFailed, Detail: "the input holds text that cannot be stored",
 				Fields: []domain.FieldProblem{{
-					Field: domain.UnstorableMember(b, domain.ChangedByDecoding), Code: domain.FieldMalformed, Problem: "must hold no half of a surrogate pair",
+					Field: domain.UnstorableMember(value, domain.ChangedByDecoding), Code: domain.FieldMalformed, Problem: "must hold no half of a surrogate pair",
 				}},
 			})
 		default:
