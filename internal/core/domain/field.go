@@ -188,6 +188,8 @@ func (f Field) checkString(s string) issue {
 	switch {
 	case !utf8.ValidString(s):
 		return bad(FieldMalformed, notUTF8)
+	case strings.ContainsRune(s, 0):
+		return bad(FieldMalformed, hasNUL)
 	case strings.TrimSpace(s) == "":
 		return bad(FieldMalformed, "is empty; send null for no value")
 	case f.Kind == KindEnum:

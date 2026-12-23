@@ -25,7 +25,7 @@ import (
 // /login goes to the dashboard, the List at /tasks (07#3, W5-01).
 func Web(route *routing.Router, _ *config.Config) {
 	route.Get("/", views.Landing)
-	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
+	route.Middleware(auth.RedirectIfAuthenticated{}, frame.Storable{}).Group(func(route *routing.Router) {
 		route.Get("/login", sessions.Create).Name("login")
 		route.Post("/login", sessions.Store)
 	})
