@@ -163,9 +163,12 @@ func New(core *ops.Core, cfg transport.Config) http.Handler {
 		if e, ok := ops.EntryNamed(rt.Op); ok && e.Kind == ops.KindWrite {
 			h = replays(h)
 		}
+		if rt.Limit != transport.LimitUpload {
+			h = textBody(h)
+		}
 		mux.Handle(rt.Method+" "+Prefix+rt.Path, transport.RateLimited(cfg.Rates, rt.Class(), transport.Limited(rt.Limit, h)))
 	}
-	guarded := transport.Guard(cfg)(unmatched(mux))
+	guarded := transport.Guard(cfg)(storable(unmatched(mux)))
 	return transport.RequestID(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet && r.URL.Path == ContractPath {
 			w.Header().Set("Content-Type", "application/yaml")
