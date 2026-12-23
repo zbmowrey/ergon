@@ -2,6 +2,10 @@ package mcp_test
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -79,4 +83,121 @@ func checkTriage(t *testing.T, cs *sdk.ClientSession) {
 	if text, err = promptText(t, cs, "triage", map[string]string{"lane": "nowhere"}); err != nil || !strings.Contains(text, "No task is blocked.") {
 		t.Errorf("triage of an empty lane: %v %q", err, text)
 	}
+}
+
+// promptArgs fills each prompt so that its whole text shows; a new prompt needs a row here.
+func promptArgs() map[string]map[string]string {
+	return map[string]map[string]string{
+		"file_task": {"words": "W", "project": "ergon"},
+		"triage":    {},
+		"brief":     {"task": "ERG-1"},
+	}
+}
+
+// TestPromptsNameOnlyWhatTheToolsTake: every tool a prompt names is in tools/list, and every
+// argument it names beside a tool is in that tool's input schema, so an agent that follows the
+// prompt is not refused with unknown_field (05#12).
+func TestPromptsNameOnlyWhatTheToolsTake(t *testing.T) {
+	cs := ownerSession(t)
+	tools := toolArguments(t, cs)
+	for i := range 21 { // one more than triage shows, so its last line does too
+		task := map[string]any{"title": "Stuck", "idempotency_key": fmt.Sprintf("c-%d", i)}
+		block := map[string]any{"task": fmt.Sprintf("ERG-%d", i+1), "reason": "Waits", "idempotency_key": fmt.Sprintf("b-%d", i)}
+		if created, blocked := call(t, cs, "task_create", task), call(t, cs, "task_block", block); created.IsError || blocked.IsError {
+			t.Fatal(created, blocked)
+		}
+	}
+	list, err := cs.ListPrompts(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range list.Prompts {
+		args, ok := promptArgs()[p.Name]
+		if !ok {
+			t.Errorf("%s: no arguments in promptArgs", p.Name)
+			continue
+		}
+		text, err := promptText(t, cs, p.Name, args)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, wrong := range misnamed(p.Description+"\n"+text, tools) {
+			t.Errorf("%s: %s", p.Name, wrong)
+		}
+	}
+}
+
+// TestMisnamedFindsAWrongName: the check sees a wrong argument, one word or several, and a tool
+// that is not there.
+func TestMisnamedFindsAWrongName(t *testing.T) {
+	tools := map[string][]string{"task_create": {"title", "parent_id"}, "task_update": {"lane"}}
+	for text, want := range map[string]int{
+		"split it (task_create with parent_id) or reroute it (task_update of lane)": 0,
+		"call task_create with a short title":                                       0,
+		"split it (task_create with parent)":                                        1,
+		"call task_create with a title and owner_word set":                          1,
+		"call task_make": 1,
+	} {
+		if got := misnamed(text, tools); len(got) != want {
+			t.Errorf("%q: %v, want %d", text, got, want)
+		}
+	}
+}
+
+var (
+	snakeName = regexp.MustCompile(`\b[a-z]+(?:_[a-z]+)+\b`)
+	// namedArg is the word a prompt puts straight after a tool: "task_update of lane".
+	namedArg = regexp.MustCompile(`\b([a-z]+(?:_[a-z]+)+) (?:with|of) ([a-z_]+)`)
+)
+
+// misnamed lists the names in text that are neither a tool nor an argument of the tool named
+// last before them, and the words straight after "<tool> with" or "<tool> of" that are not one
+// of its arguments (articles aside).
+func misnamed(text string, tools map[string][]string) []string {
+	var wrong []string
+	tool := ""
+	for _, name := range snakeName.FindAllString(text, -1) {
+		if _, ok := tools[name]; ok {
+			tool = name
+		} else if !slices.Contains(tools[tool], name) {
+			wrong = append(wrong, fmt.Sprintf("%s is neither a tool nor an argument of %q", name, tool))
+		}
+	}
+	for _, m := range namedArg.FindAllStringSubmatch(text, -1) {
+		args, ok := tools[m[1]]
+		plain := !strings.Contains(m[2], "_") // a snake_case name is judged above
+		if ok && plain && !slices.Contains([]string{"a", "an", "the"}, m[2]) && !slices.Contains(args, m[2]) {
+			wrong = append(wrong, fmt.Sprintf("%s is not an argument of %s", m[2], m[1]))
+		}
+	}
+	return wrong
+}
+
+// toolArguments is each tool of tools/list with the names its input schema takes.
+func toolArguments(t *testing.T, cs *sdk.ClientSession) map[string][]string {
+	t.Helper()
+	list, err := cs.ListTools(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string][]string{}
+	for _, tool := range list.Tools {
+		b, err := json.Marshal(tool.InputSchema)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var schema struct {
+			Properties map[string]any `json:"properties"`
+		}
+		if err := json.Unmarshal(b, &schema); err != nil {
+			t.Fatal(err)
+		}
+		for name := range schema.Properties {
+			out[tool.Name] = append(out[tool.Name], name)
+		}
+		if out[tool.Name] == nil {
+			out[tool.Name] = []string{}
+		}
+	}
+	return out
 }
