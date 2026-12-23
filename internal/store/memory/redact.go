@@ -52,6 +52,20 @@ func (s *Store) RedactComment(_ context.Context, c domain.Comment) error {
 	return nil
 }
 
+// RedactRun writes the run's texts, or returns ops.ErrNotFound.
+func (s *Store) RedactRun(_ context.Context, r domain.ScheduledRun) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i := slices.IndexFunc(s.rows.runs, func(k domain.ScheduledRun) bool { return k.ID == r.ID })
+	if i < 0 {
+		return ops.ErrNotFound
+	}
+	k := s.rows.runs[i]
+	k.Job, k.Title, k.Model, k.Outcome = r.Job, r.Title, r.Model, r.Outcome
+	s.rows.runs[i] = k
+	return nil
+}
+
 // RedactAttachment writes the attachment's text fields and redacted_at, and drops a redacted
 // file's bytes; or returns ops.ErrNotFound.
 func (s *Store) RedactAttachment(_ context.Context, a domain.Attachment) error {

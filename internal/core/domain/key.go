@@ -43,6 +43,8 @@ func CheckReason(reason *string) error {
 	switch {
 	case !utf8.ValidString(*reason):
 		i = bad(FieldMalformed, notUTF8)
+	case strings.ContainsRune(*reason, 0):
+		i = bad(FieldMalformed, hasNUL)
 	case strings.TrimSpace(*reason) == "":
 		i = bad(FieldMalformed, "is empty; send null for no reason")
 	case len(*reason) > MarkdownMax:

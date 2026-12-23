@@ -18,6 +18,10 @@ ended_at = excluded.ended_at, observed_at = excluded.observed_at, outcome = excl
 last_reported_at = excluded.last_reported_at
 WHERE scheduled_runs.ended_at IS NULL AND scheduled_runs.seq < excluded.seq;
 
+-- name: RedactRun :execrows
+-- E-7: the run's texts, the one change a run that has ended takes. Its order, state and times stay.
+UPDATE scheduled_runs SET job = $2, title = $3, model = $4, outcome = $5 WHERE id = $1;
+
 -- name: LockRuns :exec
 -- Run reports take this lock for their transaction, so the first report of a run, which has no row
 -- to lock yet, is decided alone. The key is a constant of its own.

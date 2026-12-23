@@ -1,9 +1,11 @@
 package storetest
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -21,6 +23,8 @@ var runCases = []struct { //nolint:gochecknoglobals // a read-only table of the 
 	{"RunNeverGoesBack", runNeverBack},
 	{"RunIsOnePerReporterSourceAndID", runUnique},
 	{"RunsAreListedNewestStartFirstInPages", runPages},
+	{"RunTextsAreRedacted", runRedacted},
+	{"RunReportWithANULIsRefused", runNUL},
 }
 
 // aRun is a made-up run of source, started n minutes after at; ended when state is an end.
@@ -108,6 +112,80 @@ func runUnique(t *testing.T, s Subject) {
 	}
 	if err := putRuns(t, s, aRun("sched-a", "run-1", 9, domain.RunRunning)); err == nil {
 		t.Error("a second row of one run was stored")
+	}
+}
+
+// runRedacted: E-7 and RU-7 on a run that ended and one still open. The text leaves the row and the
+// events, everything else of the run stays, and later reports do not bring it back.
+func runRedacted(t *testing.T, s Subject) {
+	ctx, r := context.Background(), newRig(t, s)
+	r.caller.ActorID = domain.OwnerActorID()
+	for _, run := range []domain.ScheduledRun{aRun("sched-a", "open", 0, domain.RunRunning), aRun("sched-a", "ended", 0, domain.RunFailed)} {
+		want := redactedRun(t, s, r, run.RunReport)
+		if got, err := s.Runs.Run(ctx, want.ID); err != nil || !reflect.DeepEqual(got, want) {
+			t.Errorf("redacted:\n got %+v %v\nwant %+v", got, err, want)
+		}
+	}
+	page, err := r.core.ListEvents(ctx, r.caller, ops.EventFilter{})
+	if err != nil || len(page.Events) != 10 || slices.ContainsFunc(page.Events, holdsPrivate) {
+		t.Errorf("%d events (%v), want 10 without the text: %+v", len(page.Events), err, page.Events)
+	}
+	if err = unit(t, s, func(ctx context.Context) error {
+		return s.Runs.RedactRun(ctx, aRun("sched-a", "none", 0, domain.RunLost))
+	}); !errors.Is(err, ops.ErrNotFound) {
+		t.Errorf("RedactRun of an unknown run: %v", err)
+	}
+}
+
+const private = "private-by-mistake"
+
+func holdsPrivate(e domain.Event) bool {
+	return slices.ContainsFunc(e.Changes, func(c domain.Change) bool {
+		return bytes.Contains(c.Before, []byte(private)) || bytes.Contains(c.After, []byte(private))
+	})
+}
+
+// redactedRun reports in with private texts, redacts each, reports them once more with the next seq,
+// and returns the run as it should then stand.
+func redactedRun(t *testing.T, s Subject, r rig, in domain.RunReport) domain.ScheduledRun {
+	t.Helper()
+	ctx := context.Background()
+	in.Job, in.Title, in.Model, in.Outcome = private, new(private), new(private), new(private)
+	in.ObservedAt = in.StartedAt.Add(time.Minute)
+	was, err := r.core.ReportRun(ctx, r.caller, ops.RunReportInput{Report: in})
+	if err != nil {
+		t.Fatalf("run.report: %v", err)
+	}
+	for _, field := range []string{"job", "title", "model", "outcome"} {
+		got, rerr := r.core.Redact(ctx, r.caller, ops.RedactInput{Entity: domain.EntityRun, ID: was.Run.ID.String(), Field: field, Reason: new("by mistake")})
+		if high, _ := s.Events.HighWaterSeq(ctx); rerr != nil || got.EventSeq != high || got.ID != was.Run.ID {
+			t.Fatalf("redact %s: %+v %v", field, got, rerr)
+		}
+	}
+	in.Seq++
+	if _, err = r.core.ReportRun(ctx, r.caller, ops.RunReportInput{Report: in}); err != nil {
+		t.Errorf("a report after the redaction: %v", err)
+	}
+	want, marker := was.Run, new(domain.RedactedMarker)
+	want.Job, want.Title, want.Model, want.Outcome = *marker, marker, marker, marker
+	if !want.State.Ended() {
+		want.Seq++
+	}
+	return want
+}
+
+// runNUL: a character PostgreSQL cannot store is the caller's fault on every store, never a server
+// error its scheduler would repeat.
+func runNUL(t *testing.T, s Subject) {
+	r := newRig(t, s)
+	r.caller.ActorID = domain.OwnerActorID()
+	titled, reasoned := aRun("sched-a", "nul", 0, domain.RunRunning).RunReport, aRun("sched-a", "nul", 0, domain.RunRunning).RunReport
+	titled.Title = new("a\x00b")
+	for _, in := range []ops.RunReportInput{{Report: titled}, {Report: reasoned, Reason: new("a\x00b")}} {
+		_, err := r.core.ReportRun(context.Background(), r.caller, in)
+		if ref, ok := domain.RefusalOf(err); !ok || ref.Code != domain.CodeValidationFailed || ref.Fields[0].Code != domain.FieldMalformed {
+			t.Errorf("a NUL: %v; want validation_failed, malformed", err)
+		}
 	}
 }
 

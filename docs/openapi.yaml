@@ -3503,13 +3503,13 @@ components:
         entity:
           type: string
           description: The kind of row that holds the content.
-          enum: [task, comment, attachment]
+          enum: [task, comment, attachment, run]
         id:
           type: string
           description: The row's id; a task may be named by its key.
         field:
           type: string
-          description: 'The field to redact: a text field of the task, a comment''s body, or an attachment''s text field or content (its bytes).'
+          description: A text field of a task or attachment, a file's content (its bytes), a comment's body, or a run's job, title, model or outcome.
         reason:
           type: string
           description: Why the content is redacted; the event keeps it, never the content.

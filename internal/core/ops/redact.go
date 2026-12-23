@@ -37,16 +37,17 @@ type Redaction struct {
 	EventSeq int64         `json:"event_seq"`
 }
 
-// redacted is the body's answer: the redaction and the task its event is on, whose last_event_seq
-// the pipeline sets once the event has its seq. It is kept for a replay as the Redaction.
+// redacted is the body's answer: the redaction, the task its event is on (nil for a run, which has
+// none) and that event, whose seq the pipeline sets. It is kept for a replay as the Redaction.
 type redacted struct {
-	r    Redaction
-	task domain.Task
+	r     Redaction
+	task  *domain.Task
+	event *domain.Event
 }
 
 func (x *redacted) result() Redaction {
-	if x.task.LastEventSeq != 0 {
-		x.r.EventSeq = x.task.LastEventSeq
+	if x.event != nil {
+		x.r.EventSeq = x.event.Seq
 	}
 	return x.r
 }
@@ -57,9 +58,9 @@ func (x *redacted) MarshalJSON() ([]byte, error) { return json.Marshal(x.result(
 // UnmarshalJSON reads a kept answer back.
 func (x *redacted) UnmarshalJSON(b []byte) error { return json.Unmarshal(b, &x.r) }
 
-// Redact replaces one field of one task, comment or attachment with the marker in its row and in
+// Redact replaces one field of one task, comment, attachment or run with the marker in its row and in
 // every event about that row that held it; a file's content is its bytes, which are deleted (E-7).
-// One admin.redact event on the row's task records who, when, which field and why, without the
+// One admin.redact event, on the row's task when it has one, records who, when, which field and why, without the
 // value. It always writes that event, even when the row's field is already null or the marker:
 // the field's old values may still sit in the events (decision W3-09b).
 func (c *Core) Redact(ctx context.Context, caller domain.Caller, in RedactInput) (Redaction, error) {
@@ -67,15 +68,19 @@ func (c *Core) Redact(ctx context.Context, caller domain.Caller, in RedactInput)
 		op: OpAdminRedact, in: in,
 		validate: func(in RedactInput) error { return domain.CheckRedaction(in.Entity, in.Field, in.Reason) },
 		body: func(ctx context.Context, in RedactInput, now time.Time) (*redacted, []effect, error) {
-			x, err := c.redactRow(ctx, in, now)
+			redact := c.redactRow
+			if in.Entity == domain.EntityRun {
+				redact = c.redactRun
+			}
+			x, err := redact(ctx, in, now)
 			if err != nil {
 				return nil, nil, err
 			}
 			if err = c.ports.Events.RedactEvents(ctx, in.Entity, x.r.ID, in.Field); err != nil {
 				return nil, nil, err
 			}
-			e := &domain.Event{Action: OpAdminRedact, Entity: in.Entity, EntityID: x.r.ID, Changes: domain.RedactionChanges(in.Field), Reason: in.Reason}
-			return x, []effect{{event: e, task: &x.task}}, nil
+			x.event = &domain.Event{Action: OpAdminRedact, Entity: in.Entity, EntityID: x.r.ID, Changes: domain.RedactionChanges(in.Field), Reason: in.Reason}
+			return x, []effect{{event: x.event, task: x.task}}, nil
 		},
 	})
 	if err != nil {
@@ -109,8 +114,28 @@ func (c *Core) redactRow(ctx context.Context, in RedactInput, now time.Time) (*r
 	if err = c.ports.Tasks.UpdateTask(ctx, t); err != nil {
 		return nil, err
 	}
-	x.task = t
+	x.task = &t
 	return x, nil
+}
+
+// redactRun replaces the field in the run, ended or not, under the lock its reports take (RU-7).
+func (c *Core) redactRun(ctx context.Context, in RedactInput, _ time.Time) (*redacted, error) {
+	missing := &domain.RefusalError{Code: domain.CodeNotFound, Entity: domain.EntityRun, Detail: "no run " + in.ID}
+	id, err := uuid.Parse(in.ID)
+	if err != nil {
+		return nil, missing
+	}
+	if err = c.ports.Runs.LockRuns(ctx); err != nil {
+		return nil, err
+	}
+	r, err := c.ports.Runs.Run(ctx, id)
+	if errors.Is(err, ErrNotFound) {
+		return nil, missing
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &redacted{r: Redaction{Entity: in.Entity, ID: id, Field: in.Field}}, c.ports.Runs.RedactRun(ctx, domain.RedactRun(r, in.Field))
 }
 
 // redactOnTask finds the comment or attachment in names and returns its task and the write that

@@ -221,3 +221,30 @@ func (q *Queries) PutRun(ctx context.Context, arg PutRunParams) error {
 	)
 	return err
 }
+
+const redactRun = `-- name: RedactRun :execrows
+UPDATE scheduled_runs SET job = $2, title = $3, model = $4, outcome = $5 WHERE id = $1
+`
+
+type RedactRunParams struct {
+	ID      uuid.UUID
+	Job     string
+	Title   sql.NullString
+	Model   sql.NullString
+	Outcome sql.NullString
+}
+
+// E-7: the run's texts, the one change a run that has ended takes. Its order, state and times stay.
+func (q *Queries) RedactRun(ctx context.Context, arg RedactRunParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, redactRun,
+		arg.ID,
+		arg.Job,
+		arg.Title,
+		arg.Model,
+		arg.Outcome,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}

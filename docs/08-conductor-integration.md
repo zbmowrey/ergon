@@ -745,9 +745,10 @@ section 22). Nothing in crew does this yet.
   a number that rises by run and survives a restart, and only then sends it. A clock is not a number.
 - **SR-4 Send until answered.** Each report is `POST /runs` with the idempotency key
   `run:<source>:<run_id>:<seq>` (a hash of it past the 200 characters a key may have). No answer,
-  429, 5xx or 409 `idempotency_in_progress`: send the same again later, for as long as it takes. Any
-  200 or 201 is final, whatever its verdict. Any other 4xx is a fault to show the owner, not to
-  repeat. After an outage only the newest report of each run needs sending.
+  429, 502, 503, 504 or 409 `idempotency_in_progress`: send the same again later, for as long as it
+  takes. Any other 5xx: the same again, five times at most, then a fault. Any 200 or 201 is final,
+  whatever its verdict. Any other 4xx is a fault at once, such as the 422 for a text with a NUL
+  character. A fault is shown to the owner and that report is not sent again; the run's next one is. After an outage only the newest report of each run needs sending.
 - **SR-5 A run never waits for Ergon.** A report that fails neither delays nor fails a run.
 - **SR-6 Say that you live.** While a run is open the scheduler reports it again, with a new `seq`,
   at least every 15 minutes. With no run open, an old last report does not tell an idle scheduler

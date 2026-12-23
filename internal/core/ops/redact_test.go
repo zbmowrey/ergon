@@ -118,6 +118,9 @@ func TestRedactionIsRefused(t *testing.T) {
 		{owner, ops.RedactInput{Entity: domain.EntityTask, ID: "ERG-1", Field: "description"}, domain.CodeValidationFailed},
 		{owner, ops.RedactInput{Entity: domain.EntityTask, ID: "ERG-1", Field: "type", Reason: why}, domain.CodeValidationFailed},
 		{owner, ops.RedactInput{Entity: domain.EntityLane, ID: "any", Field: "name", Reason: why}, domain.CodeValidationFailed},
+		{owner, ops.RedactInput{Entity: domain.EntityRun, ID: "any", Field: "run_id", Reason: why}, domain.CodeValidationFailed},
+		{owner, ops.RedactInput{Entity: domain.EntityRun, ID: "nope", Field: "title", Reason: why}, domain.CodeNotFound},
+		{owner, ops.RedactInput{Entity: domain.EntityRun, ID: harness.CountingID(77).String(), Field: "title", Reason: why}, domain.CodeNotFound},
 		{owner, ops.RedactInput{Entity: domain.EntityComment, ID: "nope", Field: "body", Reason: why}, domain.CodeNotFound},
 		{owner, ops.RedactInput{Entity: domain.EntityAttachment, ID: harness.CountingID(77).String(), Field: "content", Reason: why}, domain.CodeNotFound},
 	} {

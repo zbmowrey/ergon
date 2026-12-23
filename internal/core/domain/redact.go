@@ -46,6 +46,12 @@ func RedactableTaskField(name string) (Field, bool) {
 	return TaskFields()[i], true
 }
 
+// redactableRunFields are a run's texts that may be null and that a redaction may replace; the job,
+// which is never null, is the other one.
+func redactableRunFields(r *RunReport) map[string]**string {
+	return map[string]**string{fieldTitle: &r.Title, fieldModel: &r.Model, fieldOutcome: &r.Outcome}
+}
+
 // CheckRedaction validates what admin.redact names before anything is read: an entity it covers,
 // a field of that entity it may replace, and the reason E-4 requires.
 func CheckRedaction(entity Entity, field string, reason *string) error {
@@ -64,6 +70,7 @@ func CheckRedaction(entity Entity, field string, reason *string) error {
 func redactionProblem(entity Entity, field string) *FieldProblem {
 	_, taskField := RedactableTaskField(field)
 	_, attachmentField := redactableAttachmentFields(&Attachment{})[field]
+	_, runField := redactableRunFields(&RunReport{})[field]
 	switch {
 	case entity == EntityTask && !taskField:
 		return &FieldProblem{Field: argField, Code: FieldNotAllowed, Problem: "must be a text field of the task a caller wrote"}
@@ -71,8 +78,10 @@ func redactionProblem(entity Entity, field string) *FieldProblem {
 		return &FieldProblem{Field: argField, Code: FieldNotAllowed, Problem: "must be body"}
 	case entity == EntityAttachment && !attachmentField && field != FieldContent:
 		return &FieldProblem{Field: argField, Code: FieldNotAllowed, Problem: "must be content or a text field of the attachment"}
-	case entity != EntityTask && entity != EntityComment && entity != EntityAttachment:
-		return &FieldProblem{Field: "entity", Code: FieldNotAllowed, Problem: "must be task, comment or attachment"}
+	case entity == EntityRun && !runField && field != fieldJob:
+		return &FieldProblem{Field: argField, Code: FieldNotAllowed, Problem: "must be job, title, model or outcome"}
+	case !slices.Contains([]Entity{EntityTask, EntityComment, EntityAttachment, EntityRun}, entity):
+		return &FieldProblem{Field: "entity", Code: FieldNotAllowed, Problem: "must be task, comment, attachment or run"}
 	}
 	return nil
 }
@@ -100,6 +109,16 @@ func RedactAttachment(a Attachment, field string, at time.Time) Attachment {
 		*p = new(RedactedMarker)
 	}
 	return a
+}
+
+// RedactRun is r with the field replaced by the marker; a field with no value stays null.
+func RedactRun(r ScheduledRun, field string) ScheduledRun {
+	if field == fieldJob {
+		r.Job = RedactedMarker
+	} else if p := redactableRunFields(&r.RunReport)[field]; *p != nil {
+		*p = new(RedactedMarker)
+	}
+	return r
 }
 
 // RedactionChanges is what the admin.redact event records (E-7): which field, never its value.
