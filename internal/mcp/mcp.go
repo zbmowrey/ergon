@@ -57,24 +57,7 @@ func New(core *ops.Core, cfg transport.Config) http.Handler {
 	// SDK passes identity in (RequestExtra.TokenInfo).
 	identity := sdkauth.RequireBearerToken(callerInfo, &sdkauth.RequireBearerTokenOptions{AllowMissingExpiration: true})
 	return transport.RequestID(transport.Guard(cfg)(
-		http.NewCrossOriginProtection().Handler(transport.Limited(transport.LimitMCP, keepBody(identity(h))))))
-}
-
-// bodyKey is the context key of the request's body as written.
-type bodyKey struct{}
-
-// keepBody keeps a copy of the body the SDK reads: it decodes a prompt's arguments before any of
-// Ergon's code, and decoding turns half of a surrogate pair into U+FFFD (ERG-1794).
-func keepBody(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var written bytes.Buffer
-		r = r.WithContext(context.WithValue(r.Context(), bodyKey{}, &written))
-		r.Body = struct {
-			io.Reader
-			io.Closer
-		}{io.TeeReader(r.Body, &written), r.Body}
-		next.ServeHTTP(w, r)
-	})
+		http.NewCrossOriginProtection().Handler(transport.Limited(transport.LimitMCP, identity(h)))))
 }
 
 const (
@@ -92,8 +75,19 @@ func callerInfo(_ context.Context, _ string, r *http.Request) (*sdkauth.TokenInf
 	}
 	return &sdkauth.TokenInfo{
 		UserID: c.ActorID.String(),
-		Extra:  map[string]any{extraActor: c.ActorID, extraScopes: c.Scopes, extraCred: c.Credential, extraRequestID: c.RequestID, extraBody: r.Context().Value(bodyKey{})},
+		Extra:  map[string]any{extraActor: c.ActorID, extraScopes: c.Scopes, extraCred: c.Credential, extraRequestID: c.RequestID, extraBody: keepBody(r)},
 	}, nil
+}
+
+// keepBody is a copy of r's body, filled as the SDK reads it: the SDK decodes a prompt's arguments
+// before any of Ergon's code, and decoding turns half of a surrogate pair into U+FFFD (ERG-1794).
+func keepBody(r *http.Request) *bytes.Buffer {
+	var written bytes.Buffer
+	r.Body = struct {
+		io.Reader
+		io.Closer
+	}{io.TeeReader(r.Body, &written), r.Body}
+	return &written
 }
 
 // NewServer builds the MCP server with one tool per catalogue operation that offers the mcp
