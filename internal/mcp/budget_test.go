@@ -4,14 +4,21 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/zbmowrey/ergon/internal/core/domain"
+	"github.com/zbmowrey/ergon/internal/harness"
+	"github.com/zbmowrey/ergon/internal/mcp"
+	"github.com/zbmowrey/ergon/internal/transport"
 )
 
 // The MCP budget recipe (E3.2, roadmap W3-02): seed 1,000 made-up tasks in a scratch instance, call
@@ -61,7 +68,7 @@ func TestRecipe_MCPBudgetsOver1000Tasks(t *testing.T) {
 		out = filepath.Join(t.TempDir(), "mcp-budgets.md")
 	}
 	plant := plantedBudgets(t, os.Getenv("ERGON_MCP_BUDGETS_PLANT"))
-	cs := ownerSession(t)
+	cs := unhurriedSession(t)
 	big := strings.Repeat("x", 60*kb) // a markdown field near its limit
 	heavy, version := seedRecipe(t, cs, big)
 	file := seedAttachments(t, cs, heavy)
@@ -117,6 +124,21 @@ func TestRecipe_MCPBudgetsOver1000Tasks(t *testing.T) {
 			t.Errorf("%s (%s): %d bytes, over its budget of %d (05#9.2)", r.tool, r.call, r.got, r.budget)
 		}
 	}
+}
+
+// unhurriedSession is ownerSession on a server whose calls have an hour. The recipe counts bytes: with
+// the tool's own 10 seconds, its largest call failed on a slow machine (ERG-1824). What a call past
+// its deadline is answered has its own test, TestACallPastItsDeadlineIsAnswered.
+func unhurriedSession(t *testing.T) *sdk.ClientSession {
+	t.Helper()
+	h := harness.NewCore(t)
+	c := cfg
+	c.Verify = h.Authenticate
+	limit := transport.LimitMCP
+	limit.Timeout = time.Hour
+	srv := httptest.NewServer(mcp.NewLimited(h.Core, c, limit))
+	t.Cleanup(srv.Close)
+	return session(t, srv.URL, harness.Token(t, h, domain.OwnerHandle, nil, domain.AllCapabilities()))
 }
 
 // answerBytes calls one tool and returns the size of its structured answer; a refusal fails the test.

@@ -87,8 +87,10 @@ setup · 16 versioning and the contract lock · 17 tests and observability · 18
   phase 1 risk check (ADR-001 section 13, item 3) must make its MCP call **through** the TLS
   proxy so that this is proven, not assumed.
 - **Limits:** `MaxRequestBodyBytes` stays at the SDK default, 4 MiB (413 above it). A tool call
-  has a 10 s server deadline (provisional); `PropagateRequestCancellation: true`, so a client that
-  gives up cancels the work. A cancelled write rolls back whole (OP-3); the client cannot tell
+  has a 10 s server deadline (provisional), counted from the request's arrival, on every protocol
+  version. The HTTP request outlives it by 5 s, so that the call is answered `unavailable` (section
+  13): the SDK writes nothing once the request's own context has ended.
+  `PropagateRequestCancellation: true`, so a client of 2026-07-28 that gives up cancels the work. A cancelled write rolls back whole (OP-3); the client cannot tell
   whether it landed, which is why writes carry an idempotency key (section 5.5).
 - Pagination of `tools/list` itself: the SDK pages at 1,000 items; Ergon's set is far below that,
   so `tools/list` is one page.

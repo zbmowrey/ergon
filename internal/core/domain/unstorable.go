@@ -36,10 +36,12 @@ func ChangedByDecoding(b []byte) bool {
 // escapes reports whether a valid JSON text escapes a NUL, or half of a surrogate pair.
 func escapes(b []byte) (nul, lone bool) {
 	// Valid JSON has a backslash only inside a string, always followed by what it escapes.
-	for i := 0; i < len(b)-1; i++ {
-		if b[i] != '\\' {
-			continue
+	for i := 0; ; i++ {
+		next := bytes.IndexByte(b[min(i, len(b)):], '\\')
+		if next < 0 {
+			return nul, lone
 		}
+		i += next
 		r, ok := escapedUnit(b[i:])
 		switch {
 		case !ok:
@@ -58,7 +60,6 @@ func escapes(b []byte) (nul, lone bool) {
 			i += 5
 		}
 	}
-	return nul, lone
 }
 
 // UnstorableMember names the first member, by name, of a JSON object whose value bad reports, ""
