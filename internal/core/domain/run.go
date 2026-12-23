@@ -117,10 +117,14 @@ func runIDProblem(id string) issue {
 
 // runTimes checks the order start, end, observation, and that an end time goes with an end.
 func (p *problems) runTimes(in RunReport) {
+	found := len(*p)
 	p.add("started_at", timeProblem(in.StartedAt))
 	p.add("observed_at", timeProblem(in.ObservedAt))
 	if in.EndedAt != nil {
 		p.add("ended_at", timeProblem(*in.EndedAt))
+	}
+	if len(*p) > found {
+		return // the order of times that cannot be stored says nothing more
 	}
 	if in.StartedAt.IsZero() {
 		p.add("started_at", bad(FieldRequired, "is required"))

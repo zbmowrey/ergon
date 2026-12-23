@@ -1,0 +1,19 @@
+package domain_test
+
+import (
+	"math"
+	"testing"
+
+	"github.com/google/uuid"
+
+	"github.com/zbmowrey/ergon/internal/core/domain"
+)
+
+// A view after one at the greatest position shares it (ERG-1811).
+func TestAViewAfterTheLastPositionSharesIt(t *testing.T) {
+	last := []domain.View{{ID: uuid.New(), Slug: "last", Name: "Last", Position: math.MaxInt64}}
+	got, err := domain.NewView(domain.ViewSave{Name: "New", Kind: domain.ViewList}, last, uuid.New(), at)
+	if err != nil || got.Position != math.MaxInt64 {
+		t.Errorf("position %d, %v", got.Position, err)
+	}
+}

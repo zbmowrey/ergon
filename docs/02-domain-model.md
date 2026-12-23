@@ -1146,7 +1146,7 @@ All provisional. Settings are changed with `setting.set`; limits are fixed per r
 | `lease.max_expired_attempts` | 3 | CL-8 |
 | `attachments.max_total_bytes` | 5368709120 (5 GiB) | AT-1: an upload that would take the instance's stored file bytes over it is refused with `limit_exceeded` (`01-architecture.md` AR-09; F-03) |
 | `flow.start_after_seconds` | 300 | Flag `not_started` |
-| `flow.over_expected_factor` | 1.5 | Flag `over_expected` |
+| `flow.over_expected_factor` | 1.5 | Flag `over_expected`. A setting that is a number takes at most 16383 digits after the point |
 | `flow.retried_after_attempts` | 2 | Flag `retried` |
 | `flow.aging.<status>.slow_seconds`, `.stuck_seconds` | per status (`07-dashboard-views.md` 7.3); 0 means off | Flag `aging`, attention |
 | `flow.aging.mode` | `adaptive` | Slow thresholds (07 section 7.4) |
@@ -1325,8 +1325,8 @@ can see it beside the tasks; it is not work Ergon hands out (ERG-1637).
 | `job` | one line, 200 | req | The job's name; never changes for a run |
 | `title`, `model`, `outcome` | one line, 200, 100, 500 | null | What people read |
 | `state` | `running` · `waiting` · `succeeded` · `failed` · `cancelled` · `lost` | req | `waiting`: it needs somebody. The last four are ends |
-| `started_at`, `ended_at` | time | req, null* | `started_at` never changes; `ended_at` is set exactly when the state is an end |
-| `observed_at` | time | req | The scheduler's clock when it saw what the report says |
+| `started_at`, `ended_at` | time | req, null* | `started_at` never changes; `ended_at` is set exactly when the state is an end. The year of each in UTC is 0000 to 9999 |
+| `observed_at` | time | req | The scheduler's clock when it saw what the report says. Its year in UTC is 0000 to 9999 |
 | `first_reported_at`, `last_reported_at` | time | req | Ergon's clock at the first and at the last applied report |
 
 - **RU-1 Not a task.** A run has no task, attempt, lease or heartbeat, and is in no queue, count or

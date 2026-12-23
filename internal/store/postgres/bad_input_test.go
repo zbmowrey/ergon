@@ -37,10 +37,12 @@ func TestInputNoStoreCanTakeNamesItsField(t *testing.T) {
 			_, err := core.CreateTask(ctx, badInputOwner, ops.TaskInput{Fields: domain.Input{"title": "t", field: at}})
 			return err
 		}
-		report := func(started, observed time.Time) error {
-			_, err := core.ReportRun(ctx, badInputOwner, ops.RunReportInput{Report: domain.RunReport{
-				Source: "s", RunID: "r", Seq: 1, Job: "j", State: domain.RunRunning, StartedAt: started, ObservedAt: observed,
-			}})
+		report := func(started, observed time.Time, ended ...time.Time) error {
+			in := domain.RunReport{Source: "s", RunID: "r", Seq: 1, Job: "j", State: domain.RunRunning, StartedAt: started, ObservedAt: observed}
+			if len(ended) > 0 {
+				in.EndedAt = &ended[0]
+			}
+			_, err := core.ReportRun(ctx, badInputOwner, ops.RunReportInput{Report: in})
 			return err
 		}
 		reason := strings.Repeat("é", domain.LineMax+1)
@@ -57,12 +59,18 @@ func TestInputNoStoreCanTakeNamesItsField(t *testing.T) {
 			{"not before a time after year 9999", "not_before", domain.FieldOutOfRange, file("not_before", late)},
 			{"a run started before year 0", "started_at", domain.FieldOutOfRange, report(early, harness.Epoch)},
 			{"a run observed after year 9999", "observed_at", domain.FieldOutOfRange, report(harness.Epoch, late)},
+			{"a run observed before year 0", "observed_at", domain.FieldOutOfRange, report(harness.Epoch, early)},
+			{"a running run ended after year 9999", "ended_at", domain.FieldOutOfRange, report(harness.Epoch, harness.Epoch, late)},
 			{"a hold's reason of 501 characters", "reason", domain.FieldTooLong, held},
 		} {
 			ref, ok := domain.RefusalOf(c.err)
 			if !ok || ref.Code != domain.CodeValidationFailed || len(ref.Fields) != 1 || ref.Fields[0].Field != c.field || ref.Fields[0].Code != c.code {
 				t.Errorf("%s: %.300v; want validation_failed, %s %s", c.name, c.err, c.field, c.code)
 			}
+		}
+		fits := strings.Repeat("é", domain.LineMax)
+		if _, err := core.HoldActor(ctx, badInputOwner, ops.ActorHoldInput{Handle: domain.OwnerHandle, Reason: &fits}); err != nil {
+			t.Errorf("a hold's reason of 500 characters: %v", err)
 		}
 		if err := set("2.5"); err != nil {
 			t.Errorf("an ordinary setting: %v", err)
@@ -87,16 +95,18 @@ func TestALaneAfterTheLastPositionIsSaved(t *testing.T) {
 
 // A file name longer than a title is kept whole, and the title it gives is cut (ERG-1811).
 func TestALongFileNameMakesACutTitle(t *testing.T) {
-	name := strings.Repeat("é", domain.FileNameMax)
+	accents := strings.Repeat("é", domain.FileNameMax)
 	onBothStores(t, func(t *testing.T, core *ops.Core) {
 		ctx := context.Background()
 		task, err := core.CreateTask(ctx, badInputOwner, ops.TaskInput{Fields: domain.Input{"title": "t"}})
 		if err != nil {
 			t.Fatal(err)
 		}
-		got, err := core.UploadAttachment(ctx, badInputOwner, ops.AttachmentUpload{Task: task.Key, File: domain.FileInput{FileName: name, Size: -1}, Body: strings.NewReader("x")})
-		if err != nil || *got.Attachment.FileName != name || *got.Attachment.Title != name[:2*domain.TitleMax] {
-			t.Errorf("a file name of %d characters: %+v, %v", domain.FileNameMax, got, err)
+		for name, title := range map[string]string{accents: accents[:2*domain.TitleMax], strings.Repeat(" ", domain.TitleMax) + "a.txt": "a.txt"} {
+			got, err := core.UploadAttachment(ctx, badInputOwner, ops.AttachmentUpload{Task: task.Key, File: domain.FileInput{FileName: name, Size: -1}, Body: strings.NewReader(title)})
+			if err != nil || *got.Attachment.FileName != name || *got.Attachment.Title != title {
+				t.Errorf("%q: %+v, %v", name, got, err)
+			}
 		}
 	})
 }
