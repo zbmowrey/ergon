@@ -132,7 +132,7 @@ func triage(core *ops.Core) func(context.Context, domain.Caller, map[string]stri
 		}
 		var b strings.Builder
 		b.WriteString("Triage these blocked tasks with the owner. For each, recommend one choice and act on the owner's answer: ")
-		b.WriteString("unblock it (task_unblock), reroute it (task_update of lane), split it (task_create with parent) or drop it (task_drop).\n\n")
+		b.WriteString("unblock it (task_unblock), reroute it (task_update of lane), split it (task_create with parent_id) or drop it (task_drop).\n\n")
 		if len(page.Tasks) == 0 {
 			b.WriteString("No task is blocked.\n")
 		}
