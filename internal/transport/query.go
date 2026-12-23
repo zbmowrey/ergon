@@ -3,14 +3,14 @@ package transport
 import (
 	"maps"
 	"slices"
-	"strings"
-	"unicode/utf8"
+
+	"github.com/zbmowrey/ergon/internal/core/domain"
 )
 
 // Unstorable reports whether s holds a NUL character or bytes that are not UTF-8. No stored text
 // has either, and PostgreSQL answers a statement that carries one with an error.
 func Unstorable(s string) bool {
-	return !utf8.ValidString(s) || strings.ContainsRune(s, 0)
+	return domain.Unstorable(s)
 }
 
 // UnstorableParam is the first query argument, by name, whose name or value is unstorable text, so

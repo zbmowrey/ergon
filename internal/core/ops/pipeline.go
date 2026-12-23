@@ -77,6 +77,9 @@ func write[I, O any](ctx context.Context, c *Core, caller domain.Caller, w write
 	if err := w.validate(w.in); err != nil {
 		return zero, err
 	}
+	if err := checkStorable(w.in); err != nil {
+		return zero, err
+	}
 	key, err := keyOf(caller, w)
 	if err != nil {
 		return zero, err

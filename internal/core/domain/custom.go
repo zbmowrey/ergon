@@ -14,7 +14,10 @@ const CustomKeysMax = 50
 // checkCustom is P-22 criteria 2 and 3 on a custom object already read: at most CustomKeysMax keys,
 // and no key that is the name of a task field, compared without case (decision W2-40a). Only the
 // top-level keys are judged; what lies under them is the caller's.
-func checkCustom(object map[string]json.RawMessage) issue {
+func checkCustom(written json.RawMessage, object map[string]json.RawMessage) issue {
+	if UnstorableJSON(written) { // it is kept as written, so judged as written
+		return bad(FieldMalformed, "must hold no NUL character or half of a surrogate pair, and be UTF-8")
+	}
 	if n := len(object); n > CustomKeysMax {
 		return issue{code: FieldTooLong, text: fmt.Sprintf("has %d keys; at most %d are allowed", n, CustomKeysMax), max: CustomKeysMax}
 	}
