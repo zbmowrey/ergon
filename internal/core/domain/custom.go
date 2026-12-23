@@ -18,6 +18,9 @@ func checkCustom(written json.RawMessage, object map[string]json.RawMessage) iss
 	if UnstorableJSON(written) { // it is kept as written, so judged as written
 		return bad(FieldMalformed, "must hold no NUL character or half of a surrogate pair, and be UTF-8")
 	}
+	if unstorableNumber(written) {
+		return bad(FieldOutOfRange, fmt.Sprintf("holds a number that cannot be stored: at most %d digits before the decimal point and %d after it", numberWholeMax, numberFractionMax))
+	}
 	if n := len(object); n > CustomKeysMax {
 		return issue{code: FieldTooLong, text: fmt.Sprintf("has %d keys; at most %d are allowed", n, CustomKeysMax), max: CustomKeysMax}
 	}

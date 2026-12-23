@@ -37,6 +37,7 @@ var Versions = []string{"2026-07-28", "2025-11-25"} //nolint:gochecknoglobals //
 func New(core *ops.Core, cfg transport.Config) http.Handler {
 	server := NewServer(core, cfg.AppURL)
 	server.AddReceivingMiddleware(listTools(core))
+	server.AddReceivingMiddleware(storableArgs()) // first, so that rates and observers see it
 	if cfg.Rates != nil {
 		server.AddReceivingMiddleware(rateTools(cfg.Rates))
 	}

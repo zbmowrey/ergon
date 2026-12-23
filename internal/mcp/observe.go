@@ -27,7 +27,7 @@ func observeTools(on func(tool, outcome string)) sdk.Middleware {
 	return func(next sdk.MethodHandler) sdk.MethodHandler {
 		return func(ctx context.Context, method string, req sdk.Request) (sdk.Result, error) {
 			res, err := next(ctx, method, req)
-			if method != "tools/call" {
+			if method != methodCallTool {
 				return res, err
 			}
 			tool := "unknown"

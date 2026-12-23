@@ -63,6 +63,8 @@ func TestDashboardRefusesUnstorableTextInJSONAndMultipartBodies(t *testing.T) {
 	client.PostBody("/tasks", "multipart/form-data; boundary=edge", multipart("a\xffb")).AssertStatus(http.StatusBadRequest)
 	client.PostBody("/tasks", "application/json", []byte(`{"title":"a\u0000b"}`)).AssertStatus(http.StatusBadRequest)
 	client.PostBody("/tasks", "application/json", []byte("{\"title\":\"a\xffb\"}")).AssertStatus(http.StatusBadRequest)
+	lone := `{"title":"a` + string(rune(92)) + `ud800b"}`
+	client.PostBody("/tasks", "application/json", []byte(lone)).AssertStatus(http.StatusBadRequest)
 }
 
 func TestSignInRefusesUnstorableText(t *testing.T) {
