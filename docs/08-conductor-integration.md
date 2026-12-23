@@ -599,7 +599,7 @@ places the stages in build phases; the column "needs" says what each waits for.
   made-up task for each signal of 7.1; a forced stop reaches the tab; the four steps of 11.4
   restore every attempt after Ergon is stopped for longer than a lease, and after the machine
   sleeps for longer than a lease.
-- *Stage 2 exit:* 50 tasks or two weeks, whichever is later, with: no task worked twice; no
+- *Stage 2 exit:* 50 tasks (decision E7.1a), with: no task worked twice; no
   result or owner's answer lost; every outage replayed with no entry refused for a reason of
   crew's making; fewer than 1 in 50 attempts flagged late while its worker was alive (this
   settles the threshold of 9.1); Conductor's turns per task no higher than before.
