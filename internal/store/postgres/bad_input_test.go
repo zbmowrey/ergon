@@ -68,19 +68,24 @@ func TestInputNoStoreCanTakeNamesItsField(t *testing.T) {
 				t.Errorf("%s: %.300v; want validation_failed, %s %s", c.name, c.err, c.field, c.code)
 			}
 		}
-		fits := strings.Repeat("é", domain.LineMax)
-		worker := domain.ActorSave{Handle: "held", DisplayName: "Held", Kind: domain.ActorAgent, AgentKind: new("test"), Capabilities: []domain.Capability{domain.CapRead}}
-		if _, err := core.SaveActor(ctx, badInputOwner, ops.ActorSaveInput{Actor: worker}); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := core.HoldActor(ctx, badInputOwner, ops.ActorHoldInput{Handle: worker.Handle, Reason: &fits}); err != nil {
-			t.Errorf("a hold's reason of 500 characters: %v", err)
-		}
-		if err := set("2.5"); err != nil {
-			t.Errorf("an ordinary setting: %v", err)
-		}
-		if err := file("due_at", late.Add(-2*time.Hour)); err != nil {
-			t.Errorf("the last hour of year 9999: %v", err)
+	})
+}
+
+// Input at the limits is still taken (ERG-1811).
+func TestInputAtTheLimitsIsTaken(t *testing.T) {
+	fits := strings.Repeat("é", domain.LineMax)
+	last := time.Date(9999, 12, 31, 23, 59, 59, 0, time.UTC)
+	worker := domain.ActorSave{Handle: "held", DisplayName: "Held", Kind: domain.ActorAgent, AgentKind: new("test"), Capabilities: []domain.Capability{domain.CapRead}}
+	onBothStores(t, func(t *testing.T, core *ops.Core) {
+		ctx := context.Background()
+		_, saved := core.SaveActor(ctx, badInputOwner, ops.ActorSaveInput{Actor: worker})
+		_, held := core.HoldActor(ctx, badInputOwner, ops.ActorHoldInput{Handle: worker.Handle, Reason: &fits})
+		_, set := core.SetSetting(ctx, badInputOwner, ops.SettingSetInput{Key: "flow.over_expected_factor", Value: json.RawMessage("2." + strings.Repeat("1", 16383))})
+		_, filed := core.CreateTask(ctx, badInputOwner, ops.TaskInput{Fields: domain.Input{"title": "t", "due_at": last}})
+		for what, err := range map[string]error{"an agent": saved, "a hold's reason of 500 characters": held, "a setting with 16,383 decimals": set, "due in the last second of year 9999": filed} {
+			if err != nil {
+				t.Errorf("%s: %.300v", what, err)
+			}
 		}
 	})
 }
