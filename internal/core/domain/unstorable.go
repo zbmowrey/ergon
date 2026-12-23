@@ -84,39 +84,55 @@ const (
 	numberExponentMax = math.MaxInt32 / 2
 )
 
-// unstorableNumber reports whether a valid JSON text writes a number past those limits, the ones
-// behind a second member of one name included. It counts digits and computes no value, so a huge
-// exponent costs nothing.
-func unstorableNumber(b []byte) bool {
+// sizeWrittenOut is a valid JSON text's length with every number written out without an exponent, the
+// ones behind a second member of one name included; false when a number is past those limits. It
+// counts digits and computes no value, so a huge exponent costs nothing.
+func sizeWrittenOut(b []byte) (int, bool) {
+	size := len(b)
 	d := json.NewDecoder(bytes.NewReader(b))
 	d.UseNumber()
 	for {
 		token, err := d.Token()
 		if err != nil {
-			return false
+			return size, true
 		}
-		if n, ok := token.(json.Number); ok && !storableNumber(string(n)) {
-			return true
+		if n, ok := token.(json.Number); ok {
+			length, storable := numberWrittenOut(string(n))
+			if !storable {
+				return 0, false
+			}
+			size += length - len(n)
 		}
 	}
 }
 
-func storableNumber(s string) bool {
+// numberWrittenOut is the length of a JSON number written out as PostgreSQL does, and whether it
+// can hold it.
+func numberWrittenOut(s string) (int, bool) {
 	mantissa, exponent := strings.TrimPrefix(s, "-"), 0
+	sign := len(s) - len(mantissa)
 	if i := strings.IndexAny(mantissa, "eE"); i >= 0 {
 		e, err := strconv.Atoi(mantissa[i+1:])
 		if err != nil || e > numberExponentMax || e < -numberExponentMax {
-			return false
+			return 0, false
 		}
 		mantissa, exponent = mantissa[:i], e
 	}
 	whole, fraction, _ := strings.Cut(mantissa, ".")
-	if len(fraction)-exponent > numberFractionMax { // as written: PostgreSQL keeps the zeros, so 0 too
-		return false
-	}
+	after := max(0, len(fraction)-exponent) // as written: PostgreSQL keeps the zeros, so 0 too
 	digits := whole + fraction
 	zeros := len(digits) - len(strings.TrimLeft(digits, "0"))
-	return zeros == len(digits) || len(whole)-zeros+exponent <= numberWholeMax
+	before := 1
+	if zeros < len(digits) {
+		before = max(1, len(whole)-zeros+exponent)
+	}
+	if after > numberFractionMax || before > numberWholeMax {
+		return 0, false
+	}
+	if after > 0 {
+		after++ // the point
+	}
+	return sign + before + after, true
 }
 
 // escapedUnit reads the UTF-16 unit of an escape written with four hex digits at the start of b.

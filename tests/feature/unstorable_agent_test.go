@@ -2,6 +2,7 @@ package feature_test
 
 import (
 	"net/http"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -29,7 +30,15 @@ func TestMCPAndRESTRefuseUnstorableInput(t *testing.T) {
 	if got := call("prompts/get", "triage", `{"name":"triage","arguments":{"lane":"a`+nul+`"}}`); !strings.Contains(got, `"code":-32602`) {
 		t.Errorf("prompts/get: %.300s", got)
 	}
-	for _, body := range []string{`{"title":"a` + lone + `"}`, `{"title":"t","custom":{"k":1e200000}}`} {
+	if got := call("prompts/get", "file_task", `{"name":"file_task","arguments":{"words":"a`+lone+`"}}`); !strings.Contains(got, `"code":-32602`) {
+		t.Errorf("prompts/get, half a pair: %.300s", got)
+	}
+	made := call("tools/call", "task_create", `{"name":"task_create","arguments":{"idempotency_key":"erg1794","title":"exact","custom":{"k":[9007199254740993,1e-400]}}}`)
+	key := regexp.MustCompile(`ERG-[0-9]+`).FindString(made)
+	if got := authed(client).Get("/api/v1/tasks/" + key).Body; !strings.Contains(got, `[9007199254740993,0.`+strings.Repeat("0", 399)+`1]`) {
+		t.Errorf("custom over MCP: %.900s", got)
+	}
+	for _, body := range []string{`{"title":"a` + lone + `"}`, `{"title":"t","custom":{"k":1e200000}}`, `{"title":"t","custom":{"k":[1e131071` + strings.Repeat(",1e131071", 1499) + `]}}`} {
 		res := keyed(authed(client)).PostBody("/api/v1/tasks", "application/json", []byte(body))
 		if res.Status != http.StatusUnprocessableEntity {
 			t.Errorf("%s: %d %.300s", body, res.Status, res.Body)

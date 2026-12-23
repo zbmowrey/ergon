@@ -53,7 +53,7 @@ func TestRefusalsOutsideAToolCallAreJSONRPCErrors(t *testing.T) {
 }
 
 // TestPromptAndResourceEdges: a task name holding a slash is no resource; a required argument of
-// blanks is refused; a prompt is cut to 32 KB; a failure reading the caller's capabilities is
+// blanks is refused; words past the prompt's 32 KB are refused; a failure reading the caller's capabilities is
 // internal and names no cause (05#11, 05#12).
 func TestPromptAndResourceEdges(t *testing.T) {
 	cs, _, err := connect(t, "t")
@@ -69,9 +69,8 @@ func TestPromptAndResourceEdges(t *testing.T) {
 	if _, perr := promptText(t, cs, "file_task", map[string]string{"words": "  "}); perr == nil || !strings.Contains(perr.Error(), "validation_failed") {
 		t.Errorf("blank words: %v", perr)
 	}
-	text, err := promptText(t, cs, "file_task", map[string]string{"words": strings.Repeat("é", 20<<10)})
-	if err != nil || len(text) > 32<<10 {
-		t.Errorf("a long request: %v, %d bytes", err, len(text))
+	if text, perr := promptText(t, cs, "file_task", map[string]string{"words": strings.Repeat("é", 20<<10)}); perr == nil {
+		t.Errorf("a request too long to keep verbatim is taken, as %d bytes", len(text))
 	}
 	broken, _, err := connect(t, "t", func(p *ops.Ports) { p.Actors = leakyActors{p.Actors} })
 	if err != nil {

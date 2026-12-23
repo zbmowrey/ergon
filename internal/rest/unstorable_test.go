@@ -43,6 +43,8 @@ func TestRESTRefusesUnstorableText(t *testing.T) {
 		{"a number past numeric", "POST", "/api/v1/tasks", `{"title":"t","custom":{"k":1e200000}}`, 422},
 		{"a number past numeric behind a second member", "POST", "/api/v1/tasks", `{"title":"t","custom":{"k":1e-20000,"k":1}}`, 422},
 		{"a number past float64 is kept", "POST", "/api/v1/tasks", `{"title":"t","custom":{"k":1e400}}`, 201},
+		{"numbers that read back too large", "POST", "/api/v1/tasks", `{"title":"t","custom":{"k":[1e9000,1e9000]}}`, 422},
+		{"a large number within the limit", "POST", "/api/v1/tasks", `{"title":"t","custom":{"k":1e9000}}`, 201},
 		{"tag name NUL", "POST", "/api/v1/tasks/ERG-1/tag", `{"names":["` + nul + `"]}`, 422},
 		{"question body NUL", "POST", "/api/v1/tasks/ERG-1/questions", `{"body":"` + nul + `","blocking":false}`, 422},
 		{"list filter NUL", "GET", "/api/v1/tasks?project=a%00b", "", 400},

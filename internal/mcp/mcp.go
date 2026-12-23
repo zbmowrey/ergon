@@ -1,9 +1,11 @@
 package mcp
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"maps"
 	"net/http"
@@ -63,6 +65,7 @@ const (
 	extraScopes    = "ergon.scopes"
 	extraCred      = "ergon.credential" //nolint:gosec // G101: a context key's name, not a credential
 	extraRequestID = "ergon.request_id"
+	extraBody      = "ergon.body"
 )
 
 func callerInfo(_ context.Context, _ string, r *http.Request) (*sdkauth.TokenInfo, error) {
@@ -72,8 +75,19 @@ func callerInfo(_ context.Context, _ string, r *http.Request) (*sdkauth.TokenInf
 	}
 	return &sdkauth.TokenInfo{
 		UserID: c.ActorID.String(),
-		Extra:  map[string]any{extraActor: c.ActorID, extraScopes: c.Scopes, extraCred: c.Credential, extraRequestID: c.RequestID},
+		Extra:  map[string]any{extraActor: c.ActorID, extraScopes: c.Scopes, extraCred: c.Credential, extraRequestID: c.RequestID, extraBody: keepBody(r)},
 	}, nil
+}
+
+// keepBody is a copy of r's body, filled as the SDK reads it: the SDK decodes a prompt's arguments
+// before any of Ergon's code, and decoding turns half of a surrogate pair into U+FFFD (ERG-1794).
+func keepBody(r *http.Request) *bytes.Buffer {
+	var written bytes.Buffer
+	r.Body = struct {
+		io.Reader
+		io.Closer
+	}{io.TeeReader(r.Body, &written), r.Body}
+	return &written
 }
 
 // NewServer builds the MCP server with one tool per catalogue operation that offers the mcp

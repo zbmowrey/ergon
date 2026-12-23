@@ -1,7 +1,9 @@
 package mcp
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"maps"
 	"slices"
 
@@ -22,7 +24,7 @@ func storableArgs() sdk.Middleware {
 	return func(next sdk.MethodHandler) sdk.MethodHandler {
 		return func(ctx context.Context, method string, req sdk.Request) (sdk.Result, error) {
 			if prompt, ok := req.(*sdk.GetPromptRequest); ok {
-				if err := storablePrompt(prompt.Params.Arguments); err != nil {
+				if err := storablePrompt(prompt.Params.Arguments, writtenBody(prompt.Extra)); err != nil {
 					return nil, rpcError(ctx, callerOf(prompt.Extra), "", err)
 				}
 			}
@@ -51,8 +53,28 @@ func storableCall(class transport.Class, args []byte) error {
 	return invalid(domain.UnstorableMember(args, bad), domain.FieldMalformed, "must hold no NUL character or half of a surrogate pair, and be UTF-8")
 }
 
-// storablePrompt is the refusal of a prompt's arguments, the first by name that no store can hold.
-func storablePrompt(args map[string]string) error {
+// writtenBody is the request's body as the caller wrote it, nil when the server is not behind New.
+func writtenBody(x *sdk.RequestExtra) []byte {
+	if x != nil && x.TokenInfo != nil {
+		if b, ok := x.TokenInfo.Extra[extraBody].(*bytes.Buffer); ok {
+			return b.Bytes()
+		}
+	}
+	return nil
+}
+
+// storablePrompt is the refusal of a prompt's arguments, the first by name that no store can hold
+// or that decoding the body changed.
+func storablePrompt(args map[string]string, body []byte) error {
+	if domain.ChangedByDecoding(body) {
+		var call struct {
+			Params struct {
+				Arguments json.RawMessage `json:"arguments"`
+			} `json:"params"`
+		}
+		_ = json.Unmarshal(body, &call) // only to name the argument: the SDK has read the body already
+		return invalid(domain.UnstorableMember(call.Params.Arguments, domain.ChangedByDecoding), domain.FieldMalformed, "must hold no half of a surrogate pair and be UTF-8")
+	}
 	for _, name := range slices.Sorted(maps.Keys(args)) {
 		if domain.Unstorable(args[name]) {
 			return invalid(name, domain.FieldMalformed, "must hold no NUL character and be UTF-8")
