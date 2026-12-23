@@ -22,9 +22,15 @@ func TaskListQuery(values url.Values) (ops.TaskList, error) {
 	}, nil
 }
 
-// HoldsNUL reports whether an address's query holds a NUL character.
-func HoldsNUL(values url.Values) bool {
-	_, found := transport.NULParam(values)
+// Unstorable reports whether s is text no store can hold: a NUL character, or bytes that are not
+// UTF-8.
+func Unstorable(s string) bool {
+	return transport.Unstorable(s)
+}
+
+// UnstorableQuery reports whether an address's query holds such text.
+func UnstorableQuery(values url.Values) bool {
+	_, found := transport.UnstorableParam(values)
 	return found
 }
 
