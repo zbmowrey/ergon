@@ -3,6 +3,7 @@ package rest
 import (
 	"bytes"
 	"io"
+	"mime"
 	"net/http"
 	"unicode/utf8"
 
@@ -31,9 +32,14 @@ func storable(next http.Handler) http.Handler {
 }
 
 // textBody refuses a JSON body that is not UTF-8, which decoding would otherwise change without
-// a word, each bad byte to U+FFFD.
+// a word, each bad byte to U+FFFD. A read takes no body, and another content type is its
+// route's to refuse.
 func textBody(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); r.Method == http.MethodGet || mt != "application/json" {
+			next.ServeHTTP(w, r)
+			return
+		}
 		b, err := io.ReadAll(r.Body)
 		switch {
 		case transport.TooLarge(err):
@@ -41,7 +47,7 @@ func textBody(next http.Handler) http.Handler {
 		case err != nil:
 			badParameter(w, r, "", domain.FieldWrongType, "The body could not be read.")
 		case !utf8.Valid(b):
-			badText(w, r, "", "The body")
+			badParameter(w, r, "", domain.FieldMalformed, "The body must be UTF-8.")
 		default:
 			r.Body = io.NopCloser(bytes.NewReader(b))
 			next.ServeHTTP(w, r)
