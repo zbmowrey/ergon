@@ -497,6 +497,7 @@ learns of changes from notices (CL-6) and the dashboard from `06-realtime.md`.
 
 Prompts are templates a person picks in their client; they never write. Each fills itself with
 reads made with the caller's token, capped at 32 KB, and asks the model to act through the tools.
+`file_task` refuses words that do not fit, since it keeps them verbatim (ERG-1794).
 
 | Prompt | Arguments | What it gives the model |
 |---|---|---|
