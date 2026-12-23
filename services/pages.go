@@ -22,6 +22,12 @@ func TaskListQuery(values url.Values) (ops.TaskList, error) {
 	}, nil
 }
 
+// HoldsNUL reports whether an address's query holds a NUL character.
+func HoldsNUL(values url.Values) bool {
+	_, found := transport.NULParam(values)
+	return found
+}
+
 // TaskRow is a task as one row of the List: task.list's summary view (04#7.3).
 func TaskRow(t domain.Task) map[string]any {
 	return transport.TaskSummaryJSON(t)

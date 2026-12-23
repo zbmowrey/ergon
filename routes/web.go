@@ -30,7 +30,7 @@ func Web(route *routing.Router, _ *config.Config) {
 		route.Post("/login", sessions.Store)
 	})
 
-	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
+	route.Middleware(auth.Authenticate{}, frame.Storable{}).Group(func(route *routing.Router) {
 		route.Get("/tasks", tasks.Index).Name("dashboard")
 		route.Get("/board", board.Show).Name("board")
 		route.Post("/board/{key}/move", board.Move)
