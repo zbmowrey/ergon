@@ -55,14 +55,12 @@ func storableCall(class transport.Class, args []byte) error {
 
 // writtenBody is the request's body as the caller wrote it, nil when the server is not behind New.
 func writtenBody(x *sdk.RequestExtra) []byte {
-	if x == nil || x.TokenInfo == nil {
-		return nil
+	if x != nil && x.TokenInfo != nil {
+		if b, ok := x.TokenInfo.Extra[extraBody].(*bytes.Buffer); ok {
+			return b.Bytes()
+		}
 	}
-	b, ok := x.TokenInfo.Extra[extraBody].(*bytes.Buffer)
-	if !ok {
-		return nil
-	}
-	return b.Bytes()
+	return nil
 }
 
 // storablePrompt is the refusal of a prompt's arguments, the first by name that no store can hold

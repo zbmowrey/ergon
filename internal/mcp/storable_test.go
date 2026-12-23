@@ -125,6 +125,9 @@ func TestMCPKeepsCustomNumbersAsWritten(t *testing.T) {
 			t.Errorf("%s: %+v", c.tool, text)
 		}
 	}
+	if res, err := cs.CallTool(context.Background(), &sdk.CallToolParams{Name: "task_create_batch", Arguments: json.RawMessage(`{"idempotency_key":"n5","items":[1]}`)}); err != nil || !res.IsError {
+		t.Errorf("a batch of numbers is taken: %v", err)
+	}
 	big := `{"idempotency_key":"n4","title":"t","custom":{"k":[1e300` + strings.Repeat(",1e300", 99) + `]}}`
 	if res, err := cs.CallTool(context.Background(), &sdk.CallToolParams{Name: "task_create", Arguments: json.RawMessage(big)}); err != nil || !res.IsError {
 		t.Errorf("a custom that reads back past its limit is taken: %v", err)
