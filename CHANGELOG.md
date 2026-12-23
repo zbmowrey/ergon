@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.32.0](https://github.com/zbmowrey/ergon/compare/v0.31.1...v0.32.0) (2026-12-22)
+
+
+### Features
+
+* **ui:** active work, waits and the queue on Today ([#470](https://github.com/zbmowrey/ergon/issues/470)) ([7167c8f](https://github.com/zbmowrey/ergon/commit/7167c8f39af74a93b3aa1115906afc41a81ba31b))
+* **ui:** results on finished tasks, and the Today docs ([#471](https://github.com/zbmowrey/ergon/issues/471)) ([92c25d9](https://github.com/zbmowrey/ergon/commit/92c25d98ad4b5422ef5652946cfae58889a8e39d))
+* **ui:** the local day and words of the Today page ([#467](https://github.com/zbmowrey/ergon/issues/467)) ([7994140](https://github.com/zbmowrey/ergon/commit/7994140ab8c34a90d8789a789c971df61405ba1c))
+* **ui:** the Today page lists what a day finished ([#469](https://github.com/zbmowrey/ergon/issues/469)) ([23899b8](https://github.com/zbmowrey/ergon/commit/23899b88f2b828251f9851c9d1ce868e1b41345d))
+* **ui:** the Today view ([#468](https://github.com/zbmowrey/ergon/issues/468)) ([7471483](https://github.com/zbmowrey/ergon/commit/7471483a23729cc8e97f9d8b64616e8baff300b2))
+
 ## [0.31.1](https://github.com/zbmowrey/ergon/compare/v0.31.0...v0.31.1) (2026-12-15)
 
 
