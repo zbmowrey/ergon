@@ -72,5 +72,8 @@ func checkHold(in ActorHoldInput) error {
 			{Field: argReason, Code: domain.FieldRequired, Problem: "is required: why the worker is held (C-18)"},
 		}}
 	}
-	return domain.CheckReason(in.Reason)
+	if err := domain.CheckReason(in.Reason); err != nil {
+		return err
+	}
+	return domain.CheckHeldReason(*in.Reason)
 }

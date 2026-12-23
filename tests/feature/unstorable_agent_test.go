@@ -22,6 +22,7 @@ func TestMCPAndRESTRefuseUnstorableInput(t *testing.T) {
 		{"task_search", `{"q":"a` + nul + `"}`},
 		{"event_list", `{"action":"a` + nul + `"}`},
 		{"task_create", `{"idempotency_key":"erg1784","title":"a` + lone + `"}`},
+		{"task_create", `{"idempotency_key":"erg1811","title":"t","due_at":"9999-12-31T23:59:59-01:00"}`},
 	} {
 		if got := call("tools/call", c.tool, `{"name":"`+c.tool+`","arguments":`+c.args+`}`); !strings.Contains(got, "validation_failed") {
 			t.Errorf("%s %s: %.300s", c.tool, c.args, got)
@@ -38,7 +39,7 @@ func TestMCPAndRESTRefuseUnstorableInput(t *testing.T) {
 	if got := authed(client).Get("/api/v1/tasks/" + key).Body; !strings.Contains(got, `[9007199254740993,0.`+strings.Repeat("0", 399)+`1]`) {
 		t.Errorf("custom over MCP: %.900s", got)
 	}
-	for _, body := range []string{`{"title":"a` + lone + `"}`, `{"title":"t","custom":{"k":1e200000}}`, `{"title":"t","custom":{"k":[1e131071` + strings.Repeat(",1e131071", 1499) + `]}}`} {
+	for _, body := range []string{`{"title":"a` + lone + `"}`, `{"title":"t","custom":{"k":1e200000}}`, `{"title":"t","due_at":"0000-01-01T00:00:00+01:00"}`, `{"title":"t","custom":{"k":[1e131071` + strings.Repeat(",1e131071", 1499) + `]}}`} {
 		res := keyed(authed(client)).PostBody("/api/v1/tasks", "application/json", []byte(body))
 		if res.Status != http.StatusUnprocessableEntity {
 			t.Errorf("%s: %d %.300s", body, res.Status, res.Body)
