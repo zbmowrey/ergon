@@ -1,9 +1,14 @@
 package rest_test
 
 import (
+	"errors"
+	"io"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/zbmowrey/ergon/internal/transport"
 )
 
 // Text no store can hold, a NUL character or bytes that are not UTF-8, gets a 4xx wherever REST
@@ -33,6 +38,7 @@ func TestRESTRefusesUnstorableText(t *testing.T) {
 		{"custom lone surrogate key", "POST", "/api/v1/tasks", `{"title":"t","custom":{"` + string(rune(92)) + `udc00":1}}`, 422},
 		{"a number past float64 is kept", "POST", "/api/v1/tasks", `{"title":"t","custom":{"k":1e400}}`, 201},
 		{"tag name NUL", "POST", "/api/v1/tasks/ERG-1/tag", `{"names":["` + nul + `"]}`, 422},
+		{"question body NUL", "POST", "/api/v1/tasks/ERG-1/questions", `{"body":"` + nul + `","blocking":false}`, 422},
 		{"list filter NUL", "GET", "/api/v1/tasks?project=a%00b", "", 400},
 		{"list filter bad bytes", "GET", "/api/v1/tasks?lane=a%FFb", "", 400},
 		{"parameter name", "GET", "/api/v1/tasks?a%FFb=1", "", 400},
@@ -48,4 +54,24 @@ func TestRESTRefusesUnstorableText(t *testing.T) {
 			}
 		})
 	}
+}
+
+// failing is a request body that breaks while it is read.
+type failing struct{}
+
+func (failing) Read([]byte) (int, error) { return 0, errors.New("broken") }
+
+func TestRESTRefusesAnUnstorableKeyAndAnUnreadableBody(t *testing.T) {
+	a := newAPI(t)
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/tasks", strings.NewReader(`{"title":"t"}`))
+	req.Header.Set("Authorization", "Bearer t")
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set(transport.IdempotencyKeyHeader, "k"+string([]byte{0xff}))
+	rec := httptest.NewRecorder()
+	a.h.ServeHTTP(rec, req)
+	wantProblem(t, replyOf(t, rec), http.StatusBadRequest, "invalid_parameter")
+	wantProblem(t, a.do(http.MethodPost, "/api/v1/tasks", "application/json", failing{}), http.StatusBadRequest, "invalid_parameter")
+	// with no declared length, only reading it finds that it is over the limit
+	long := io.MultiReader(strings.NewReader(`{"title":"`), strings.NewReader(strings.Repeat("x", int(transport.LimitJSON.Body))))
+	wantProblem(t, a.do(http.MethodPost, "/api/v1/tasks", "application/json", long), http.StatusRequestEntityTooLarge, "limit_exceeded")
 }
