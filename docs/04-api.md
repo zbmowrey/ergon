@@ -231,8 +231,8 @@ expiry so the caller can decide.
 ended attempt is 409 `attempt_ended`, with how it ended, who ended it, why, and who holds the task
 now; revival (CL-10) is the one exception and answers 200 with `revived: true`.
 
-**Notices** (rule CL-6). Every attempt operation's answer, `queue.claim`'s answer and the bundle
-carry `notices`: a list of `{seq, occurred_at, action, actor, summary, fields}` for what others
+**Notices** (rule CL-6). Every attempt operation's answer and `queue.claim`'s answer carry
+`notices` (the bundle does not): a list of `{seq, occurred_at, action, actor, summary, fields}` for what others
 did to the task since the holder was last told. An empty list means nothing changed. A notice of
 action `attempt.release` or `task.drop` by someone else is the "stop" C-14 asks for, and the next
 call on that attempt answers `attempt_ended`.
