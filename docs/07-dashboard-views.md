@@ -31,9 +31,9 @@ and where their code lives (`01-architecture.md`), what they look like (`wirefra
   addition: with the socket down, a reload shows the truth.
 - **V-5 The address is the state** (O-19). View, filters, sort, grouping and the open task are in
   the URL, so a reload, a link from Conductor and a saved view all restore the same screen.
-  An address or a form holding a NUL character or bytes that are not UTF-8 is answered 400,
-  since no stored text has either; any other value a view cannot read is the page's problem, in
-  words.
+  On the signed-in pages and sign-in, a path, a query name or value, or a form field's value that
+  holds a NUL character or bytes that are not UTF-8 is answered 400, since no stored text has
+  either; any other value a view cannot read is the page's problem, in words.
 - **V-6 Not by colour alone.** Every marker (stuck, slow, waiting on me, live, changed) has a word
   or a shape as well as a colour (O-08 criterion 6; DOD-S-18, WCAG 2.2 AA).
 - **V-7 Nothing stale is shown as current.** When the page cannot reach Ergon, or a pane holds data
