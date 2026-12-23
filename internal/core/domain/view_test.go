@@ -25,6 +25,8 @@ func TestCheckViewSaveRefusesWhatIsNotAView(t *testing.T) {
 		"too long":          {domain.ViewSave{Name: "a", Kind: domain.ViewList, Query: "q=" + strings.Repeat("x", domain.ViewQueryMax)}, "query"},
 		"a leading ?":       {domain.ViewSave{Name: "a", Kind: domain.ViewList, Query: "?q=x"}, "query"},
 		"no parse":          {domain.ViewSave{Name: "a", Kind: domain.ViewList, Query: "q=%zz"}, "query"},
+		"an escaped NUL":    {domain.ViewSave{Name: "a", Kind: domain.ViewList, Query: "q=a%00b"}, "query"},
+		"an escaped 0xFF":   {domain.ViewSave{Name: "a", Kind: domain.ViewList, Query: "a%FF=1"}, "query"},
 		"an id, no version": {domain.ViewSave{ID: &id, Name: "a", Kind: domain.ViewList}, "expected_version"},
 		"a version, no id":  {domain.ViewSave{Name: "a", Kind: domain.ViewList, ExpectedVersion: &one}, "expected_version"},
 		"a version under 1": {domain.ViewSave{ID: &id, Name: "a", Kind: domain.ViewList, ExpectedVersion: &zero}, "expected_version"},
