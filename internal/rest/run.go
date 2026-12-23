@@ -1,6 +1,7 @@
 package rest
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
@@ -15,4 +16,19 @@ func (a *api) runReport(w http.ResponseWriter, r *http.Request) {
 		got, err := a.core.ReportRun(r.Context(), transport.Caller(r, domain.SurfaceAPI), ops.RunReportInput{Report: in, Reason: reason})
 		return map[string]any{"verdict": string(got.Verdict), "run": transport.RunJSON(got.Run)}, got.Created, err
 	})
+}
+
+// runList is GET /runs?source=&state=&ended_from=&ended_before=&cursor=&limit= (02#22).
+func (a *api) runList(w http.ResponseWriter, r *http.Request) {
+	in, err := transport.ParseRunList(r.URL.Query())
+	if perr, ok := errors.AsType[*transport.ParamError](err); ok {
+		badParameter(w, r, perr.Name, perr.Code, perr.Name+" "+perr.Problem+".")
+		return
+	}
+	page, err := a.core.ListRuns(r.Context(), transport.Caller(r, domain.SurfaceAPI), in)
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, transport.RunPageJSON(page))
 }

@@ -1426,6 +1426,68 @@ paths:
         "503": {$ref: '#/components/responses/Unavailable'}
         default: {$ref: '#/components/responses/Internal'}
   /runs:
+    get:
+      operationId: run.list
+      summary: Read a page of the scheduled runs, newest start first, with the age of the last report; they are not tasks
+      tags: [run]
+      x-ergon-capability: [read]
+      parameters:
+        - {$ref: '#/components/parameters/SessionRef'}
+        - {$ref: '#/components/parameters/WorkerLabel'}
+        - name: source
+          in: query
+          required: false
+          schema:
+            type: string
+            description: Only this source's runs; the last report is then this source's too.
+        - name: state
+          in: query
+          required: false
+          schema:
+            type: array
+            items:
+              type: string
+              enum: [running, waiting, succeeded, failed, cancelled, lost]
+            description: Only runs in these states.
+        - name: ended_from
+          in: query
+          required: false
+          schema:
+            type: string
+            description: Only runs that ended at or after this time.
+            format: date-time
+        - name: ended_before
+          in: query
+          required: false
+          schema:
+            type: string
+            description: Only runs that ended before this time.
+            format: date-time
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            description: How many, 1 to 200; 50 unless asked.
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            description: next_cursor of the page before.
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RunPage'}
+        "400": {$ref: '#/components/responses/BadRequest'}
+        "401": {$ref: '#/components/responses/Unauthenticated'}
+        "403": {$ref: '#/components/responses/Forbidden'}
+        "422": {$ref: '#/components/responses/Unprocessable'}
+        "429": {$ref: '#/components/responses/TooManyRequests'}
+        "503": {$ref: '#/components/responses/Unavailable'}
+        default: {$ref: '#/components/responses/Internal'}
     post:
       operationId: run.report
       summary: 'Report a scheduler''s run: its state, times and outcome; a late or repeated report changes nothing (RU-3)'
@@ -6462,6 +6524,80 @@ components:
           description: The owner's handle, when a relay records the owner's review (A-3).
       required: [note]
       additionalProperties: false
+    RunPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              reporter:
+                type: string
+                format: uuid
+              source:
+                type: string
+              run_id:
+                type: string
+              seq:
+                type: integer
+              job:
+                type: string
+              title:
+                type: [string, "null"]
+              model:
+                type: [string, "null"]
+              state:
+                type: string
+                enum: [running, waiting, succeeded, failed, cancelled, lost]
+              started_at:
+                type: string
+                format: date-time
+              ended_at:
+                type: [string, "null"]
+                format: date-time
+              observed_at:
+                type: string
+                description: The scheduler's clock when it saw this.
+                format: date-time
+              outcome:
+                type: [string, "null"]
+              first_reported_at:
+                type: string
+                format: date-time
+              last_reported_at:
+                type: string
+                description: Ergon's clock at the last applied report.
+                format: date-time
+            description: A scheduled run as its scheduler last reported it (domain model section 22). Not a task or an attempt.
+            required:
+              - id
+              - reporter
+              - source
+              - run_id
+              - seq
+              - job
+              - state
+              - started_at
+              - observed_at
+              - first_reported_at
+              - last_reported_at
+        next_cursor:
+          type: [string, "null"]
+        as_of:
+          type: string
+          description: Ergon's clock at the read.
+          format: date-time
+        last_report_at:
+          type: [string, "null"]
+          format: date-time
+        last_report_age_seconds:
+          type: [integer, "null"]
+      description: A page of runs, newest start first, with how old the news is.
+      required: [items, as_of]
     RunReport:
       type: object
       properties:

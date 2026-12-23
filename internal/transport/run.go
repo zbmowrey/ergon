@@ -1,6 +1,11 @@
 package transport
 
-import "github.com/zbmowrey/ergon/internal/core/domain"
+import (
+	"strconv"
+
+	"github.com/zbmowrey/ergon/internal/core/domain"
+	"github.com/zbmowrey/ergon/internal/core/ops"
+)
 
 // runRow is a run on the wire: the fields of 02#22 by name, null for none.
 type runRow struct {
@@ -32,4 +37,39 @@ func RunJSON(r domain.ScheduledRun) any {
 		row.EndedAt = wire(*r.EndedAt)
 	}
 	return row
+}
+
+// RunPageJSON is run.list's answer: the page, Ergon's clock at the read, and when the last report
+// came with its age in whole seconds, both null when none ever did.
+func RunPageJSON(p ops.RunPage) map[string]any {
+	items := make([]any, 0, len(p.Runs))
+	for _, r := range p.Runs {
+		items = append(items, RunJSON(r))
+	}
+	out := map[string]any{"items": items, "next_cursor": nil, "as_of": wire(p.AsOf), "last_report_at": nil, "last_report_age_seconds": nil}
+	if p.More {
+		out["next_cursor"] = p.Runs[len(p.Runs)-1].ID.String()
+	}
+	if p.LastReport != nil {
+		out["last_report_at"] = wire(*p.LastReport)
+		out["last_report_age_seconds"] = max(0, int64(p.AsOf.Sub(*p.LastReport).Seconds()))
+	}
+	return out
+}
+
+// ParseRunList reads run.list's query; the error is a *ParamError.
+func ParseRunList(values map[string][]string) (ops.RunList, error) {
+	p := &listParser{values: values}
+	in := ops.RunList{
+		Source: p.one("source"), States: enumWords[domain.RunState](p, "state", "run_state"),
+		EndedFrom: p.time("ended_from"), EndedBefore: p.time("ended_before"), Cursor: deref(p.one("cursor")),
+	}
+	if s := p.one(argLimit); s != nil {
+		n, err := strconv.ParseInt(*s, 10, 32)
+		if err != nil {
+			p.bad(argLimit, domain.FieldWrongType, mustBeWhole)
+		}
+		in.Limit = int(n)
+	}
+	return in, p.err
 }

@@ -343,6 +343,10 @@ Notes on the writes:
   the version read it replaces that view and answers 200. The other `view.*` writes
   (`view.delete`, `view.set_default`, `view.move`) have no route: they are the dashboard's own
   (surface U, `07-dashboard-views.md` section 8). The read `view.list` is on the API.
+- `run.report` is `POST /runs` (`02-domain-model.md` section 22): the report's fields and
+  `reason`, needing the scope `report` alone. It answers `{verdict, run}`, 201 for the run's first
+  report and 200 after. `verdict` is `applied`, `duplicate`, `stale` or `ended`; none is an error,
+  and none is to be sent again.
 - `actor.save` and `lane.save` are upserts keyed by `handle` and `key`, which never change,
   so `PUT` fits: it replaces the writable fields and leaves out ones default as in the model.
 
@@ -372,6 +376,7 @@ All need `read` (section 3.2). None writes an event (E-5). Safe to retry; no ide
 | `actor.list` | `GET /actors` | Every actor (no credentials) |
 | `actor.me` | `GET /actors/me` | The caller (3.3) |
 | `credential.list` | `GET /credentials` | admin: all; others: their own. No secrets |
+| `run.list` | `GET /runs` | Scheduled runs (`02-domain-model.md` section 22); `source`, `state`, `ended_from`, `ended_before`; adds `as_of`, `last_report_at` and `last_report_age_seconds` |
 | `view.list` | `GET /views` | The owner's saved views and the built-in ones (`07-dashboard-views.md` section 8), in menu order, so a caller can link to a view by name |
 | `meta.describe` | `GET /meta` | Enums, fields with their rules, limits, settings and their values, the API version |
 | `system.health` | `GET /system/health` | `{status, version, sweep_last_run_at, sweep_ok, db_ok}` |

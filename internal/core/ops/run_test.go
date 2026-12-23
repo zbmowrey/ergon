@@ -111,3 +111,74 @@ func TestReportRunMovesNoTask(t *testing.T) {
 		t.Errorf("attempts: %+v %v", open, err)
 	}
 }
+
+// TestListRunsPagesAndSaysHowOld: newest start first, page by page; the last report is the source's,
+// whatever the other filters keep, by Ergon's clock (RU-6).
+func TestListRunsPagesAndSaysHowOld(t *testing.T) {
+	h := harness.NewCore(t)
+	c := scheduler(t, h, 5)
+	list := func(in ops.RunList) ops.RunPage {
+		got, err := h.ListRuns(context.Background(), ownerCaller, in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	for i, id := range []string{"run-1", "run-2", "run-3"} {
+		in := sampleReport(1, domain.RunRunning)
+		in.RunID, in.StartedAt = id, in.StartedAt.Add(time.Duration(i)*time.Second)
+		report(t, h.Core, c, in)
+		h.Clock.Advance(time.Hour)
+	}
+	src := "sched-a"
+	first := list(ops.RunList{Source: &src, Limit: 2})
+	if len(first.Runs) != 2 || first.Runs[0].RunID != "run-3" || !first.More || first.LastReport == nil || first.AsOf.Sub(*first.LastReport) != time.Hour {
+		t.Errorf("first page: %+v", first)
+	}
+	if got := list(ops.RunList{Cursor: first.Runs[1].ID.String(), Limit: 2}); len(got.Runs) != 1 || got.Runs[0].RunID != "run-1" || got.More {
+		t.Errorf("second page: %+v", got)
+	}
+}
+
+// TestListRunsLastReport: it is any report of the source, whatever the state filter keeps.
+func TestListRunsLastReport(t *testing.T) {
+	h := harness.NewCore(t)
+	report(t, h.Core, scheduler(t, h, 5), sampleReport(1, domain.RunRunning))
+	for source, want := range map[string]bool{"sched-a": true, "sched-b": false} {
+		got, err := h.ListRuns(context.Background(), ownerCaller, ops.RunList{Source: &source, States: []domain.RunState{domain.RunFailed}})
+		if err != nil || len(got.Runs) != 0 || (got.LastReport != nil) != want {
+			t.Errorf("%s: %+v %v", source, got, err)
+		}
+	}
+}
+
+// TestListRunsRefuses: a page, cursor or state that is not valid, and a caller that only reports.
+func TestListRunsRefuses(t *testing.T) {
+	h := harness.NewCore(t)
+	c := scheduler(t, h, 5)
+	for _, bad := range []ops.RunList{{Limit: ops.PageMax + 1}, {Cursor: "walk"}, {Cursor: harness.CountingID(999).String()}, {States: []domain.RunState{"claimed"}}} {
+		if _, err := h.ListRuns(context.Background(), ownerCaller, bad); !isCode(err, domain.CodeValidationFailed) {
+			t.Errorf("%+v: %v", bad, err)
+		}
+	}
+	if _, err := h.ListRuns(context.Background(), c, ops.RunList{}); !isCode(err, domain.CodeForbidden) {
+		t.Errorf("a reporter read the runs: %v", err)
+	}
+}
+
+// TestReportRunKeepsSchedulersApart: one run id in two sources, or from two reporters, is as many
+// runs; within one, another job under it is refused.
+func TestReportRunKeepsSchedulersApart(t *testing.T) {
+	h := harness.NewCore(t)
+	a, b := scheduler(t, h, 5), scheduler(t, h, 6)
+	in := sampleReport(1, domain.RunRunning)
+	one, two := report(t, h.Core, a, in), report(t, h.Core, b, in)
+	in.Source = "sched-b"
+	if three := report(t, h.Core, a, in); !one.Created || !two.Created || !three.Created {
+		t.Errorf("runs were shared: %+v %+v %+v", one, two, three)
+	}
+	in.Seq, in.Job = 2, "other-job"
+	if _, err := h.ReportRun(context.Background(), a, ops.RunReportInput{Report: in}); !isCode(err, domain.CodeIdempotencyConflict) {
+		t.Errorf("another job under a known run id: %v", err)
+	}
+}

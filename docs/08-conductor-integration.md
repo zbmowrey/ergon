@@ -15,7 +15,8 @@ cannot be reached. Every operation, rule and status named here is defined in
 Contents: 1 the parts · 2 setup in Ergon · 3 who calls what · 4 filing · 5 pulling · 6 the brief ·
 7 results · 8 questions and approvals · 9 liveness, probes and holds · 10 changes made under a
 worker · 11 when Ergon is unreachable · 12 cut-over · 13 what changes in Conductor's own files ·
-14 not in v1 · 15 notes for other docs · 16 owner questions (answered) · 17 sources.
+14 not in v1 · 15 notes for other docs · 16 owner questions (answered) · 17 sources ·
+18 reporting scheduled runs.
 
 ## 1. The parts
 
@@ -645,7 +646,8 @@ phase that does the cut-over can size them.
 - **Scheduled jobs stay outside Ergon (CI-13).** crew's scheduler starts its runs in tabs of
   their own, with its own run log and catch-up rules. A run is not an Ergon task. A run that
   finds work to do reports it, and Conductor files it with `source_kind` `schedule`. Moving
-  runs into Ergon (a task with `not_before`, filed by the scheduler) is a later step.
+  runs into Ergon (a task with `not_before`, filed by the scheduler) is a later step. What Ergon can
+  hold is a record of each run, for the owner to see (section 18, ERG-1637).
 - **Ergon does not start, clear or type into tabs.** It hands out work and records it. Anything
   about a terminal is the dispatcher's.
 - **A second dispatcher or a second machine.** The rules here (reconcile before pull, revival
@@ -729,3 +731,45 @@ Both were answered by the owner on 2026-12-11; this doc is written to the answer
 Not checked: nothing here was run. How long a Claude Code session can go without a hook event
 during one long command is not stated on the pages read; rule L-2 and the stage 2 exit test
 exist because of that.
+
+## 18. Reporting scheduled runs
+
+The contract for crew's scheduler, or any other, to show its runs in Ergon (`02-domain-model.md`
+section 22). Nothing in crew does this yet.
+
+- **SR-1 Its own identity.** One actor per scheduler with the capability `report` alone, and a
+  credential with that one scope, made by the owner. It is never a dispatcher's or a worker's.
+- **SR-2 One source per scheduler instance.** `source` names the machine's scheduler and never changes
+  while its run ids go on. `run_id` is the scheduler's own id of the run.
+- **SR-3 `seq` comes from the journal.** The scheduler writes the report to its own run log first, with
+  a number that rises by run and survives a restart, and only then sends it. A clock is not a number.
+- **SR-4 Send until answered.** Each report is `POST /runs` with the idempotency key
+  `run:<source>:<run_id>:<seq>` (a hash of it past the 200 characters a key may have). No answer,
+  429, 5xx or 409 `idempotency_in_progress`: send the same again later, for as long as it takes. Any
+  200 or 201 is final, whatever its verdict. Any other 4xx is a fault to show the owner, not to
+  repeat. After an outage only the newest report of each run needs sending.
+- **SR-5 A run never waits for Ergon.** A report that fails neither delays nor fails a run.
+- **SR-6 Say that you live.** While a run is open the scheduler reports it again, with a new `seq`,
+  at least every 15 minutes. With no run open, an old last report does not tell an idle scheduler
+  from a dead one.
+- **SR-7 Titles are read by people.** `title` and `outcome` are one line each: no secret, no path, no
+  text of the brief or of the result.
+- **SR-8 A run ends when its work does.** For `succeeded`, `ended_at` is when the result was recorded
+  (crew's `done_at`), not when the tab closed, which can be hours later. For every other end it is
+  the time of the `end` line. `observed_at` is the time of the `end` line in both.
+
+| crew's run log | Report |
+|---|---|
+| `start` | `running` |
+| `status` running | `running` |
+| `status` done-awaiting-close | `running`, with the outcome "Finished, tab still open". Not an end: such a run can go back to blocked, and an end stays (RU-4) |
+| `status` exited, blocked, question, approval, checkpoint, partial, failed, stalled, failed-to-start, or any other | `waiting`: the run is open and needs somebody |
+| `end` done | `succeeded` |
+| `end` closed | By the last `status` before it: `succeeded` after done-awaiting-close, `failed` after failed or failed-to-start, else `cancelled` |
+| `end` gone | `lost` |
+| any other event | none |
+
+**The Today page's section** (`07-dashboard-views.md` 3.8) needs, besides these operations: `run.list` on
+the surface U; the runs open now (`state=running,waiting`) and those that ended in the page's local
+day, with the day's bounds in UTC as `ended_from` and `ended_before`; and the age of the last report
+in words, or "no report yet". Runs stay out of the page's task counts (RU-1).

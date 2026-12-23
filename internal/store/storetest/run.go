@@ -57,6 +57,9 @@ func runRoundTrip(t *testing.T, s Subject) {
 	if _, err := s.Runs.Run(ctx, r.ID); !errors.Is(err, ops.ErrNotFound) {
 		t.Errorf("Run of an unknown id: %v", err)
 	}
+	if _, err := s.Runs.LastRunReport(ctx, nil); !errors.Is(err, ops.ErrNotFound) {
+		t.Errorf("LastRunReport with no runs: %v", err)
+	}
 	if err := putRuns(t, s, r); err != nil {
 		t.Fatalf("PutRun: %v", err)
 	}
@@ -68,6 +71,14 @@ func runRoundTrip(t *testing.T, s Subject) {
 	}
 	if got, err := s.Runs.FindRun(ctx, r.Reporter, "sched-a", "run-1"); err != nil || !reflect.DeepEqual(got, after) {
 		t.Errorf("FindRun:\n got %+v %v\nwant %+v", got, err, after)
+	}
+	for _, source := range []*string{nil, new("sched-a")} {
+		if got, err := s.Runs.LastRunReport(ctx, source); err != nil || !got.Equal(after.LastReportedAt) {
+			t.Errorf("LastRunReport: %v %v", got, err)
+		}
+	}
+	if _, err := s.Runs.LastRunReport(ctx, new("sched-b")); !errors.Is(err, ops.ErrNotFound) {
+		t.Errorf("LastRunReport of another source: %v", err)
 	}
 }
 

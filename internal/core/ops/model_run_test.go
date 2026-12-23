@@ -45,3 +45,21 @@ func (m *model) runReport(rt *rapid.T) {
 	}
 	m.runs[in.RunID] = want
 }
+
+// listRuns is run.list in the model: every run reported, as stored, and nothing written.
+func (m *model) listRuns(rt *rapid.T) {
+	c := setupCaller(rt)
+	pre := m.written()
+	got, err := m.h.ListRuns(context.Background(), c, ops.RunList{})
+	if code := m.admits(rt, c, domain.CapRead); code != "" {
+		refusedWith(rt, "run.list", err, code)
+	} else if err != nil || len(got.Runs) != len(m.runs) {
+		rt.Fatalf("run.list answered %d runs (error %v); want %d", len(got.Runs), err, len(m.runs))
+	}
+	for _, r := range got.Runs {
+		if !reflect.DeepEqual(r, m.runs[r.RunID]) {
+			rt.Fatalf("run.list has %+v; want %+v", r, m.runs[r.RunID])
+		}
+	}
+	m.nothingWritten(rt, pre, "run.list")
+}

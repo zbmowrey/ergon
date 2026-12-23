@@ -34,3 +34,9 @@ AND (sqlc.narg(ended_before)::timestamptz IS NULL OR ended_at < sqlc.narg(ended_
 AND (sqlc.narg(after_at)::timestamptz IS NULL OR (started_at, id) < (sqlc.narg(after_at)::timestamptz, sqlc.narg(after_id)::uuid))
 ORDER BY started_at DESC, id DESC
 LIMIT sqlc.arg(row_limit);
+
+-- name: LastRunReport :one
+-- The newest report of the source, or of any source when it is null.
+SELECT last_reported_at FROM scheduled_runs
+WHERE sqlc.narg(source)::text IS NULL OR source = sqlc.narg(source)::text
+ORDER BY last_reported_at DESC LIMIT 1;
