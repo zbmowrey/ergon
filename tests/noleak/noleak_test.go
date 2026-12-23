@@ -1,4 +1,4 @@
-package feature_test
+package noleak_test
 
 import (
 	"bytes"
@@ -15,6 +15,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/zbmowrey/ergon/tests"
 
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/web"
@@ -157,7 +159,7 @@ func TestS20_AC1_S20_AC2_NoTokenOrOwnersWordsInLogsOrErrors(t *testing.T) {
 			}
 			l.eventsHoldNoToken()
 			l.logsHoldNothing()
-			t.Logf("calls per operation (accepted, refused): %v; log lines: %d", l.got, len(l.sink.all(t)))
+			t.Logf("calls per operation (accepted, refused): %v; log lines: %d", l.got, len(l.sink.All(t)))
 		})
 	}
 }
@@ -167,7 +169,7 @@ func TestS20_AC1_S20_AC2_NoTokenOrOwnersWordsInLogsOrErrors(t *testing.T) {
 type leakRun struct {
 	t       *testing.T
 	client  *laraveltest.Client
-	sink    *lines
+	sink    *tests.Lines
 	owner   string
 	secrets []string
 	lacking map[domain.Capability]string
@@ -180,7 +182,7 @@ type leakRun struct {
 
 func newLeakRun(t *testing.T) *leakRun {
 	t.Helper()
-	sink := &lines{}
+	sink := &tests.Lines{}
 	logger := slog.New(web.LogHandler(slog.NewJSONHandler(sink, &slog.HandlerOptions{Level: slog.LevelDebug})))
 	previous := slog.Default()
 	slog.SetDefault(logger) // as the served application does (App.Run)
@@ -340,7 +342,7 @@ func (l *leakRun) toolCalls(e ops.Entry, body map[string]any) {
 	call := func(a map[string]any) map[string]any {
 		if e.Kind == ops.KindWrite { // a fresh key for each new write (IK-1)
 			a = maps.Clone(a)
-			a["idempotency_key"] = freshKey()
+			a["idempotency_key"] = tests.FreshKey()
 		}
 		return map[string]any{"name": name, "arguments": a}
 	}
@@ -402,7 +404,7 @@ func (l *leakRun) eventsHoldNoToken() {
 }
 
 func (l *leakRun) logsHoldNothing() {
-	all := l.sink.all(l.t)
+	all := l.sink.All(l.t)
 	if len(all) < len(l.got)*5 {
 		l.t.Fatalf("only %d log lines were captured: the suite would pass on nothing", len(all))
 	}
@@ -443,7 +445,7 @@ func (l *leakRun) sendOnce(method, path, bearer string, body []byte) *webtest.Re
 	req.Header.Set("Mcp-Protocol-Version", "2025-11-25")
 	req.Header.Set("Authorization", "Bearer "+bearer)
 	if method != http.MethodGet {
-		req.Header.Set("Idempotency-Key", freshKey()) // a fresh key for each new write (IK-1)
+		req.Header.Set("Idempotency-Key", tests.FreshKey()) // a fresh key for each new write (IK-1)
 	}
 	return l.client.Do(req)
 }
@@ -454,7 +456,7 @@ func (l *leakRun) must(method, path string, body map[string]any) map[string]any 
 	if res.Status >= http.StatusBadRequest {
 		l.t.Fatalf("set-up %s %s: %d %.300s", method, path, res.Status, res.Body)
 	}
-	return decode(l.t, res)
+	return tests.Decode(l.t, res)
 }
 
 // readyTask is the key of a new ready task, for a claim to take (W4-01).
@@ -472,7 +474,7 @@ func (l *leakRun) postAs(bearer, path string, body map[string]any) map[string]an
 	if res.Status >= http.StatusBadRequest {
 		l.t.Fatalf("set-up %s: %d %.300s", path, res.Status, res.Body)
 	}
-	return decode(l.t, res)
+	return tests.Decode(l.t, res)
 }
 
 // reviewTask is the key of a task handed in for review, for the review operations (W4-07). An agent
@@ -520,7 +522,7 @@ func (l *leakRun) file(task any) map[string]any {
 	if res.Status != http.StatusCreated {
 		l.t.Fatalf("set-up upload: %d %.300s", res.Status, res.Body)
 	}
-	return decode(l.t, res)
+	return tests.Decode(l.t, res)
 }
 
 func (l *leakRun) mcp(bearer, method string, params any) (*webtest.Response, map[string]any) {
@@ -528,7 +530,7 @@ func (l *leakRun) mcp(bearer, method string, params any) (*webtest.Response, map
 	if res.Status != http.StatusOK {
 		return res, nil
 	}
-	return res, decode(l.t, res)
+	return res, tests.Decode(l.t, res)
 }
 
 func (l *leakRun) path(route string, values map[string]string) string {

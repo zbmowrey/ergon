@@ -2,7 +2,6 @@ package postgres_test
 
 import (
 	"context"
-	"fmt"
 	"testing"
 	"time"
 
@@ -15,7 +14,9 @@ import (
 // tests under the race detector on a shared runner, where the same peek took 302 ms, so the bound
 // there is the budget times five; the 200 ms is met without it.
 func TestC17_AC3_APeekOver1000TasksIsQuick(t *testing.T) {
-	core := newCore(t, scratchSchema(t))
+	pool := scratchSchema(t)
+	pool.SetMaxIdleConns(filers)
+	core := newCore(t, pool)
 	ctx := context.Background()
 	c := domain.Caller{ActorID: actor, Surface: domain.SurfaceAPI}
 	lanes := []string{"opus", "sonnet", "haiku", "fable"}
@@ -24,15 +25,7 @@ func TestC17_AC3_APeekOver1000TasksIsQuick(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for i := range 1000 {
-		task, err := core.CreateTask(ctx, c, ops.TaskInput{Fields: domain.Input{"title": fmt.Sprintf("task %d", i), "goal": "g", "lane": lanes[i%len(lanes)]}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err = core.ReadyTask(ctx, c, ops.TaskReady{Task: task.Key}); err != nil {
-			t.Fatal(err)
-		}
-	}
+	fileReady(t, core, 1000, lanes...)
 	start := time.Now() // ast-grep-ignore: pl2-clock-port -- a wall-clock measure of the answer's speed, not core time
 	got, err := core.PeekQueue(ctx, c, ops.QueuePeek{})
 	took := time.Since(start) // ast-grep-ignore: pl2-clock-port -- the same measure

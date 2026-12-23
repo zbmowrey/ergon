@@ -2,7 +2,6 @@ package feature_test
 
 import (
 	"bytes"
-	"crypto/rand"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -47,21 +46,12 @@ func authed(client *laraveltest.Client) *laraveltest.Client {
 	return client.WithHeader("Authorization", "Bearer "+secret)
 }
 
-func decode(t *testing.T, res *webtest.Response) map[string]any {
-	t.Helper()
-	var out map[string]any
-	if err := json.Unmarshal([]byte(res.Body), &out); err != nil {
-		t.Fatalf("the answer is not JSON (%d): %.200q", res.Status, res.Body)
-	}
-	return out
-}
-
 func wantProblem(t *testing.T, res *webtest.Response, status int, code string) map[string]any {
 	t.Helper()
 	if res.Status != status || res.Header.Get("Content-Type") != "application/problem+json" {
 		t.Fatalf("want a %d problem, got %d %s: %.300q", status, res.Status, res.Header.Get("Content-Type"), res.Body)
 	}
-	p := decode(t, res)
+	p := tests.Decode(t, res)
 	if p["code"] != code || p["request_id"] == "" || p["request_id"] != res.Header.Get("X-Request-Id") {
 		t.Errorf("problem: want code %s with the request id %s, got %v", code, res.Header.Get("X-Request-Id"), p)
 	}
@@ -70,11 +60,8 @@ func wantProblem(t *testing.T, res *webtest.Response, status int, code string) m
 
 // keyed is client with a fresh Idempotency-Key, as a client sends for each new write (IK-1).
 func keyed(client *laraveltest.Client) *laraveltest.Client {
-	return client.WithHeader("Idempotency-Key", freshKey())
+	return client.WithHeader("Idempotency-Key", tests.FreshKey())
 }
-
-// freshKey is a new idempotency key, unlike any other.
-func freshKey() string { return "feature-" + rand.Text() }
 
 func TestB1RESTReachesTheCoreBuiltAtStart(t *testing.T) {
 	client := surfaces(t)
@@ -85,14 +72,14 @@ func TestB1RESTReachesTheCoreBuiltAtStart(t *testing.T) {
 	if res.Status != http.StatusCreated {
 		t.Fatalf("POST /api/v1/tasks: %d %s", res.Status, res.Body)
 	}
-	p := decode(t, res)
+	p := tests.Decode(t, res)
 	id, _ := p["id"].(string)
 	if res.Header.Get("Location") != "/api/v1/tasks/"+id {
 		t.Errorf("Location: %q", res.Header.Get("Location"))
 	}
 	client.AssertDatabaseHas("tasks", db.Values{"id": id, "title": "through the mount"})
 
-	got := decode(t, authed(client).GetJSON("/api/v1/tasks/"+id).AssertOK())
+	got := tests.Decode(t, authed(client).GetJSON("/api/v1/tasks/"+id).AssertOK())
 	if got["title"] != "through the mount" || got["effort"] != float64(2) || got["due_at"] != "2026-12-12T01:02:03.456789Z" {
 		t.Errorf("read back %v", got)
 	}
@@ -167,7 +154,7 @@ func (c *rpc) call(method string, params any, header map[string]string) (*webtes
 	if res.Header.Get("Mcp-Session-Id") != "" {
 		c.t.Errorf("a stateless server set Mcp-Session-Id")
 	}
-	return res, decode(c.t, res)
+	return res, tests.Decode(c.t, res)
 }
 
 func result(t *testing.T, msg map[string]any) map[string]any {
@@ -208,7 +195,7 @@ func TestA3MCPAnswersInitializeAndAToolCall(t *testing.T) {
 	// A tool call in the legacy protocol: no session, no handshake state kept.
 	_, wrote := c.call("tools/call", map[string]any{"name": "task_create", "arguments": map[string]any{
 		"title": "over mcp", "tags": []string{"a3"}, "custom": map[string]any{"n": 1}, "effort": 1,
-		"idempotency_key": freshKey(),
+		"idempotency_key": tests.FreshKey(),
 	}}, map[string]string{"Mcp-Protocol-Version": "2025-11-25"})
 	wr := result(t, wrote)
 	if wr["isError"] == true {
@@ -269,7 +256,7 @@ func TestB3TransportsLimitsHoldOnTheMounts(t *testing.T) {
 	t.Run("JSON over 2 MiB, not declared", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/tasks", io.MultiReader(bytes.NewReader(jsonOver)))
 		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("Idempotency-Key", freshKey())
+		req.Header.Set("Idempotency-Key", tests.FreshKey())
 		req.ContentLength = -1
 		wantProblem(t, client.Do(req), http.StatusRequestEntityTooLarge, "limit_exceeded")
 	})
