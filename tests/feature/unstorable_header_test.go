@@ -28,6 +28,6 @@ func TestASavedViewWithUnstorableTextInItsQueryIsRefused(t *testing.T) {
 		client.Get("/views/erg1770-bad").AssertSee("ViewMissing")
 	}
 	client := ownerOnList(t)
-	client.Post("/views", url.Values{"name": {"ERG1770 good"}, "kind": {"list"}, "query": {"q=caf%C3%A9"}})
+	client.Post("/views", url.Values{"name": {"ERG1770 good"}, "kind": {"list"}, "query": {"q=%C3%A9"}})
 	client.Get("/views/erg1770-good").AssertDontSee("ViewMissing")
 }
