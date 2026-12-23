@@ -69,7 +69,11 @@ func TestInputNoStoreCanTakeNamesItsField(t *testing.T) {
 			}
 		}
 		fits := strings.Repeat("é", domain.LineMax)
-		if _, err := core.HoldActor(ctx, badInputOwner, ops.ActorHoldInput{Handle: domain.OwnerHandle, Reason: &fits}); err != nil {
+		worker := domain.ActorSave{Handle: "held", DisplayName: "Held", Kind: domain.ActorAgent, AgentKind: new("test"), Capabilities: []domain.Capability{domain.CapRead}}
+		if _, err := core.SaveActor(ctx, badInputOwner, ops.ActorSaveInput{Actor: worker}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := core.HoldActor(ctx, badInputOwner, ops.ActorHoldInput{Handle: worker.Handle, Reason: &fits}); err != nil {
 			t.Errorf("a hold's reason of 500 characters: %v", err)
 		}
 		if err := set("2.5"); err != nil {
