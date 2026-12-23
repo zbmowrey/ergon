@@ -102,7 +102,7 @@ An **actor** is an authenticated identity. How it proves who it is (token, sessi
 | `is_owner` | bool | req | S | P C O | True for exactly one human actor in v1 (D-10) |
 | `held_at` | time | null | P O | C O | Set while the owner has borrowed this worker: no claim is given to it or made for it. (Story C-18, a "could"; `08-conductor-integration.md` may drop it) |
 | `held_by` | ref(actor) | null | S | O | Who set the hold |
-| `held_reason` | text | null | P O | C O | |
+| `held_reason` | text | null | P O | C O | At most 500 characters |
 | `created_at` | time | req | S | O | |
 | `disabled_at` | time | null | O | O | A disabled actor cannot call Ergon. It is never deleted, because events point at it |
 | `last_seen_at` | time | null | S | O | Time of its last call |
@@ -249,8 +249,8 @@ finishes.
 | `first_claimed_at` | time | null | S | O | |
 | `first_started_at` | time | null | S | O | The first time any attempt started |
 | `closed_at` | time | null* | S | P O | When it became `done` or `dropped`. Cleared by a reopen; the history keeps it |
-| `due_at` | time | null | P | P C O | When the owner wants it done. Never stops a claim. Never before `not_before` (P-21, W2-39b) |
-| `not_before` | time | null | P | P C O | The task is not handed out before this time |
+| `due_at` | time | null | P | P C O | When the owner wants it done. Never stops a claim. Never before `not_before` (P-21, W2-39b). Its year in UTC is 0000 to 9999 |
+| `not_before` | time | null | P | P C O | The task is not handed out before this time. Its year in UTC is 0000 to 9999 |
 | `deleted_at` | time | null | S | O | Set by `task.delete`, cleared by `task.restore` (section 13.7). Null on every live task. Storage keeps a partial index on live rows (`deleted_at` null) so lists and the board stay fast (owner, PQ-2; FX-01) |
 
 These times are copies kept for fast reads. The events are the truth: each can be recomputed from
@@ -444,7 +444,7 @@ An attachment is either bytes that Ergon stores (`file`) or a pointer to somethi
 | `attempt_id` | ref(attempt) | null | S | P C O | Set when it was added while working that attempt |
 | `kind` | enum(attachment_kind) | req | P C O | P C O | Fixed once created |
 | `role` | enum(attachment_role) | req | P C O | P C O | Default `evidence` when `attempt_id` is set, else `context` |
-| `title` | text | null* | P C O | P C O | Defaults to the file name for a `file` |
+| `title` | text | null* | P C O | P C O | Defaults to the file name for a `file`, cut to 200 characters |
 | `description` | text | null | P C O | P C O | Why it is attached and what to look at |
 | `url` | text | null* | P C O | P C O | |
 | `repo` | text | null* | P C O | P C O | |
@@ -1146,7 +1146,7 @@ All provisional. Settings are changed with `setting.set`; limits are fixed per r
 | `lease.max_expired_attempts` | 3 | CL-8 |
 | `attachments.max_total_bytes` | 5368709120 (5 GiB) | AT-1: an upload that would take the instance's stored file bytes over it is refused with `limit_exceeded` (`01-architecture.md` AR-09; F-03) |
 | `flow.start_after_seconds` | 300 | Flag `not_started` |
-| `flow.over_expected_factor` | 1.5 | Flag `over_expected` |
+| `flow.over_expected_factor` | 1.5 | Flag `over_expected`. A setting that is a number takes at most 16383 digits after the point |
 | `flow.retried_after_attempts` | 2 | Flag `retried` |
 | `flow.aging.<status>.slow_seconds`, `.stuck_seconds` | per status (`07-dashboard-views.md` 7.3); 0 means off | Flag `aging`, attention |
 | `flow.aging.mode` | `adaptive` | Slow thresholds (07 section 7.4) |
@@ -1163,7 +1163,7 @@ are kept the same (RF-11).
 | Limit | Value |
 |---|---|
 | `title` | 200 characters |
-| One-line text fields (`status_note`, `progress_note`, notes on links) | 500 characters |
+| One-line text fields (`status_note`, `progress_note`, notes on links); an actor's `held_reason` | 500 characters |
 | Each markdown field; a comment body | 64 KB |
 | `custom`; `usage_detail` | 16 KB, numbers written out in full |
 | Keys in `custom` | 50 |
@@ -1325,8 +1325,8 @@ can see it beside the tasks; it is not work Ergon hands out (ERG-1637).
 | `job` | one line, 200 | req | The job's name; never changes for a run |
 | `title`, `model`, `outcome` | one line, 200, 100, 500 | null | What people read |
 | `state` | `running` · `waiting` · `succeeded` · `failed` · `cancelled` · `lost` | req | `waiting`: it needs somebody. The last four are ends |
-| `started_at`, `ended_at` | time | req, null* | `started_at` never changes; `ended_at` is set exactly when the state is an end |
-| `observed_at` | time | req | The scheduler's clock when it saw what the report says |
+| `started_at`, `ended_at` | time | req, null* | `started_at` never changes; `ended_at` is set exactly when the state is an end. The year of each in UTC is 0000 to 9999 |
+| `observed_at` | time | req | The scheduler's clock when it saw what the report says. Its year in UTC is 0000 to 9999 |
 | `first_reported_at`, `last_reported_at` | time | req | Ergon's clock at the first and at the last applied report |
 
 - **RU-1 Not a task.** A run has no task, attempt, lease or heartbeat, and is in no queue, count or
