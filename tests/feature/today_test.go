@@ -1,7 +1,6 @@
 package feature_test
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -218,14 +217,7 @@ func TestTodayShowsARefusalInWordsNotAnEmptyList(t *testing.T) {
 	client := tests.New(t)
 	actor := blindActor(t, client).ID.String()
 	blind := client.Create(factories.User, func(u *models.User) { u.ActorID = actor })
-	res := client.ActingAs(&blind).WithHeader("X-Inertia", "true").WithHeader("X-Inertia-Partial-Component", "Today").
-		WithHeader("X-Inertia-Partial-Data", "today").Get("/today")
-	var page struct {
-		Props map[string]any `json:"props"`
-	}
-	if err := json.Unmarshal([]byte(res.AssertOK().Body), &page); err != nil {
-		t.Fatal(err)
-	}
+	page := partialReload(t, client.ActingAs(&blind), "/today", "Today", "today")
 	if problem, _ := at(t, page.Props, "today", "problem").(string); problem == "" || at(t, page.Props, "today", "active") != nil {
 		t.Errorf("%v; want a refusal and no lists", page.Props["today"])
 	}

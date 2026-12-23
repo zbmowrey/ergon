@@ -2,7 +2,6 @@ package feature_test
 
 import (
 	"context"
-	"encoding/json"
 	"net/url"
 	"strings"
 	"testing"
@@ -186,12 +185,7 @@ func TestSettingsShowsARefusalInWords(t *testing.T) {
 	client = client.ActingAs(&blind)
 	client.WithoutRedirects().Post("/settings", url.Values{"key": {"lease.late_after_seconds"}, "value": {"20"}, "reason": {"why"}}).
 		AssertRedirect("/settings")
-	res := client.WithHeader("X-Inertia", "true").WithHeader("X-Inertia-Partial-Component", "Settings").
-		WithHeader("X-Inertia-Partial-Data", "thresholds").Get("/settings")
-	var page inertiaPage
-	if err := json.Unmarshal([]byte(res.AssertOK().Body), &page); err != nil {
-		t.Fatalf("the partial reload is not JSON: %v", err)
-	}
+	page := partialReload(t, client, "/settings", "Settings", "thresholds")
 	if problem, _ := at(t, page.Props, "thresholds", "problem").(string); problem == "" {
 		t.Errorf("a blind actor reads thresholds: %v", page.Props["thresholds"])
 	}
