@@ -158,7 +158,7 @@ Every other entity is named by its uuid (`attempt`, `question`, `comment`, `atta
 | `reason` | string, at most 500 | OP-7, the event's "why". Required where section 16.2 says so; the schema marks it required there |
 
 These are listed once here and left out of the tables in section 7. Where an operation takes
-`force` (F-1), `expected_version` (OP-5), `on_behalf_of` (A-3) or `cascade` (PC-4), the table says so.
+`force` (F-1), `expected_version` (OP-5), `on_behalf_of` (A-3), the table says so.
 
 ### 5.4 Versions
 `expected_version` is **required** on `task_update`, `task_move` and `comment_edit`, as on REST
@@ -253,7 +253,7 @@ Columns: **Tool**; **Who** (capability, or the role in the row, as in section 16
 
 | Tool | Who | Hint | Input | Returns |
 |---|---|---|---|---|
-| `task_create` | produce | A | **`title`**; any field the domain model marks P (sections 4.1 to 4.7, 4.9, 4.10: `description`, `type`, `external_ref`, `owner_words`, `source_kind`, `source_ref`, `source_url`, `tags`, `project`, `repo`, `area`, `priority`, the estimates, the routing fields, the nine contract fields, `due_at`, `not_before`, `custom`); `parent`; `inherit` (list of `classification`, `tags`, `lane`, `contract`; PC-6); `links` (list of `{kind, task, note}`); `attachments` (list, any kind but `file`, fields as `attachment_add`) | `task` (TaskRef), `available_operations` |
+| `task_create` | produce | A | **`title`**; any field the domain model marks P (sections 4.1 to 4.7, 4.9, 4.10: `description`, `type`, `external_ref`, `owner_words`, `source_kind`, `source_ref`, `source_url`, `tags`, `project`, `repo`, `area`, `priority`, `status_note`, `blocked_on`, the estimates, the routing fields, the nine contract fields, `due_at`, `not_before`, `custom`); `parent_id` (the parent's id); `inherit` (list of `classification`, `tags`, `lane`, `contract`; PC-6). Links and attachments are not taken here: add them afterwards with `link_add` and `attachment_add` | `task` (TaskRef), `available_operations` |
 | `task_create_batch` | produce | A | **`items`**: 1 to 50 items, each the input of `task_create` plus **`local_name`**, `parent` and `links` (`[{kind, to, note}]`); `parent` and a link's `to` may name another item as `@name` (W3-07a) | `created`: list of `{local_name, task: TaskRef}` in input order. All or none |
 | `task_update` | produce; relay with `on_behalf_of` for `owner_words` once set and for a move into a guarded lane (LN-3) | D | **`task`**; any field marked P, null to clear (OP-6); **`expected_version`**; `on_behalf_of` | `task`, `changed` (field names), `approval_cleared` (bool, AP-3), `available_operations` |
 | `task_tag` | produce | A I | **`task`**, **`tags`** (1 to 30 names) | `task`, `tags` (the whole set after) |
@@ -261,10 +261,10 @@ Columns: **Tool**; **Who** (capability, or the role in the row, as in section 16
 | `task_move` | produce | D | **`task`**; exactly one of `before` (task), `after` (task), `top` (priority), `bottom` (priority); **`expected_version`** | `task`, `priority` (OR-2 may change it) |
 | `link_add` | produce | A | **`from`**, **`to`** (tasks), **`kind`**, `note` | `link` (Link), `task` (the `from` task) |
 | `link_remove` | produce | D | **`link`** | `task` |
-| `comment_add` | produce, consume; relay with `on_behalf_of` | A | **`task`**, **`body`**, `kind` (default `note`), `reply_to`, `attempt`, `on_behalf_of` | `comment`, `task`, `notices` |
-| `comment_edit` | the author | D | **`comment`**, **`body`**, **`expected_version`** (the comment's) | `comment`, `task` |
-| `attachment_add` | produce, consume | A | **`task`**, **`kind`** (any but `file`), the fields that kind needs (domain model section 9), `role`, `title`, `description`, `locator`, `comment`, `attempt` | `attachment`, `task` |
-| `attachment_upload` | produce, consume | A | **`task`**, **`file_name`**, exactly one of **`text`** or **`content_base64`** (section 10), `role`, `title`, `description`, `comment`, `attempt` | `attachment`, `task`, `deduplicated` (AT-2) |
+| `comment_add` | produce, consume; relay with `on_behalf_of` | A | **`task`**, **`body`**, `kind` (default `note`), `reply_to`, `on_behalf_of` (`attempt` is not taken yet, W2-31a) | `comment`, `task`, `notices` |
+| `comment_edit` | the author | D | **`comment`**, **`body`**, **`expected_version`** (the comment's), `on_behalf_of` | `comment`, `task` |
+| `attachment_add` | produce, consume | A | **`task`**, **`kind`** (any but `file`), the fields that kind needs (domain model section 9: `url`, `repo`, `ref`, `path`, `external_system`, `external_id`), `role`, `title`, `description`, `locator` | `attachment`, `task` |
+| `attachment_upload` | produce, consume | A | **`task`**, **`file_name`**, exactly one of **`text`** or **`content_base64`** (section 10), `role`, `title`, `description` | `attachment`, `task`, `deduplicated` (AT-2) |
 | `attachment_update` | who added it; produce | D | **`attachment`**, `title`, `description`, `role` | `attachment`, `task` |
 | `attachment_remove` | who added it; produce | D I | **`attachment`** | `attachment`, `task` |
 
@@ -277,7 +277,7 @@ Columns: **Tool**; **Who** (capability, or the role in the row, as in section 16
 | `task_block` | produce | D | **`task`**, **`reason`**, `reason_code` (`manual` or `no_response`), `blocked_on`, `force` | `task`, `cancelled_attempt` |
 | `task_unblock` | produce | D | **`task`** | `task` (to `ready` or `inbox`, T-21) |
 | `task_close` | produce | D | **`task`**, **`reason`**, `force` | `task`, `cancelled_attempt` |
-| `task_drop` | produce | D | **`task`**, **`resolution`** (`wont_do`, `duplicate`, `superseded`, `obsolete`), **`reason`**, `other_task` (required for `duplicate` and `superseded`), `cascade`, `force` | `task`, `dropped_children` (TaskRefs), `withdrawn_questions` (count), `cancelled_attempt` |
+| `task_drop` | produce | D | **`task`**, **`resolution`** (`wont_do`, `duplicate`, `superseded`, `obsolete`), **`reason`**, `other_task` (required for `duplicate` and `superseded`), `force`. A task with open children is refused `open_children`: drop or close the children first (deepest first), then the parent; `cascade` is not built yet (W2-36a) | `task` |
 | `task_reopen` | produce | D | **`task`**, `ready` | `task` |
 
 ### 7.3 Questions, approval and review
@@ -286,7 +286,7 @@ Columns: **Tool**; **Who** (capability, or the role in the row, as in section 16
 |---|---|---|---|---|
 | `question_ask` | produce; the attempt's actors | A | **`task`**, **`body`**, `options` (up to 8 `{key, label, detail}`), `recommendation`, `blocking` (default true), `attempt` | `question`, `task`, `notices` (a blocking question stops the lease, CL-7) |
 | `question_answer` | admin; relay with `on_behalf_of` | D | **`question`**, **`answer`** (the owner's words, verbatim), `chosen_option`, `revision` (bool, Q-6), `on_behalf_of` | `question`, `task` |
-| `question_withdraw` | the asker; produce | D | **`question`**, `note` | `question`, `task` |
+| `question_withdraw` | the asker; produce | D | **`question`**, **`note`** | `question`, `task` |
 | `task_decide_approval` | admin; relay with `on_behalf_of` | D | **`task`**, **`decision`** (`approved` or `declined`), `note` (the owner's words), `on_behalf_of` | `task` |
 | `review_accept` | admin; relay with `on_behalf_of`; produce if not the holder | D | **`task`**, `note`, `on_behalf_of` | `task` |
 | `review_request_changes` | as `review_accept` | D | **`task`**, **`note`**, `on_behalf_of` | `task` |
@@ -300,14 +300,14 @@ Columns: **Tool**; **Who** (capability, or the role in the row, as in section 16
 | `attempt_heartbeat` | the attempt's actors | A | **`attempt`**, `progress_note` | `lease_expires_at`, `heartbeat_seconds`, `task_version`, `revived` (CL-10), `notices`. At most 1 KB when there are no notices |
 | `attempt_nudge` | dispatch | A | **`attempt`**, **`kind`** (`probe` or `nudge`), `note` | `attempt`: `{id, nudge_count, last_nudge_at, lease_state}` |
 | `attempt_release` | the attempt's actors; produce with `force` | D | **`attempt`**, **`reason`**, `force` | `attempt`, `task` |
-| `attempt_finish` | the attempt's actors | D | **`attempt`**, **`outcome`** (`done`, `partial`, `blocked`, `failed`), **`summary`**, `changed`, `commits`, `verified` (required for `done` when the task has `verification`, R-2), `findings`, `next`, `result_raw`, `blocked_on`, `usage` (the fields of 10.3) | `attempt`, `task`, `available_operations` |
+| `attempt_finish` | the attempt's actors | D | **`attempt`**, **`outcome`** (`done`, `partial`, `blocked`, `failed`), **`summary`**, `changed`, `commits`, `verified` (required for `done` when the task has `verification`, R-2), `findings`, `next`, `result_raw`, `blocked_on` (usage is not taken here: record it with `attempt_record_usage`, W4-04f) | `attempt`, `task`, `available_operations` |
 | `attempt_record_usage` | the attempt's actors; produce | A | **`attempt`**, any usage field of 10.3 | `attempt`: `{id, usage}` |
 
 ### 7.5 Holds (dispatcher)
 
 | Tool | Who | Hint | Input | Returns |
 |---|---|---|---|---|
-| `actor_hold` | dispatch, admin | D I | **`actor`** (handle), `reason` | `actor`: `{handle, held_at, held_by, held_reason}` |
+| `actor_hold` | dispatch, admin | D I | **`actor`** (handle), **`reason`** | `actor`: `{handle, held_at, held_by, held_reason}` |
 | `actor_unhold` | dispatch, admin | D I | **`actor`** | as `actor_hold` |
 
 **MCP-16** `lane.save`, `lane.archive`, `tag.update`, `actor.save`, `actor.disable`, `setting.set`
@@ -503,7 +503,7 @@ reads made with the caller's token, capped at 32 KB, and asks the model to act t
 | `file_task` | **`words`** (the owner's request), `project` | The filing steps: `task_search` for a duplicate (10 rows); if none, `task_create` with `owner_words` verbatim, in `inbox` (T-01; then `task_ready` if the owner said it is ready, W4-17a); then `task_get` (summary) to confirm in one line (P-01, P-20) |
 | `work_task` | `task` or `lane` | The worker loop: `queue_claim`, read the bundle, `attempt_heartbeat` at the given interval, finish with evidence (R-2) or `question_ask` |
 | `owner_queue` | none | The open questions and the tasks waiting for approval or review, each with its options and recommendation, and the instruction to put them to the owner and record each answer verbatim with `question_answer`, `task_decide_approval` or `review_accept` on the owner's behalf |
-| `triage` | `lane` | The `blocked` tasks with their reason and their last attempt's summary, and the choices for each: unblock, reroute (`task_update` of `lane`), split (`task_create` with `parent`) or drop |
+| `triage` | `lane` | The `blocked` tasks with their reason and their last attempt's summary, and the choices for each: unblock, reroute (`task_update` of `lane`), split (`task_create` with `parent_id`) or drop |
 | `brief` | **`task`** | The brief of that task (C-07): `task_bundle` with `format: "brief"`, as one user message holding the Markdown. Rendered with a 32 KB budget, the prompt cap, in the same cut order; the never-cut parts may take it over. It does not advance `notified_seq`, since prompts never write (FX-24) |
 
 As built (W3-11a, W3-11b): `file_task` (needs produce), `triage` and `brief` (need read); a prompt
@@ -534,7 +534,7 @@ failures the same way (`mcp/server.go`).
 | `attempt_ended` | no | how, by whom, why, who holds the task now (CL-9) |
 | `actor_held` | later | the hold's reason |
 | `evidence_required` | no | the task's `verification` text |
-| `open_children` | no | the open children as TaskRefs (at most 20) |
+| `open_children` | no | nothing yet: `message` names up to 20 open children by key (W2-36b) |
 | `cycle` | no | the loop, as keys |
 | `duplicate` | no | the existing row |
 | `question_closed` | no | the question's state and answer |
