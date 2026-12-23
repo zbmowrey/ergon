@@ -896,7 +896,20 @@ paths:
           required: false
           schema:
             type: string
-            enum: [task, comment, attachment, link, attempt, question, actor, lane, tag, setting, view, credential]
+            enum:
+              - task
+              - comment
+              - attachment
+              - link
+              - attempt
+              - question
+              - actor
+              - lane
+              - tag
+              - setting
+              - view
+              - credential
+              - run
         - name: limit
           in: query
           required: false
@@ -3203,7 +3216,7 @@ components:
           type: array
           items:
             type: string
-            enum: [read, produce, consume, dispatch, relay, admin]
+            enum: [read, produce, consume, dispatch, relay, admin, report]
         is_owner:
           type: boolean
         created_at:
@@ -3264,7 +3277,7 @@ components:
                 type: array
                 items:
                   type: string
-                  enum: [read, produce, consume, dispatch, relay, admin]
+                  enum: [read, produce, consume, dispatch, relay, admin, report]
               is_owner:
                 type: boolean
               created_at:
@@ -3312,7 +3325,7 @@ components:
               type: array
               items:
                 type: string
-                enum: [read, produce, consume, dispatch, relay, admin]
+                enum: [read, produce, consume, dispatch, relay, admin, report]
             is_owner:
               type: boolean
             created_at:
@@ -3346,7 +3359,7 @@ components:
               type: array
               items:
                 type: string
-                enum: [read, produce, consume, dispatch, relay, admin]
+                enum: [read, produce, consume, dispatch, relay, admin, report]
             expires_at:
               type: string
               format: date-time
@@ -3356,7 +3369,7 @@ components:
           type: array
           items:
             type: string
-            enum: [read, produce, consume, dispatch, relay, admin]
+            enum: [read, produce, consume, dispatch, relay, admin, report]
       description: Who the caller is and what it may do.
       required: [actor, effective_capabilities]
     ActorSave:
@@ -3373,7 +3386,7 @@ components:
           type: array
           items:
             type: string
-            enum: [read, produce, consume, dispatch, relay, admin]
+            enum: [read, produce, consume, dispatch, relay, admin, report]
         reason:
           type: [string, "null"]
           description: 'Why: recorded on the event (OP-7).'
@@ -5255,7 +5268,7 @@ components:
           type: array
           items:
             type: string
-            enum: [read, produce, consume, dispatch, relay, admin]
+            enum: [read, produce, consume, dispatch, relay, admin, report]
         prefix:
           type: string
         created_at:
@@ -5295,7 +5308,7 @@ components:
           type: array
           items:
             type: string
-            enum: [read, produce, consume, dispatch, relay, admin]
+            enum: [read, produce, consume, dispatch, relay, admin, report]
         expires_at:
           type: [string, "null"]
           format: date-time
@@ -5324,7 +5337,7 @@ components:
                 type: array
                 items:
                   type: string
-                  enum: [read, produce, consume, dispatch, relay, admin]
+                  enum: [read, produce, consume, dispatch, relay, admin, report]
               prefix:
                 type: string
               created_at:
@@ -5396,7 +5409,20 @@ components:
                 type: string
               entity:
                 type: string
-                enum: [task, comment, attachment, link, attempt, question, actor, lane, tag, setting, view, credential]
+                enum:
+                  - task
+                  - comment
+                  - attachment
+                  - link
+                  - attempt
+                  - question
+                  - actor
+                  - lane
+                  - tag
+                  - setting
+                  - view
+                  - credential
+                  - run
               entity_id:
                 type: string
                 format: uuid
@@ -5871,7 +5897,7 @@ components:
                 type: array
                 items:
                   type: string
-                  enum: [read, produce, consume, dispatch, relay, admin]
+                  enum: [read, produce, consume, dispatch, relay, admin, report]
               force:
                 type: boolean
             description: A row of the transition table (02#13.3).
@@ -6048,7 +6074,7 @@ components:
             required: [field, code, message]
         capability:
           type: [string, "null"]
-          enum: [read, produce, consume, dispatch, relay, admin, null]
+          enum: [read, produce, consume, dispatch, relay, admin, report, null]
         entity:
           type: [string, "null"]
           enum:
@@ -6064,6 +6090,7 @@ components:
             - setting
             - view
             - credential
+            - run
             - null
         current_version:
           type: integer

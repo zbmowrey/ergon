@@ -219,6 +219,24 @@ type Question struct {
 	ClosedAt           sql.NullTime
 }
 
+type ScheduledRun struct {
+	ID              uuid.UUID
+	Reporter        uuid.UUID
+	Source          string
+	RunID           string
+	Seq             int64
+	Job             string
+	Title           sql.NullString
+	Model           sql.NullString
+	State           string
+	StartedAt       time.Time
+	EndedAt         sql.NullTime
+	ObservedAt      time.Time
+	Outcome         sql.NullString
+	FirstReportedAt time.Time
+	LastReportedAt  time.Time
+}
+
 type Setting struct {
 	Key       string
 	Value     json.RawMessage

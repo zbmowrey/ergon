@@ -19,7 +19,7 @@ func docEnums() map[string]string {
 		"reasoning_effort": "low medium high xhigh max",
 		"source_kind":      "conversation agent_session schedule dashboard import api",
 		"actor_kind":       "human agent system",
-		"capability":       "read produce consume dispatch relay admin",
+		"capability":       "read produce consume dispatch relay admin report",
 		"link_kind":        "depends_on duplicate_of supersedes follow_up_of related_to",
 		"comment_kind":     "note decision tried failed worked learned next",
 		"attachment_kind":  "file link path commit pull_request knowledge",
@@ -28,7 +28,8 @@ func docEnums() map[string]string {
 		"attempt_outcome":  "done partial blocked failed released expired cancelled",
 		"question_state":   "open answered withdrawn",
 		"surface":          "api mcp ui system",
-		"entity":           "task comment attachment link attempt question actor lane tag setting view credential",
+		"entity":           "task comment attachment link attempt question actor lane tag setting view credential run",
+		"run_state":        "running waiting succeeded failed cancelled lost",
 	}
 }
 

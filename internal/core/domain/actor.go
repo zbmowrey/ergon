@@ -77,7 +77,7 @@ func OwnerActorID() uuid.UUID { return uuid.MustParse(ownerID) }
 
 // AllCapabilities is every capability, in the enum's order.
 func AllCapabilities() []Capability {
-	return []Capability{CapRead, CapProduce, CapConsume, CapDispatch, CapRelay, CapAdmin}
+	return []Capability{CapRead, CapProduce, CapConsume, CapDispatch, CapRelay, CapAdmin, CapReport}
 }
 
 // BuiltinActors are the actors the first migration writes, as of at. The system actor reads

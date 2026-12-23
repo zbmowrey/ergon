@@ -73,7 +73,7 @@ func TestTaskChangesListOnlyTheFieldsThatDiffer(t *testing.T) {
 
 func TestEntityEnumListsEveryEntity(t *testing.T) {
 	e, ok := domain.EnumNamed("entity")
-	if !ok || len(e.Values) != 12 || !e.Has(string(domain.EntityTask)) || !e.Has(string(domain.EntityCredential)) {
+	if !ok || len(e.Values) != 13 || !e.Has(string(domain.EntityTask)) || !e.Has(string(domain.EntityCredential)) {
 		t.Fatalf("entity enum: %+v", e)
 	}
 }
