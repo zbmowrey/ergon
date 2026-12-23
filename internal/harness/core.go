@@ -135,7 +135,7 @@ func NewCore(t testing.TB, change ...func(*ops.Ports)) Core {
 	ports := ops.Ports{
 		Clock: h.Clock, IDs: h.IDs, Unit: h.Store, Signals: h.Signals,
 		Tasks: h.Store, Actors: h.Store, Lanes: h.Store, Tags: h.Store, Attachments: h.Store, Links: h.Store, Comments: h.Store, Attempts: h.Store, Questions: h.Store, Queue: h.Store, Events: h.Store, Idempotency: h.Store,
-		Settings: h.Store, Credentials: h.Store, Views: h.Store, Secrets: h.Secrets, Blobs: h.Store, Media: MediaTypes(),
+		Settings: h.Store, Credentials: h.Store, Views: h.Store, Runs: h.Store, Secrets: h.Secrets, Blobs: h.Store, Media: MediaTypes(),
 	}
 	for n := range uint64(agents) {
 		if err := h.Store.PutActor(context.Background(), Agent(n)); err != nil {
