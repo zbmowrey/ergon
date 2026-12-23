@@ -733,7 +733,7 @@ different thing and lives in `03-definition-of-done.md`.
 
 | # | From | To | Operation | Who | Conditions and effects |
 |---|---|---|---|---|---|
-| T-01 | (new) | `inbox` | `task.create` | produce | With `ready: true` the call goes on to T-02 or T-03 in the same event |
+| T-01 | (new) | `inbox` | `task.create` | produce | `task.create` takes no `ready`: making the task ready is a second call (T-02, T-03) |
 | T-02 | `inbox` | `ready` | `task.ready` | produce | The ready rule holds |
 | T-03 | `inbox` | `needs_owner` | `task.ready` | produce | Approval is pending (AP-1). Reason `approval`, `resume_status` `ready` |
 | T-04 | `ready`, `claimed`*, `in_progress`* | `inbox` | `task.unready` | produce | Reason `unreadied` |
@@ -854,8 +854,7 @@ task it may have, and a lease on it. The lease is the consumer's promise that it
   to now plus the lease length. It may carry a progress note. Its answer holds the new expiry,
   the task's `version` and **notices**: what others have done to the task since the holder was
   last told (fields changed, an answer arrived, a comment was added), taken from the events
-  after `notified_seq`. Any other attempt operation and a read of the bundle give the same
-  notices.
+  after `notified_seq`. Any other attempt operation gives the same notices; a read of the bundle gives none.
 - **CL-7 Waiting stops the clock.** While the attempt is `waiting` for the owner, there is no
   lease to keep, no heartbeat is expected and nothing expires. When the answer arrives the
   attempt is `running` again with a full lease from that moment.
@@ -976,8 +975,8 @@ dashboard each offer them under their own shapes and names, and add nothing of t
 
 | Operation | Who | Main input | What it does | Surfaces |
 |---|---|---|---|---|
-| `task.create` | produce | `title`; any field marked P; `ready`; `parent_id` and `inherit` (PC-6); links; attachments that are not files | Files one task (T-01). Returns `id`, `key` and status | A M U |
-| `task.create_batch` | produce | Up to 50 inputs as for `task.create`, each with a local name; links and parents may use the local names | Files all of them or none. Returns each local name with its `id` and `key` | A M |
+| `task.create` | produce | `title`; any field marked P (`parent_id` among them); `inherit` (PC-6); `reason` | Files one task (T-01). Returns `id`, `key` and status | A M U |
+| `task.create_batch` | produce | Up to 50 items, each with `task.create`'s fields (not `inherit`), a local name, and optionally `parent` and `links`, which may use the local names; one `reason` | Files all of them or none. Returns each local name with its `id` and `key` | A M |
 | `task.update` | produce; relay with `on_behalf_of` (LN-3, `owner_words`) | Any fields marked P; `expected_version` | Changes the named fields. Rules LN-3, AP-3, OR-3, PC-1, PC-3 | A M U |
 | `task.tag`, `task.untag` | produce | Tag names | Adds or removes tags, one event per call | A M U |
 | `task.move` | produce | `before` or `after` a task, or top or bottom of a priority | Places the task in the list (OR-2) | A M U |
@@ -994,7 +993,7 @@ dashboard each offer them under their own shapes and names, and add nothing of t
 | `comment.add` | produce, consume; relay for `on_behalf_of` | Task; `body`; `kind`; `reply_to`; the attempt, if written during one | Section 8 | A M U |
 | `comment.edit` | the author | `body`; `expected_version` | CM-2 | A M U |
 | `attachment.add` | produce, consume | Task; a kind other than `file` with its fields; `role`; comment; attempt | Section 9 | A M U |
-| `attachment.upload` | produce, consume | Task; the bytes; `file_name`; `role`; comment; attempt | AT-1, AT-2. How bytes travel on each surface is for `04-api.md` and `05-mcp.md` | A M U |
+| `attachment.upload` | produce, consume | Task; the bytes; `file_name`; `role`; `title`; `description`; `reason` | AT-1, AT-2. How bytes travel on each surface is for `04-api.md` and `05-mcp.md` | A M U |
 | `attachment.update` | who added it; produce | `title`, `description`, `role` | | A M U |
 | `attachment.remove` | who added it; produce | | Sets `removed_at` | A M U |
 | `question.ask` | produce; the attempt's actors | Task; `body`; `options`; `recommendation`; `blocking` | Q-2 (T-11, T-12). On a task someone else holds, a Producer's question cannot be blocking | A M |
@@ -1070,7 +1069,8 @@ returns it and `task.bundle` returns it again at any time. It holds, in this ord
 8. Comments, oldest first.
 9. Attachments with role `context` that are not removed: their fields, and the text of small
    text files.
-10. Notices (CL-6) and `available_operations`.
+10. `available_operations`. Notices (CL-6) and the open attempt (2) come with the claim and the
+    attempt operations, not with a read of the bundle.
 
 What is cut when a bundle is too large, and in what order, is for `04-api.md` and `05-mcp.md`.
 The order above is the order of importance: the task and its contract are never cut.

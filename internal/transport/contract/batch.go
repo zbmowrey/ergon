@@ -14,12 +14,15 @@ func batchOperation() Operation {
 }
 
 // batchMembers are task.create_batch's arguments (04#6.1, 05#7.1): 1 to 50 items, each
-// task.create's fields with local_name, parent and links, and the reason on every event.
+// task.create's fields with local_name, parent and links, and the reason on every event. An item
+// takes neither task.create's reason nor its inherit, so neither is offered on one.
 func batchMembers() []member {
 	item := TaskCreate()
 	item.Description = "One task: task.create's fields, its local_name, and its parent and links, which may name another item as @name."
-	delete(item.Properties, "reason")
-	item.PropertyOrder = slices.DeleteFunc(item.PropertyOrder, func(n string) bool { return n == "reason" })
+	for _, name := range []string{"reason", "inherit"} {
+		delete(item.Properties, name)
+		item.PropertyOrder = slices.DeleteFunc(item.PropertyOrder, func(n string) bool { return n == name })
+	}
 	item.Properties[domain.BatchLocalName] = described(str(), "The item's name in this call, which other items use as @name.")
 	item.Properties[domain.BatchParent] = described(str(), "The parent: a task's id or key, or @name for another item.")
 	item.Properties[domain.BatchLinks] = described(listOf(object("A link from this item's task.",

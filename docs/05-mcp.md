@@ -190,14 +190,14 @@ each new intent and reuses it only to retry that intent. A 5xx-style failure (`i
 - **`available_operations`** (section 15 of the domain model) is given as **tool names** on MCP:
   what this caller may call on this task now. An agent does not need the state machine to know
   its next step.
-- **`notices`** (CL-6): what others did to the task since the holder was last told, at most 20, as
-  Notice shapes. Returned by every attempt tool, by `task_bundle` and by `task_get` when the caller
-  holds the task.
+- **`notices`** (CL-6): what others did to the task since the holder was last told, at most 50, as
+  Notice shapes. Returned by every attempt tool and by `queue_claim` (empty on a new claim);
+  `task_bundle` and `task_get` carry none.
 
 ### 5.7 Annotations
 Every tool sets `openWorldHint: false` (Ergon's world is closed). Reads set `readOnlyHint: true`.
 Writes set `destructiveHint` true or false as the tables say: false where the write only adds
-(a comment, a tag, a link, an attachment, a question, usage, a heartbeat), true where it changes
+(a comment, a tag, a link, an attachment, a question, usage), true where it changes
 or ends something. `idempotentHint: true` only where repeating the same arguments changes nothing
 even without a key (`task_tag`, `task_untag`, `attachment_remove`, `actor_hold`, `actor_unhold`).
 Hints are advice to clients; the core enforces every rule regardless.
@@ -240,7 +240,7 @@ section is what they must say.
 | **Question** | The fields of section 11 |
 | **Event** | The fields of section 12; each `before` and `after` value over 200 characters is cut, with `cut: true`, unless `full_values` was asked for |
 | **Notice** | `seq`, `occurred_at`, `actor`, `on_behalf_of`, `action` (tool name), `fields` (names only), `summary` (one sentence) |
-| **Bundle** | The ten parts of section 16.3, in that order, as `task` (TaskFull without `include`), `attempt`, `parents`, `dependencies`, `links`, `earlier_attempts`, `questions`, `comments`, `context_attachments`, `notices` and `available_operations`; plus `truncated`; null fields and empty sections left out |
+| **Bundle** | The parts of section 16.3 except the open attempt and notices (they come with the claim), as `task` (TaskFull without `include`), `parents`, `dependencies`, `links`, `earlier_attempts`, `comments`, `attachments` (role `context`), `questions` and `available_operations`; plus `truncated`; null fields and empty sections left out |
 | **Truncation** | `section` (or field), `omitted` (what was left out, as a count or bytes), `fetch` (the tool and arguments that return it whole); the same entry as REST's `truncated` (`04-api.md` section 8) |
 | **Page** | `items`, `next_cursor` (absent on the last page), `truncated` (true when the byte budget, not the limit, ended the page) |
 | **ToolError** | `code` (section 16.4 of the domain model), `message`, `rule` (the rule id, such as `CL-9`), `fields` (for validation), `details` (what the code carries: the holder and lease expiry for `task_held`, the allowed operations for `invalid_transition` as tool names, the current version and changed fields for `version_conflict`, and so on), `retryable` |
@@ -300,7 +300,7 @@ Columns: **Tool**; **Who** (capability, or the role in the row, as in section 16
 |---|---|---|---|---|
 | `queue_claim` | consume; dispatch to name another `holder` | D | `lane` (required unless `task` is given, CL-3), `include_accepted` (LN-2), `task` (claim this one, CL-3), `holder`, `worker_label`, `session_ref`, `model`, `max_bytes` and `format` (as `task_bundle`) | Nothing eligible: `{claimed: false, eligible_count: 0, waiting}` (not an error; `waiting` counts the ready tasks that cannot be claimed yet, by why). Else `claimed: true`, `accepted` (bool), `attempt`, `task`, `lease` and `notices` as in AttemptAnswer, and `bundle` (Bundle), or with `format: "brief"` `brief` (the Markdown brief, a string) in its place (FX-22) |
 | `attempt_start` | the attempt's actors | D | **`attempt`**, `worker_label`, `session_ref`, `model` | AttemptAnswer |
-| `attempt_heartbeat` | the attempt's actors | A | **`attempt`**, `progress_note` | AttemptAnswer |
+| `attempt_heartbeat` | the attempt's actors | D | **`attempt`**, `progress_note` | AttemptAnswer |
 | `attempt_nudge` | dispatch | A | **`attempt`**, **`kind`** (`probe` or `nudge`), `note` | AttemptAnswer |
 | `attempt_release` | the attempt's actors; produce with `force` | D | **`attempt`**, **`reason`**, `force` | AttemptAnswer |
 | `attempt_finish` | the attempt's actors | D | **`attempt`**, **`outcome`** (`done`, `partial`, `blocked`, `failed`), **`summary`**, `changed`, `commits`, `verified` (required for `done` when the task has `verification`, R-2), `findings`, `next`, `result_raw`, `blocked_on` (usage is not taken here: record it with `attempt_record_usage`, W4-04f) | AttemptAnswer, its `attempt` with the result fields |
@@ -329,7 +329,7 @@ All need `read`; all carry `readOnlyHint: true`. Default and maximum sizes are i
 
 | Tool | Input | Returns |
 |---|---|---|
-| `task_get` | **`task`**; `view` (`summary`, or `full`, the default: W2-37a); `fields` (with `full`: only these fields); `include` (any of `comments`, `attachments`, `links`, `attempts`, `questions`, `children`); `include_limit` (per part) | TaskSummary, or TaskFull. `notices` when the caller holds the task. Unknown key: `not_found` with up to 3 close keys (P-20) |
+| `task_get` | **`task`**; `view` (`summary`, or `full`, the default: W2-37a); `fields` (with `full`: only these fields); `include` (any of `comments`, `attachments`, `links`, `attempts`, `questions`, `children`); `include_limit` (per part) | TaskSummary, or TaskFull. Unknown key: `not_found` with up to 3 close keys (P-20) |
 | `task_list` | Filters, all optional and combined with AND: `status` (list), `status_group` (`backlog`, `queued`, `active`, `waiting`, `closed` or `open`; default `open`), `lane`, `tags` (all of), `project`, `repo`, `area`, `type`, `priority`, `reasoning_effort`, `agent_kind` (W2-34b), `holder`, `parent`, `flag`, `attention`, `waiting_on_owner`, `eligible`, `created_after`, `created_before`, `updated_after`, `due_before`; `order` (default the one list of 13.5; or `updated_at`, `created_at`, `age_in_status`, `due_at`, each with `direction`); `fields` (extra fields on each row); `limit`; `cursor` | Page of TaskRow. Soft-deleted tasks (PQ-2) are left out; there is no `deleted` argument (FX-26) |
 | `task_search` | **`q`**; `status`; `status_group` (default `open`); `lane`; `project`; `tags`; `created_after`; `limit` (W3-06c) | `{items, truncated}`: rows of `{key, title, status, project, lane, updated_at, score, matched_field, snippet}`, best first; `snippet` at most 200 characters; under 4,000 characters unless `limit` is named. Soft-deleted tasks are left out |
 | `task_bundle` | **`task`**; `max_bytes`; `format` (`json`, default, or `brief`) | Bundle (section 9.3), or with `brief` the same bundle as one Markdown document (9.3, FX-23) |
@@ -398,7 +398,7 @@ records those rows as known and fails on any new one. The caps are owed to a lat
 | `queue_peek` | 5 | 20 | 8 KB |
 | `tag_list` | 50 | 200 | 16 KB |
 | `flow_summary` | 20 attention rows | 50 | 16 KB |
-| `attempt_heartbeat` | | | 1 KB plus at most 20 notices |
+| `attempt_heartbeat` | | | 1 KB plus at most 50 notices |
 | `attachment_download` | | | 256 KB of text, or 1 MB of bytes (section 10) |
 | Any write | | | 8 KB, except `queue_claim` (its bundle) and `task_create_batch` (one TaskRef a task) |
 
@@ -418,8 +418,8 @@ lowered, so an agent learns the rule once.
   3. `earlier_attempts`: only the latest 3 kept.
   4. `links`: left out.
   5. `dependencies`: results trimmed to `summary`.
-- **Never cut:** `task` (with its contract; section 16.3 says so), `attempt`, `parents`,
-  `questions`, `notices`, `available_operations`. A bundle exceeds its budget only by these.
+- **Never cut:** `task` (with its contract; section 16.3 says so), `parents`,
+  `questions`, `available_operations`. A bundle exceeds its budget only by these.
 - Every cut adds a Truncation entry naming the tool and arguments that return the rest
   (`attachment_download`, `comment_list`, `attempt_list` with `task`, `task_get` with `include`).
 - **`format: "brief"`** (on `task_bundle` and `queue_claim`) renders the same bundle as one
