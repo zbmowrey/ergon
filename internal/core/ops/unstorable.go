@@ -2,8 +2,6 @@ package ops
 
 import (
 	"encoding/json"
-	"maps"
-	"slices"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
 )
@@ -21,20 +19,6 @@ func checkStorable(in any) error {
 		return nil
 	}
 	return &domain.RefusalError{Code: domain.CodeValidationFailed, Detail: "the input holds text that cannot be stored", Fields: []domain.FieldProblem{{
-		Field: unstorableMember(b), Code: domain.FieldMalformed, Problem: "must hold no NUL character or half of a surrogate pair",
+		Field: domain.UnstorableMember(b, domain.UnstorableJSON), Code: domain.FieldMalformed, Problem: "must hold no NUL character or half of a surrogate pair",
 	}}}
-}
-
-// unstorableMember names the input's member that holds the text, "" when the input has none.
-func unstorableMember(b []byte) string {
-	var members map[string]json.RawMessage
-	if json.Unmarshal(b, &members) != nil {
-		return ""
-	}
-	for _, name := range slices.Sorted(maps.Keys(members)) {
-		if domain.UnstorableJSON(members[name]) {
-			return name
-		}
-	}
-	return ""
 }
