@@ -854,8 +854,7 @@ task it may have, and a lease on it. The lease is the consumer's promise that it
   to now plus the lease length. It may carry a progress note. Its answer holds the new expiry,
   the task's `version` and **notices**: what others have done to the task since the holder was
   last told (fields changed, an answer arrived, a comment was added), taken from the events
-  after `notified_seq`. Any other attempt operation and a read of the bundle give the same
-  notices.
+  after `notified_seq`. Any other attempt operation gives the same notices; a read of the bundle gives none.
 - **CL-7 Waiting stops the clock.** While the attempt is `waiting` for the owner, there is no
   lease to keep, no heartbeat is expected and nothing expires. When the answer arrives the
   attempt is `running` again with a full lease from that moment.
@@ -1070,7 +1069,8 @@ returns it and `task.bundle` returns it again at any time. It holds, in this ord
 8. Comments, oldest first.
 9. Attachments with role `context` that are not removed: their fields, and the text of small
    text files.
-10. Notices (CL-6) and `available_operations`.
+10. `available_operations`. Notices (CL-6) and the open attempt (2) come with the claim and the
+    attempt operations, not with a read of the bundle.
 
 What is cut when a bundle is too large, and in what order, is for `04-api.md` and `05-mcp.md`.
 The order above is the order of importance: the task and its contract are never cut.

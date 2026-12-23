@@ -190,7 +190,7 @@ each new intent and reuses it only to retry that intent. A 5xx-style failure (`i
 - **`available_operations`** (section 15 of the domain model) is given as **tool names** on MCP:
   what this caller may call on this task now. An agent does not need the state machine to know
   its next step.
-- **`notices`** (CL-6): what others did to the task since the holder was last told, at most 20, as
+- **`notices`** (CL-6): what others did to the task since the holder was last told, at most 50, as
   Notice shapes. Returned by every attempt tool and by `queue_claim` (empty on a new claim);
   `task_bundle` and `task_get` carry none.
 
@@ -398,7 +398,7 @@ records those rows as known and fails on any new one. The caps are owed to a lat
 | `queue_peek` | 5 | 20 | 8 KB |
 | `tag_list` | 50 | 200 | 16 KB |
 | `flow_summary` | 20 attention rows | 50 | 16 KB |
-| `attempt_heartbeat` | | | 1 KB plus at most 20 notices |
+| `attempt_heartbeat` | | | 1 KB plus at most 50 notices |
 | `attachment_download` | | | 256 KB of text, or 1 MB of bytes (section 10) |
 | Any write | | | 8 KB, except `queue_claim` (its bundle) and `task_create_batch` (one TaskRef a task) |
 
