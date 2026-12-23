@@ -14,7 +14,7 @@ Contents: 1 conventions · 2 the model at a glance · 3 actors · 4 task · 5 en
 7 links · 8 comments · 9 attachments · 10 attempts · 11 questions and approval · 12 audit events ·
 13 status state machine · 14 claim, lease and heartbeat · 15 derived values · 16 operations
 catalogue · 17 invariants · 18 settings and limits · 19 Conductor's brief and result · 20 seed
-names and notes for other docs · 21 glossary.
+names and notes for other docs · 21 glossary · 22 scheduled runs.
 
 ## 1. Conventions
 
@@ -1304,3 +1304,36 @@ to settle in the stories, or for the named doc:
 | **Sweep** | Ergon's regular pass that ends attempts whose lease ran out |
 | **Version** | A task's change counter, used to refuse a change based on a stale read |
 | **Work contract** | The fields that tell a Consumer what to do and how to prove it is done (section 4.7) |
+
+## 22. Scheduled runs
+
+A scheduler outside Ergon starts jobs on a timetable. A run of one is recorded here so the owner
+can see it beside the tasks; it is not work Ergon hands out (ERG-1637).
+
+| Field | Type | Null | Meaning |
+|---|---|---|---|
+| `id` | uuid | req | Ergon's id of the run |
+| `reporter` | ref(actor) | req | The actor whose reports made the run |
+| `source` | slug | req | The scheduler's instance, such as one per machine |
+| `run_id` | text, 200, printable ASCII without spaces | req | The run's stable id in that source |
+| `seq` | int, from 1 | req | Rises with every new report of the run |
+| `job` | one line, 200 | req | The job's name; never changes for a run |
+| `title`, `model`, `outcome` | one line, 200, 100, 500 | null | What people read |
+| `state` | `running` · `waiting` · `succeeded` · `failed` · `cancelled` · `lost` | req | `waiting`: it needs somebody. The last four are ends |
+| `started_at`, `ended_at` | time | req, null* | `started_at` never changes; `ended_at` is set exactly when the state is an end |
+| `observed_at` | time | req | The scheduler's clock when it saw what the report says |
+| `first_reported_at`, `last_reported_at` | time | req | Ergon's clock at the first and at the last applied report |
+
+- **RU-1 Not a task.** A run has no task, attempt, lease or heartbeat, and is in no queue, count or
+  flow number. A job whose work belongs on the board is filed as a task.
+- **RU-2 Whole reports.** A report states everything known of the run, so a lost one costs nothing
+  once a later one arrives. A run is found by `reporter`, `source` and `run_id` together: two
+  schedulers never write one run, whatever ids they use.
+- **RU-3 Order is `seq`, not arrival.** A lower `seq` than the stored one is `stale`, and the same
+  one with the same content is a `duplicate`; neither changes anything, however late it comes.
+- **RU-4 An end stays.** Once a run has ended every later report is answered `ended` and ignored.
+- **RU-5 Collisions are refused** (`idempotency_conflict`): the same `seq` with other content, or a
+  known run with another `job` or `started_at`. A run id was used twice, or two schedulers share a
+  source.
+- **RU-6 Age.** How old a run's news is counts from `last_reported_at`, so it does not depend on the
+  scheduler's clock. Silence is not an end: Ergon never closes a run by itself.
