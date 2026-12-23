@@ -110,7 +110,7 @@ func TestFileTaskKeepsTheWordsOrRefusesThem(t *testing.T) {
 // (ERG-1794).
 func TestMCPKeepsCustomNumbersAsWritten(t *testing.T) {
 	cs := ownerSession(t)
-	custom := `{"k":[9007199254740993,1e-16000]}`
+	custom := `{"a":2,"k":[9007199254740993,1e-16000]}`
 	for i, c := range []struct{ tool, args string }{
 		{"task_create", `{"idempotency_key":"n1","title":"t","custom":` + custom + `}`},
 		{"task_create_batch", `{"idempotency_key":"n2","items":[{"local_name":"a","title":"t","effort":3.0,"custom":` + custom + `}]}`},
@@ -124,6 +124,10 @@ func TestMCPKeepsCustomNumbersAsWritten(t *testing.T) {
 		if text == nil || !strings.Contains(text.Text, custom) {
 			t.Errorf("%s: %+v", c.tool, text)
 		}
+	}
+	again := `{"idempotency_key":"n1","custom":{ "k":[9007199254740993, 1e-16000], "a":2 },"title":"t"}`
+	if res, err := cs.CallTool(context.Background(), &sdk.CallToolParams{Name: "task_create", Arguments: json.RawMessage(again)}); err != nil || res.IsError {
+		t.Errorf("a retry spelled otherwise is another call: %v %+v", err, res)
 	}
 	if res, err := cs.CallTool(context.Background(), &sdk.CallToolParams{Name: "task_create_batch", Arguments: json.RawMessage(`{"idempotency_key":"n5","items":[1]}`)}); err != nil || !res.IsError {
 		t.Errorf("a batch of numbers is taken: %v", err)

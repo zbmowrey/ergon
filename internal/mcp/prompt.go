@@ -112,7 +112,7 @@ func fileTask(_ context.Context, _ domain.Caller, args map[string]string) (strin
 	b.WriteString("The owner's request, verbatim:\n\n")
 	b.WriteString(args["words"])
 	if over := b.Len() - promptBytes; over > 0 { // verbatim or not at all
-		return "", invalid("words", domain.FieldTooLong, fmt.Sprintf("is %d bytes too long for a prompt of at most %d; call task_create with owner_words instead", over, promptBytes))
+		return "", invalid("words", domain.FieldTooLong, fmt.Sprintf("is, with project, %d bytes too long for a prompt of at most %d; call task_create with owner_words instead", over, promptBytes))
 	}
 	return b.String(), nil
 }

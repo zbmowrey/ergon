@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 
@@ -163,15 +164,22 @@ func taskInput(args map[string]any, written json.RawMessage) (ops.TaskInput, str
 	return in, key, err
 }
 
-// keepCustom puts custom back into a task's fields as the caller wrote it: args holds its numbers as
-// float64, which rounds a large integer and makes a tiny number 0 (ERG-1794).
+// keepCustom puts custom back into a task's fields with its numbers as the caller wrote them: args
+// holds them as float64, which rounds a large integer and makes a tiny number 0 (ERG-1794). The rest
+// is encoded as rawArgs does, so a retry that orders its keys otherwise is still the same call.
 func keepCustom(raw map[string]json.RawMessage, written json.RawMessage) {
 	var fields map[string]json.RawMessage
-	if json.Unmarshal(written, &fields) != nil {
+	if json.Unmarshal(written, &fields) != nil || raw == nil {
 		return
 	}
-	if custom, ok := fields[argCustom]; ok && raw != nil {
-		raw[argCustom] = custom
+	var custom any
+	d := json.NewDecoder(bytes.NewReader(fields[argCustom]))
+	d.UseNumber()
+	if d.Decode(&custom) != nil { // not sent
+		return
+	}
+	if b, err := json.Marshal(custom); err == nil {
+		raw[argCustom] = b
 	}
 }
 
