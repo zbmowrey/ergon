@@ -111,7 +111,10 @@ func fileTask(_ context.Context, _ domain.Caller, args map[string]string) (strin
 	b.WriteString("3. Call task_get with view summary on the new task and confirm it to the owner in one line.\n\n")
 	b.WriteString("The owner's request, verbatim:\n\n")
 	b.WriteString(args["words"])
-	return clip(b.String()), nil
+	if over := b.Len() - promptBytes; over > 0 { // verbatim or not at all
+		return "", invalid("words", domain.FieldTooLong, fmt.Sprintf("is %d bytes too long for a prompt of at most %d; call task_create with owner_words instead", over, promptBytes))
+	}
+	return b.String(), nil
 }
 
 // triage lists the blocked tasks (of one lane when asked) with what each waits for, and the
