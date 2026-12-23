@@ -15,7 +15,9 @@ import (
 // task is claimed exactly once and 30 claims answer that nothing is ready.
 func TestNoTaskIsHandedOutTwice(t *testing.T) {
 	const rounds, ready, claims = 100, 20, 50
-	core := newCore(t, scratchSchema(t))
+	pool := scratchSchema(t)
+	pool.SetMaxIdleConns(claims) // else all but two of the connections are made anew every round
+	core := newCore(t, pool)
 	ctx := context.Background()
 	c := domain.Caller{ActorID: actor, Surface: domain.SurfaceAPI}
 	if _, err := core.SaveLane(ctx, c, ops.LaneSaveInput{Lane: domain.LaneSave{Key: "race", Name: "race"}}); err != nil {
