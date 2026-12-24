@@ -3,6 +3,8 @@
 package bootstrap
 
 import (
+	"time"
+
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
@@ -15,6 +17,7 @@ import (
 	"github.com/zbmowrey/ergon/commands"
 	"github.com/zbmowrey/ergon/database/schema"
 	"github.com/zbmowrey/ergon/database/seeders"
+	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/jobs"
 	"github.com/zbmowrey/ergon/listeners"
 	"github.com/zbmowrey/ergon/models"
@@ -84,8 +87,10 @@ func Options() laravel.Options {
 // database (the image's route listing) has no login user to sign in, and keeps the default. And
 // no browser may send its own events on a channel (S-14 criterion 3; 06#3): Reverb refuses client
 // events for every application, whatever REVERB_APP_ACCEPT_CLIENT_EVENTS_FROM says (decision
-// W2-18d).
+// W2-18d). A body may pause as long as the longest request may last: transport ends a slow request
+// with a 503 to retry, and the framework's shorter default would make that a 500 (decision ERG-1973).
 func configure(cfg *config.Config, _ *config.Env) {
+	cfg.Server.BodyTimeout = domain.UploadSeconds * time.Second
 	if cfg.Session.Driver == "cookie" && cfg.Database.URL != "" {
 		cfg.Session.Driver = "database"
 	}

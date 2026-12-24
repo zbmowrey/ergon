@@ -90,6 +90,21 @@ func TestS04_AC2_WrongPasswordsAreRefusedAndSlowed(t *testing.T) {
 	client.Post("/login", url.Values{"email": {user.Email}, "password": {"password"}}).AssertAuthenticatedAs(&user)
 }
 
+// An IPv6 client owns a whole /64, so a new address in it does not reset the count.
+func TestS04_AC2_WrongPasswordsCountPerIPv6Network(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	form := func(password string) url.Values {
+		return url.Values{"email": {user.Email}, "password": {password}}
+	}
+
+	for range sessions.WrongTries {
+		client.WithIP("2001:db8::1").Post("/login", form("wrong"))
+	}
+	client.WithIP("2001:db8::2").Post("/login", form("password")).AssertGuest()
+	client.WithIP("2001:db8:0:1::1").Post("/login", form("password")).AssertAuthenticated()
+}
+
 // signedIn signs the user in through the form and returns the client, which keeps the session
 // cookie, and that cookie's name and value.
 func signedIn(t *testing.T, client *laraveltest.Client, user *models.User) (name, value string) {

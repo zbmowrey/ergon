@@ -884,8 +884,8 @@ the dispatcher's repository (rule 8), as W4-14 did. E7.1 counts 50 tasks, with n
 on the calendar (E7.1a); every other row is built beside it (section 6).
 
 **Status (2026-12-23).** Done: W7-01, W7-02 (the report's miscounts are fixed; the dispatcher's
-late-heartbeat log line is not installed yet), W7-03, W7-06, W7-07, W7-08. Closed by decision: W7-11 (E7.7a). Left: W7-04, W7-05,
-W7-09, W7-10, W7-12, W7-13.
+late-heartbeat log line is not installed yet), W7-03, W7-06, W7-07, W7-08, W7-10 (2026-12-24, ERG-1973). Closed by decision: W7-11 (E7.7a). Left: W7-04,
+W7-05, W7-09, W7-12, W7-13.
 
 W7-03 as run: every switch is in the dispatcher's configuration. 2026-12-20, stage `pull` with
 assisted claims, lane `sonnet` (09:22 -0500), then lane `opus` two hours later (11:17);

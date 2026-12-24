@@ -1,6 +1,8 @@
 package routes
 
 import (
+	"errors"
+	"io"
 	"net/http"
 
 	"go.laravel.com/config"
@@ -24,9 +26,37 @@ func Bare(route *routing.Router, _ *config.Config) {
 		Timeout(0)
 	// The kernel trims a trailing slash before routing (decision W1-08b), so /api/v1/ arrives
 	// as /api/v1, which the wildcard does not match: mount it too, so REST answers it.
-	plain.Handle("/api/v1", http.HandlerFunc(serveREST))
-	plain.Handle("/api/v1/{path...}", http.HandlerFunc(serveREST))
-	plain.Handle("/mcp", http.HandlerFunc(serveMCP))
+	plain.Handle("/api/v1", closeUnread(serveREST))
+	plain.Handle("/api/v1/{path...}", closeUnread(serveREST))
+	plain.Handle("/mcp", closeUnread(serveMCP))
+}
+
+// closeUnread says "Connection: close" on an HTTP/1 answer given before the body was read, such as
+// a 413. Laravel Go v0.5.0 closes that connection without saying so when the rest of the body is
+// long or slow (v0.3.0 said it), and a client that sent the whole body then loses its next request
+// to a reset (decision ERG-1973).
+func closeUnread(next http.HandlerFunc) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.ProtoMajor == 1 && r.ContentLength != 0 {
+			w.Header().Set("Connection", "close")
+			r.Body = &unreadBody{ReadCloser: r.Body, header: w.Header()}
+		}
+		next(w, r)
+	})
+}
+
+// unreadBody takes the header back once the body is read to its end.
+type unreadBody struct {
+	io.ReadCloser
+	header http.Header
+}
+
+func (b *unreadBody) Read(p []byte) (int, error) {
+	n, err := b.ReadCloser.Read(p)
+	if errors.Is(err, io.EOF) {
+		b.header.Del("Connection")
+	}
+	return n, err
 }
 
 func serveREST(w http.ResponseWriter, r *http.Request) {

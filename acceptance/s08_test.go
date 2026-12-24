@@ -76,6 +76,9 @@ func bodyOver(t *testing.T) (int, map[string]any) {
 		t.Fatal(err)
 	}
 	defer func() { _ = res.Body.Close() }()
+	if !res.Close {
+		t.Error("a body over its limit: the answer does not say that the connection closes")
+	}
 	var p map[string]any
 	_ = json.NewDecoder(res.Body).Decode(&p)
 	return res.StatusCode, p
