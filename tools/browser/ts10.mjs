@@ -151,6 +151,12 @@ async function main() {
         await keyboardWalk(page, 'Workers');
         await page.goto(base + '/today');
         await page.getByTestId('today-done').waitFor();
+        // ERG-1639: a scheduler's report shows on the open page, in the runs' own section.
+        const seen = new Date().toISOString();
+        const run = { source: 'ts10', run_id: 'run-1', seq: 1, job: 'TS-10 job', state: 'waiting', started_at: seen, observed_at: seen };
+        await api('POST', '/runs', run);
+        await page.getByTestId('run-row').filter({ hasText: 'TS-10 job' }).waitFor({ timeout: LIVE_MS });
+        pass('a reported run shows on Today without reloading');
         await audit(page, 'Today');
         await keyboardWalk(page, 'Today');
         await page.goto(base + '/flow?project=' + project);
