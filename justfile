@@ -129,8 +129,10 @@ test-frontend:
 # package cannot hide in a strong run's total); generated code is not mutated. Scheduled
 # (scheduled.yml), not in check: the job fails when a package is under its floor, and a
 # surviving mutant is listed as LIVED with its file and line. One run over everything passed 60
-# minutes (W3-15a), so the scheduled job is a matrix of parts (W3-16a): core-domain, core-ops,
-# store, transport, rest, mcp; `just mutation` with no part runs them all in turn and keeps going
+# minutes (W3-15a), so the scheduled job is a matrix of parts (W3-16a): core-domain, core-ops-1,
+# core-ops-2, core-ops-3, store, transport, rest, mcp. internal/core/ops alone passed 60 minutes,
+# so its three parts share it by the first letter of the file name (ERG-1972: a-k, l-s, the rest),
+# and each part is held to the floor on its own; `just mutation` with no part runs them all in turn and keeps going
 # after a red one, so one red part still reports the others. `out` keeps gremlins' reports
 # (default: a temporary folder).
 gremlins := "go tool -modfile=tools/gremlins/go.mod gremlins unleash --exclude-files sqlcdb/"
@@ -141,26 +143,30 @@ mutation part="all" out="":
     out="{{out}}"
     if [ -z "$out" ]; then out="$(mktemp -d)"; trap 'rm -rf "$out"' EXIT; fi
     mkdir -p "$out"
+    skip=()
     case "{{part}}" in
     all)
       status=0
-      for p in core-domain core-ops store transport rest mcp; do
+      for p in core-domain core-ops-1 core-ops-2 core-ops-3 store transport rest mcp; do
         just mutation "$p" "$out" || status=1
       done
       exit "$status"
       ;;
     core-domain) pkgs=(./internal/core/domain/...) ;;
-    core-ops) pkgs=(./internal/core/ops/...) ;;
+    # The three patterns complement each other: a new file lands in exactly one part.
+    core-ops-1) pkgs=(./internal/core/ops/...) skip=(--exclude-files '(^|/)[^a-k][^/]*[.]go$') ;;
+    core-ops-2) pkgs=(./internal/core/ops/...) skip=(--exclude-files '(^|/)[^l-s][^/]*[.]go$') ;;
+    core-ops-3) pkgs=(./internal/core/ops/...) skip=(--exclude-files '(^|/)[a-s][^/]*[.]go$') ;;
     store) pkgs=(./internal/store/...) ;;
     transport) pkgs=(./internal/transport) ;;
     rest) pkgs=(./internal/rest) ;;
     mcp) pkgs=(./internal/mcp) ;;
     *)
-      echo "mutation: unknown part {{part}} (all, core-domain, core-ops, store, transport, rest, mcp)" >&2
+      echo "mutation: unknown part {{part}} (all, core-domain, core-ops-1, core-ops-2, core-ops-3, store, transport, rest, mcp)" >&2
       exit 2
       ;;
     esac
-    {{gremlins}} -o "$out/{{part}}.json" "${pkgs[@]}"
+    {{gremlins}} ${skip[@]+"${skip[@]}"} -o "$out/{{part}}.json" "${pkgs[@]}"
     case "{{part}}" in
     core-*) go run ./tools/testframe mutation --threshold-efficacy 70 "$out/{{part}}.json" ;;
     *) go run ./tools/testframe mutation --threshold-efficacy 50 "$out/{{part}}.json" ;;

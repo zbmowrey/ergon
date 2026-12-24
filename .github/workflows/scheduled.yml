@@ -32,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [core-domain, core-ops, store, transport, rest, mcp]
+        part: [core-domain, core-ops-1, core-ops-2, core-ops-3, store, transport, rest, mcp]
     # The store's mutants run its tests against PostgreSQL, as in ci.yml's check job.
     services:
       postgres:
