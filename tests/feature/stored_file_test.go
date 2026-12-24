@@ -2,10 +2,12 @@ package feature_test
 
 import (
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/vite"
 
 	"github.com/zbmowrey/ergon/database/factories"
 	"github.com/zbmowrey/ergon/internal/core/domain"
@@ -53,6 +55,7 @@ func TestTheOwnerOpensAStoredFileFromTheTaskPage(t *testing.T) {
 		{"look.png", pngHead, "image/png", "inline; filename=look.png", true},
 		{"page.html", "<!doctype html>" + script, "text/html; charset=utf-8", "attachment; filename=page.html", false},
 		{"drawing.svg", "<?xml version=\"1.0\"?><svg xmlns=\"http://www.w3.org/2000/svg\">" + script + "</svg>", "text/xml; charset=utf-8", "attachment; filename=drawing.svg", false},
+		{"report.pdf", "%PDF-1.4 a page", "application/pdf", "inline; filename=report.pdf", true},
 		// With no XML line the bytes read as text: shown as words, never drawn as a picture.
 		{"bare.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\">" + script + "</svg>", "text/plain; charset=utf-8", "inline; filename=bare.svg", true},
 	} {
@@ -103,6 +106,28 @@ func TestAnAttachmentWithNoBytesHasNoLinkAndNoContent(t *testing.T) {
 	client.Get("/attachments/not-an-id/content").AssertStatus(http.StatusNotFound)
 }
 
+// Inertia's client writes an answer it does not know into Ergon's own page, where the file's headers
+// do not hold. Signing in sends it to the address the guest asked for, so it must never get the bytes.
+func TestAnInertiaVisitNeverGetsAFilesBytes(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	_, task, _ := fileRelatedTasks(t, client)
+	path := contentPath(storeFile(t, client, task.Key, "notes.txt", "words "+script))
+	version, _ := vite.From(client.Context()).ManifestHash()
+
+	guest := client.NewBrowser().WithoutRedirects()
+	guest.Get(path).AssertRedirect("/login")
+	guest.WithHeader("X-Inertia", "true").WithHeader("X-Inertia-Version", version).
+		Post("/login", url.Values{"email": {user.Email}, "password": {"password"}}).AssertRedirect(path)
+	res := guest.WithHeader("X-Inertia", "true").WithHeader("X-Inertia-Version", version).Get(path).AssertStatus(http.StatusConflict)
+	if res.Header.Get("X-Inertia-Location") != path || strings.Contains(string(res.Body), script) {
+		t.Errorf("location %q, body %q", res.Header.Get("X-Inertia-Location"), res.Body)
+	}
+	if body := string(guest.Get(path).AssertOK().Body); body != "words "+script {
+		t.Errorf("loaded as a page: %q", body)
+	}
+}
+
 func TestAStoredFileIsOnlyForAUserWhoMayReadIt(t *testing.T) {
 	client := tests.New(t)
 	_, task, _ := fileRelatedTasks(t, client)
@@ -113,6 +138,13 @@ func TestAStoredFileIsOnlyForAUserWhoMayReadIt(t *testing.T) {
 		t.Error("a guest was sent the file")
 	}
 	actor := blindActor(t, client).ID.String()
+	ctx := client.Context()
+	removed := storeFile(t, client, task.Key, "old.txt", "an old note")
+	if _, err := services.From(ctx).Core.RemoveAttachment(ctx, ownerCaller, ops.AttachmentRemove{Attachment: removed.ID.String()}); err != nil {
+		t.Fatalf("attachment.remove: %v", err)
+	}
+	owner := client.Create(factories.User)
+	client.ActingAs(&owner).Get(contentPath(removed)).AssertOK() // the owner is admin (04#9)
 	blind := client.Create(factories.User, func(u *models.User) { u.ActorID = actor })
 	res = client.ActingAs(&blind).Get(path).AssertStatus(http.StatusForbidden)
 	if strings.Contains(string(res.Body), "plain words") {

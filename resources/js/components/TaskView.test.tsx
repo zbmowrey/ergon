@@ -125,6 +125,11 @@ describe('TaskView', () => {
         const path = show({ ...none, kind: 'path', file_name: null, size_bytes: null, path: 'docs/a.pdf' });
         expect(path).not.toMatch(/<a [^>]*>docs\/a\.pdf/);
         expect(path).toContain('path only, not stored in Ergon');
+        const web = show({ ...none, kind: 'link', file_name: null, url: 'https://example.com/a' });
+        expect(web).toContain('<a href="https://example.com/a"');
+        expect(show({ ...none, kind: 'link', file_name: null, url: '[redacted]' })).not.toMatch(
+            /<a [^>]*>\[redacted\]/,
+        );
         const redacted = show(none);
         expect(redacted).not.toMatch(/<a [^>]*>sketch\.png/);
         expect(redacted).toContain('content removed');

@@ -421,7 +421,7 @@ function attachmentName(a: Attachment): string {
 /** A stored file links to its bytes: one the browser shows opens beside the task, any other is saved
  * by the server's own header. A pointer with no web address stays plain text. */
 function AttachmentLink({ a }: { a: Attachment }) {
-    const href = a.href ?? a.url;
+    const href = a.href ?? (a.url && /^https?:\/\//i.test(a.url) ? a.url : null); // a redacted address is no link
     if (!href) return attachmentName(a);
     return (
         <a href={href} className="link" rel="noreferrer noopener" target={a.opens ? '_blank' : undefined}>

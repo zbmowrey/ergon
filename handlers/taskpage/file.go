@@ -4,7 +4,9 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
 
+	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
 	"github.com/zbmowrey/ergon/handlers/frame"
@@ -17,8 +19,14 @@ import (
 func filePath(id string) string { return "/attachments/" + id + "/content" }
 
 // File streams a stored file to the signed-in user (01#9.3 item 6): attachment.download, under
-// headers that keep the browser from running it.
+// headers that keep the browser from running it. Those headers guard a page the browser loads, not
+// bytes a script reads: Inertia's client writes an answer it does not know into Ergon's own page,
+// and signing in sends it to the address the guest asked for. So an Inertia visit gets no bytes, only
+// word to load the address as a page.
 func File(r *web.Request) *web.Response {
+	if r.Header.Get("X-Inertia") != "" {
+		return inertia.Location(filePath(url.PathEscape(r.PathValue("attachment"))))
+	}
 	got, err := services.From(r).Core.DownloadAttachment(r.Context(), frame.Caller(r), r.PathValue("attachment"))
 	if err != nil {
 		return noFile(err)
