@@ -48,6 +48,7 @@ func Options() laravel.Options {
 			m.Proxies = []string{"127.0.0.1", "::1"}
 
 			// 10#7: the framework's own routes are counted here; REST and MCP in services.
+			m.Web.Prepend(services.TextUserAgent{})
 			m.Web.Prepend(services.PageMetrics{})
 			m.API.Prepend(services.PageMetrics{})
 

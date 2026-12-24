@@ -110,6 +110,8 @@ func bodyProblem(s *string) issue {
 		return bad(FieldRequired, "is required: the words of the comment")
 	case !utf8.ValidString(*s):
 		return bad(FieldMalformed, notUTF8)
+	case strings.ContainsRune(*s, 0):
+		return bad(FieldMalformed, hasNUL)
 	case strings.TrimSpace(*s) == "":
 		return bad(FieldMalformed, "is empty: a comment needs words")
 	case len(*s) > MarkdownMax:

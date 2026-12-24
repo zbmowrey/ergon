@@ -162,9 +162,11 @@ Targets for each check (check list and scoring from ossf/scorecard `docs/checks.
 | Webhooks | n/a | n/a | no webhooks configured | |
 
 **OSPS Baseline:** Scorecard can report conformance with
-`--catalog=osps-baseline --profile=maturity-1 --format=json` (marked experimental in the Scorecard
+`--catalog=osps-baseline --profile=maturity-2 --format=json` (marked experimental in the Scorecard
 README, read 2026-12-11; its docs map Baseline v2026.02.19, while baseline.openssf.org shows
-2026-08-28 as current). A scheduled job stores that report as an artifact. Targets:
+2026-08-28 as current). A scheduled job stores that report as an artifact, `osps-baseline-level2`.
+Scorecard 5.7.0 reads Baseline v2026.08.28 and judges 2 of its Level 2 controls; the others are
+read by hand in [osps-baseline.md](osps-baseline.md). Targets:
 
 - **Level 1 at the end of build phase 1.** It needs: MFA on the account (AC-01.01, owner),
   least-privilege collaborators (AC-02.01), no direct commits or deletion on `main` (AC-03.01/02,

@@ -1,14 +1,17 @@
 package mcp
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"maps"
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	sdkauth "github.com/modelcontextprotocol/go-sdk/auth"
@@ -35,8 +38,21 @@ var Versions = []string{"2026-07-28", "2025-11-25"} //nolint:gochecknoglobals //
 // route and the bearer guard stand in its place (05#3), and A3 is run through the proxy in
 // W1-17.
 func New(core *ops.Core, cfg transport.Config) http.Handler {
+	return newLimited(core, cfg, transport.LimitMCP)
+}
+
+// answerGrace is how long the HTTP request outlives the call it carries. Once the request's own
+// context ends the SDK writes nothing, and the caller gets an empty 200; the grace is the time to
+// say that the call ran out of time (MCP-09).
+const answerGrace = 5 * time.Second
+
+// newLimited is New with the limit of one call: its body, and the deadline of its work.
+func newLimited(core *ops.Core, cfg transport.Config, limit transport.Limit) http.Handler {
+	limit.Timeout += answerGrace
 	server := NewServer(core, cfg.AppURL)
 	server.AddReceivingMiddleware(listTools(core))
+	server.AddReceivingMiddleware(storableArgs()) // first, so that rates and observers see it
+	server.AddReceivingMiddleware(endInTime())
 	if cfg.Rates != nil {
 		server.AddReceivingMiddleware(rateTools(cfg.Rates))
 	}
@@ -48,13 +64,13 @@ func New(core *ops.Core, cfg transport.Config) http.Handler {
 		JSONResponse:                 true,
 		DisableLocalhostProtection:   true,
 		PropagateRequestCancellation: true,
-		MaxRequestBodyBytes:          transport.LimitMCP.Body,
+		MaxRequestBodyBytes:          limit.Body,
 	})
 	// The guard has already decided; this hands its answer to the tool handlers the way the
 	// SDK passes identity in (RequestExtra.TokenInfo).
 	identity := sdkauth.RequireBearerToken(callerInfo, &sdkauth.RequireBearerTokenOptions{AllowMissingExpiration: true})
 	return transport.RequestID(transport.Guard(cfg)(
-		http.NewCrossOriginProtection().Handler(transport.Limited(transport.LimitMCP, identity(h)))))
+		http.NewCrossOriginProtection().Handler(transport.Limited(limit, identity(h)))))
 }
 
 const (
@@ -62,6 +78,8 @@ const (
 	extraScopes    = "ergon.scopes"
 	extraCred      = "ergon.credential" //nolint:gosec // G101: a context key's name, not a credential
 	extraRequestID = "ergon.request_id"
+	extraBody      = "ergon.body"
+	extraDeadline  = "ergon.deadline"
 )
 
 func callerInfo(_ context.Context, _ string, r *http.Request) (*sdkauth.TokenInfo, error) {
@@ -69,10 +87,40 @@ func callerInfo(_ context.Context, _ string, r *http.Request) (*sdkauth.TokenInf
 	if c.ActorID == uuid.Nil {
 		return nil, sdkauth.ErrInvalidToken
 	}
-	return &sdkauth.TokenInfo{
-		UserID: c.ActorID.String(),
-		Extra:  map[string]any{extraActor: c.ActorID, extraScopes: c.Scopes, extraCred: c.Credential, extraRequestID: c.RequestID},
-	}, nil
+	extra := map[string]any{extraActor: c.ActorID, extraScopes: c.Scopes, extraCred: c.Credential, extraRequestID: c.RequestID, extraBody: keepBody(r)}
+	if ends, ok := r.Context().Deadline(); ok {
+		extra[extraDeadline] = ends.Add(-answerGrace)
+	}
+	return &sdkauth.TokenInfo{UserID: c.ActorID.String(), Extra: extra}, nil
+}
+
+// endInTime ends a call's work at its deadline, answerGrace before the HTTP request's own, so that
+// the refusal still reaches the caller. It holds for each protocol version: the SDK passes the
+// request's context on only from 2026-07-28.
+func endInTime() sdk.Middleware {
+	return func(next sdk.MethodHandler) sdk.MethodHandler {
+		return func(ctx context.Context, method string, req sdk.Request) (sdk.Result, error) {
+			if x := req.GetExtra(); x != nil && x.TokenInfo != nil {
+				if ends, ok := x.TokenInfo.Extra[extraDeadline].(time.Time); ok {
+					var cancel context.CancelFunc
+					ctx, cancel = context.WithDeadline(ctx, ends)
+					defer cancel()
+				}
+			}
+			return next(ctx, method, req)
+		}
+	}
+}
+
+// keepBody is a copy of r's body, filled as the SDK reads it: the SDK decodes a prompt's arguments
+// before any of Ergon's code, and decoding turns half of a surrogate pair into U+FFFD (ERG-1794).
+func keepBody(r *http.Request) *bytes.Buffer {
+	var written bytes.Buffer
+	r.Body = struct {
+		io.Reader
+		io.Closer
+	}{io.TeeReader(r.Body, &written), r.Body}
+	return &written
 }
 
 // NewServer builds the MCP server with one tool per catalogue operation that offers the mcp

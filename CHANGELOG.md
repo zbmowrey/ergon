@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.33.0](https://github.com/zbmowrey/ergon/compare/v0.32.0...v0.33.0) (2026-12-23)
+
+
+### Features
+
+* **api:** redact a run's text and refuse NUL (ERG-1658) ([#478](https://github.com/zbmowrey/ergon/issues/478)) ([e554096](https://github.com/zbmowrey/ergon/commit/e5540960fbdb2acbefbd351db68b784cd454c15b))
+* **api:** run.list and the adapter contract (ERG-1637, part 5) ([#477](https://github.com/zbmowrey/ergon/issues/477)) ([9f1a7be](https://github.com/zbmowrey/ergon/commit/9f1a7be372f06e5cc0ff3f9b9eb2737b8c170834))
+* **api:** run.report, POST /runs (ERG-1637, part 4) ([#476](https://github.com/zbmowrey/ergon/issues/476)) ([1c8fb5d](https://github.com/zbmowrey/ergon/commit/1c8fb5dc4a562221197d03d2ce66a861d4a3b9da))
+* **core:** the rules of a run report (ERG-1637, part 1) ([#473](https://github.com/zbmowrey/ergon/issues/473)) ([ac95095](https://github.com/zbmowrey/ergon/commit/ac9509520e54f04285d62ead7ae41598ab076524))
+* **store:** report capability and runs table (ERG-1637, part 2) ([#474](https://github.com/zbmowrey/ergon/issues/474)) ([7e6c8b6](https://github.com/zbmowrey/ergon/commit/7e6c8b6256833516dfee9846c132a2a145943061))
+* **store:** scheduled runs in both stores (ERG-1637, part 3) ([#475](https://github.com/zbmowrey/ergon/issues/475)) ([056b431](https://github.com/zbmowrey/ergon/commit/056b4317f04013056f60933c3547370102d5648b))
+
+## [0.32.0](https://github.com/zbmowrey/ergon/compare/v0.31.1...v0.32.0) (2026-12-22)
+
+
+### Features
+
+* **ui:** active work, waits and the queue on Today ([#470](https://github.com/zbmowrey/ergon/issues/470)) ([7167c8f](https://github.com/zbmowrey/ergon/commit/7167c8f39af74a93b3aa1115906afc41a81ba31b))
+* **ui:** results on finished tasks, and the Today docs ([#471](https://github.com/zbmowrey/ergon/issues/471)) ([92c25d9](https://github.com/zbmowrey/ergon/commit/92c25d98ad4b5422ef5652946cfae58889a8e39d))
+* **ui:** the local day and words of the Today page ([#467](https://github.com/zbmowrey/ergon/issues/467)) ([7994140](https://github.com/zbmowrey/ergon/commit/7994140ab8c34a90d8789a789c971df61405ba1c))
+* **ui:** the Today page lists what a day finished ([#469](https://github.com/zbmowrey/ergon/issues/469)) ([23899b8](https://github.com/zbmowrey/ergon/commit/23899b88f2b828251f9851c9d1ce868e1b41345d))
+* **ui:** the Today view ([#468](https://github.com/zbmowrey/ergon/issues/468)) ([7471483](https://github.com/zbmowrey/ergon/commit/7471483a23729cc8e97f9d8b64616e8baff300b2))
+
 ## [0.31.1](https://github.com/zbmowrey/ergon/compare/v0.31.0...v0.31.1) (2026-12-15)
 
 

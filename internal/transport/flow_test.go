@@ -41,6 +41,7 @@ func TestFlowSummaryNamesABadArgument(t *testing.T) {
 func TestFlowJSONGivesThePeriodAsCounts(t *testing.T) {
 	first := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	s := ops.FlowSummary{
+		Attention:   []ops.FlowRow{{Task: domain.Task{Key: "ERG-1", Title: "waits", Status: domain.StatusInbox}}},
 		Aging:       map[domain.Status]domain.Aging{domain.StatusInbox: {Slow: time.Hour, Stuck: 2 * time.Hour, DefaultSlow: true}},
 		PeriodFirst: first,
 		Period: &flow.Summary{
@@ -59,5 +60,9 @@ func TestFlowJSONGivesThePeriodAsCounts(t *testing.T) {
 	if p["first_day"] != "2026-12-01" || p["done"] != 1 || lead["median_seconds"] != int64(3600) || cycle["median_seconds"] != nil ||
 		len(wip) != 1 || wip[0] != 2 || inbox["slow_seconds"] != int64(3600) || inbox["default_slow"] != true {
 		t.Fatalf("%+v", got)
+	}
+	rows, _ := got[transport.KeyAttention].([]map[string]any)
+	if len(rows) != 1 || rows[0]["key"] != "ERG-1" || rows[0]["title"] != "waits" || rows[0]["status"] != "inbox" || rows[0]["lane"] != nil {
+		t.Fatalf("attention %+v", rows)
 	}
 }

@@ -598,8 +598,10 @@ The names of operations are those of `02-domain-model.md` section 16. Route and 
    an agent would (`task.update` with `expected_version`, `task.move`, `question.answer`,
    `task.decide_approval`), with surface `ui`. A refusal comes back as a message on the page,
    with the allowed operations where the core lists them. There is no second way to change a task.
-6. **Open a file.** The handler streams `attachment.download` through a web route, under the
-   session. Which types may be shown inline is `04-api.md`'s rule (AT-3), applied here too.
+6. **Open a file.** The handler streams `attachment.download` through a web route, `GET
+   /attachments/{attachment}/content`, under the session. Which types may be shown inline is
+   `04-api.md`'s rule (AT-3), applied here too with its headers, but `Cache-Control: private,
+   no-store`: a file is not read from the browser's cache after signing out or a redaction.
 
 ## 10. Configuration
 

@@ -94,8 +94,10 @@ func CheckUsage(u Usage) error {
 		var obj map[string]json.RawMessage
 		if json.Unmarshal(u.Detail, &obj) != nil || obj == nil {
 			p.add(FieldUsageDetail, bad(FieldWrongType, "must be a JSON object"))
-		} else if len(u.Detail) > 16384 {
-			p.add(FieldUsageDetail, tooLong(16384, "must be at most %d bytes"))
+		} else if len(u.Detail) > CustomMax {
+			p.add(FieldUsageDetail, tooLong(CustomMax, "must be at most %d bytes"))
+		} else if i := checkNumbers(u.Detail); i.text != "" {
+			p.add(FieldUsageDetail, i)
 		}
 	}
 	if len(p) == 0 && u.Empty() {

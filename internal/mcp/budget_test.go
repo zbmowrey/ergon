@@ -4,14 +4,23 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/google/uuid"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/zbmowrey/ergon/internal/core/domain"
+	"github.com/zbmowrey/ergon/internal/core/ops"
+	"github.com/zbmowrey/ergon/internal/harness"
+	"github.com/zbmowrey/ergon/internal/mcp"
+	"github.com/zbmowrey/ergon/internal/transport"
 )
 
 // The MCP budget recipe (E3.2, roadmap W3-02): seed 1,000 made-up tasks in a scratch instance, call
@@ -61,10 +70,10 @@ func TestRecipe_MCPBudgetsOver1000Tasks(t *testing.T) {
 		out = filepath.Join(t.TempDir(), "mcp-budgets.md")
 	}
 	plant := plantedBudgets(t, os.Getenv("ERGON_MCP_BUDGETS_PLANT"))
-	cs := ownerSession(t)
+	cs, seed := unhurriedSession(t)
 	big := strings.Repeat("x", 60*kb) // a markdown field near its limit
-	heavy, version := seedRecipe(t, cs, big)
-	file := seedAttachments(t, cs, heavy)
+	heavy, version := seed.tasks(t, big)
+	file := seed.attachments(t, heavy)
 	budgets := recipeBudgets()
 	var rows []budgetRow
 	measure := func(tool, what string, args map[string]any, known ...bool) {
@@ -119,6 +128,35 @@ func TestRecipe_MCPBudgetsOver1000Tasks(t *testing.T) {
 	}
 }
 
+// unhurriedSession is ownerSession on a server whose calls have an hour. The recipe counts bytes: with
+// the tool's own 10 seconds, its largest call failed on a slow machine (ERG-1824). What a call past
+// its deadline is answered has its own test, TestACallPastItsDeadlineIsAnswered. The seeder writes to the
+// same core as the session's actor, over MCP as far as the rows can tell.
+func unhurriedSession(t *testing.T) (*sdk.ClientSession, seeder) {
+	t.Helper()
+	h := harness.NewCore(t)
+	c := cfg
+	c.Verify = h.Authenticate
+	limit := transport.LimitMCP
+	limit.Timeout = time.Hour
+	srv := httptest.NewServer(mcp.NewLimited(h.Core, c, limit))
+	t.Cleanup(srv.Close)
+	token := harness.Token(t, h, domain.OwnerHandle, nil, domain.AllCapabilities())
+	who, err := h.Authenticate(context.Background(), token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	as := domain.Caller{ActorID: who.Actor, Scopes: who.Scopes, Credential: who.Credential, Surface: domain.SurfaceMCP}
+	return session(t, srv.URL, token), seeder{core: h.Core, as: as}
+}
+
+// seeder makes the recipe's rows through the core. Sent as MCP calls they were most of the recipe's
+// time under the race detector (ERG-1848), and no answer to them is measured.
+type seeder struct {
+	core *ops.Core
+	as   domain.Caller
+}
+
 // answerBytes calls one tool and returns the size of its structured answer; a refusal fails the test.
 func answerBytes(t *testing.T, cs *sdk.ClientSession, tool string, args map[string]any) int {
 	t.Helper()
@@ -136,33 +174,35 @@ func answerBytes(t *testing.T, cs *sdk.ClientSession, tool string, args map[stri
 	return len(b)
 }
 
-// seedRecipe makes the 1,000 tasks (every tenth holds maximum-size text), then gives the first one
-// more comments than a page and more events than a page. It returns that task's key and version.
-func seedRecipe(t *testing.T, cs *sdk.ClientSession, big string) (string, float64) {
+// caller is the seeder's identity for one write, with a request id and an idempotency key of its own as
+// each MCP call has: both are in the events that the recipe measures.
+func (s seeder) caller() domain.Caller {
+	c := s.as
+	c.RequestID, c.IdempotencyKey = uuid.NewString(), uuid.NewString()
+	return c
+}
+
+// tasks makes the 1,000 tasks (every tenth holds maximum-size text), then gives the first one more
+// comments than a page and more events than a page. It returns that task's key and version.
+func (s seeder) tasks(t *testing.T, big string) (string, int64) {
 	t.Helper()
-	made := func(tool string, args map[string]any) map[string]any {
-		t.Helper()
-		res := call(t, cs, tool, args)
-		if res.IsError {
-			t.Fatalf("%s: %+v", tool, res.StructuredContent)
-		}
-		var m map[string]any
-		remarshal(t, res.StructuredContent, &m)
-		return m
-	}
+	ctx := context.Background()
 	var heavy string
 	for i := range recipeTasks {
-		args := map[string]any{
+		fields := domain.Input{
 			"title": fmt.Sprintf("Made-up task %d: %s", i, strings.Repeat("title ", 20)), "type": []string{"task", "bug", "research", "chore"}[i%4],
 			"priority": []string{"urgent", "high", "normal", "low"}[i%4], "tags": []string{"t" + strconv.Itoa(i%250), "set-" + strconv.Itoa(i%7)},
 			"project": "p" + strconv.Itoa(i%5), "goal": strings.Repeat("goal ", 40), "description": strings.Repeat("some words ", 60),
 		}
 		if i%10 == 0 {
-			args["description"], args["known_context"], args["goal"] = big, big, big
+			fields["description"], fields["known_context"], fields["goal"] = big, big, big
 		}
-		task, _ := made("task_create", args)["task"].(map[string]any)
+		task, err := s.core.CreateTask(ctx, s.caller(), ops.TaskInput{Fields: fields})
+		if err != nil {
+			t.Fatal(err)
+		}
 		if i == 0 {
-			heavy, _ = task["key"].(string)
+			heavy = task.Key
 		}
 	}
 	for i := range 130 {
@@ -170,38 +210,40 @@ func seedRecipe(t *testing.T, cs *sdk.ClientSession, big string) (string, float6
 		if i%13 == 0 {
 			body = big
 		}
-		made("comment_add", map[string]any{"task": heavy, "kind": "next", "body": body, "reason": "recipe"})
+		if _, err := s.core.AddComment(ctx, s.caller(), ops.CommentAdd{Task: heavy, Comment: domain.CommentInput{Kind: new("next"), Body: &body}, Reason: new("recipe")}); err != nil {
+			t.Fatal(err)
+		}
 	}
-	version := 1.0
+	version := int64(1)
 	for i := range 220 {
-		upd := made("task_update", map[string]any{"task": heavy, "status_note": "note " + strconv.Itoa(i), "expected_version": version})
-		task, _ := upd["task"].(map[string]any)
-		version, _ = task["version"].(float64)
+		got, err := s.core.UpdateTask(ctx, s.caller(), ops.TaskUpdate{Task: heavy, Fields: domain.Input{"status_note": "note " + strconv.Itoa(i)}, ExpectedVersion: &version})
+		if err != nil {
+			t.Fatal(err)
+		}
+		version = got.Task.Version
 	}
 	return heavy, version
 }
 
-// seedAttachments gives the heavy task 150 text attachments with long descriptions and one text
-// file at the MCP limit (256 KB); it returns that file's id.
-func seedAttachments(t *testing.T, cs *sdk.ClientSession, heavy string) string {
+// attachments gives the heavy task 150 text attachments with long descriptions and one text file at
+// the MCP limit (256 KB); it returns that file's id.
+func (s seeder) attachments(t *testing.T, heavy string) string {
 	t.Helper()
-	for i := range 150 {
-		res := call(t, cs, "attachment_upload", map[string]any{"task": heavy, "file_name": fmt.Sprintf("note-%d.txt", i), "text": "small", "description": strings.Repeat("about this file ", 30)})
-		if res.IsError {
-			t.Fatalf("attachment_upload: %+v", res.StructuredContent)
+	upload := func(name, text string, description *string) domain.Attachment {
+		t.Helper()
+		got, err := s.core.UploadAttachment(context.Background(), s.caller(), ops.AttachmentUpload{
+			Task: heavy, Body: strings.NewReader(text),
+			File: domain.FileInput{FileName: name, Description: description, Size: int64(len(text))},
+		})
+		if err != nil {
+			t.Fatal(err)
 		}
+		return got.Attachment
 	}
-	res := call(t, cs, "attachment_upload", map[string]any{"task": heavy, "file_name": "big.txt", "text": strings.Repeat("z", 256*kb)})
-	if res.IsError {
-		t.Fatalf("attachment_upload: %+v", res.StructuredContent)
+	for i := range 150 {
+		upload(fmt.Sprintf("note-%d.txt", i), "small", new(strings.Repeat("about this file ", 30)))
 	}
-	var up map[string]any
-	remarshal(t, res.StructuredContent, &up)
-	if a, ok := up["attachment"].(map[string]any); ok {
-		up = a
-	}
-	id, _ := up["id"].(string)
-	return id
+	return upload("big.txt", strings.Repeat("z", 256*kb), nil).ID.String()
 }
 
 // batchItems is task_create_batch's largest call: 50 items, each with a description near its limit

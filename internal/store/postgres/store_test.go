@@ -34,7 +34,9 @@ func TestPostgresStorePassesTheContract(t *testing.T) {
 }
 
 // scratchDB is one database for this test binary, made beside DATABASE_URL's database (which
-// need not exist: the framework's tests use copies of it) and dropped when the tests end.
+// need not exist: the framework's tests use copies of it) and dropped when the tests end. Its
+// commits do not wait for the disk (synchronous_commit off): no test here crashes the server, and
+// nothing else about a commit changes, neither its locks nor what other connections see.
 var scratchDB string
 
 // TestMain runs the tests inside the scratch database's set-up and tear-down, and then fails the
@@ -68,7 +70,7 @@ func run(m *testing.M) int {
 		return 1
 	}
 	defer func() { _, _ = admin.ExecContext(ctx, "DROP DATABASE "+name+" WITH (FORCE)") }()
-	scratchDB = withDatabase(base, name)
+	scratchDB = withParam(withDatabase(base, name), "synchronous_commit", "off")
 	return m.Run()
 }
 
@@ -121,7 +123,7 @@ func copyOfDatabase(t *testing.T, template string) *sql.DB {
 		t.Fatalf("copy database %s: %v", template, cerr)
 	}
 	t.Cleanup(func() { _, _ = admin.ExecContext(ctx, "DROP DATABASE "+name+" WITH (FORCE)") })
-	pool, err := sql.Open("pgx", withDatabase(base, name))
+	pool, err := sql.Open("pgx", withParam(withDatabase(base, name), "synchronous_commit", "off"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -253,7 +253,7 @@ replays it when Ergon returns (`08-conductor-integration.md` section 11).
 | 4 | Queue and dispatch | Claim, lease, heartbeat, results, questions, review; outage journal; a restore rehearsed; alerts live. Then Ergon starts handing out real work, one lane first | You are told the day of the switch |
 | 5 | Dashboard | List, Board, detail pane, Waiting on me, live updates, break-glass edits | |
 | 6 | Flow | Stuck and slow markers, Workers, Flow numbers, saved views, thresholds | |
-| 7 | v1 | The new way of working has held for 50 tasks or two weeks; version 1.0.0 | **The yes for 1.0.0** |
+| 7 | v1 | The new way of working has held for 50 tasks; version 1.0.0 | **The yes for 1.0.0** |
 
 Each phase has an exit test that is fixed now and cannot be softened later without a recorded
 decision (`11-roadmap.md` sections 3 to 6). Every phase ends in a release that runs on the
@@ -275,7 +275,7 @@ exception.
 The draft made Ergon the source of truth only in phase 7, after the dashboard. The roadmap
 switches Conductor to pulling work from Ergon as soon as the queue passes its tests (end of phase
 4), one lane first, the others once that lane has finished 10 tasks cleanly. Why: the queue is the
-riskiest part and should meet real work early, and the two-week proving period then runs while
+riskiest part and should meet real work early, and the proving period then runs while
 phases 5 and 6 are built instead of after them. What it means for you: for phases 5 and 6 real
 work flows through Ergon before the full dashboard exists; you watch through Conductor as you do
 today, and the brief and result files stay as copies and as the fallback. The way back is one

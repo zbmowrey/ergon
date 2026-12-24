@@ -21,7 +21,7 @@ func TestAttachmentDownloadStreamsTheBytes(t *testing.T) {
 		if res.StatusCode != http.StatusOK || string(res.Body) != c.body || h.Get("Content-Disposition") != c.disposition {
 			t.Errorf("%s: %d %q, disposition %q", c.name, res.StatusCode, res.Body, h.Get("Content-Disposition"))
 		}
-		if h.Get("ETag") != `"`+up["sha256"].(string)+`"` || h.Get("X-Content-Type-Options") != "nosniff" || h.Get("Content-Security-Policy") != "sandbox" || //nolint:forcetypeassert // as above
+		if h.Get("ETag") != `"`+up["sha256"].(string)+`"` || h.Get("X-Content-Type-Options") != "nosniff" || h.Get("Content-Security-Policy") != "default-src 'none'; style-src 'unsafe-inline'; sandbox" || //nolint:forcetypeassert // as above
 			h.Get("Cache-Control") != "private, max-age=31536000, immutable" || h.Get("Content-Type") != up["media_type"] {
 			t.Errorf("%s: headers %v", c.name, h)
 		}

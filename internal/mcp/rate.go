@@ -19,7 +19,7 @@ func rateTools(rates *transport.Rates) sdk.Middleware {
 	return func(next sdk.MethodHandler) sdk.MethodHandler {
 		return func(ctx context.Context, method string, req sdk.Request) (sdk.Result, error) {
 			p, ok := req.GetParams().(*sdk.CallToolParamsRaw)
-			if method != "tools/call" || !ok || classes[p.Name] == "" {
+			if method != methodCallTool || !ok || classes[p.Name] == "" {
 				return next(ctx, method, req)
 			}
 			d := rates.Take(classes[p.Name], actorOf(req).String())

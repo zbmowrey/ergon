@@ -24,7 +24,7 @@ changes from the notices their attempt calls return (rule CL-6; MCP-15).
 | Persona | Uses realtime in v1? | How they learn of changes |
 |---|---|---|
 | Observer (the owner, in the dashboard) | **Yes**: live props over the WebSocket | Signals, then a props reload; a timed refresh for clock-driven values (section 6) |
-| Consumer (an agent working a task) | No | Notices on heartbeat, finish and bundle reads (CL-6) |
+| Consumer (an agent working a task) | No | Notices on heartbeat, finish and the other attempt calls (CL-6) |
 | Producer (an agent filing work) | No | The write's answer (OP-9); reads when it needs more |
 
 Opening the socket to agents (for example a dispatcher that wants to wake on a new ready task) is
