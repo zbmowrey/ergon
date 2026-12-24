@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -45,6 +46,7 @@ var taskCases = []struct { //nolint:gochecknoglobals // a read-only table of the
 	{"SettingRoundTripsAndIsReplaced", settingRoundTrip},
 	{"SettingsAreListedByKeyWithTheirTime", settingsList},
 	{"IdempotencyRecordRoundTripsAndIsReplaced", idempotencyRoundTrip},
+	{"IdempotencyRecordsAreDeletedOldestFirstUpToATime", idempotencyDelete},
 }
 
 var (
@@ -437,6 +439,32 @@ func listedByKey(t *testing.T, all []ops.StoredSetting, prefix string) []ops.Sto
 		}
 	}
 	return out
+}
+
+func idempotencyDelete(t *testing.T, s Subject) {
+	ctx := context.Background()
+	for i := range 4 { // k0 is the oldest
+		r := ops.IdempotencyRecord{Actor: user, Key: fmt.Sprintf("k%d", i), Operation: "task.create", Answer: []byte("{}"), CreatedAt: at.Add(time.Duration(i) * time.Hour)}
+		if err := s.Unit.Do(ctx, func(ctx context.Context) error { return s.Idempotency.PutIdempotencyRecord(ctx, r) }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	through := at.Add(2 * time.Hour)
+	for _, want := range []struct{ deleted, left int }{{2, 2}, {1, 1}, {0, 1}} {
+		if n, err := s.Idempotency.DeleteIdempotencyRecords(ctx, through, 2); n != want.deleted || err != nil {
+			t.Errorf("deleted %d records, %v; want %d", n, err, want.deleted)
+		}
+		left := 0
+		for i := range 4 {
+			_, err := s.Idempotency.IdempotencyRecord(ctx, user, fmt.Sprintf("k%d", i))
+			if err == nil {
+				left++
+			}
+			if (err == nil) != (i >= 4-want.left) {
+				t.Errorf("k%d with %d left: %v", i, want.left, err)
+			}
+		}
+	}
 }
 
 func idempotencyRoundTrip(t *testing.T, s Subject) {

@@ -1345,5 +1345,7 @@ can see it beside the tasks; it is not work Ergon hands out (ERG-1637).
 - **RU-7 A run's text can be removed.** `admin.redact` (E-7) takes the `job`, `title`, `model` or
   `outcome` of a run, by its `id`, ended or not. From then on the marker stays: a later report changes
   the rest of the run but does not bring that text back, and is compared (RU-3, RU-5) as if it held
-  the marker. A run's events never hold its `title` or `outcome`: every reader may list events, over
-  MCP too. The scheduler's own idempotency records keep their answers until they expire (W3-09d).
+  the marker. A field with no value takes the marker too, so no later report fills it. A run's events
+  never hold its `title` or `outcome`, nor the report's `reason` (unlike OP-7: it is checked and not
+  kept): every reader may list events, over MCP too. The scheduler's own idempotency records keep
+  their answers until they expire (W3-09d); the hourly housekeeping tick then deletes them (IK-7).

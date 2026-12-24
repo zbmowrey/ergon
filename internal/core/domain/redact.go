@@ -111,12 +111,13 @@ func RedactAttachment(a Attachment, field string, at time.Time) Attachment {
 	return a
 }
 
-// RedactRun is r with the field replaced by the marker; a field with no value stays null.
+// RedactRun is r with the field replaced by the marker, a field with no value too: the marker is what
+// keeps a later report from bringing the text back (RU-7).
 func RedactRun(r ScheduledRun, field string) ScheduledRun {
 	if field == fieldJob {
 		r.Job = RedactedMarker
-	} else if p := redactableRunFields(&r.RunReport)[field]; *p != nil {
-		*p = new(RedactedMarker)
+	} else {
+		*redactableRunFields(&r.RunReport)[field] = new(RedactedMarker)
 	}
 	return r
 }

@@ -199,7 +199,8 @@ header, as in the IETF HTTPAPI draft *The Idempotency-Key HTTP Header Field*
   with the same key, and a refusal is final for that key.
 - **IK-7 Retention.** A key is kept for 24 hours after its request finished, longer than any
   client should go on retrying (API-08). After that the same key is a new request. Records are
-  pruned by the worker, not on the request path.
+  pruned by the worker's hourly housekeeping tick, not on the request path, so an answer is out of the
+  database at most about 25 hours after its request.
 - **IK-8** The key is stored on each event the call wrote (`idempotency_key`,
   `02-domain-model.md` section 12), so a retry can be traced in the history.
 

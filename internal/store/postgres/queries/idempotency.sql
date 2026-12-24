@@ -13,3 +13,13 @@ operation = excluded.operation,
 fingerprint = excluded.fingerprint,
 answer = excluded.answer,
 created_at = excluded.created_at;
+
+-- name: DeleteIdempotencyRecords :execrows
+-- IK-7: the oldest records created at or before through. A row another transaction holds is a key in
+-- use again: skipped, not waited for.
+DELETE FROM idempotency_keys WHERE (actor_id, key) IN (
+SELECT k.actor_id, k.key FROM idempotency_keys AS k
+WHERE k.created_at <= sqlc.arg(through)
+ORDER BY k.created_at LIMIT sqlc.arg(max_rows)
+FOR UPDATE SKIP LOCKED
+);

@@ -150,7 +150,7 @@ func TestApplyRunReportStoresUTC(t *testing.T) {
 }
 
 // TestApplyRunReportKeepsARedaction: after a redaction the scheduler goes on as before, and no
-// report brings a text back or reads as a collision (RU-7).
+// report brings a text back or reads as a collision (RU-7), a text that was null when redacted too.
 func TestApplyRunReportKeepsARedaction(t *testing.T) {
 	in := runReport(1, domain.RunRunning)
 	in.Title = new("private")
@@ -161,7 +161,7 @@ func TestApplyRunReportKeepsARedaction(t *testing.T) {
 	}
 	in.Seq, in.State, in.Outcome = 2, domain.RunWaiting, new("Asks for a yes")
 	after, verdict := applyRun(t, &run, in)
-	if verdict != domain.RunApplied || after.Job != domain.RedactedMarker || *after.Title != domain.RedactedMarker || *after.Outcome != "Asks for a yes" {
+	if verdict != domain.RunApplied || after.Job != domain.RedactedMarker || *after.Title != domain.RedactedMarker || *after.Outcome != domain.RedactedMarker {
 		t.Errorf("a later report: %s %+v", verdict, after)
 	}
 	in.StartedAt = in.StartedAt.Add(-time.Hour)

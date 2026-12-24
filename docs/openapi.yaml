@@ -6637,7 +6637,7 @@ components:
           description: One line, at most 500 characters.
         reason:
           type: [string, "null"]
-          description: 'Why: recorded on the event (OP-7).'
+          description: 'Checked but not kept: a run''s events hold no free text (RU-7).'
       required: [source, run_id, seq, job, state, started_at, observed_at]
       additionalProperties: false
     RunReported:

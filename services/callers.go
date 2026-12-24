@@ -8,7 +8,7 @@ import (
 	"github.com/zbmowrey/ergon/internal/core/domain"
 )
 
-// The callers the shell hands the core for its own surfaces: the dashboard and the ticks.
+// The callers the shell hands the core for its own surface, the dashboard.
 
 // UserCaller is a signed-in dashboard user's caller: the actor the login user row names (SP-10,
 // decision W2-18a), with surface ui. An id that does not parse names no actor, so the core
@@ -19,11 +19,6 @@ func UserCaller(actorID, requestID string) domain.Caller {
 		id = uuid.Nil
 	}
 	return domain.Caller{ActorID: id, Surface: domain.SurfaceUI, RequestID: requestID}
-}
-
-// SystemCaller is the caller of the ticks: the system actor (A-4).
-func SystemCaller(requestID string) domain.Caller {
-	return domain.Caller{ActorID: domain.SystemActorID(), Surface: domain.SurfaceSystem, RequestID: requestID}
 }
 
 // ParseID reads an id from a route or channel parameter, so the shell need not import uuid.
