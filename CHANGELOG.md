@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.34.0](https://github.com/zbmowrey/ergon/compare/v0.33.0...v0.34.0) (2026-12-24)
+
+
+### ⚠ BREAKING CHANGES
+
+* task_create_batch and POST /tasks/create_batch no longer list inherit on items. Both always refused it, so a client has nothing to change.
+
+### Features
+
+* **store:** prune expired idempotency records (ERG-1668) ([#481](https://github.com/zbmowrey/ergon/issues/481)) ([bbf46c4](https://github.com/zbmowrey/ergon/commit/bbf46c406b726fd86c2c41afc489ddd50573b8e4))
+* **ui:** open a stored file from the task page (ERG-2046) ([#500](https://github.com/zbmowrey/ergon/issues/500)) ([0d2701f](https://github.com/zbmowrey/ergon/commit/0d2701f437439757eeb1b7578d40a17a1fc555a8))
+* **ui:** scheduled runs on the Today page (ERG-1639, 2/2) ([#480](https://github.com/zbmowrey/ergon/issues/480)) ([6f4889f](https://github.com/zbmowrey/ergon/commit/6f4889fb763072f4bcf25c9b0ba70440f86d2531))
+* **web:** Today reads the scheduled runs (ERG-1639, 1/2) ([#479](https://github.com/zbmowrey/ergon/issues/479)) ([ab877c3](https://github.com/zbmowrey/ergon/commit/ab877c36fb1ef8833299e1a15d83cc3a2db8c8d7))
+
+
+### Bug Fixes
+
+* 4xx for bad MCP reads, surrogates, huge numbers (ERG-1784) ([#488](https://github.com/zbmowrey/ergon/issues/488)) ([56a08cd](https://github.com/zbmowrey/ergon/commit/56a08cdcc08e0e4c20ea753eea6ce454dfa63b97))
+* answer 4xx to bad text in REST and the User-Agent (ERG-1770) ([#486](https://github.com/zbmowrey/ergon/issues/486)) ([18ce0ed](https://github.com/zbmowrey/ergon/commit/18ce0ed58dbe3b7e7ee275776f8863c1901a052e))
+* cap custom by its read-back size (ERG-1794) ([#491](https://github.com/zbmowrey/ergon/issues/491)) ([e9f337d](https://github.com/zbmowrey/ergon/commit/e9f337df6db98eb93840fd48a0148faf436a26b9))
+* **mcp:** answer a call past its deadline (ERG-1824) ([#495](https://github.com/zbmowrey/ergon/issues/495)) ([a36cf91](https://github.com/zbmowrey/ergon/commit/a36cf913dc6061a48b659a16b5224d165e0dcb2d))
+* name parent_id in the triage prompt, correct MCP returns ([#490](https://github.com/zbmowrey/ergon/issues/490)) ([7de18b5](https://github.com/zbmowrey/ergon/commit/7de18b58545dca0203451618d4e29872bf55c1f9))
+* refuse input that made a write answer 500 (ERG-1811) ([#493](https://github.com/zbmowrey/ergon/issues/493)) ([63824d6](https://github.com/zbmowrey/ergon/commit/63824d61ba31cb3f0207c33b97d071cad3da2ac7))
+* refuse unstorable text in the core's writes (ERG-1770) ([#487](https://github.com/zbmowrey/ergon/issues/487)) ([d36e88e](https://github.com/zbmowrey/ergon/commit/d36e88e03a3f4c0f16cb81b2cdf07cc126b1c9b1))
+* stop offering inherit on task_create_batch items (ERG-1817) ([#494](https://github.com/zbmowrey/ergon/issues/494)) ([ee6eaa1](https://github.com/zbmowrey/ergon/commit/ee6eaa1388651672248600d72d04726a1326608c))
+* **web:** refuse a NUL in a dashboard query (ERG-1698) ([#483](https://github.com/zbmowrey/ergon/issues/483)) ([08f8f43](https://github.com/zbmowrey/ergon/commit/08f8f43dda7bd6f1e7060c79c4fbcc3a2eaee3f8))
+* **web:** refuse invalid UTF-8 as well as NUL (ERG-1748) ([8a09efe](https://github.com/zbmowrey/ergon/commit/8a09efe55381fccf0253ff3b9d0a01a37030be59))
+* **web:** refuse invalid UTF-8 as well as NUL (ERG-1748) ([#485](https://github.com/zbmowrey/ergon/issues/485)) ([8a09efe](https://github.com/zbmowrey/ergon/commit/8a09efe55381fccf0253ff3b9d0a01a37030be59))
+
 ## [0.33.0](https://github.com/zbmowrey/ergon/compare/v0.32.0...v0.33.0) (2026-12-23)
 
 
