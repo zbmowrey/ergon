@@ -15,6 +15,7 @@ Decisions and their reasons are in [decisions.md](decisions.md).
 | [07-dashboard-views.md](07-dashboard-views.md), [wireframes/](wireframes/index.html) | The dashboard's views |
 | [08-conductor-integration.md](08-conductor-integration.md) | How an agent dispatcher works with Ergon |
 | [09-repo-guard-rails.md](09-repo-guard-rails.md) | The repository's gates and open-source standards |
+| [osps-baseline.md](osps-baseline.md) | The OSPS Baseline Level 2 report, control by control |
 | [10-hosting-and-deploy.md](10-hosting-and-deploy.md) | Hosting and deploying Ergon |
 | [11-roadmap.md](11-roadmap.md) | The build phases |
 | [12-sign-in-page.md](12-sign-in-page.md) | The sign-in page: layout, states, words, colours |
