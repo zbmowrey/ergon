@@ -1,6 +1,6 @@
 // Package today is the Today view at /today (07#3.8, ERG-1628): what one local day finished and, on
 // the current day, who is working, what waits or is blocked and what is pulled next. It only reads:
-// task.list, attempt.list, attempt.get, question.list, queue.peek and meta.describe.
+// task.list, attempt.list, attempt.get, question.list, queue.peek, run.list and meta.describe.
 package today
 
 import (

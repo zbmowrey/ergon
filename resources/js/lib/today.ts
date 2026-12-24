@@ -58,6 +58,29 @@ export interface TodaySection<T> {
     problem: string;
 }
 
+/** A run as its scheduler last reported it. It is not a task and holds no claim. */
+export interface RunRow {
+    id: string;
+    job: string;
+    title: string | null;
+    model: string | null;
+    state: string;
+    outcome: string | null;
+    started_at: string;
+    ended_at: string | null;
+    /** By Ergon's clock. */
+    last_reported_at: string;
+}
+
+export interface TodayRunsData {
+    /** The runs open now; null on a past day. */
+    open: TodaySection<RunRow> | null;
+    ended: TodaySection<RunRow>;
+    /** How many ended in the day, by end, the ones not listed too. */
+    ended_states: Record<string, number>;
+    last_report_at: string | null;
+}
+
 export interface TodayPage {
     day: { date: string; zone: string; is_today: boolean; previous: string; next: string };
     as_of: string;
@@ -69,6 +92,8 @@ export interface TodayPage {
     /** Tasks with an open question that wait for nothing. */
     asked: TodaySection<WaitingRow> | null;
     next: TodaySection<NextRow> | null;
+    /** Scheduled runs: beside the tasks, never counted with them. */
+    runs: TodayRunsData;
     problem: string;
 }
 
