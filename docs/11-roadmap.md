@@ -883,8 +883,8 @@ Cut on 2026-12-15 (know task 20261215-98, Ergon ERG-1239) under FT-a to FT-n of 
 the dispatcher's repository (rule 8), as W4-14 did. E7.1 counts 50 tasks, with no waiting period
 on the calendar (E7.1a); every other row is built beside it (section 6).
 
-**Status (2026-12-23).** Done: W7-01, W7-02 (a fix to its late-heartbeat count and its period is
-still owed), W7-03, W7-06, W7-07, W7-08. Closed by decision: W7-11 (E7.7a). Left: W7-04, W7-05,
+**Status (2026-12-23).** Done: W7-01, W7-02 (the report's miscounts are fixed; the dispatcher's
+late-heartbeat log line is not installed yet), W7-03, W7-06, W7-07, W7-08. Closed by decision: W7-11 (E7.7a). Left: W7-04, W7-05,
 W7-09, W7-10, W7-12, W7-13.
 
 W7-03 as run: every switch is in the dispatcher's configuration. 2026-12-20, stage `pull` with
