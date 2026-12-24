@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 )
@@ -84,15 +85,25 @@ type StoredFile struct {
 	SHA256    string
 }
 
+// titleFrom is a file name as a title: one longer than a title loses the spaces around it, so that
+// what is left is never blank, and is cut to a title's length.
+func titleFrom(name string) string {
+	if utf8.RuneCountInString(name) <= TitleMax {
+		return name
+	}
+	r := []rune(strings.TrimSpace(name))
+	return string(r[:min(len(r), TitleMax)])
+}
+
 // NewFile is a checked file input and its stored bytes as the attachment they make: the title
-// defaults to the file name and the role to context (02#9).
+// defaults to the file name, cut to a title's length, and the role to context (02#9).
 func NewFile(task, by uuid.UUID, in FileInput, f StoredFile, now time.Time) Attachment {
 	role, title := RoleContext, in.Title
 	if in.Role != nil {
 		role = *in.Role
 	}
 	if title == nil {
-		title = &in.FileName
+		title = new(titleFrom(in.FileName))
 	}
 	return Attachment{
 		ID: f.ID, TaskID: task, Kind: AttachmentFile, Role: role, Title: title, Description: in.Description,

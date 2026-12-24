@@ -3,6 +3,7 @@ package domain
 import (
 	"slices"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 )
@@ -220,6 +221,16 @@ func UnholdActor(a Actor) (Actor, bool) {
 	}
 	a.HeldAt, a.HeldBy, a.HeldReason = nil, nil, nil
 	return a, true
+}
+
+// CheckHeldReason is the limit of a checked hold reason: a refused claim answers with it, so it is
+// shorter than the reason of other writes (ERG-1811).
+func CheckHeldReason(reason string) error {
+	var p problems
+	if utf8.RuneCountInString(reason) > LineMax {
+		p.add("reason", tooLong(LineMax, "is longer than %d characters"))
+	}
+	return p.refusal("hold")
 }
 
 // HoldChanges is what an event about a hold records (E-1): the hold's three fields that differ.

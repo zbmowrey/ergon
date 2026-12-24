@@ -185,6 +185,8 @@ func TestCheckRefusesTheValuesNoFieldTakes(t *testing.T) {
 		{"title", "  ", "empty"},
 		{"title", "two\nlines", "one line"},
 		{"title", "bad \xff", "UTF-8"},
+		{"title", "a\x00b", "NUL"},
+		{"description", "a\x00b", "NUL"},
 		{"description", "", "empty"},
 		{"type", "epic", "not a value of task_type"},
 		{"effort", int64(0), "from 1 to 5 (1 minutes"},

@@ -7422,12 +7422,6 @@ components:
                 type: object
                 description: At most 16384 bytes.
                 default: {}
-              inherit:
-                type: array
-                items:
-                  type: string
-                  enum: [classification, tags, lane, contract]
-                description: 'With parent_id: parent''s fields to copy once where unset (PC-6): classification (project, repo, area), tags, lane, contract.'
             description: 'One task: task.create''s fields, its local_name, and its parent and links, which may name another item as @name.'
             required: [local_name, title]
           description: The tasks to file, all or none.

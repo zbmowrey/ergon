@@ -160,12 +160,15 @@ func New(core *ops.Core, cfg transport.Config) http.Handler {
 	for _, rt := range routes {
 		handle := rt.handle
 		var h http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { handle(a, w, r) })
+		if rt.Limit != transport.LimitUpload {
+			h = textBody(h)
+		}
 		if e, ok := ops.EntryNamed(rt.Op); ok && e.Kind == ops.KindWrite {
-			h = replays(h)
+			h = replays(h) // outside textBody: a write with no key is told so first
 		}
 		mux.Handle(rt.Method+" "+Prefix+rt.Path, transport.RateLimited(cfg.Rates, rt.Class(), transport.Limited(rt.Limit, h)))
 	}
-	guarded := transport.Guard(cfg)(unmatched(mux))
+	guarded := transport.Guard(cfg)(storable(unmatched(mux)))
 	return transport.RequestID(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet && r.URL.Path == ContractPath {
 			w.Header().Set("Content-Type", "application/yaml")

@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 
@@ -48,6 +49,7 @@ func refOf(t domain.Task) TaskRef {
 const (
 	argIdempotencyKey = "idempotency_key"
 	argReason         = "reason"
+	argCustom         = "custom"
 )
 
 var closedWorld = new(bool) //nolint:gochecknoglobals // openWorldHint false on every tool (05#5.7); a pointer the SDK only reads
@@ -57,7 +59,7 @@ func taskTools(core *ops.Core, appURL string) map[string]func(*sdk.Server, ops.E
 		ops.OpTaskCreate: func(s *sdk.Server, e ops.Entry) {
 			addTool(s, e, &sdk.ToolAnnotations{DestructiveHint: new(bool), OpenWorldHint: closedWorld}, func(ctx context.Context, req *sdk.CallToolRequest, args map[string]any) (*sdk.CallToolResult, TaskCreated, error) {
 				c := caller(req)
-				in, key, err := taskInput(args)
+				in, key, err := taskInput(args, req.Params.Arguments)
 				if err != nil {
 					return toolError(ctx, c, err), TaskCreated{}, nil
 				}
@@ -115,6 +117,7 @@ func taskUpdate(core *ops.Core) handler[map[string]any, TaskUpdated] {
 	return func(ctx context.Context, req *sdk.CallToolRequest, args map[string]any) (*sdk.CallToolResult, TaskUpdated, error) {
 		c := caller(req)
 		raw, key, err := rawArgs(args)
+		keepCustom(raw, req.Params.Arguments)
 		task, ok := args["task"].(string)
 		delete(raw, "task")
 		var in ops.TaskUpdate
@@ -140,12 +143,13 @@ func taskUpdate(core *ops.Core) handler[map[string]any, TaskUpdated] {
 
 // taskInput splits task_create's arguments into the task's fields, the reason and the
 // idempotency key, which travels as an argument on MCP (05#5.3).
-func taskInput(args map[string]any) (ops.TaskInput, string, error) {
+func taskInput(args map[string]any, written json.RawMessage) (ops.TaskInput, string, error) {
 	var in ops.TaskInput
 	raw, key, err := rawArgs(args)
 	if err != nil {
 		return in, "", err
 	}
+	keepCustom(raw, written)
 	if b, ok := raw[argReason]; ok {
 		delete(raw, argReason)
 		if json.Unmarshal(b, &in.Reason) != nil {
@@ -158,6 +162,25 @@ func taskInput(args map[string]any) (ops.TaskInput, string, error) {
 	fields, err := transport.DecodeTaskInput(raw)
 	in.Fields = fields
 	return in, key, err
+}
+
+// keepCustom puts custom back into a task's fields with its numbers as the caller wrote them: args
+// holds them as float64, which rounds a large integer and makes a tiny number 0 (ERG-1794). The rest
+// is encoded as rawArgs does, so a retry that orders its keys otherwise is still the same call.
+func keepCustom(raw map[string]json.RawMessage, written json.RawMessage) {
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(written, &fields) != nil || raw == nil {
+		return
+	}
+	var custom any
+	d := json.NewDecoder(bytes.NewReader(fields[argCustom]))
+	d.UseNumber()
+	if d.Decode(&custom) != nil { // not sent
+		return
+	}
+	if b, err := json.Marshal(custom); err == nil {
+		raw[argCustom] = b
+	}
 }
 
 // rawArgs is a write tool's arguments as JSON by name, without the idempotency key, which it

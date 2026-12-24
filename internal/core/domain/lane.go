@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"math"
 	"slices"
 	"time"
 
@@ -152,7 +153,13 @@ func nextPosition(lanes map[string]Lane) int64 {
 	for _, l := range lanes {
 		last = max(last, l.Position)
 	}
-	return last + 1
+	return positionAfter(last)
+}
+
+// positionAfter is the place after position, or position itself when it is the greatest there is:
+// lanes and views that share a place are in order of their keys or names.
+func positionAfter(position int64) int64 {
+	return min(position, math.MaxInt64-1) + 1
 }
 
 func sortedKeys(lanes map[string]Lane) []string {
