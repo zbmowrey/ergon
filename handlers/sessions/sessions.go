@@ -70,7 +70,7 @@ func Store(r *web.Request) *web.Response {
 // the page is flashed the same wait in seconds to count down.
 func signIn(r *web.Request, form Login) error {
 	limit := rate.PerMinute(WrongTries)
-	key := "login:" + form.Email + "|" + r.IP()
+	key := "login:" + form.Email + "|" + r.IPNetwork()
 	if _, err := rate.Check(r, key, limit); err != nil {
 		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
 			inertia.Flash(r, "wait", max(int(math.Ceil(tooMany.RetryAfter.Seconds())), 1))
