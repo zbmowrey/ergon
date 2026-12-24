@@ -106,7 +106,8 @@ func unless(ok bool, err error) error {
 	return err
 }
 
-// SectionOf turns a refused read into the list's problem; any other error fails the page.
+// SectionOf turns a refused read into the list's problem; any other error fails the page, but for the
+// runs (runsSection).
 func SectionOf(s Section, err error) (Section, error) {
 	if err != nil {
 		problem, ok := services.Problem(err)

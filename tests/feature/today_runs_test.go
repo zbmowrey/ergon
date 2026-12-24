@@ -1,7 +1,10 @@
 package feature_test
 
 import (
+	"context"
+	"errors"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"testing"
 	"time"
@@ -11,6 +14,7 @@ import (
 	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
 	"github.com/zbmowrey/ergon/services"
+	"github.com/zbmowrey/ergon/tests"
 )
 
 // The Today page's scheduled runs (07#3.8, 02#22, ERG-1639): beside the tasks, never among them.
@@ -105,5 +109,79 @@ func TestTodaySaysWhenNoSchedulerEverReported(t *testing.T) {
 	runs := todayProp(t, ownerOnList(t), url.Values{})["runs"]
 	if at(t, runs, "last_report_at") != nil || at(t, runs, "open", "total") != float64(0) || at(t, runs, "ended", "total") != float64(0) {
 		t.Errorf("no reports: %v", runs)
+	}
+}
+
+var errRunsGone = errors.New("relation scheduled_runs is gone")
+
+// brokenRuns is the runs store with the list of the open runs, of the ended ones, or both failing.
+type brokenRuns struct {
+	ops.RunStore
+	open, ended bool
+}
+
+func (b brokenRuns) ListRuns(ctx context.Context, q ops.RunQuery) ([]domain.ScheduledRun, error) {
+	if (b.open && q.EndedFrom == nil) || (b.ended && q.EndedFrom != nil) {
+		return nil, errRunsGone
+	}
+	return b.RunStore.ListRuns(ctx, q)
+}
+
+// capturedLog collects what the test logs, until it ends.
+func capturedLog(t *testing.T) *tests.Lines {
+	t.Helper()
+	sink, previous := &tests.Lines{}, slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(sink, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	return sink
+}
+
+func failuresLogged(t *testing.T, sink *tests.Lines) int {
+	t.Helper()
+	n := 0
+	for _, line := range sink.All(t) {
+		if line["level"] == "ERROR" && line["error"] == errRunsGone.Error() {
+			n++
+		}
+	}
+	return n
+}
+
+func TestAFailedReadOfTheRunsLeavesTheRestOfToday(t *testing.T) {
+	const unread = "The scheduled jobs could not be loaded. []"
+	for name, c := range map[string]struct {
+		broken      brokenRuns
+		open, ended string
+		logged      int
+	}{
+		"both lists":     {brokenRuns{open: true, ended: true}, unread, unread, 2},
+		"the open runs":  {brokenRuns{open: true}, unread, " [ended-run]", 1},
+		"the ended runs": {brokenRuns{ended: true}, " [open-run]", unread, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			client := ownerOnList(t)
+			now := time.Now().UTC().Truncate(time.Second)
+			next := todayTask(t, client, domain.Input{"title": "Still listed"})
+			mustDo(t, readyStep(client.Context(), services.From(client.Context()).Core, next))
+			reportRun(t, client, domain.RunReport{RunID: "open-run", State: domain.RunRunning, StartedAt: now})
+			reportRun(t, client, domain.RunReport{RunID: "ended-run", State: domain.RunFailed, StartedAt: now, EndedAt: &now})
+			s := services.From(client.Context())
+			s.Core = rebuild(t, s, func(p *ops.Ports) { c.broken.RunStore = p.Runs; p.Runs = c.broken })
+			sink := capturedLog(t)
+
+			got := todayProp(t, client, url.Values{})
+			if got["problem"] != "" || at(t, got, "done", "problem") != "" || at(t, got, "next", "items", 0, "key") != next {
+				t.Errorf("the rest of the page: %v", got)
+			}
+			for list, want := range map[string]string{"open": c.open, "ended": c.ended} {
+				section := at(t, got, "runs", list)
+				if is := fmt.Sprint(at(t, section, "problem"), " ", jobs(t, section)); is != want {
+					t.Errorf("%s: %q, want %q", list, is, want)
+				}
+			}
+			if logged := failuresLogged(t, sink); logged != c.logged {
+				t.Errorf("%d failed reads were logged, want %d: %v", logged, c.logged, sink.All(t))
+			}
+		})
 	}
 }

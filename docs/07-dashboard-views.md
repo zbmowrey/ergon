@@ -248,6 +248,8 @@ day's, so it has 23 or 25 hours when the clocks change; a day that has not begun
   The section gives the age of the last report, judged at the time the page was read: "no scheduler
   has ever reported", or that the feed may be disconnected when a run is open and nothing came for 30
   minutes. With no run open an old report proves nothing, and the page says that.
+  When a read of the runs fails, its list says "The scheduled jobs could not be loaded.", the error is
+  logged and the rest of the page stands (ERG-2088).
 
 All but Done and the runs that ended say how things stand now, so a past day does not show them.
 
