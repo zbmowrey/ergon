@@ -827,14 +827,16 @@ image-size:
 scorecard-tools:
     bash tools/scorecard/install.sh
 
-# Scorecard over the repository, as JSON, into a file (needs GITHUB_AUTH_TOKEN). With SCORECARD_COMMIT
+# Scorecard over the repository, as JSON, into a file (needs GITHUB_AUTH_TOKEN): the checks the floor
+# file names, SBOM among them, which Scorecard 5.7.0 still calls experimental. With SCORECARD_COMMIT
 # set it scans that commit, which Scorecard limits to the checks that read files (a branch scan,
 # canary SC-floor); without it, the default branch with every check.
 scorecard-scan out="scorecard.json": scorecard-tools
     #!/usr/bin/env bash
     set -uo pipefail
-    commit=(); [ -z "$(printenv SCORECARD_COMMIT)" ] || commit=(--commit="$(printenv SCORECARD_COMMIT)")
-    if ! .tools/scorecard/scorecard --repo=github.com/{{gh_repo}} "${commit[@]}" --format=json > "{{out}}.part"; then
+    scope=(--checks="$(jq -r '.floor | keys | join(",")' .github/scorecard-floor.json)")
+    [ -z "$(printenv SCORECARD_COMMIT)" ] || scope=(--commit="$(printenv SCORECARD_COMMIT)")
+    if ! SCORECARD_EXPERIMENTAL=1 .tools/scorecard/scorecard --repo=github.com/{{gh_repo}} "${scope[@]}" --format=json > "{{out}}.part"; then
       rm -f "{{out}}.part"; echo "scorecard-scan: scan failed (scorecard could not run)"; exit 2
     fi
     mv "{{out}}.part" "{{out}}"; echo "scorecard-scan: $(jq -r '"score \(.score) at \(.repo.commit[0:7])"' "{{out}}")"
@@ -886,12 +888,13 @@ diff-budget:
 links-offline +paths="README.md CONTRIBUTING.md SECURITY.md MAINTAINERS.md CODE_OF_CONDUCT.md docs": lychee-tools
     .tools/lychee/lychee --offline --no-progress {{paths}}
 
-# The OSPS Baseline report (2.4): Level 1 (maturity-1) as JSON, stored by the scheduled job. It
-# reads the default branch (Scorecard refuses --commit with a catalog).
+# The OSPS Baseline report (2.4): Level 2 (maturity-2) as JSON, stored by the scheduled job. It
+# reads the default branch (Scorecard refuses --commit with a catalog). Scorecard judges only the
+# controls it can read; docs/osps-baseline.md holds the reading of the others.
 osps-report out="osps.json": scorecard-tools
     #!/usr/bin/env bash
     set -uo pipefail
-    if ! .tools/scorecard/scorecard --repo=github.com/{{gh_repo}} --catalog=osps-baseline --profile=maturity-1 --format=json > "{{out}}.part"; then
+    if ! .tools/scorecard/scorecard --repo=github.com/{{gh_repo}} --catalog=osps-baseline --profile=maturity-2 --format=json > "{{out}}.part"; then
       rm -f "{{out}}.part"; echo "osps-report: scan failed (scorecard could not run)"; exit 2
     fi
     mv "{{out}}.part" "{{out}}"; echo "osps-report: written to {{out}}"
