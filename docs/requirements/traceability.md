@@ -8,7 +8,7 @@ Written by T16 (2026-12-11). Every story in `producer.md`, `consumer.md`, `obser
 
 **Phase 4 is done (2026-12-20).** See [the W4-17 review](../11-roadmap.md#53-phase-4-queue-and-dispatch)
 for lease recovery (C-04, S-11), result hand-in (C-09) and the stage 1 exit test.
-S-18 remains in phase 7. The production switch still awaits the owner.
+S-18 remains in phase 7. Production has run in `pull` since 2026-12-20 (`11-roadmap.md` 5.6.1).
 
 93 stories: 22 Producer, 19 Consumer, 20 Observer, 32 system. "Pending owner" means written with the
 worker default while an owner question is open (section 5). "Phase" is the build phase in

@@ -854,7 +854,7 @@ record. No new story; S-18 (backups and a proven restore) moved here from phase 
 
 **Exit test E7** (fixed 2026-12-11):
 
-- **E7.1 Stage 2 exit test,** as written in 08#12: 50 tasks or two weeks, whichever is later,
+- **E7.1 Stage 2 exit test,** as written in 08#12: 50 tasks (decision E7.1a),
   with no task worked twice; no result or owner's answer lost; every outage replayed with no
   entry refused for a reason of crew's making; fewer than 1 in 50 attempts flagged late while
   its worker was alive; Conductor's turns per task no higher than before.
@@ -868,7 +868,8 @@ record. No new story; S-18 (backups and a proven restore) moved here from phase 
   README); every Scorecard check is at or above its v1 target in 09#2.4.
 - **E7.6 The upgrade drill (B8)** has passed at least once (PH-09).
 - **E7.7 Stage 3 measured.** The stage 3 entry measurement of 08#12 is done and its result is
-  recorded as go or stay. Stage 3 itself is not part of v1.
+  recorded as go or stay. Stage 3 itself is not part of v1. **Closed by decision E7.7a
+  (2026-12-23): stay; the measurement was not run.**
 - **E7.8 `1.0.0`** is tagged after E7.1 to E7.7 and E7.9, as a deliberate release, with the owner's yes
   (PH-11).
 - **E7.9 Branch-Protection floor restored.** `.github/scorecard-floor.json` holds Branch-Protection at
@@ -879,15 +880,23 @@ record. No new story; S-18 (backups and a proven restore) moved here from phase 
 Cut on 2026-12-15 (know task 20261215-98, Ergon ERG-1239) under FT-a to FT-n of 5.4.1. Columns as
 5.3.1; `W7-nn` is a phase 7 task, `P7-x` a decision of this cut. Every row merges when green (FT-i).
 **Start now** marks a row whose true dependencies are already on main. Rows marked *(know)* work in
-the dispatcher's repository (rule 8), as W4-14 did. E7.1's soak runs on the calendar after G2; every
-other row is built beside it, so the two weeks cost no extra time (section 6).
+the dispatcher's repository (rule 8), as W4-14 did. E7.1 counts 50 tasks, with no waiting period
+on the calendar (E7.1a); every other row is built beside it (section 6).
+
+**Status (2026-12-23).** Done: W7-01, W7-02 (the report's miscounts are fixed; the dispatcher's
+late-heartbeat log line is not installed yet), W7-03, W7-06, W7-07, W7-08. Closed by decision: W7-11 (E7.7a). Left: W7-04, W7-05,
+W7-09, W7-10, W7-12, W7-13.
+
+W7-03 as run: every switch is in the dispatcher's configuration. 2026-12-20, stage `pull` with
+assisted claims, lane `sonnet` (09:22 -0500), then lane `opus` two hours later (11:17);
+2026-12-23 12:52 -0500, claims became automatic. Fable tasks are still started outside Ergon.
 
 | Task | Lane | After | Covers | Goal | Done when |
 |---|---|---|---|---|---|
 | **W7-01** | sonnet/medium | | M4 and M5 baselines; E7.1, E7.2 | **Start now** *(know)*. Freeze the baselines of section 8 before G2 changes how tasks run: turns per task (M4) and the share of attempts ending without QUESTION or BLOCKED (M5) over the last 50 tasks dispatched from files, read from their result files and Conductor's log, with the script that read them | Baselines and the script stored in know's ergon project; the script reruns to the same numbers |
 | **W7-02** | sonnet/medium | W7-01 | E7.1, E7.2; M3 to M5 | **Start now** *(know)*. The stage 2 report as a script: over a period it reads Ergon (`attempt.list`, `event.list`) and the task folders and reports each exit condition of 08#12 (tasks worked twice; results or answers lost; outages replayed and entries refused, by reason; late while alive per 50 attempts; turns per task), M3 (hand-written briefs in `pull`) and M5 beside its baseline | Runs on a scratch instance's history with a planted case of each failure and names it |
 | **W7-03** | opus/medium | W4-17 (E4 passed, ERG-1238) | G2; 08#12 "the day of the switch" | The switch to stage 2: the four steps of 08#12 on a quiet day, lane `sonnet` first (the pilot), the other lanes when it has finished 10 tasks with none worked twice and no result lost (section 6). The owner is told the day (section 11) | Every lane on `pull`; the day recorded in the chronicle; the date starts E7.1's clock |
-| **W7-04** | opus/medium | W7-02, W7-03, 50 tasks and two weeks on `pull` | E7.1, E7.2 | Read the stage 2 period with W7-02's report; any failed condition is fixed and the period restarts from the fix (08#12); a drop in M5 of more than 15 points opens the bundle investigation (C-06) first | A verdict on E7.1 and E7.2 with the report stored in evidence |
+| **W7-04** | opus/medium | W7-02, W7-03, 50 tasks on `pull` | E7.1, E7.2 | Read the stage 2 period with W7-02's report; any failed condition is fixed and the period restarts from the fix (08#12); a drop in M5 of more than 15 points opens the bundle investigation (C-06) first | A verdict on E7.1 and E7.2 with the report stored in evidence |
 | **W7-05** | opus/medium | owner credential (W4-02), ERG-1140 | E7.3; S-18; 10#8 | The restore drill as a script (10#8 steps 1 to 4: point-in-time recovery to scratch storage, the current image on it, counts compared, RPO and RTO recorded, scratch deleted), run once now as a rehearsal so the final run in W7-12 is routine | One recorded drill within the targets of 10#8 (or the targets changed by decision); S-18 criteria pass |
 | **W7-06** | sonnet/medium | | E7.4; 10#10 | **Start now.** Each row of 10#10 not yet a full entry in 10.1 (Agents report 401, Board does not update live, Leases expiring, Signals late, 400 on every request, Migrate failed) becomes one, and is run once on a scratch instance by inducing it (a revoked token, Reverb stopped, a late lease, a wrong host, a failing migration). "Restore needed" is run by W7-05 | Every row of 10#10 is a full entry with the date it was run |
 | **W7-07** | sonnet/medium | | E7.5; OSPS L2 GV-01.01/02, GV-03.02, SA-03.01, VM-01.01, VM-03.01, VM-04.01 | **Start now.** The Level 2 documents of 09#2.4 checked against the stored OSPS report and completed: `MAINTAINERS.md` (on main) and `SECURITY.md` (on main) re-read for GV-01 and VM-01/03; the contributor guide gains its acceptance rules; a security assessment (SA-03.01, none yet); how advisories are published | Each control met in the OSPS report or named in the README as ruled out by Q5 = A |
@@ -917,9 +926,9 @@ may be thrown. A gate is a switch in the dispatcher's configuration, not a build
 |---|---|---|---|
 | **G1** | `off` to `register` | E3 has passed | Set the switch to `off`; nothing depended on Ergon |
 | **G2** | `register` to `pull` | E4 has passed (which includes the stage 1 exit test and the alerts; the restore drill is E7.3, W4-17d). One lane first (08#12 recommends the most mechanical lane); the other lanes follow when that lane has finished 10 tasks with none worked twice and no result lost | Set the switch to `register` when no attempt is open |
-| Stage 3 | `pull` to `direct` | After v1, when the measurement of E7.7 says go and the owner accepts the token cost | Set the switch to `pull` |
+| Stage 3 | `pull` to `direct` | Not planned: E7.7 is closed as stay (E7.7a). Reopening needs the measurement and the owner's yes to the token cost | Set the switch to `pull` |
 
-Phases 5 and 6 are built while stage 2 runs, so the soak of E7.1 costs no extra calendar time,
+Phases 5 and 6 are built while stage 2 runs, so
 the dashboard is built against real work, and Ergon's own build tasks are among the tasks it
 hands out. If stage 2 has to be switched back, phases 5 and 6 carry on: they need Ergon's data,
 not the switch.
@@ -1015,7 +1024,7 @@ phase relies on each, so that the phase's first task re-reads those sections bef
 | During phase 1, only on failure | A failed Part A check, or a B or R check whose fallback fails (4.3) |
 | G2 | Nothing to decide: the gate is a test. The owner is told the day of the switch (08#12) |
 | Near v1 | Registering for the best-practices badge (09#2.4: an outward act) |
-| End of phase 7 | The yes for `1.0.0` (E7.8); whether to start stage 3 (E7.7) |
+| End of phase 7 | The yes for `1.0.0` (E7.8). Stage 3 is closed as stay (E7.7a) |
 
 Already decided on 2026-12-11 and used here: Q5 = A (agents merge on green), Q-CI-1 = B, Q-CI-2
 = B, PQ-1 = A, soft delete only, 25 MB per attachment, the owner may edit their own comments,
