@@ -31,16 +31,13 @@ func Bare(route *routing.Router, _ *config.Config) {
 	plain.Handle("/mcp", closeUnread(serveMCP))
 }
 
-// drained is the longest unread body the server still reads after an answer, to keep the
-// connection. It closes the connection behind a longer one.
-const drained = 256 << 10
-
-// closeUnread says "Connection: close" on an HTTP/1 answer given before a long body was read, such
-// as a 413. Laravel Go v0.5.0 closes that connection without saying so (v0.3.0 said it), and a
-// client that sent the whole body then loses its next request to a reset (decision ERG-1973).
+// closeUnread says "Connection: close" on an HTTP/1 answer given before the body was read, such as
+// a 413. Laravel Go v0.5.0 closes that connection without saying so when the rest of the body is
+// long or slow (v0.3.0 said it), and a client that sent the whole body then loses its next request
+// to a reset (decision ERG-1973).
 func closeUnread(next http.HandlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.ProtoMajor == 1 && (r.ContentLength < 0 || r.ContentLength > drained) {
+		if r.ProtoMajor == 1 && r.ContentLength != 0 {
 			w.Header().Set("Connection", "close")
 			r.Body = &unreadBody{ReadCloser: r.Body, header: w.Header()}
 		}

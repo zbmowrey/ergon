@@ -7,9 +7,9 @@ import (
 	"testing"
 )
 
-// The server closes the connection behind a long body it did not read, so the answer says so: a
+// The server may close the connection behind a body it did not read, so the answer says so: a
 // client that kept the connection would lose its next request.
-func TestAnAnswerBeforeALongBodyIsReadClosesTheConnection(t *testing.T) {
+func TestAnAnswerBeforeTheBodyIsReadClosesTheConnection(t *testing.T) {
 	client := surfaces(t)
 	long := `{"title":"` + strings.Repeat("x", 300<<10) + `"}`
 	for _, c := range []struct {
@@ -17,8 +17,10 @@ func TestAnAnswerBeforeALongBodyIsReadClosesTheConnection(t *testing.T) {
 		status           int
 		authed           bool
 	}{
-		{"a short body, not read", "{}", "", http.StatusUnauthorized, false},
+		{"no body", "", "", http.StatusUnauthorized, false},
+		{"a short body, not read", "{}", "close", http.StatusUnauthorized, false},
 		{"a long body, not read", long, "close", http.StatusUnauthorized, false},
+		{"a short body, read", `{"title":""}`, "", http.StatusUnprocessableEntity, true},
 		{"a long body, read", long, "", http.StatusUnprocessableEntity, true},
 	} {
 		from := client
