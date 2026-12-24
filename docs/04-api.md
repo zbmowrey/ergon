@@ -550,7 +550,8 @@ Sections, in this order, emitted in this order in the JSON object:
 - **Download** (`attachment.download`, AT-3): `GET /attachments/{attachment}/content` streams
   the bytes with `Content-Type` the detected type, `Content-Length`, `ETag` the `sha256`
   (the bytes never change), `X-Content-Type-Options: nosniff`, `Content-Security-Policy:
-  sandbox` and `Cache-Control: private, max-age=31536000, immutable`. **Inline** only for
+  default-src 'none'; style-src 'unsafe-inline'; sandbox` and `Cache-Control: private,
+  max-age=31536000, immutable`. **Inline** only for
   `image/png`, `image/jpeg`, `image/gif`, `image/webp`, `text/plain` and `application/pdf`;
   every other type, SVG and HTML included, is sent `Content-Disposition: attachment`. A removed
   attachment's bytes stay downloadable by `admin` only; a redacted one is 410 `redacted`.

@@ -68,6 +68,10 @@ export interface Attachment {
     file_name: string | null;
     media_type: string | null;
     size_bytes: number | null;
+    /** The address of a stored file's bytes; null when Ergon holds none. */
+    href: string | null;
+    /** The browser shows the file in place; any other is saved. */
+    opens: boolean;
     added_by: string;
     created_at: string;
 }

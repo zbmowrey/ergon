@@ -418,6 +418,26 @@ function attachmentName(a: Attachment): string {
     return a.title ?? a.file_name ?? a.url ?? a.path ?? a.kind;
 }
 
+/** A stored file links to its bytes: one the browser shows opens beside the task, any other is saved
+ * by the server's own header. A pointer with no web address stays plain text. */
+function AttachmentLink({ a }: { a: Attachment }) {
+    const href = a.href ?? (a.url && /^https?:\/\//i.test(a.url) ? a.url : null); // a redacted address is no link
+    if (!href) return attachmentName(a);
+    return (
+        <a href={href} className="link" rel="noreferrer noopener" target={a.opens ? '_blank' : undefined}>
+            {attachmentName(a)}
+        </a>
+    );
+}
+
+/** What a click does with a stored file, or why there is nothing to click. */
+function attachmentNote(a: Attachment): string {
+    if (a.href) return a.opens ? ' · opens in a new tab' : ' · downloads';
+    if (a.kind === 'file') return ' · content removed';
+    if (a.path) return ' · path only, not stored in Ergon';
+    return '';
+}
+
 function AttachmentsSection({ attachments }: { attachments: Attachment[] }) {
     return (
         <Section title="Attachments">
@@ -427,17 +447,11 @@ function AttachmentsSection({ attachments }: { attachments: Attachment[] }) {
                 <ul className="flex flex-col gap-1 text-sm">
                     {attachments.map((a) => (
                         <li key={a.id}>
-                            <span className="text-muted">[{a.role}]</span>{' '}
-                            {a.url ? (
-                                <a href={a.url} className="link" rel="noreferrer noopener">
-                                    {attachmentName(a)}
-                                </a>
-                            ) : (
-                                attachmentName(a)
-                            )}{' '}
+                            <span className="text-muted">[{a.role}]</span> <AttachmentLink a={a} />{' '}
                             <span className="text-muted">
                                 {a.kind}
-                                {a.size_bytes !== null && ' · ' + size(a.size_bytes)} · added by {a.added_by}
+                                {a.size_bytes !== null && ' · ' + size(a.size_bytes)}
+                                {attachmentNote(a)} · added by {a.added_by}
                             </span>
                         </li>
                     ))}
