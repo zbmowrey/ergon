@@ -232,8 +232,8 @@ expiry so the caller can decide.
 ended attempt is 409 `attempt_ended`, with how it ended, who ended it, why, and who holds the task
 now; revival (CL-10) is the one exception and answers 200 with `revived: true`.
 
-**Notices** (rule CL-6). Every attempt operation's answer, `queue.claim`'s answer and the bundle
-carry `notices`: a list of `{seq, occurred_at, action, actor, summary, fields}` for what others
+**Notices** (rule CL-6). Every attempt operation's answer and `queue.claim`'s answer carry
+`notices` (the bundle does not): a list of `{seq, occurred_at, action, actor, summary, fields}` for what others
 did to the task since the holder was last told. An empty list means nothing changed. A notice of
 action `attempt.release` or `task.drop` by someone else is the "stop" C-14 asks for, and the next
 call on that attempt answers `attempt_ended`.
@@ -266,7 +266,7 @@ operation is `POST` on the row it acts on, with the operation's verb as the last
 | `task.unblock` | `POST /tasks/{task}/unblock` | produce | | | | 200 task |
 | `task.decide_approval` | `POST /tasks/{task}/decide_approval` | admin, relay | | | yes | 200 task |
 | `task.close` | `POST /tasks/{task}/close` | produce | | yes | | 200 task |
-| `task.drop` | `POST /tasks/{task}/drop` | produce | | yes | | 200 task (and `cascaded`: the children dropped) |
+| `task.drop` | `POST /tasks/{task}/drop` | produce | | yes | | 200 task. A parent with open children is refused `open_children`: drop or close them first (`cascade` and `cascaded` are not built yet, W2-36a) |
 | `task.reopen` | `POST /tasks/{task}/reopen` | produce | | | | 200 task |
 | `task.delete` | `POST /tasks/{task}/delete` | admin | | | | 200 task (soft delete: sets `deleted_at`; only a closed task) |
 | `task.restore` | `POST /tasks/{task}/restore` | admin | | | | 200 task (clears `deleted_at`) |
@@ -305,11 +305,13 @@ operation is `POST` on the row it acts on, with the operation's verb as the last
 
 Notes on the writes:
 
-- `task.create` takes every field marked P in `02-domain-model.md` section 4, plus `ready`,
-  `parent` with `inherit` (a list of the PC-6 field groups to copy), `links` (`[{kind, to,
-  note}]`) and `attachments` (non-file kinds only). `task.create_batch` takes `{items: [...]}`
-  where each item adds a `local_name`, and `parent` or a link's `to` may name another item's
-  `local_name` as `"@name"`.
+- `task.create` takes every field marked P in `02-domain-model.md` section 4, `parent_id` (a UUID,
+  not a key) among them, plus `inherit` (a list of the PC-6 field groups to copy from the parent).
+  It does not take `ready`, `links` or `attachments`: call `task.ready`, `link.add` and
+  `attachment.add` afterwards. `task.create_batch` takes `{items: [...]}` where each item is
+  `task.create`'s fields (not `inherit`) plus a `local_name`, `parent` (an id or a key) and
+  `links` (`[{kind, to, note}]`); `parent` or a link's `to` may name another item's `local_name`
+  as `"@name"`.
 - `task.tag` and `task.untag` take `{names: [...]}`; an unchanged set is not an error and
   writes no event (E-2).
 - `task.move` takes exactly one of `{before: task}`, `{after: task}`, `{top: priority}`,
@@ -498,7 +500,6 @@ Sections, in this order, emitted in this order in the JSON object:
 | `questions` | With answers, open ones first | Never |
 | `comments` | Oldest first | 2nd: the oldest dropped, the latest 20 always kept |
 | `attachments` | Role `context`, not removed: fields, and `text` for text files up to 32 KB | 1st: `text` dropped, fields kept |
-| `notices` | CL-6 | Never |
 | `available_operations` | Operation names this caller may call now | Never |
 | `truncated` | One entry per cut: `{section, omitted, fetch}` where `fetch` is the route that returns the rest | |
 
@@ -540,7 +541,7 @@ Sections, in this order, emitted in this order in the JSON object:
 
 - **Upload** (`attachment.upload`): `POST /tasks/{task}/attachments/upload` with the raw bytes
   as the body (API-14), `Content-Length` required, and the other inputs as query parameters:
-  `file_name` (required), `role`, `title`, `description`, `comment`, `attempt`. No multipart:
+  `file_name` (required), `role`, `title`, `description`, `reason`. No multipart:
   one body, one fingerprint for the idempotency key, and `curl --data-binary` is enough. The
   `Content-Type` sent is ignored: Ergon detects the media type from the bytes (section 9 of the
   model). An optional `Repr-Digest: sha-256=:…:` header (RFC 9530) is checked against the bytes
@@ -550,7 +551,8 @@ Sections, in this order, emitted in this order in the JSON object:
 - **Download** (`attachment.download`, AT-3): `GET /attachments/{attachment}/content` streams
   the bytes with `Content-Type` the detected type, `Content-Length`, `ETag` the `sha256`
   (the bytes never change), `X-Content-Type-Options: nosniff`, `Content-Security-Policy:
-  sandbox` and `Cache-Control: private, max-age=31536000, immutable`. **Inline** only for
+  default-src 'none'; style-src 'unsafe-inline'; sandbox` and `Cache-Control: private,
+  max-age=31536000, immutable`. **Inline** only for
   `image/png`, `image/jpeg`, `image/gif`, `image/webp`, `text/plain` and `application/pdf`;
   every other type, SVG and HTML included, is sent `Content-Disposition: attachment`. A removed
   attachment's bytes stay downloadable by `admin` only; a redacted one is 410 `redacted`.
@@ -605,7 +607,7 @@ Every error is an RFC 9457 problem document (`application/problem+json`), render
 | `attempt_ended` | 409 | `outcome`, `ended_by`, `ended_at`, `end_note`, `current_holder` | no: stop work on it |
 | `actor_held` | 409 | `held_reason` | after the hold is lifted |
 | `evidence_required` | 422 | | after adding `verified` |
-| `open_children` | 409 | `open_children` (keys) | after closing them |
+| `open_children` | 409 | none yet: `detail` names up to 20 keys (W2-36b) | after closing them |
 | `cycle` | 422 | `cycle` (keys in order) | no |
 | `duplicate` | 409 | `existing` (id and key, or link id) | no: use the existing row |
 | `question_closed` | 409 | `state` | as a revision, or not at all |

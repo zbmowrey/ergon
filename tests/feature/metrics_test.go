@@ -1,7 +1,6 @@
 package feature_test
 
 import (
-	"bytes"
 	"database/sql"
 	"encoding/json"
 	"log/slog"
@@ -9,8 +8,9 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"sync"
 	"testing"
+
+	"github.com/zbmowrey/ergon/tests"
 
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
@@ -52,7 +52,7 @@ func TestS19_AC2EverySurfaceIsCountedByRoutePattern(t *testing.T) {
 	authed(client).Get("/api/v1/tasks/0193c1d2-0000-7000-8000-000000000001")
 	authed(client).Get("/api/v1/nothing")
 	c := &rpc{t: t, client: authed(client)}
-	c.call("tools/call", map[string]any{"name": "task_create", "arguments": map[string]any{"title": "counted", "idempotency_key": freshKey()}},
+	c.call("tools/call", map[string]any{"name": "task_create", "arguments": map[string]any{"title": "counted", "idempotency_key": tests.FreshKey()}},
 		map[string]string{"Mcp-Protocol-Version": "2025-11-25"})
 
 	for _, k := range want {
@@ -68,37 +68,10 @@ func TestS19_AC2EverySurfaceIsCountedByRoutePattern(t *testing.T) {
 	}
 }
 
-// lines is a log sink safe for the server's goroutines.
-type lines struct {
-	mu  sync.Mutex
-	buf bytes.Buffer
-}
-
-func (l *lines) Write(p []byte) (int, error) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return l.buf.Write(p)
-}
-
-func (l *lines) all(t *testing.T) []map[string]any {
-	t.Helper()
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	var out []map[string]any
-	for line := range strings.SplitSeq(strings.TrimSpace(l.buf.String()), "\n") {
-		var m map[string]any
-		if err := json.Unmarshal([]byte(line), &m); err != nil {
-			t.Fatalf("a log line is not one JSON object: %q", line)
-		}
-		out = append(out, m)
-	}
-	return out
-}
-
 // S-19 criterion 1 and W1-16b: the request id on the answer is the one on the request's log
 // lines, and no line carries the token.
 func TestS19_AC1TheAnswerAndTheLogLinesShareOneRequestID(t *testing.T) {
-	sink := &lines{}
+	sink := &tests.Lines{}
 	opts := bootstrap.Options()
 	opts.Logger = slog.New(web.LogHandler(slog.NewJSONHandler(sink, &slog.HandlerOptions{Level: slog.LevelDebug})))
 	client := laraveltest.New(t, opts,
@@ -114,7 +87,7 @@ func TestS19_AC1TheAnswerAndTheLogLinesShareOneRequestID(t *testing.T) {
 		t.Fatalf("POST: %d, request id %q", res.Status, id)
 	}
 	found := false
-	for _, line := range sink.all(t) {
+	for _, line := range sink.All(t) {
 		if line["msg"] == "POST /api/v1/tasks 201" {
 			found = true
 			if line["request_id"] != id {

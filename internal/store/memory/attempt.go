@@ -104,9 +104,10 @@ func (s *Store) EligibleTasks(_ context.Context, q ops.ClaimQuery, limit int) ([
 	defer s.mu.Unlock()
 	order := domain.TaskSort{Key: domain.SortOrder}
 	var tasks []domain.Task
+	parents := s.parents() // once: asked per task, the scan made a peek's cost the square of the tasks
 	for _, t := range s.rows.tasks {
 		if t.DeletedAt == nil && t.Lane != nil && slices.Contains(q.Lanes, *t.Lane) && (q.AnyKind || domain.AgentKindFits(&t, q.AgentKind)) &&
-			len(domain.NotEligibleBecause(&t, s.eligibilityFacts(t), q.Now)) == 0 {
+			len(domain.NotEligibleBecause(&t, s.eligibilityFacts(t, parents), q.Now)) == 0 {
 			tasks = append(tasks, t)
 		}
 	}
@@ -118,12 +119,20 @@ func (s *Store) EligibleTasks(_ context.Context, q ops.ClaimQuery, limit int) ([
 	return ids, len(tasks), nil
 }
 
-// eligibilityFacts reads what CL-1 needs beyond t's row; the caller holds mu.
-func (s *Store) eligibilityFacts(t domain.Task) domain.EligibilityFacts {
-	var f domain.EligibilityFacts
+// parents is the ids of the tasks that have children; the caller holds mu.
+func (s *Store) parents() map[uuid.UUID]bool {
+	out := map[uuid.UUID]bool{}
 	for _, c := range s.rows.tasks {
-		f.HasChildren = f.HasChildren || (c.ParentID != nil && *c.ParentID == t.ID)
+		if c.ParentID != nil {
+			out[*c.ParentID] = true
+		}
 	}
+	return out
+}
+
+// eligibilityFacts reads what CL-1 needs beyond t's row; the caller holds mu.
+func (s *Store) eligibilityFacts(t domain.Task, parents map[uuid.UUID]bool) domain.EligibilityFacts {
+	f := domain.EligibilityFacts{HasChildren: parents[t.ID]}
 	for _, l := range s.rows.links {
 		if l.From == t.ID && l.Kind == domain.LinkDependsOn {
 			f.Dependencies = append(f.Dependencies, s.rows.tasks[l.To].Status)

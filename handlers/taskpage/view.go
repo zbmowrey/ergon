@@ -9,6 +9,7 @@ import (
 	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/domain/brief"
 	"github.com/zbmowrey/ergon/internal/core/ops"
+	"github.com/zbmowrey/ergon/services"
 )
 
 // Related is another task as the page shows it: key, title and status.
@@ -61,7 +62,8 @@ type Timeline struct {
 	More    bool    `json:"more"`
 }
 
-// Attachment is one attachment as the page lists it; downloads come with W3-05's part 5.
+// Attachment is one attachment as the page lists it. Href is set only for a file whose bytes Ergon
+// holds; Opens says the browser shows it in place, else it is saved.
 type Attachment struct {
 	ID        string  `json:"id"`
 	Kind      string  `json:"kind"`
@@ -72,6 +74,8 @@ type Attachment struct {
 	FileName  *string `json:"file_name"`
 	MediaType *string `json:"media_type"`
 	SizeBytes *int64  `json:"size_bytes"`
+	Href      *string `json:"href"`
+	Opens     bool    `json:"opens"`
 	AddedBy   string  `json:"added_by"`
 	CreatedAt string  `json:"created_at"`
 }
@@ -192,9 +196,13 @@ func (rd *reader) attachments() ([]Attachment, error) {
 	page, err := rd.core.ListAttachments(rd.ctx, rd.caller, ops.AttachmentList{Task: rd.key, Limit: ops.PageMax})
 	out := make([]Attachment, 0, len(page.Attachments))
 	for _, a := range page.Attachments {
+		var href *string
+		if a.Kind == domain.AttachmentFile && a.RedactedAt == nil {
+			href = new(filePath(a.ID.String()))
+		}
 		out = append(out, Attachment{
 			ID: a.ID.String(), Kind: a.Kind, Role: a.Role, Title: a.Title, URL: a.URL, Path: a.Path, FileName: a.FileName,
-			MediaType: a.MediaType, SizeBytes: a.SizeBytes, AddedBy: rd.who(a.AddedBy.String()), CreatedAt: stamp(a.CreatedAt),
+			MediaType: a.MediaType, SizeBytes: a.SizeBytes, Href: href, Opens: href != nil && services.FileOpens(a), AddedBy: rd.who(a.AddedBy.String()), CreatedAt: stamp(a.CreatedAt),
 		})
 	}
 	return out, err

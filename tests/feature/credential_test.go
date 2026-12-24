@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/zbmowrey/ergon/tests"
+
 	"go.laravel.com/db"
 
 	"github.com/zbmowrey/ergon/commands"
@@ -55,7 +57,7 @@ func TestTheBootstrapCommandPrintsOneOwnerTokenOnce(t *testing.T) {
 	if strings.Contains(again.Stdout+again.Stderr, "ergon_") {
 		t.Errorf("a second run printed a token: %q %q", again.Stdout, again.Stderr)
 	}
-	me := decode(t, client.WithHeader("Authorization", "Bearer "+secret).GetJSON("/api/v1/actors/me").AssertOK())
+	me := tests.Decode(t, client.WithHeader("Authorization", "Bearer "+secret).GetJSON("/api/v1/actors/me").AssertOK())
 	if actor, _ := me["actor"].(map[string]any); actor["is_owner"] != true {
 		t.Errorf("the bootstrap token speaks as %v", me["actor"])
 	}

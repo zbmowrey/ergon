@@ -20,7 +20,7 @@ import (
 
 // S-20 across phase 4's writes (W4-13): no token and no owner's words in a log line, an answer or an
 // event, and no real-looking token in any fixture. The whole catalogue is the no-leak suite's
-// (tests/feature/noleak_test.go); these run phase 4's own writes on both surfaces.
+// (tests/noleak/noleak_test.go); these run phase 4's own writes on both surfaces.
 
 // leakWords is made-up owner's text, marked so a log line or an answer holding it can be found.
 const leakWords = "Ask Mira about the heron-ledger before Friday"

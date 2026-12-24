@@ -131,8 +131,14 @@ func queryProblem(q string) issue {
 	case strings.HasPrefix(q, "?") || strings.ContainsAny(q, "\r\n#"):
 		return bad(FieldMalformed, "must be the query string of an address, without ?, # or a line break")
 	}
-	if _, err := url.ParseQuery(q); err != nil {
+	values, err := url.ParseQuery(q)
+	if err != nil {
 		return bad(FieldMalformed, "must be a query string that parses")
+	}
+	for name, all := range values {
+		if Unstorable(name) || slices.ContainsFunc(all, Unstorable) {
+			return bad(FieldMalformed, "must hold no escaped NUL or bytes that are not UTF-8") // %00, %FF: it would open to 400
+		}
 	}
 	return issue{}
 }
@@ -168,7 +174,7 @@ func NewView(in ViewSave, others []View, id uuid.UUID, now time.Time) (View, err
 		last = max(last, o.Position)
 	}
 	return View{
-		ID: id, Slug: ViewSlug(in.Name), Name: in.Name, Kind: in.Kind, Query: in.Query, Position: last + 1,
+		ID: id, Slug: ViewSlug(in.Name), Name: in.Name, Kind: in.Kind, Query: in.Query, Position: positionAfter(last),
 		Hidden: in.Hidden, CreatedAt: now, UpdatedAt: now, Version: 1,
 	}, nil
 }

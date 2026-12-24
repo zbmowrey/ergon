@@ -87,8 +87,10 @@ setup · 16 versioning and the contract lock · 17 tests and observability · 18
   phase 1 risk check (ADR-001 section 13, item 3) must make its MCP call **through** the TLS
   proxy so that this is proven, not assumed.
 - **Limits:** `MaxRequestBodyBytes` stays at the SDK default, 4 MiB (413 above it). A tool call
-  has a 10 s server deadline (provisional); `PropagateRequestCancellation: true`, so a client that
-  gives up cancels the work. A cancelled write rolls back whole (OP-3); the client cannot tell
+  has a 10 s server deadline (provisional), counted from the request's arrival, on every protocol
+  version. The HTTP request outlives it by 5 s, so that the call is answered `unavailable` (section
+  13): the SDK writes nothing once the request's own context has ended.
+  `PropagateRequestCancellation: true`, so a client of 2026-07-28 that gives up cancels the work. A cancelled write rolls back whole (OP-3); the client cannot tell
   whether it landed, which is why writes carry an idempotency key (section 5.5).
 - Pagination of `tools/list` itself: the SDK pages at 1,000 items; Ergon's set is far below that,
   so `tools/list` is one page.
@@ -158,7 +160,7 @@ Every other entity is named by its uuid (`attempt`, `question`, `comment`, `atta
 | `reason` | string, at most 500 | OP-7, the event's "why". Required where section 16.2 says so; the schema marks it required there |
 
 These are listed once here and left out of the tables in section 7. Where an operation takes
-`force` (F-1), `expected_version` (OP-5), `on_behalf_of` (A-3) or `cascade` (PC-4), the table says so.
+`force` (F-1), `expected_version` (OP-5), `on_behalf_of` (A-3), the table says so.
 
 ### 5.4 Versions
 `expected_version` is **required** on `task_update`, `task_move` and `comment_edit`, as on REST
@@ -184,18 +186,20 @@ each new intent and reuses it only to retry that intent. A 5xx-style failure (`i
   the values are the same.
 - **What a write returns** (OP-9): the shape named in its row, which always includes `task`, a
   TaskRef (section 6) with the new `version` and `last_event_seq`, so the caller need not read
-  again. Writes on a task also return `available_operations` and, for the attempt's actors, `notices`.
+  again. `actor_hold` and `actor_unhold` act on no task and return the actor; `task_create_batch`
+  returns a TaskRef for each item. The attempt tools also return `notices`. No write returns
+  `available_operations` itself: it comes in the bundle (`task_bundle`, `queue_claim`).
 - **`available_operations`** (section 15 of the domain model) is given as **tool names** on MCP:
   what this caller may call on this task now. An agent does not need the state machine to know
   its next step.
-- **`notices`** (CL-6): what others did to the task since the holder was last told, at most 20, as
-  Notice shapes. Returned by every attempt tool, by `task_bundle` and by `task_get` when the caller
-  holds the task.
+- **`notices`** (CL-6): what others did to the task since the holder was last told, at most 50, as
+  Notice shapes. Returned by every attempt tool and by `queue_claim` (empty on a new claim);
+  `task_bundle` and `task_get` carry none.
 
 ### 5.7 Annotations
 Every tool sets `openWorldHint: false` (Ergon's world is closed). Reads set `readOnlyHint: true`.
 Writes set `destructiveHint` true or false as the tables say: false where the write only adds
-(a comment, a tag, a link, an attachment, a question, usage, a heartbeat), true where it changes
+(a comment, a tag, a link, an attachment, a question, usage), true where it changes
 or ends something. `idempotentHint: true` only where repeating the same arguments changes nothing
 even without a key (`task_tag`, `task_untag`, `attachment_remove`, `actor_hold`, `actor_unhold`).
 Hints are advice to clients; the core enforces every rule regardless.
@@ -230,6 +234,7 @@ section is what they must say.
 | **TaskRow** | TaskRef + `title`, `type`, `priority`, `lane`, `attention`, `age_in_status`, `holder` (handle, if claimed), `parent` (key), `due_at`, `open_questions`. About 250 bytes |
 | **TaskSummary** | TaskRow + `status_reason`, `status_note`, `blocked_on`, the last 3 comments (each `kind`, `author`, `created_at`, the first 200 characters of `body`), `url` (the detail pane). At most 1,500 characters (P-20). As built in phase 2: W2-37a |
 | **TaskFull** | Every field of the domain model's section 4 that is set, the derived values of its section 15 (`flags`, `eligible`, `not_eligible_because`, `waiting_on`, `blocks`, `child_counts` (W3-08a), `closable`, `waiting_on_owner`, `usage_total`), `available_operations`, and the parts asked for with `include` |
+| **AttemptAnswer** | `attempt` (AttemptView), `task` (TaskRef and `status_reason`), `lease` (`{expires_at, heartbeat_seconds, late_after_seconds}`, null once the attempt has none), `notices` (Notices, `[]` when there are none), `revived` (bool: the call revived an expired attempt, CL-10) |
 | **AttemptView** | `id`, `number`, `state`, `outcome`, `holder`, `claimed_by`, `lane`, `worker_label`, `session_ref`, `model`, `claimed_at`, `started_at`, `lease_expires_at`, `lease_state`, `heartbeat_seconds`, `last_heartbeat_at`, `progress_note`, `nudge_count`; once ended: `ended_at`, `ended_by`, `end_note`, the result fields (domain model 10.2) and usage (10.3) |
 | **Comment** | The fields of the domain model's section 8 |
 | **Attachment** | The fields of section 9 except `storage_key` |
@@ -237,7 +242,7 @@ section is what they must say.
 | **Question** | The fields of section 11 |
 | **Event** | The fields of section 12; each `before` and `after` value over 200 characters is cut, with `cut: true`, unless `full_values` was asked for |
 | **Notice** | `seq`, `occurred_at`, `actor`, `on_behalf_of`, `action` (tool name), `fields` (names only), `summary` (one sentence) |
-| **Bundle** | The ten parts of section 16.3, in that order, as `task` (TaskFull without `include`), `attempt`, `parents`, `dependencies`, `links`, `earlier_attempts`, `questions`, `comments`, `context_attachments`, `notices` and `available_operations`; plus `truncated`; null fields and empty sections left out |
+| **Bundle** | The parts of section 16.3 except the open attempt and notices (they come with the claim), as `task` (TaskFull without `include`), `parents`, `dependencies`, `links`, `earlier_attempts`, `comments`, `attachments` (role `context`), `questions` and `available_operations`; plus `truncated`; null fields and empty sections left out |
 | **Truncation** | `section` (or field), `omitted` (what was left out, as a count or bytes), `fetch` (the tool and arguments that return it whole); the same entry as REST's `truncated` (`04-api.md` section 8) |
 | **Page** | `items`, `next_cursor` (absent on the last page), `truncated` (true when the byte budget, not the limit, ended the page) |
 | **ToolError** | `code` (section 16.4 of the domain model), `message`, `rule` (the rule id, such as `CL-9`), `fields` (for validation), `details` (what the code carries: the holder and lease expiry for `task_held`, the allowed operations for `invalid_transition` as tool names, the current version and changed fields for `version_conflict`, and so on), `retryable` |
@@ -253,18 +258,18 @@ Columns: **Tool**; **Who** (capability, or the role in the row, as in section 16
 
 | Tool | Who | Hint | Input | Returns |
 |---|---|---|---|---|
-| `task_create` | produce | A | **`title`**; any field the domain model marks P (sections 4.1 to 4.7, 4.9, 4.10: `description`, `type`, `external_ref`, `owner_words`, `source_kind`, `source_ref`, `source_url`, `tags`, `project`, `repo`, `area`, `priority`, the estimates, the routing fields, the nine contract fields, `due_at`, `not_before`, `custom`); `parent`; `inherit` (list of `classification`, `tags`, `lane`, `contract`; PC-6); `links` (list of `{kind, task, note}`); `attachments` (list, any kind but `file`, fields as `attachment_add`) | `task` (TaskRef), `available_operations` |
-| `task_create_batch` | produce | A | **`items`**: 1 to 50 items, each the input of `task_create` plus **`local_name`**, `parent` and `links` (`[{kind, to, note}]`); `parent` and a link's `to` may name another item as `@name` (W3-07a) | `created`: list of `{local_name, task: TaskRef}` in input order. All or none |
-| `task_update` | produce; relay with `on_behalf_of` for `owner_words` once set and for a move into a guarded lane (LN-3) | D | **`task`**; any field marked P, null to clear (OP-6); **`expected_version`**; `on_behalf_of` | `task`, `changed` (field names), `approval_cleared` (bool, AP-3), `available_operations` |
+| `task_create` | produce | A | **`title`**; any field the domain model marks P (sections 4.1 to 4.7, 4.9, 4.10: `description`, `type`, `external_ref`, `owner_words`, `source_kind`, `source_ref`, `source_url`, `tags`, `project`, `repo`, `area`, `priority`, `status_note`, `blocked_on`, the estimates, the routing fields, the nine contract fields, `due_at`, `not_before`, `custom`); `parent_id` (the parent's `id`, a UUID: a key such as `ERG-12` is refused `wrong_type`); `inherit` (list of `classification`, `tags`, `lane`, `contract`; PC-6). Links and attachments are not taken here: add them afterwards with `link_add` and `attachment_add` | `task` (TaskRef), `url` (the task's detail pane) |
+| `task_create_batch` | produce | A | **`items`**: 1 to 50 items, each the input of `task_create` (but not `inherit`) plus **`local_name`**, `parent` and `links` (`[{kind, to, note}]`); `parent` and a link's `to` may name another item as `@name` (W3-07a) | `created`: list of `{local_name, task: TaskRef}` in input order. All or none |
+| `task_update` | produce; relay with `on_behalf_of` for `owner_words` once set and for a move into a guarded lane (LN-3) | D | **`task`**; any field marked P, null to clear (OP-6); **`expected_version`**; `on_behalf_of` | `task`, `changed` (field names), `approval_cleared` (bool, AP-3) |
 | `task_tag` | produce | A I | **`task`**, **`tags`** (1 to 30 names) | `task`, `tags` (the whole set after) |
 | `task_untag` | produce | D I | **`task`**, **`tags`** | `task`, `tags` |
 | `task_move` | produce | D | **`task`**; exactly one of `before` (task), `after` (task), `top` (priority), `bottom` (priority); **`expected_version`** | `task`, `priority` (OR-2 may change it) |
 | `link_add` | produce | A | **`from`**, **`to`** (tasks), **`kind`**, `note` | `link` (Link), `task` (the `from` task) |
 | `link_remove` | produce | D | **`link`** | `task` |
-| `comment_add` | produce, consume; relay with `on_behalf_of` | A | **`task`**, **`body`**, `kind` (default `note`), `reply_to`, `attempt`, `on_behalf_of` | `comment`, `task`, `notices` |
-| `comment_edit` | the author | D | **`comment`**, **`body`**, **`expected_version`** (the comment's) | `comment`, `task` |
-| `attachment_add` | produce, consume | A | **`task`**, **`kind`** (any but `file`), the fields that kind needs (domain model section 9), `role`, `title`, `description`, `locator`, `comment`, `attempt` | `attachment`, `task` |
-| `attachment_upload` | produce, consume | A | **`task`**, **`file_name`**, exactly one of **`text`** or **`content_base64`** (section 10), `role`, `title`, `description`, `comment`, `attempt` | `attachment`, `task`, `deduplicated` (AT-2) |
+| `comment_add` | produce, consume; relay with `on_behalf_of` | A | **`task`**, **`body`**, `kind` (default `note`), `reply_to`, `on_behalf_of` (`attempt` is not taken yet, W2-31a) | `comment`, `task` |
+| `comment_edit` | the author | D | **`comment`**, **`body`**, **`expected_version`** (the comment's), `on_behalf_of` | `comment`, `task` |
+| `attachment_add` | produce, consume | A | **`task`**, **`kind`** (any but `file`), the fields that kind needs (domain model section 9: `url`, `repo`, `ref`, `path`, `external_system`, `external_id`), `role`, `title`, `description`, `locator` | `attachment`, `task` |
+| `attachment_upload` | produce, consume | A | **`task`**, **`file_name`**, exactly one of **`text`** or **`content_base64`** (section 10), `role`, `title`, `description` | `attachment`, `task`, `deduplicated` (AT-2) |
 | `attachment_update` | who added it; produce | D | **`attachment`**, `title`, `description`, `role` | `attachment`, `task` |
 | `attachment_remove` | who added it; produce | D I | **`attachment`** | `attachment`, `task` |
 
@@ -272,21 +277,21 @@ Columns: **Tool**; **Who** (capability, or the role in the row, as in section 16
 
 | Tool | Who | Hint | Input | Returns |
 |---|---|---|---|---|
-| `task_ready` | produce | D | **`task`** | `task`, `available_operations`. Status `needs_owner` when approval is pending (T-03); `not_ready` lists what is missing |
-| `task_unready` | produce | D | **`task`**, `force` | `task`, `cancelled_attempt` (id, when force ended one) |
-| `task_block` | produce | D | **`task`**, **`reason`**, `reason_code` (`manual` or `no_response`), `blocked_on`, `force` | `task`, `cancelled_attempt` |
+| `task_ready` | produce | D | **`task`** | `task`. Status `needs_owner` when approval is pending (T-03); `not_ready` lists what is missing |
+| `task_unready` | produce | D | **`task`**, `force` | `task` |
+| `task_block` | produce | D | **`task`**, **`reason`**, `reason_code` (`manual` or `no_response`), `blocked_on`, `force` | `task` |
 | `task_unblock` | produce | D | **`task`** | `task` (to `ready` or `inbox`, T-21) |
-| `task_close` | produce | D | **`task`**, **`reason`**, `force` | `task`, `cancelled_attempt` |
-| `task_drop` | produce | D | **`task`**, **`resolution`** (`wont_do`, `duplicate`, `superseded`, `obsolete`), **`reason`**, `other_task` (required for `duplicate` and `superseded`), `cascade`, `force` | `task`, `dropped_children` (TaskRefs), `withdrawn_questions` (count), `cancelled_attempt` |
+| `task_close` | produce | D | **`task`**, **`reason`**, `force` | `task` |
+| `task_drop` | produce | D | **`task`**, **`resolution`** (`wont_do`, `duplicate`, `superseded`, `obsolete`), **`reason`**, `other_task` (required for `duplicate` and `superseded`), `force`. A task with open children is refused `open_children`: drop or close the children first (deepest first), then the parent; `cascade` is not built yet (W2-36a) | `task` |
 | `task_reopen` | produce | D | **`task`**, `ready` | `task` |
 
 ### 7.3 Questions, approval and review
 
 | Tool | Who | Hint | Input | Returns |
 |---|---|---|---|---|
-| `question_ask` | produce; the attempt's actors | A | **`task`**, **`body`**, `options` (up to 8 `{key, label, detail}`), `recommendation`, `blocking` (default true), `attempt` | `question`, `task`, `notices` (a blocking question stops the lease, CL-7) |
-| `question_answer` | admin; relay with `on_behalf_of` | D | **`question`**, **`answer`** (the owner's words, verbatim), `chosen_option`, `revision` (bool, Q-6), `on_behalf_of` | `question`, `task` |
-| `question_withdraw` | the asker; produce | D | **`question`**, `note` | `question`, `task` |
+| `question_ask` | produce; the attempt's actors | A | **`task`**, **`body`**, `options` (up to 8 `{key, label, detail}`), `recommendation`, `blocking` (default true), `attempt` | `question` (`{id, key, state, answer_revision}`; `question_list` reads the rest), `task`. A blocking question stops the lease (CL-7) |
+| `question_answer` | admin; relay with `on_behalf_of` | D | **`question`**, **`answer`** (the owner's words, verbatim), `chosen_option`, `revision` (bool, Q-6), `on_behalf_of` | `question` (as `question_ask`), `task` |
+| `question_withdraw` | the asker; produce | D | **`question`**, **`note`** | `question` (as `question_ask`), `task` |
 | `task_decide_approval` | admin; relay with `on_behalf_of` | D | **`task`**, **`decision`** (`approved` or `declined`), `note` (the owner's words), `on_behalf_of` | `task` |
 | `review_accept` | admin; relay with `on_behalf_of`; produce if not the holder | D | **`task`**, `note`, `on_behalf_of` | `task` |
 | `review_request_changes` | as `review_accept` | D | **`task`**, **`note`**, `on_behalf_of` | `task` |
@@ -295,19 +300,19 @@ Columns: **Tool**; **Who** (capability, or the role in the row, as in section 16
 
 | Tool | Who | Hint | Input | Returns |
 |---|---|---|---|---|
-| `queue_claim` | consume; dispatch to name another `holder` | D | `lane` (required unless `task` is given, CL-3), `include_accepted` (LN-2), `task` (claim this one, CL-3), `holder`, `worker_label`, `session_ref`, `model`, `max_bytes` and `format` (as `task_bundle`) | Nothing eligible: `{claimed: false, eligible_count: 0}` (not an error). Else `claimed: true`, `attempt` (AttemptView), `task` (TaskRef), `lease_expires_at`, `heartbeat_seconds`, `bundle` (Bundle), or with `format: "brief"` `brief` (the Markdown brief, a string) in its place (FX-22) |
-| `attempt_start` | the attempt's actors | D | **`attempt`**, `worker_label`, `session_ref`, `model` | `attempt`, `task`, `notices` |
-| `attempt_heartbeat` | the attempt's actors | A | **`attempt`**, `progress_note` | `lease_expires_at`, `heartbeat_seconds`, `task_version`, `revived` (CL-10), `notices`. At most 1 KB when there are no notices |
-| `attempt_nudge` | dispatch | A | **`attempt`**, **`kind`** (`probe` or `nudge`), `note` | `attempt`: `{id, nudge_count, last_nudge_at, lease_state}` |
-| `attempt_release` | the attempt's actors; produce with `force` | D | **`attempt`**, **`reason`**, `force` | `attempt`, `task` |
-| `attempt_finish` | the attempt's actors | D | **`attempt`**, **`outcome`** (`done`, `partial`, `blocked`, `failed`), **`summary`**, `changed`, `commits`, `verified` (required for `done` when the task has `verification`, R-2), `findings`, `next`, `result_raw`, `blocked_on`, `usage` (the fields of 10.3) | `attempt`, `task`, `available_operations` |
-| `attempt_record_usage` | the attempt's actors; produce | A | **`attempt`**, any usage field of 10.3 | `attempt`: `{id, usage}` |
+| `queue_claim` | consume; dispatch to name another `holder` | D | `lane` (required unless `task` is given, CL-3), `include_accepted` (LN-2), `task` (claim this one, CL-3), `holder`, `worker_label`, `session_ref`, `model`, `max_bytes` and `format` (as `task_bundle`) | Nothing eligible: `{claimed: false, eligible_count: 0, waiting}` (not an error; `waiting` counts the ready tasks that cannot be claimed yet, by why). Else `claimed: true`, `accepted` (bool), `attempt`, `task`, `lease` and `notices` as in AttemptAnswer, and `bundle` (Bundle), or with `format: "brief"` `brief` (the Markdown brief, a string) in its place (FX-22) |
+| `attempt_start` | the attempt's actors | D | **`attempt`**, `worker_label`, `session_ref`, `model` | AttemptAnswer |
+| `attempt_heartbeat` | the attempt's actors | D | **`attempt`**, `progress_note` | AttemptAnswer |
+| `attempt_nudge` | dispatch | A | **`attempt`**, **`kind`** (`probe` or `nudge`), `note` | AttemptAnswer |
+| `attempt_release` | the attempt's actors; produce with `force` | D | **`attempt`**, **`reason`**, `force` | AttemptAnswer |
+| `attempt_finish` | the attempt's actors | D | **`attempt`**, **`outcome`** (`done`, `partial`, `blocked`, `failed`), **`summary`**, `changed`, `commits`, `verified` (required for `done` when the task has `verification`, R-2), `findings`, `next`, `result_raw`, `blocked_on` (usage is not taken here: record it with `attempt_record_usage`, W4-04f) | AttemptAnswer, its `attempt` with the result fields |
+| `attempt_record_usage` | the attempt's actors; produce | A | **`attempt`**, any usage field of 10.3 | AttemptAnswer, its `attempt` with the usage fields and, once finished, the result fields |
 
 ### 7.5 Holds (dispatcher)
 
 | Tool | Who | Hint | Input | Returns |
 |---|---|---|---|---|
-| `actor_hold` | dispatch, admin | D I | **`actor`** (handle), `reason` | `actor`: `{handle, held_at, held_by, held_reason}` |
+| `actor_hold` | dispatch, admin | D I | **`actor`** (handle), **`reason`** | The actor's fields themselves, not under `actor`: `id`, `handle`, `display_name`, `kind`, `agent_kind`, `capabilities`, `is_owner`, `created_at`, `disabled_at`, `last_seen_at`, `held_at`, `held_by`, `held_reason` |
 | `actor_unhold` | dispatch, admin | D I | **`actor`** | as `actor_hold` |
 
 **MCP-16** `lane.save`, `lane.archive`, `tag.update`, `actor.save`, `actor.disable`, `setting.set`
@@ -326,7 +331,7 @@ All need `read`; all carry `readOnlyHint: true`. Default and maximum sizes are i
 
 | Tool | Input | Returns |
 |---|---|---|
-| `task_get` | **`task`**; `view` (`summary`, or `full`, the default: W2-37a); `fields` (with `full`: only these fields); `include` (any of `comments`, `attachments`, `links`, `attempts`, `questions`, `children`); `include_limit` (per part) | TaskSummary, or TaskFull. `notices` when the caller holds the task. Unknown key: `not_found` with up to 3 close keys (P-20) |
+| `task_get` | **`task`**; `view` (`summary`, or `full`, the default: W2-37a); `fields` (with `full`: only these fields); `include` (any of `comments`, `attachments`, `links`, `attempts`, `questions`, `children`); `include_limit` (per part) | TaskSummary, or TaskFull. Unknown key: `not_found` with up to 3 close keys (P-20) |
 | `task_list` | Filters, all optional and combined with AND: `status` (list), `status_group` (`backlog`, `queued`, `active`, `waiting`, `closed` or `open`; default `open`), `lane`, `tags` (all of), `project`, `repo`, `area`, `type`, `priority`, `reasoning_effort`, `agent_kind` (W2-34b), `holder`, `parent`, `flag`, `attention`, `waiting_on_owner`, `eligible`, `created_after`, `created_before`, `updated_after`, `due_before`; `order` (default the one list of 13.5; or `updated_at`, `created_at`, `age_in_status`, `due_at`, each with `direction`); `fields` (extra fields on each row); `limit`; `cursor` | Page of TaskRow. Soft-deleted tasks (PQ-2) are left out; there is no `deleted` argument (FX-26) |
 | `task_search` | **`q`**; `status`; `status_group` (default `open`); `lane`; `project`; `tags`; `created_after`; `limit` (W3-06c) | `{items, truncated}`: rows of `{key, title, status, project, lane, updated_at, score, matched_field, snippet}`, best first; `snippet` at most 200 characters; under 4,000 characters unless `limit` is named. Soft-deleted tasks are left out |
 | `task_bundle` | **`task`**; `max_bytes`; `format` (`json`, default, or `brief`) | Bundle (section 9.3), or with `brief` the same bundle as one Markdown document (9.3, FX-23) |
@@ -395,7 +400,7 @@ records those rows as known and fails on any new one. The caps are owed to a lat
 | `queue_peek` | 5 | 20 | 8 KB |
 | `tag_list` | 50 | 200 | 16 KB |
 | `flow_summary` | 20 attention rows | 50 | 16 KB |
-| `attempt_heartbeat` | | | 1 KB plus at most 20 notices |
+| `attempt_heartbeat` | | | 1 KB plus at most 50 notices |
 | `attachment_download` | | | 256 KB of text, or 1 MB of bytes (section 10) |
 | Any write | | | 8 KB, except `queue_claim` (its bundle) and `task_create_batch` (one TaskRef a task) |
 
@@ -415,8 +420,8 @@ lowered, so an agent learns the rule once.
   3. `earlier_attempts`: only the latest 3 kept.
   4. `links`: left out.
   5. `dependencies`: results trimmed to `summary`.
-- **Never cut:** `task` (with its contract; section 16.3 says so), `attempt`, `parents`,
-  `questions`, `notices`, `available_operations`. A bundle exceeds its budget only by these.
+- **Never cut:** `task` (with its contract; section 16.3 says so), `parents`,
+  `questions`, `available_operations`. A bundle exceeds its budget only by these.
 - Every cut adds a Truncation entry naming the tool and arguments that return the rest
   (`attachment_download`, `comment_list`, `attempt_list` with `task`, `task_get` with `include`).
 - **`format: "brief"`** (on `task_bundle` and `queue_claim`) renders the same bundle as one
@@ -497,13 +502,14 @@ learns of changes from notices (CL-6) and the dashboard from `06-realtime.md`.
 
 Prompts are templates a person picks in their client; they never write. Each fills itself with
 reads made with the caller's token, capped at 32 KB, and asks the model to act through the tools.
+`file_task` refuses words that do not fit, since it keeps them verbatim (ERG-1794).
 
 | Prompt | Arguments | What it gives the model |
 |---|---|---|
 | `file_task` | **`words`** (the owner's request), `project` | The filing steps: `task_search` for a duplicate (10 rows); if none, `task_create` with `owner_words` verbatim, in `inbox` (T-01; then `task_ready` if the owner said it is ready, W4-17a); then `task_get` (summary) to confirm in one line (P-01, P-20) |
 | `work_task` | `task` or `lane` | The worker loop: `queue_claim`, read the bundle, `attempt_heartbeat` at the given interval, finish with evidence (R-2) or `question_ask` |
 | `owner_queue` | none | The open questions and the tasks waiting for approval or review, each with its options and recommendation, and the instruction to put them to the owner and record each answer verbatim with `question_answer`, `task_decide_approval` or `review_accept` on the owner's behalf |
-| `triage` | `lane` | The `blocked` tasks with their reason and their last attempt's summary, and the choices for each: unblock, reroute (`task_update` of `lane`), split (`task_create` with `parent`) or drop |
+| `triage` | `lane` | The `blocked` tasks with their reason and their last attempt's summary, and the choices for each: unblock, reroute (`task_update` of `lane`), split (`task_create` with `parent_id`) or drop |
 | `brief` | **`task`** | The brief of that task (C-07): `task_bundle` with `format: "brief"`, as one user message holding the Markdown. Rendered with a 32 KB budget, the prompt cap, in the same cut order; the never-cut parts may take it over. It does not advance `notified_seq`, since prompts never write (FX-24) |
 
 As built (W3-11a, W3-11b): `file_task` (needs produce), `triage` and `brief` (need read); a prompt
@@ -534,7 +540,7 @@ failures the same way (`mcp/server.go`).
 | `attempt_ended` | no | how, by whom, why, who holds the task now (CL-9) |
 | `actor_held` | later | the hold's reason |
 | `evidence_required` | no | the task's `verification` text |
-| `open_children` | no | the open children as TaskRefs (at most 20) |
+| `open_children` | no | nothing yet: `message` names up to 20 open children by key (W2-36b) |
 | `cycle` | no | the loop, as keys |
 | `duplicate` | no | the existing row |
 | `question_closed` | no | the question's state and answer |

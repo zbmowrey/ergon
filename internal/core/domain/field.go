@@ -150,6 +150,7 @@ func (f Field) checkValue(v any) issue {
 		if x.IsZero() {
 			return bad(FieldMalformed, "may not be the zero time")
 		}
+		return timeProblem(x)
 	case uuid.UUID:
 		if x == uuid.Nil {
 			return bad(FieldMalformed, "may not be the nil id")
@@ -164,7 +165,7 @@ func (f Field) checkValue(v any) issue {
 		if json.Unmarshal(x, &object) != nil || object == nil {
 			return bad(FieldWrongType, "must be a JSON object")
 		}
-		return checkCustom(object)
+		return checkCustom(x, object)
 	}
 	return issue{}
 }
@@ -188,6 +189,8 @@ func (f Field) checkString(s string) issue {
 	switch {
 	case !utf8.ValidString(s):
 		return bad(FieldMalformed, notUTF8)
+	case strings.ContainsRune(s, 0):
+		return bad(FieldMalformed, hasNUL)
 	case strings.TrimSpace(s) == "":
 		return bad(FieldMalformed, "is empty; send null for no value")
 	case f.Kind == KindEnum:

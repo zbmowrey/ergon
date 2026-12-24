@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/vite"
 
 	"github.com/zbmowrey/ergon/services"
 )
@@ -25,6 +26,23 @@ type inertiaPage struct {
 			Events []string `json:"events"`
 		} `json:"listeners"`
 	} `json:"liveProps"`
+}
+
+// partialReload makes the partial reload a browser would make of the page at path, asking for
+// only the named props. It sends the asset version the application has: with a front-end build
+// in public/build the version is not empty, and a visit without it gets a 409.
+func partialReload(t *testing.T, client *laraveltest.Client, path, component, only string) inertiaPage {
+	t.Helper()
+	// No build means no manifest and an empty version, as the Inertia middleware reads it.
+	version, _ := vite.From(client.Context()).ManifestHash()
+	res := client.WithHeader("X-Inertia", "true").WithHeader("X-Inertia-Version", version).
+		WithHeader("X-Inertia-Partial-Component", component).WithHeader("X-Inertia-Partial-Data", only).
+		Get(path)
+	var page inertiaPage
+	if err := json.Unmarshal([]byte(res.AssertOK().Body), &page); err != nil {
+		t.Fatalf("the partial reload is not JSON: %v", err)
+	}
+	return page
 }
 
 var pageJSON = regexp.MustCompile(`(?s)<script[^>]*data-page="app"[^>]*>(.*?)</script>|data-page="([^"]*)"`)

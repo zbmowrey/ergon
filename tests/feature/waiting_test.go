@@ -1,7 +1,6 @@
 package feature_test
 
 import (
-	"encoding/json"
 	"net/url"
 	"testing"
 
@@ -86,16 +85,7 @@ func TestWaitingShowsARefusalInWords(t *testing.T) {
 	actor := blindActor(t, client).ID.String()
 	blind := client.Create(factories.User, func(u *models.User) { u.ActorID = actor })
 
-	res := client.ActingAs(&blind).WithHeader("X-Inertia", "true").
-		WithHeader("X-Inertia-Partial-Component", "Waiting").
-		WithHeader("X-Inertia-Partial-Data", "approvals,review,questions").Get("/waiting")
-	var page struct {
-		Props map[string]any `json:"props"`
-	}
-	if err := json.Unmarshal([]byte(res.AssertOK().Body), &page); err != nil {
-		t.Fatalf("the partial reload is not JSON: %v", err)
-	}
-	props := page.Props
+	props := partialReload(t, client.ActingAs(&blind), "/waiting", "Waiting", "approvals,review,questions").Props
 	for _, prop := range []string{"approvals", "review", "questions"} {
 		if problem, _ := at(t, props, prop, "problem").(string); problem == "" || count(t, at(t, props, prop, "items")) != 0 {
 			t.Errorf("%s: %v; want a refusal and no rows", prop, props[prop])

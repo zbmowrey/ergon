@@ -15,6 +15,7 @@ This is a full-stack Laravel for Go application with an Inertia + React + TypeSc
 - `database/` — Migrations, seeders, and factories.
 - `resources/js/pages/` — Inertia React page components.
 - `tests/feature/` — Feature and direct component tests using `tests.New(t)`.
+- `tests/noleak/` — The no-leak suite: no token or owner's words in a log line, a refusal or an event.
 - `internal/` — Ergon's plain-Go side (core, store, transport, rest, mcp, harness). A file under `internal/` never imports `go.laravel.com`; the role map in `docs/01-architecture.md` section 4 says who may import what, and `just arch` enforces it (machine copy: `tools/rolemap/roles.json`).
 
 ## Commands

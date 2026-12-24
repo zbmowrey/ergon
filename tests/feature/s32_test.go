@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/zbmowrey/ergon/tests"
+
 	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
 	"github.com/zbmowrey/ergon/internal/rest"
@@ -45,7 +47,7 @@ func send(ctx context.Context, h http.Handler, token string, c call) int {
 		req.Header.Set("Content-Type", "application/json")
 	}
 	if method != http.MethodGet {
-		req.Header.Set("Idempotency-Key", freshKey())
+		req.Header.Set("Idempotency-Key", tests.FreshKey())
 	}
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)

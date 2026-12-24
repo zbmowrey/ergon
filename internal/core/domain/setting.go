@@ -130,6 +130,9 @@ func (s SettingDef) checkNumber(value json.RawMessage) issue {
 			return bad(FieldWrongType, "must be a whole number")
 		}
 	}
+	if _, storable := numberWrittenOut(string(bytes.TrimSpace(value))); !storable {
+		return bad(FieldOutOfRange, fmt.Sprintf("has more digits than can be stored: at most %d after the decimal point", numberFractionMax))
+	}
 	if f < s.Min {
 		return bad(FieldOutOfRange, fmt.Sprintf("must be at least %g", s.Min))
 	}

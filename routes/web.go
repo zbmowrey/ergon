@@ -25,16 +25,17 @@ import (
 // /login goes to the dashboard, the List at /tasks (07#3, W5-01).
 func Web(route *routing.Router, _ *config.Config) {
 	route.Get("/", views.Landing)
-	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
+	route.Middleware(auth.RedirectIfAuthenticated{}, frame.Storable{}).Group(func(route *routing.Router) {
 		route.Get("/login", sessions.Create).Name("login")
 		route.Post("/login", sessions.Store)
 	})
 
-	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
+	route.Middleware(auth.Authenticate{}, frame.Storable{}).Group(func(route *routing.Router) {
 		route.Get("/tasks", tasks.Index).Name("dashboard")
 		route.Get("/board", board.Show).Name("board")
 		route.Post("/board/{key}/move", board.Move)
 		route.Get("/t/{key}", taskpage.Show).Name("task")
+		route.Get("/attachments/{attachment}/content", taskpage.File)
 		route.Get("/new", taskpage.New)
 		route.Post("/tasks", taskpage.Create)
 		route.Post("/t/{key}/comments", taskpage.Comment)
