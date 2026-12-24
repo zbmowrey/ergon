@@ -65,3 +65,16 @@ func Problem(err error) (string, bool) {
 	}
 	return "", false
 }
+
+// FileHeaders are the headers a stored file's bytes go to the browser with: REST's (04#9), but
+// kept in no cache, so a file is not read again after signing out or after a redaction.
+func FileHeaders(a domain.Attachment) map[string]string {
+	h := transport.FileHeaders(a)
+	h["Cache-Control"] = "private, no-store"
+	return h
+}
+
+// FileOpens reports whether the browser shows the stored file in place; any other is saved (AT-3).
+func FileOpens(a domain.Attachment) bool {
+	return a.MediaType != nil && transport.Inline(*a.MediaType)
+}

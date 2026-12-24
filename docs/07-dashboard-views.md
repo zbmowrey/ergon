@@ -291,7 +291,9 @@ that cannot reach Ergon is marked not current, with the time it was read.
    task spent in the status it left (criterion 2). Changes made by the owner on the dashboard
    (actor the owner, surface `ui`) carry the label **break-glass** (criterion 4). A refused call
    from a former holder appears as its `attempt.stale_call` event (O-17 criterion 3).
-9. **Attachments:** by role (context, evidence), with removed ones behind "show removed".
+9. **Attachments:** by role (context, evidence), with removed ones behind "show removed". A stored
+   file links to its bytes: a type the browser may show opens in a new tab, any other is saved, and
+   the row says which. A path is plain text and says it is not stored in Ergon.
 
 **Keys:** Escape closes the pane and returns focus to the row or card it came from (O-03 criterion
 5). **Lost connection or deleted task:** the pane keeps what it showed, greyed, with "Not current —

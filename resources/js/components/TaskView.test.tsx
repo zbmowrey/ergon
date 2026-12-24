@@ -72,6 +72,8 @@ const full: TaskPageProps = {
             file_name: 'sketch.png',
             media_type: 'image/png',
             size_bytes: 2048,
+            href: '/attachments/a1/content',
+            opens: true,
             added_by: 'owner',
             created_at: '2026-12-15T00:00:00Z',
         },
@@ -106,6 +108,26 @@ describe('TaskView', () => {
         }
         expect(html).not.toContain('could not be read');
         expect(html).not.toContain('# ERG-7 Build the task page');
+    });
+
+    it('links a stored file to its bytes and says what a click does (ERG-2046)', () => {
+        const file = full.attachments![0]!;
+        const show = (a: Partial<typeof file>) =>
+            renderToStaticMarkup(<TaskView {...full} attachments={[{ ...file, ...a }]} />);
+        const picture = show({});
+        expect(picture).toMatch(/<a href="\/attachments\/a1\/content"[^>]*target="_blank"[^>]*>sketch\.png<\/a>/);
+        expect(picture).toContain('opens in a new tab');
+        const page = show({ file_name: 'page.html', opens: false });
+        expect(page).toMatch(/<a href="\/attachments\/a1\/content"[^>]*>page\.html<\/a>/);
+        expect(page).not.toContain('target="_blank"');
+        expect(page).toContain('downloads');
+        const none = { href: null, opens: false };
+        const path = show({ ...none, kind: 'path', file_name: null, size_bytes: null, path: 'docs/a.pdf' });
+        expect(path).not.toMatch(/<a [^>]*>docs\/a\.pdf/);
+        expect(path).toContain('path only, not stored in Ergon');
+        const redacted = show(none);
+        expect(redacted).not.toMatch(/<a [^>]*>sketch\.png/);
+        expect(redacted).toContain('content removed');
     });
 
     it('says who holds the task in the header and lists its attempts (W5-08)', () => {
