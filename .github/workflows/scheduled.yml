@@ -35,16 +35,12 @@ jobs:
       - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
         with:
           just-version: 1.59.0
-      - name: scans
+      - name: recipes
         run: |
           mkdir out
-          just scorecard-tools
-          s=.tools/scorecard/scorecard
-          r=--repo=github.com/${{ github.repository }}
-          export SCORECARD_EXPERIMENTAL=1
-          $s $r --show-details --format=json > out/all.json 2> out/all.err || echo "all: exit $?"
-          $s $r --checks=SBOM,Signed-Releases,Branch-Protection --show-details --format=json > out/named.json 2> out/named.err || echo "named: exit $?"
-          for l in 1 2 3; do $s $r --catalog=osps-baseline --profile=maturity-$l --format=json > out/osps$l.json 2> out/osps$l.err || echo "osps $l: exit $?"; done
+          just scorecard-scan out/scorecard.json
+          just scorecard-floor out/scorecard.json
+          just osps-report out/osps.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
