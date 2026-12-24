@@ -19,7 +19,7 @@ nothing here.
 | AC-01.01 | multi-factor sign-in to change sensitive resources | **owner to confirm** | An account setting the project's tokens cannot read |
 | AC-02.01 | new collaborators get rights by hand or the lowest | met | Collaborators are invited one by one; there are none beside the maintainer ([MAINTAINERS.md](../MAINTAINERS.md)) |
 | AC-03.01, AC-03.02 | no direct commit to `main`, no deletion of it | met | PASS in the Scorecard report; `.github/rulesets/main.json` |
-| AC-04.01 | CI permissions default to the lowest | met | Actions token read-only (`.github/settings.json`); `contents: read` at the top of every workflow |
+| AC-04.01 | CI permissions default to the lowest | met | Actions token read-only (`.github/settings.json`); `contents: read` or less at the top of every workflow |
 | BR-01.01 | untrusted CI input sanitised | met | zizmor on every pull request; Scorecard Dangerous-Workflow 10 |
 | BR-01.02 | retired from the Baseline | n/a | Still listed by Scorecard 5.7.0 |
 | BR-01.03 | untrusted code kept from CI credentials | met | `pull_request` only, never `pull_request_target`; GitHub gives forks no secrets |
@@ -48,5 +48,5 @@ nothing here.
 | VM-04.01 | known vulnerabilities published | met | GitHub Security Advisories, as [SECURITY.md](../SECURITY.md) says; none so far |
 
 Two Level 1 controls are not in the Level 2 list and are met too: BR-07.01 (no secrets in the
-repository: gitleaks on commits and history, push protection) and VM-02.01 (security contacts:
+repository: a secret scan of commits and history, push protection) and VM-02.01 (security contacts:
 [SECURITY.md](../SECURITY.md)).

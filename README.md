@@ -93,7 +93,7 @@ call to `/mcp`:
 
 Ergon is **pre-1.0** and under construction. The first build phase is done: the pipeline from a
 commit to a signed release to a running deployment works, and its gates have each been seen to
-refuse a bad change. The second build phase is done: tasks work on both REST and MCP (release 0.10.0). The third build phase is done: filing, search, batches, files, the brief and MCP resources and prompts (release 0.16.0). The fifth and sixth are done: the dashboard, then stuck and slow markers, saved views and the Workers, Flow and Settings pages. The queue and the dashboard come next. It is built on Laravel Go, which is itself in beta.
+refuse a bad change. The second build phase is done: tasks work on both REST and MCP (release 0.10.0). The third build phase is done: filing, search, batches, files, the brief and MCP resources and prompts (release 0.16.0). The fifth and sixth are done: the dashboard, then stuck and slow markers, saved views and the Workers, Flow and Settings pages. It is built on Laravel Go, which is itself in beta.
 Version 1 is meant for a private network only: it is not hardened for exposure to the internet.
 
 ## Guard rails and Scorecard
@@ -120,8 +120,8 @@ each with its evidence.
 
 - **Chosen:** a direct dependency needs a stated reason in its pull request and a licence on the
   allow-list. The standard library or a few lines of our own are preferred.
-- **Obtained:** through Go modules and pnpm only, from the lockfiles (`go.sum`, `pnpm-lock.yaml`);
-  actions are pinned by commit, base images by digest, and CI tools by version and checksum.
+- **Obtained:** the product's through Go modules and pnpm only, from the lockfiles (`go.sum`,
+  `pnpm-lock.yaml`). Actions are pinned by commit, base images by digest, CI tools by version.
 - **Tracked:** Dependabot proposes updates; every pull request is scanned for known
   vulnerabilities and licences; every release carries an SBOM.
 

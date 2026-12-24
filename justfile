@@ -830,11 +830,13 @@ scorecard-tools:
 # Scorecard over the repository, as JSON, into a file (needs GITHUB_AUTH_TOKEN): the checks the floor
 # file names, SBOM among them, which Scorecard 5.7.0 still calls experimental. With SCORECARD_COMMIT
 # set it scans that commit, which Scorecard limits to the checks that read files (a branch scan,
-# canary SC-floor); without it, the default branch with every check.
+# canary SC-floor); without it, the default branch with every one of those checks.
 scorecard-scan out="scorecard.json": scorecard-tools
     #!/usr/bin/env bash
     set -uo pipefail
-    scope=(--checks="$(jq -r '.floor | keys | join(",")' .github/scorecard-floor.json)")
+    names="$(jq -er '.floor | keys | join(",") | select(length > 0)' .github/scorecard-floor.json)" || {
+      echo "scorecard-scan: scan failed (no floor in .github/scorecard-floor.json)"; exit 2; }
+    scope=(--checks="$names")
     [ -z "$(printenv SCORECARD_COMMIT)" ] || scope=(--commit="$(printenv SCORECARD_COMMIT)")
     if ! SCORECARD_EXPERIMENTAL=1 .tools/scorecard/scorecard --repo=github.com/{{gh_repo}} "${scope[@]}" --format=json > "{{out}}.part"; then
       rm -f "{{out}}.part"; echo "scorecard-scan: scan failed (scorecard could not run)"; exit 2
@@ -855,7 +857,8 @@ scorecard-floor result="scorecard.json":
       (.checks | map({(.name): .score}) | add) as $a
       | $f[0].floor | to_entries[]
       | select(if $a[.key] == null then ($partial | not) else $a[.key] < .value end)
-      | "\(.key): \($a[.key] // "missing") is under the floor \(.value)"' --argjson partial "$partial" "{{result}}")"
+      | "\(.key): \($a[.key] // "missing") is under the floor \(.value)"' --argjson partial "$partial" "{{result}}")" || {
+      echo "scorecard-floor: scan failed (the result or the floor file could not be read)"; exit 2; }
     if [ -n "$bad" ]; then echo "$bad"; echo "scorecard-floor: findings"; exit 1; fi
     echo "scorecard-floor: every check at or above its floor"
 
@@ -1002,6 +1005,9 @@ gates-selftest:
     echo '{}' > "$t/sc-empty.json"
     just scorecard-floor "$t/sc-empty.json" >/dev/null 2>&1; rc=$?
     if [ "$rc" -eq 2 ]; then echo "ok    SC-floor: an empty result is 'scan failed' (exit 2)"; else echo "FAIL  SC-floor: an empty result gave exit $rc, want 2"; fail=1; fi
+    echo '{"checks": [1]}' > "$t/sc-odd.json"
+    just scorecard-floor "$t/sc-odd.json" >/dev/null 2>&1; rc=$?
+    if [ "$rc" -eq 2 ]; then echo "ok    SC-floor: a result jq cannot read is 'scan failed' (exit 2)"; else echo "FAIL  SC-floor: an unreadable result gave exit $rc, want 2"; fail=1; fi
     # D3: each rule of .dependency-cruiser.cjs refuses its bad input by name, the good input passes,
     # and a run that reads no source file is "scan failed", not a pass (decision PW-2a).
     d3() {
