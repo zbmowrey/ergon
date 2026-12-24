@@ -243,7 +243,7 @@ jobs:
       - name: just scorecard-floor
         run: just scorecard-floor scorecard.json
 
-  # The OSPS Baseline Level 1 report, stored as an artifact (09#2.4).
+  # The OSPS Baseline Level 2 report, stored as an artifact (09#2.4).
   osps-report:
     name: osps-report
     if: github.event.schedule != '43 3 * * *'
@@ -262,7 +262,7 @@ jobs:
         run: just osps-report osps.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: osps-baseline-level1
+          name: osps-baseline-level2
           path: osps.json
           retention-days: 90
 
