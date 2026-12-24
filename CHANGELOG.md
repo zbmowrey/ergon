@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.34.1](https://github.com/zbmowrey/ergon/compare/v0.34.0...v0.34.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **web:** Today survives a failed read of the runs (ERG-2088) ([#503](https://github.com/zbmowrey/ergon/issues/503)) ([33a791b](https://github.com/zbmowrey/ergon/commit/33a791bb14a015ed2853e1965836cf6306502f46))
+
 ## [0.34.0](https://github.com/zbmowrey/ergon/compare/v0.33.0...v0.34.0) (2026-12-24)
 
 
