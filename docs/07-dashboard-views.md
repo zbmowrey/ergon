@@ -461,7 +461,7 @@ the same way (glossary: break-glass). The history labels them (section 5 point 8
 | Comment box, kind menu (note, decision, tried, failed, worked, learned, next) | `comment.add`; editing one of the owner's own comments is `comment.edit` |
 | Attach a file, link or path; remove one | `attachment.upload`, `attachment.add`, `attachment.remove` |
 | Edit an attachment's title, description or role | `attachment.update` |
-| Withdraw a question (timeline, or Waiting on me 3.3), with a note | `question.withdraw` |
+| Withdraw an open question (under its answer form in the task page's Questions, or Waiting on me 3.3), with a required note | `question.withdraw` |
 | New task (button in the frame, section 2; title required, every other field optional; lands in `inbox` unless Ready is ticked) | `task.create` |
 | Release (O-17) | `attempt.release` with `force` and a reason |
 | Stop (O-17) | `task.block` with `force`, reason code `manual` and a reason |
@@ -545,7 +545,8 @@ per day as above, each with its count. The frame counts of section 2 come from i
 
 ## 11. Settings this doc adds or fixes
 
-All changed with `setting.set` (`admin`), audited.
+All changed with `setting.set` (`admin`), audited. The `lease` and `flow` ones
+that are times, or factors of one, have an upper bound (`02-domain-model.md` section 18).
 
 | Setting | Default | Section |
 |---|---|---|

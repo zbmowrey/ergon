@@ -32,6 +32,13 @@ func when() *Schema    { return &Schema{Type: typeString, Format: "date-time"} }
 func integer() *Schema { return &Schema{Type: typeInteger} }
 func boolean() *Schema { return &Schema{Type: "boolean"} }
 
+// leaseSeconds is a lane's own lease length (02#6), within its bounds.
+func leaseSeconds() *Schema {
+	s := integer()
+	s.Minimum, s.Maximum = new(1.0), new(float64(domain.LeaseSecondsMax))
+	return s
+}
+
 func listOf(items *Schema) *Schema { return &Schema{Type: typeArray, Items: items} }
 
 func described(s *Schema, doc string) *Schema { s.Description = doc; return s }

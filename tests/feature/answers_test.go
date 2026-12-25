@@ -105,6 +105,43 @@ func TestO10_AC5_WaitingListsQuestionsAndAnswersOne(t *testing.T) {
 	client.WithoutRedirects().Post("/questions/"+question+"/answer", url.Values{"answer": {"again"}, "back": {"bogus"}}).AssertStatus(302)
 }
 
+func TestWithdrawAQuestionFromTheDashboard(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	client = client.ActingAs(&user)
+	core := services.From(client.Context()).Core
+	task, question := askOn(t, client)
+	path := "/questions/" + question + "/withdraw"
+	form := func(note, back string) url.Values { return url.Values{"note": {note}, "back": {back}} }
+
+	// Without a note, or a known place to go back to, nothing changes and the task still waits.
+	client.WithoutRedirects().Post(path, form(" ", "waiting")).AssertStatus(302)
+	errs, _ := pageObject(t, client.Get("/waiting").Body).Props["errors"].(map[string]any)
+	if msg, _ := errs["withdraw_"+question].(string); msg == "" {
+		t.Errorf("no refusal in words under the form's key: %v", errs)
+	}
+	client.WithoutRedirects().Post(path, form("moot", "bogus")).AssertStatus(302)
+	if tk, _ := core.GetTask(client.Context(), ownerCaller, task); tk.Status != domain.StatusNeedsOwner {
+		t.Errorf("a refused withdrawal moved the task to %s", tk.Status)
+	}
+
+	client.WithoutRedirects().Post(path, form("Settled in the plan.", "waiting")).AssertRedirect("/waiting")
+	if tk, _ := core.GetTask(client.Context(), ownerCaller, task); tk.Status == domain.StatusNeedsOwner {
+		t.Errorf("the task still waits after its only question was withdrawn")
+	}
+	page := pageObject(t, client.Get("/t/"+task).AssertOK().Body)
+	if at(t, page.Props, "questions", "items", 0, "state") != "withdrawn" || at(t, page.Props, "questions", "items", 0, "withdrawn_note") != "Settled in the plan." {
+		t.Errorf("task page questions %v; want it withdrawn with its note", page.Props["questions"])
+	}
+
+	// A question that is closed already is refused, and its note stays.
+	client.WithoutRedirects().Post(path, form("again", "task")).AssertStatus(302)
+	got, err := core.ListQuestions(client.Context(), ownerCaller, ops.QuestionList{Tasks: []string{task}, States: []string{"withdrawn"}})
+	if err != nil || len(got.Questions) != 1 || *got.Questions[0].Question.WithdrawnNote != "Settled in the plan." {
+		t.Errorf("withdrawn: %+v, %v", got, err)
+	}
+}
+
 func TestAcceptAndRequestChangesFromTheDashboard(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)

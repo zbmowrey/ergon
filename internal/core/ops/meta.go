@@ -65,6 +65,7 @@ type SettingValue struct {
 	Value     json.RawMessage `json:"value"`
 	Default   any             `json:"default"`
 	Min       float64         `json:"min"`
+	Max       *float64        `json:"max"` // null: no upper bound
 	Values    []string        `json:"values"`
 	Doc       string          `json:"doc"`
 	UpdatedAt *time.Time      `json:"updated_at"`
@@ -142,6 +143,9 @@ func settingValue(d domain.SettingDef, set map[string]StoredSetting) SettingValu
 	v := SettingValue{
 		Key: d.Key, Kind: string(d.Kind), Value: def, Default: d.Default, Min: d.Min,
 		Values: append([]string{}, d.Values...), Doc: d.Doc,
+	}
+	if d.Max != 0 {
+		v.Max = &d.Max
 	}
 	if s, ok := set[d.Key]; ok {
 		at := s.UpdatedAt

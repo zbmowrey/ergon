@@ -6,9 +6,9 @@ import { Refusal } from './TaskActions';
 
 export type { Question, QuestionOption, Questions } from '../lib/questions';
 
-/** The owner's answers (W5-09; O-10, E5.5): workers' questions with an answer form, and accept or
- * request changes on a task in review. Each form posts to the server, which calls the catalogue
- * operation and writes a refusal in words under the form's own key. */
+/** The owner's answers (W5-09; O-10, E5.5): workers' questions with an answer form and a way to
+ * withdraw one, and accept or request changes on a task in review. Each form posts to the server,
+ * which calls the catalogue operation and writes a refusal in words under the form's own key. */
 
 /** Where a form goes back to: Waiting on me or the task's page. */
 export type Back = 'waiting' | 'task';
@@ -118,7 +118,41 @@ export function QuestionCard({ question: q, back, showTask }: { question: Questi
                     )}
                 </Form>
             )}
+            {q.state === 'open' && <WithdrawForm questionKey={q.key} back={back} />}
         </li>
+    );
+}
+
+/** Take an open question back with a note that says why, behind a disclosure under its answer form. */
+function WithdrawForm({ questionKey, back }: { questionKey: string; back: Back }) {
+    const noteId = `withdraw-note-${questionKey}`;
+    return (
+        <details className="mt-2" data-testid="withdraw">
+            <summary className="link inline-block cursor-pointer leading-6">Withdraw {questionKey}…</summary>
+            <Form
+                action={`/questions/${encodeURIComponent(questionKey)}/withdraw`}
+                method="post"
+                resetOnSuccess
+                options={{ preserveScroll: true }}
+                className="mt-1 flex flex-col gap-2"
+            >
+                {({ errors, processing }) => (
+                    <>
+                        <input type="hidden" name="back" value={back} />
+                        <label htmlFor={noteId} className="flex flex-col">
+                            Why it no longer needs an answer (required)
+                            <textarea id={noteId} name="note" rows={2} required className={box} />
+                        </label>
+                        <Refusal id={`${noteId}-error`} text={errors[`withdraw_${questionKey}`] ?? errors.back} />
+                        <div>
+                            <button type="submit" disabled={processing} className={plain}>
+                                Withdraw {questionKey}
+                            </button>
+                        </div>
+                    </>
+                )}
+            </Form>
+        </details>
     );
 }
 

@@ -5881,6 +5881,8 @@ components:
           type: boolean
         lease_seconds:
           type: [integer, "null"]
+          minimum: 1
+          maximum: 86400
         position:
           type: [integer, "null"]
         reason:
@@ -6002,6 +6004,8 @@ components:
               default: true
               min:
                 type: number
+              max:
+                type: [number, "null"]
               values:
                 type: array
                 items:
@@ -6800,6 +6804,8 @@ components:
         default: true
         min:
           type: number
+        max:
+          type: [number, "null"]
         values:
           type: array
           items:
