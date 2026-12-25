@@ -15,7 +15,7 @@ import (
 )
 
 const getQuestion = `-- name: GetQuestion :one
-SELECT id, number, task_id, attempt_id, asked_by, body, options, recommendation, blocking, state, answer, chosen_option, answered_by, answered_on_behalf_of, answered_at, answer_revision, withdrawn_note, created_at, closed_at FROM questions WHERE id = $1
+SELECT id, number, task_id, attempt_id, asked_by, body, options, recommendation, blocking, state, answer, chosen_option, answered_by, answered_on_behalf_of, answered_at, answer_revision, withdrawn_note, created_at, closed_at, risky FROM questions WHERE id = $1
 `
 
 func (q *Queries) GetQuestion(ctx context.Context, id uuid.UUID) (Question, error) {
@@ -41,6 +41,7 @@ func (q *Queries) GetQuestion(ctx context.Context, id uuid.UUID) (Question, erro
 		&i.WithdrawnNote,
 		&i.CreatedAt,
 		&i.ClosedAt,
+		&i.Risky,
 	)
 	return i, err
 }
@@ -49,11 +50,11 @@ const insertQuestion = `-- name: InsertQuestion :exec
 INSERT INTO questions (
 id, number, task_id, attempt_id, asked_by, body, options, recommendation, blocking, state, answer,
 chosen_option, answered_by, answered_on_behalf_of, answered_at, answer_revision, withdrawn_note,
-created_at, closed_at
+created_at, closed_at, risky
 ) VALUES (
 $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
 $12, $13, $14, $15, $16, $17,
-$18, $19
+$18, $19, $20
 )
 `
 
@@ -77,6 +78,7 @@ type InsertQuestionParams struct {
 	WithdrawnNote      sql.NullString
 	CreatedAt          time.Time
 	ClosedAt           sql.NullTime
+	Risky              bool
 }
 
 func (q *Queries) InsertQuestion(ctx context.Context, arg InsertQuestionParams) error {
@@ -100,12 +102,13 @@ func (q *Queries) InsertQuestion(ctx context.Context, arg InsertQuestionParams) 
 		arg.WithdrawnNote,
 		arg.CreatedAt,
 		arg.ClosedAt,
+		arg.Risky,
 	)
 	return err
 }
 
 const listQuestions = `-- name: ListQuestions :many
-SELECT id, number, task_id, attempt_id, asked_by, body, options, recommendation, blocking, state, answer, chosen_option, answered_by, answered_on_behalf_of, answered_at, answer_revision, withdrawn_note, created_at, closed_at FROM questions
+SELECT id, number, task_id, attempt_id, asked_by, body, options, recommendation, blocking, state, answer, chosen_option, answered_by, answered_on_behalf_of, answered_at, answer_revision, withdrawn_note, created_at, closed_at, risky FROM questions
 WHERE state = ANY(string_to_array($1::text, ','))
 AND ($2::text IS NULL OR task_id::text = ANY(string_to_array($2::text, ',')))
 AND ($3::boolean IS NULL OR blocking = $3::boolean)
@@ -159,6 +162,7 @@ func (q *Queries) ListQuestions(ctx context.Context, arg ListQuestionsParams) ([
 			&i.WithdrawnNote,
 			&i.CreatedAt,
 			&i.ClosedAt,
+			&i.Risky,
 		); err != nil {
 			return nil, err
 		}
@@ -174,7 +178,7 @@ func (q *Queries) ListQuestions(ctx context.Context, arg ListQuestionsParams) ([
 }
 
 const listTaskQuestions = `-- name: ListTaskQuestions :many
-SELECT id, number, task_id, attempt_id, asked_by, body, options, recommendation, blocking, state, answer, chosen_option, answered_by, answered_on_behalf_of, answered_at, answer_revision, withdrawn_note, created_at, closed_at FROM questions WHERE task_id = $1 ORDER BY number
+SELECT id, number, task_id, attempt_id, asked_by, body, options, recommendation, blocking, state, answer, chosen_option, answered_by, answered_on_behalf_of, answered_at, answer_revision, withdrawn_note, created_at, closed_at, risky FROM questions WHERE task_id = $1 ORDER BY number
 `
 
 func (q *Queries) ListTaskQuestions(ctx context.Context, taskID uuid.UUID) ([]Question, error) {
@@ -206,6 +210,7 @@ func (q *Queries) ListTaskQuestions(ctx context.Context, taskID uuid.UUID) ([]Qu
 			&i.WithdrawnNote,
 			&i.CreatedAt,
 			&i.ClosedAt,
+			&i.Risky,
 		); err != nil {
 			return nil, err
 		}

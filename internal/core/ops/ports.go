@@ -528,3 +528,19 @@ type QuestionQuery struct {
 	After  int64
 	Limit  int
 }
+
+// PasskeyStore holds the owner's passkeys and the challenges Ergon gave out (02#11.1). Its calls run
+// inside a unit of work.
+type PasskeyStore interface {
+	// PutPasskey stores a new passkey, or the counter, last use and removal of a stored one.
+	PutPasskey(ctx context.Context, k domain.Passkey) error
+	// Passkeys reads every passkey, removed ones too, oldest first, and locks them for the unit.
+	Passkeys(ctx context.Context) ([]domain.Passkey, error)
+	// InsertPasskeyChallenge stores a new challenge.
+	InsertPasskeyChallenge(ctx context.Context, c domain.PasskeyChallenge) error
+	// PasskeyChallenge reads one challenge, used or not, and locks it, or returns ErrNotFound.
+	PasskeyChallenge(ctx context.Context, challenge []byte) (domain.PasskeyChallenge, error)
+	// UsePasskeyChallenge marks the challenge used by the passkey at now, or returns ErrNotFound when it
+	// is not there or was used before.
+	UsePasskeyChallenge(ctx context.Context, challenge []byte, passkey uuid.UUID, now time.Time) error
+}

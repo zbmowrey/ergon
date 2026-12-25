@@ -8,4 +8,7 @@ var All = []laravel.Command{ //nolint:gochecknoglobals // framework registry the
 	&Inspire{},
 	&OwnerToken{},
 	&OwnerLogin{},
+	&PasskeyEnrol{},
+	&PasskeyList{},
+	&PasskeyRemove{},
 }

@@ -26,6 +26,7 @@ export interface TaskRow {
     /** Stuck and slow flags with their sentences, and the task's attention (W6-01). */
     flags?: Flag[] | null;
     attention?: string | null;
+    version?: number;
 }
 
 /** What a reader would notice changing in a row or card; a live refresh that changes it marks it briefly. */

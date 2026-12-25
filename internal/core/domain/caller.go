@@ -32,6 +32,9 @@ type Caller struct {
 	IdempotencyKey string
 	SessionRef     string
 	WorkerLabel    string
+	// Passkey is the passkey's answer that came with a dashboard call; nil for none. Only the pages
+	// set it: REST and MCP have no argument for it (02#11.1).
+	Passkey *PasskeyAssertion
 	// Replayed, when not nil, is set by the pipeline when it answers the call from its idempotency
 	// key's record instead of running it (IK-4): REST sends Idempotent-Replay from it.
 	Replayed *bool

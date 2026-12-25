@@ -157,7 +157,10 @@ with a note, for a question that no longer needs an answer; RF-02), and opening 
 **answer form** for a question (`question.answer` with `chosen_option` and the owner's words)
 ships in v1: the owner may answer here or in the detail pane, as well as through Conductor (owner,
 Q-CI-2 = B, 2026-12-11). The answer reaches the worker by the same path either way
-(`08-conductor-integration.md` 8.1). When a question was closed elsewhere before the form was sent,
+(`08-conductor-integration.md` 8.1). With the owner's passkey on (`02-domain-model.md` 11.1), an approval
+and a risky answer first ask the device for the passkey, here and on the task page; the Board cannot
+give an approval then, and its refusal points here. `/passkeys` adds a passkey with the console's code.
+When a question was closed elsewhere before the form was sent,
 the refusal stays above the list, with the question's key, after its form is gone.
 
 **Live:** an answer, approval or review decision made anywhere removes the item live (O-10

@@ -28,7 +28,7 @@ func TestPostgresStorePassesTheContract(t *testing.T) {
 		return storetest.Subject{
 			Unit:  unit,
 			Tasks: store, Actors: store, Lanes: store, Tags: store, Attachments: store, Blobs: store, Links: store, Comments: store, Attempts: store, Questions: store, Queue: store, Events: store, Idempotency: store, Settings: store,
-			Credentials: store, Views: store, Runs: store,
+			Credentials: store, Views: store, Runs: store, Passkeys: store,
 		}
 	})
 }

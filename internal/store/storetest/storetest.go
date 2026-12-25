@@ -30,6 +30,7 @@ type Subject struct {
 	Credentials ops.CredentialStore
 	Views       ops.ViewStore
 	Runs        ops.RunStore
+	Passkeys    ops.PasskeyStore
 }
 
 // Run runs the contract suite. newSubject returns a store with no rows; it is called once per
@@ -60,6 +61,7 @@ func Run(t *testing.T, newSubject func(t *testing.T) Subject) {
 	cases = append(cases, credentialCases...)
 	cases = append(cases, viewCases...)
 	cases = append(cases, runCases...)
+	cases = append(cases, passkeyCases...)
 	cases = append(cases, eventCases...)
 	cases = append(cases, coreCases...)
 	for _, c := range cases {

@@ -5177,6 +5177,9 @@ components:
                 format: date-time
               last_event_seq:
                 type: integer
+              risky:
+                type: boolean
+                description: The asker's mark, or an approval, which is always risky; the answer may then need the owner's passkey.
             description: A question for the owner (domain model section 11).
             required:
               - id
@@ -5190,6 +5193,7 @@ components:
               - answer_revision
               - created_at
               - last_event_seq
+              - risky
           description: With their answers, open ones first.
         available_operations:
           type: array
@@ -6672,6 +6676,9 @@ components:
           format: date-time
         last_event_seq:
           type: integer
+        risky:
+          type: boolean
+          description: The asker's mark, or an approval, which is always risky; the answer may then need the owner's passkey.
       description: A question for the owner (domain model section 11).
       required:
         - id
@@ -6686,6 +6693,7 @@ components:
         - answer_revision
         - created_at
         - last_event_seq
+        - risky
     QuestionAnswer:
       type: object
       properties:
@@ -6732,6 +6740,9 @@ components:
         blocking:
           type: boolean
           description: 'true (the default): the task waits in needs_owner; false: listed for the owner while the work goes on.'
+        risky:
+          type: boolean
+          description: 'For a deletion, money, keys, permissions or an unusual deploy: may need the owner''s passkey. An approval is always risky.'
         attempt:
           type: string
           description: 'The asking attempt: the task''s open attempt, when its holder asks.'
@@ -6810,6 +6821,9 @@ components:
                 format: date-time
               last_event_seq:
                 type: integer
+              risky:
+                type: boolean
+                description: The asker's mark, or an approval, which is always risky; the answer may then need the owner's passkey.
             description: A question for the owner (domain model section 11).
             required:
               - id
@@ -6824,6 +6838,7 @@ components:
               - answer_revision
               - created_at
               - last_event_seq
+              - risky
         next_cursor:
           type: [string, "null"]
       description: A list or a page of it.

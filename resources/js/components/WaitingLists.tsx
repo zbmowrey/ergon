@@ -10,10 +10,12 @@ export interface Section {
     items: TaskRow[];
     more: boolean;
     problem: string;
+    /** True when a decision here needs the owner's passkey (02#11.1). */
+    passkey?: boolean;
 }
 
-/** Where a decision goes: the task's key, approved or declined, and the owner's note. */
-export type Decide = (key: string, decision: 'approved' | 'declined', note: string) => void;
+/** Where a decision goes: the task as shown, approved or declined, and the owner's note. */
+export type Decide = (task: TaskRow, decision: 'approved' | 'declined', note: string) => void | Promise<void>;
 
 interface Props {
     approvals: Section;
@@ -132,7 +134,7 @@ function Approval({ task, now, onDecide, busy }: { task: TaskRow; now: Date; onD
                 <button
                     type="button"
                     disabled={busy}
-                    onClick={() => onDecide(task.key, 'approved', note)}
+                    onClick={() => void onDecide(task, 'approved', note)}
                     className="btn btn-primary"
                 >
                     ✓ Approve {task.key}
@@ -140,7 +142,7 @@ function Approval({ task, now, onDecide, busy }: { task: TaskRow; now: Date; onD
                 <button
                     type="button"
                     disabled={busy}
-                    onClick={() => onDecide(task.key, 'declined', note)}
+                    onClick={() => void onDecide(task, 'declined', note)}
                     className="btn btn-danger"
                 >
                     ✗ Decline {task.key}

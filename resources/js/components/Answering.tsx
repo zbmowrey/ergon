@@ -1,6 +1,7 @@
 import { Form, router } from '@inertiajs/react';
 import { type MouseEvent, useEffect, useState } from 'react';
 
+import { passkeyProblem, signDecision } from '../lib/passkey';
 import type { Question, Questions } from '../lib/questions';
 import { Refusal } from './TaskActions';
 
@@ -94,6 +95,32 @@ function QuestionCard({ question: q, back, showTask }: { question: Question; bac
     const options = q.options ?? [];
     const answerId = `answer-${q.key}`;
     const errKey = `answer_${q.key}`;
+    const [unsigned, setUnsigned] = useState('');
+    const [signing, setSigning] = useState(false);
+    // A risky question's form is signed first: the passkey's answer goes into its hidden field, then the
+    // form is sent as any other.
+    const sign = async (e: MouseEvent<HTMLButtonElement>) => {
+        const form = e.currentTarget.form;
+        if (!q.passkey || !form) return;
+        e.preventDefault();
+        if (!form.reportValidity()) return;
+        const field = form.elements.namedItem('passkey');
+        if (!(field instanceof HTMLInputElement)) return;
+        field.value = '';
+        setUnsigned('');
+        setSigning(true);
+        try {
+            field.value = await signDecision(
+                `/questions/${encodeURIComponent(q.key)}/passkey`,
+                Object.fromEntries(new FormData(form)),
+            );
+            form.requestSubmit();
+        } catch (err) {
+            setUnsigned(passkeyProblem(err));
+        } finally {
+            setSigning(false);
+        }
+    };
     return (
         <li data-testid="question-row" className="panel p-3 text-sm">
             <p>
@@ -110,7 +137,8 @@ function QuestionCard({ question: q, back, showTask }: { question: Question; bac
                 )}{' '}
                 <span className="text-muted">
                     · asked by {q.asked_by}
-                    {q.blocking ? ' · blocking' : ''} · {q.state}
+                    {q.blocking ? ' · blocking' : ''}
+                    {q.risky ? ' · risky' : ''} · {q.state}
                 </span>
             </p>
             <pre className="words mt-2">{q.body}</pre>
@@ -132,6 +160,7 @@ function QuestionCard({ question: q, back, showTask }: { question: Question; bac
                     {({ errors, processing }) => (
                         <>
                             <input type="hidden" name="back" value={back} />
+                            {q.passkey && <input type="hidden" name="passkey" />}
                             {options.length > 0 && (
                                 <fieldset className="flex flex-col gap-1">
                                     <legend className="font-medium">Choose an option (optional)</legend>
@@ -153,13 +182,20 @@ function QuestionCard({ question: q, back, showTask }: { question: Question; bac
                                     name="answer"
                                     rows={3}
                                     required
-                                    aria-describedby={(errors[errKey] ?? errors.back) ? `${answerId}-error` : undefined}
+                                    aria-describedby={
+                                        unsigned || (errors[errKey] ?? errors.back) ? `${answerId}-error` : undefined
+                                    }
                                     className={box}
                                 />
                             </label>
-                            <Refusal id={`${answerId}-error`} text={errors[errKey] ?? errors.back} />
+                            <Refusal id={`${answerId}-error`} text={unsigned || (errors[errKey] ?? errors.back)} />
                             <div>
-                                <button type="submit" disabled={processing} className={button}>
+                                <button
+                                    type="submit"
+                                    disabled={processing || signing}
+                                    onClick={(e) => void sign(e)}
+                                    className={button}
+                                >
                                     Answer {q.key}
                                 </button>
                             </div>

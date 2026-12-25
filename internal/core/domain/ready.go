@@ -53,6 +53,7 @@ func ApprovalPending(t *Task) bool { return t.RequiresApproval && t.ApprovedAt =
 // ApprovalLapses is rule AP-3: an approved task that has never been claimed loses its approval
 // when its goal, scope, allowed changes or lane change. The core then clears approved_at and
 // approved_by, and a ready task goes back to needs_owner (T-25).
+// With passkeys on, GuardApproval is stricter.
 func ApprovalLapses(t *Task, changed []string) bool {
 	if t.ApprovedAt == nil || t.AttemptCount > 0 {
 		return false
@@ -60,4 +61,28 @@ func ApprovalLapses(t *Task, changed []string) bool {
 	return slices.ContainsFunc(changed, func(f string) bool {
 		return slices.Contains([]string{"goal", "scope", "allowed_changes", "lane"}, f)
 	})
+}
+
+// GuardApproval keeps what the owner approved with a passkey what is worked on (02#11.1). It reports
+// whether a change from before to t clears the approval: any change of the brief does, however often the
+// task was claimed. It refuses a change that would let the task go on without that approval: dropping
+// requires_approval, or a new brief while someone holds the task, reviews it or waits on it.
+func GuardApproval(before, t *Task, changed []string) (bool, error) {
+	if before.RequiresApproval && !t.RequiresApproval {
+		return false, guarded("requires_approval", "cannot be turned off: only the owner's passkey ends the wait for an approval")
+	}
+	brief := strings.Fields("title owner_words repo lane goal scope allowed_changes verification prohibited data_handling known_context deliverable escalation")
+	i := slices.IndexFunc(changed, func(f string) bool { return slices.Contains(brief, f) })
+	if !t.RequiresApproval || t.ApprovedAt == nil || i < 0 {
+		return false, nil
+	}
+	if slices.Contains([]Status{StatusClaimed, StatusInProgress, StatusNeedsOwner, StatusInReview}, t.Status) {
+		return false, guarded(changed[i], "is part of what the owner approved: it changes only while nobody works on the task, and then the task needs a new approval")
+	}
+	return true, nil
+}
+
+func guarded(field, why string) error {
+	p := problems{bad(FieldNotAllowed, why).of(field)}
+	return p.refusal("change")
 }

@@ -575,6 +575,7 @@ A **question** is what a Consumer or Producer needs the owner to decide.
 | `options` | list<{`key`, `label`, `detail`}> | null | P C | P C O | The choices, if there are any (at most 8) |
 | `recommendation` | markdown | null | P C | P C O | What the asker would choose, and why |
 | `blocking` | bool | req | P C | P C O | Default true: the task waits in `needs_owner`. False: the question is listed for the owner and the work carries on |
+| `risky` | bool | req | P C | P C O | An answer lets something risky go on: a deletion, money, keys, permissions, a deploy outside the standing grants. The asker may raise the mark, never lower it: a question that is an approval (rule PK-2) reads true whatever was sent. It matters with 11.1 on |
 | `state` | enum(question_state) | req | S | P C O | |
 | `answer` | markdown | null* | O P | P C O | The owner's words, verbatim. Set with the answer |
 | `chosen_option` | text | null | O P | P C O | The `key` of the option chosen, if one was |
@@ -621,7 +622,57 @@ Rules:
   `approval_declined`) with the owner's note. Who may decide: as rule Q-5.
 - **AP-3** An approval covers the task as it was approved. Changing `goal`, `scope`,
   `allowed_changes` or `lane` afterwards clears `approved_at` and `approved_by` if the task has
-  not been claimed yet; a `ready` task then goes back to `needs_owner`.
+  not been claimed yet; a `ready` task then goes back to `needs_owner`. With 11.1 on, rule PK-5
+  applies instead.
+
+### 11.1 The owner's passkey (decision ERG-2543)
+
+With the setting `ERGON_APPROVAL_PASSKEY=on` (`10-hosting-and-deploy.md` section 3; off by default) the
+owner approves a risky request with a **passkey**: the device's own key, used after a fingerprint, that
+signs that one request and that one decision. A token, whatever its capabilities, and the owner's
+session by itself are refused. With the setting off nothing of this section applies, and `risky` is only
+shown.
+
+- **PK-1 What needs it.** `task.decide_approval`, both decisions, always; and `question.answer` on a
+  risky question, a revision included. Anything that does not carry the owner's passkey is refused
+  `forbidden`, with words that send the owner to Waiting on me. The refusal rolls everything back.
+- **PK-2 What is risky.** A question marked `risky`, and every question that is an approval: one with an
+  option whose key or label starts with "approve" or "decline". No caller can lower that. A task's
+  approval has no mark: it is always risky.
+- **PK-3 One request, one decision.** The page asks for a challenge for the decision it is about to send
+  (`POST /waiting/{key}/passkey`, `POST /questions/{key}/passkey`). The challenge is a hash of a fresh
+  random value and of the operation, the task or question, its version or answer revision, what the
+  owner saw of it, the decision and the owner's words. It works once, for 3 minutes. When the decision
+  arrives Ergon builds the hash again from what it is about to do, so an answer made for another
+  request, another decision, other words, or a task that changed since, does not fit.
+- **PK-4 What Ergon checks.** The statement's type, origin and site; that it was not made in another
+  site's frame; that the device verified the user (not only a touch); the ES256 signature with a
+  registered key; and that the key's counter, where it has one, went up. The used challenge keeps
+  which passkey decided what.
+- **PK-5 The approval stays with what was approved.** `requires_approval` cannot be turned off. A change
+  of the brief (`title`, `owner_words`, `repo`, `lane`, `goal`, `scope`, `allowed_changes`,
+  `verification`, `prohibited`, `data_handling`, `known_context`, `deliverable`, `escalation`) clears the
+  approval, however often the task was claimed; while the task is claimed, in progress, waiting or in
+  review such a change is refused.
+- **PK-6 Passkeys come from the console.** `ergon passkey:enrol` prints a one-time code, good for 10
+  minutes; the owner gives it to the page `/passkeys` and the device makes the key. Without the code the
+  session adds none. `passkey:list` and `passkey:remove` are console commands too. No key registered
+  means nobody can approve: enrol first, then switch the setting on.
+
+What it does not stop, so that nobody counts on it:
+
+- **Whoever administers the cluster gets round it**: they can run the console commands
+  (`user:owner-login`, `passkey:enrol`), change the setting, the image or the database. Rights on the
+  cluster must therefore be taken from workers first.
+- The device's prompt names the site, not the request. A program that drives the owner's browser can
+  start a prompt of its own, or change what the page shows. **Touch the sensor only right after pressing
+  the button yourself.** Such a program could also try to use an enrolment code: enrol with none
+  running, and check `passkey:list` afterwards.
+- The device decides how it verifies the user: some take the computer's password in place of a finger.
+- It covers these two operations. A relay token can still answer a question that is neither marked nor
+  an approval, write a `decision` comment, accept a review, consent to a guarded lane (LN-3) and
+  withdraw a question; an asker can word a risky request as a plain question. Whoever acts on an answer
+  reads `risky` and does not take a plain answer for an approval.
 
 ## 12. Audit events
 
@@ -1003,7 +1054,7 @@ dashboard each offer them under their own shapes and names, and add nothing of t
 | `attachment.upload` | produce, consume | Task; the bytes; `file_name`; `role`; `title`; `description`; `reason` | AT-1, AT-2. How bytes travel on each surface is for `04-api.md` and `05-mcp.md` | A M U |
 | `attachment.update` | who added it; produce | `title`, `description`, `role` | | A M U |
 | `attachment.remove` | who added it; produce | | Sets `removed_at` | A M U |
-| `question.ask` | produce; the attempt's actors | Task; `body`; `options`; `recommendation`; `blocking` | Q-2 (T-11, T-12). On a task someone else holds, a Producer's question cannot be blocking | A M |
+| `question.ask` | produce; the attempt's actors | Task; `body`; `options`; `recommendation`; `blocking`; `risky` | Q-2 (T-11, T-12). On a task someone else holds, a Producer's question cannot be blocking | A M |
 | `question.answer` | admin, relay | `answer`; `chosen_option`; `revision` | Q-3, Q-5, Q-6 (T-13) | A M U |
 | `question.withdraw` | the asker; produce | Note | Q-7 (T-13) | A M U |
 | `queue.claim` | consume; dispatch to name another `holder` | `lane`; `include_accepted`; a task (CL-3); `holder`; `worker_label`; `session_ref`; `model` | CL-1 to CL-5 (T-05). Returns the attempt and the bundle, or "nothing to claim" | A M |

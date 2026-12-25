@@ -52,6 +52,9 @@ type rows struct {
 	views map[uuid.UUID]domain.View
 	// runs are kept in the order they were first reported (02#22).
 	runs []domain.ScheduledRun
+	// passkeys and challenges are kept in the order they were added (02#11.1).
+	passkeys   []domain.Passkey
+	challenges []domain.PasskeyChallenge
 }
 
 type keyOf struct {
@@ -64,6 +67,7 @@ func (r rows) clone() rows {
 	return rows{
 		tasks: maps.Clone(r.tasks), actors: maps.Clone(r.actors), lanes: maps.Clone(r.lanes), tags: maps.Clone(r.tags), attachments: slices.Clone(r.attachments), blobs: maps.Clone(r.blobs), links: slices.Clone(r.links), comments: slices.Clone(r.comments), attempts: slices.Clone(r.attempts), questions: slices.Clone(r.questions), events: slices.Clone(r.events), keys: maps.Clone(r.keys),
 		settings: maps.Clone(r.settings), credentials: maps.Clone(r.credentials), views: maps.Clone(r.views), runs: slices.Clone(r.runs),
+		passkeys: slices.Clone(r.passkeys), challenges: slices.Clone(r.challenges),
 	}
 }
 

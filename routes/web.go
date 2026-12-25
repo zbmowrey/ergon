@@ -9,6 +9,7 @@ import (
 	"github.com/zbmowrey/ergon/handlers/board"
 	"github.com/zbmowrey/ergon/handlers/flow"
 	"github.com/zbmowrey/ergon/handlers/frame"
+	"github.com/zbmowrey/ergon/handlers/passkeys"
 	"github.com/zbmowrey/ergon/handlers/sessions"
 	"github.com/zbmowrey/ergon/handlers/settings"
 	"github.com/zbmowrey/ergon/handlers/taskpage"
@@ -54,7 +55,9 @@ func Web(route *routing.Router, _ *config.Config) {
 		route.Post("/workers/{handle}/hold", workers.Place)
 		route.Post("/workers/{handle}/unhold", workers.Release)
 		route.Get("/frame/since", frame.Since)
+		route.Post("/waiting/{key}/passkey", waiting.Prompt)
 		route.Post("/waiting/{key}/decide", waiting.Decide)
+		route.Post("/questions/{question}/passkey", answers.Prompt)
 		route.Post("/questions/{question}/answer", answers.Answer)
 		route.Post("/questions/{question}/withdraw", answers.Withdraw)
 		route.Post("/t/{key}/review", answers.Review)
@@ -63,6 +66,9 @@ func Web(route *routing.Router, _ *config.Config) {
 		route.Post("/views/{view}/delete", views.Delete)
 		route.Post("/views/{view}/default", views.Default)
 		route.Post("/views/{view}/move", views.Move)
+		route.Get("/passkeys", passkeys.Show).Name("passkeys")
+		route.Post("/passkeys/prompt", passkeys.Prompt)
+		route.Post("/passkeys", passkeys.Store)
 		route.Get("/settings", settings.Index).Name("settings")
 		route.Post("/settings", settings.Update)
 		route.Post("/logout", sessions.Destroy)

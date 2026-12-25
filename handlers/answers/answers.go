@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/web"
 
 	"github.com/zbmowrey/ergon/handlers/frame"
+	"github.com/zbmowrey/ergon/handlers/passkeys"
 	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
 	"github.com/zbmowrey/ergon/services"
@@ -57,6 +58,7 @@ func List(ctx context.Context, core *ops.Core, caller domain.Caller, tasks, stat
 	seen := map[string]map[string]any{}
 	for _, v := range page.Questions {
 		row := services.QuestionRow(v)
+		row["passkey"] = core.PasskeyRequired() && v.Question.Risky // an answer needs the owner's passkey (02#11.1)
 		id := v.Question.TaskID.String()
 		if _, ok := seen[id]; !ok {
 			seen[id] = taskOf(ctx, core, caller, id)
@@ -81,6 +83,28 @@ type AnswerForm struct {
 	ChosenOption string `json:"chosen_option"`
 	Revision     string `json:"revision"` // a checkbox: any value is on
 	Back         string `json:"back"`
+	Passkey      string `json:"passkey"` // the passkey's answer, where one is needed
+}
+
+// call is the form as question.answer takes it, the same for the challenge and for the answer.
+func (f *AnswerForm) call(ref string) ops.QuestionAnswer {
+	in := ops.QuestionAnswer{Question: ref, Revision: f.Revision != ""}
+	if strings.TrimSpace(f.Answer) != "" {
+		in.Answer = &f.Answer // verbatim (Q-3)
+	}
+	if c := strings.TrimSpace(f.ChosenOption); c != "" {
+		in.ChosenOption = &c
+	}
+	return in
+}
+
+// Prompt answers with the challenge the owner's passkey signs for one answer to one question.
+func Prompt(r *web.Request) *web.Response {
+	form, err := r.Validate[AnswerForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	return passkeys.Answer(services.From(r).Core.PromptAnswer(r.Context(), frame.Caller(r), form.call(r.PathValue("question"))))
 }
 
 // Rules requires a known place to go back to; the core checks the answer itself (Q-3).
@@ -96,14 +120,11 @@ func Answer(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	ref := r.PathValue("question")
-	in := ops.QuestionAnswer{Question: ref, Revision: form.Revision != ""}
-	if strings.TrimSpace(form.Answer) != "" {
-		in.Answer = &form.Answer // verbatim (Q-3)
+	caller, err := services.WithPasskey(frame.Caller(r), form.Passkey)
+	var got ops.QuestionResult
+	if err == nil {
+		got, err = services.From(r).Core.AnswerQuestion(r.Context(), caller, form.call(ref))
 	}
-	if c := strings.TrimSpace(form.ChosenOption); c != "" {
-		in.ChosenOption = &c
-	}
-	got, err := services.From(r).Core.AnswerQuestion(r.Context(), frame.Caller(r), in)
 	if err != nil {
 		return refused("answer_"+strings.ToUpper(ref), err)
 	}

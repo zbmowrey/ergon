@@ -271,7 +271,7 @@ func questionEvent(op string, before *domain.Question, q domain.Question, attemp
 
 // questionView is q as the surfaces show it, its actors by handle.
 func (c *Core) questionView(ctx context.Context, q domain.Question, t *domain.Task) QuestionView {
-	q.Key = domain.QuestionKey(q.Number)
+	q.Key, q.Risky = domain.QuestionKey(q.Number), q.NeedsPasskey()
 	v := QuestionView{Question: q, AskedBy: c.handleOf(ctx, q.AskedBy)}
 	if t != nil {
 		v.LastEventSeq = t.LastEventSeq
@@ -308,6 +308,11 @@ func (c *Core) AnswerQuestion(ctx context.Context, caller domain.Caller, in Ques
 				return nil, nil, domain.QuestionClosedError(&q, "the question was withdrawn: it takes no answer")
 			case q.State == domain.QuestionAnswered && !in.Revision:
 				return nil, nil, domain.QuestionClosedError(&q, "the question is answered: send the new answer as a revision to replace it (Q-6)")
+			}
+			if q.NeedsPasskey() {
+				if err = c.ownerPasskey(ctx, caller, answerIntent(&q, in), now); err != nil {
+					return nil, nil, err
+				}
 			}
 			before := q
 			var behalf *uuid.UUID
