@@ -60,8 +60,8 @@ func TestO14_AC1_TheTaskPageActs(t *testing.T) {
 	first, second := file("first in the inbox"), file("second in the inbox")
 
 	props := pageObject(t, client.Get("/t/"+first.Key).AssertOK().Body).Props
-	if count(t, props["menu"]) == 0 {
-		t.Fatalf("menu %v", props["menu"])
+	if menu := fmt.Sprint(props["menu"]); menu != "[task.ready task.block task.close task.drop]" {
+		t.Fatalf("an inbox task's menu %v", menu)
 	}
 
 	noRedirects := client.WithoutRedirects()

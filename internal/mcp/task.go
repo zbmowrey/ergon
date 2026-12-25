@@ -108,7 +108,15 @@ func taskGet(core *ops.Core, appURL string) handler[TaskGetInput, map[string]any
 		if err != nil {
 			return toolError(ctx, c, err), nil, nil
 		}
-		return nil, transport.Compact(transport.TaskWithJSON(got)), nil
+		out := transport.Compact(transport.TaskWithJSON(got, domain.SurfaceMCP))
+		if got.Comments != nil { // within comment_list's bytes (05#9.2)
+			page := commentPage(ops.CommentPage{Comments: got.Comments, More: got.MoreComments})
+			out[ops.IncludeComments] = page.Items
+			if page.NextCursor != "" {
+				out[transport.KeyCommentsNext] = page.NextCursor
+			}
+		}
+		return nil, out, nil
 	}
 }
 

@@ -37,20 +37,11 @@ func Menu() []string {
 	}
 }
 
-// MenuFor is the status menu for a task in status s, derived on the server from the transition
-// table (FT-m, V-2: until task.get carries available_operations), with delete on a closed task
-// and restore on a deleted one (02#13.7, O15_AC6).
-func MenuFor(s domain.Status, deleted bool) []string {
-	allowed := slices.Clone(domain.AllowedFrom(s))
-	switch {
-	case deleted:
-		allowed = append(allowed, domain.OpTaskRestore)
-	case !s.Open():
-		allowed = append(allowed, domain.OpTaskDelete)
-	}
+// MenuFor is the status menu of a task whose available_operations (task.get, V-2) are available.
+func MenuFor(available []string) []string {
 	out := []string{}
 	for _, op := range Menu() {
-		if slices.Contains(allowed, op) {
+		if slices.Contains(available, op) {
 			out = append(out, op)
 		}
 	}

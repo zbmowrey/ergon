@@ -78,6 +78,6 @@ func bundleOf(task, comment, attachment, question *Schema) *Schema {
 		opt("comments", described(listOf(comment), "Oldest first.")),
 		opt("attachments", described(listOf(attachment), "Role context, not removed.")),
 		opt("questions", described(listOf(question), "With their answers, open ones first.")),
-		opt("available_operations", described(listOf(str()), "Operations on a task the caller may call.")),
+		opt("available_operations", described(listOf(str()), "What the caller may call on the task now, by its state.")),
 		opt("truncated", described(listOf(cut), "What was cut to keep within max_bytes, in cut order.")))
 }

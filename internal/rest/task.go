@@ -79,7 +79,7 @@ func (a *api) taskGet(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, transport.TaskWithJSON(got))
+	writeJSON(w, http.StatusOK, transport.TaskWithJSON(got, domain.SurfaceAPI))
 }
 
 // taskSummary answers task.get's summary view (P-20, 05#6 TaskSummary).

@@ -27,7 +27,7 @@ func TestAttachmentAddIsListedByTaskGetWithInclude(t *testing.T) {
 func TestTaskGetRefusesAListItDoesNotInclude(t *testing.T) {
 	a := newAPI(t)
 	a.create(`{"title":"one"}`)
-	for _, name := range []string{"comments", "nope"} {
+	for _, name := range []string{"attempts", "nope"} {
 		if res := a.do(http.MethodGet, "/api/v1/tasks/ERG-1?include="+name, "", nil); res.StatusCode != http.StatusBadRequest || decode(t, res)["code"] != "invalid_parameter" {
 			t.Errorf("include=%s: %d %s", name, res.StatusCode, res.Body)
 		}

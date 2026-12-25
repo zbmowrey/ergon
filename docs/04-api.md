@@ -443,13 +443,19 @@ naming them: a filter that is silently ignored returns the wrong tasks
   `lease_state`, `attention`, `flags`, `open_questions`, `due_at`, `created_at`,
   `status_changed_at`, `age_in_status_seconds`, `version`, `last_event_seq`, `deleted_at` (null
   on a live task, so a list with `deleted=include` shows which rows are deleted; FX-27). `view=full`
-  returns the whole task, as `task.get` does without `include`.
+  returns the whole task, as `task.get` does without `include`, but no `available_operations`.
 
 ### 7.4 Includes on `task.get`
 
 `include` takes any of `comments`, `attachments`, `links`, `attempts`, `questions`,
 `children`. Each included list is capped at 50 rows with a `next_cursor` for the list route;
 anything else is 400 `invalid_parameter`. History is never included: it has its own route.
+As built (ERG-2348): `attempts` is refused until a task builds it; `comments` are the oldest 50,
+and `comments_next_cursor`, present only when more follow, is the `cursor` for
+`GET /tasks/{task}/comments`; the other lists carry no cursor yet.
+
+Without `include` too, `task.get` answers `available_operations` (section 8), except with
+`view=summary`.
 
 `task.get` and `task.history` still return a soft-deleted task, with `deleted_at` set; every
 other read (`task.list` by default, `task.search`, `queue.peek`, `flow.summary`) leaves it out.
@@ -500,7 +506,7 @@ Sections, in this order, emitted in this order in the JSON object:
 | `questions` | With answers, open ones first | Never |
 | `comments` | Oldest first | 2nd: the oldest dropped, the latest 20 always kept |
 | `attachments` | Role `context`, not removed: fields, and `text` for text files up to 32 KB | 1st: `text` dropped, fields kept |
-| `available_operations` | Operation names this caller may call now | Never |
+| `available_operations` | The operations on this task that the caller's capabilities and the task's state allow now; `task.get` answers the same list (ERG-2348) | Never |
 | `truncated` | One entry per cut: `{section, omitted, fetch}` where `fetch` is the route that returns the rest | |
 
 - **Budget** (API-13). `max_bytes` (default 262144, from 16384 to 2097152) bounds the encoded

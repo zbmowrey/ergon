@@ -26,7 +26,7 @@ func TestAttachmentAddAndTaskGetInclude(t *testing.T) {
 	if list, _ := task["attachments"].([]any); got.IsError || len(list) != 1 {
 		t.Errorf("task_get with include: %v", task)
 	}
-	if res := call(t, cs, "task_get", map[string]any{"task": "ERG-1", "include": []string{"comments"}}); toolCode(t, res) != "validation_failed" {
-		t.Errorf("include=comments: %v", res.StructuredContent)
+	if res := call(t, cs, "task_get", map[string]any{"task": "ERG-1", "include": []string{"attempts"}}); toolCode(t, res) != "validation_failed" {
+		t.Errorf("include=attempts: %v", res.StructuredContent)
 	}
 }

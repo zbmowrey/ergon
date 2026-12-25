@@ -908,7 +908,7 @@ never accepted in a write.
 | `waiting_on_owner` | task | True when the status is `needs_owner` or `in_review`, or any question is open |
 | `usage_total` | task | Each usage figure summed over the task's attempts; null where no attempt reported it |
 | `changed_since(v)` | task | The fields changed after version `v`, from the events |
-| `available_operations` | task | The operations of section 16 that would be accepted now from this caller. It lets an agent or the dashboard see the allowed next steps without knowing the state machine |
+| `available_operations` | task | The operations of section 16 that would be accepted now from this caller. It lets an agent or the dashboard see the allowed next steps without knowing the state machine. As built, the task, comment, attachment and link operations, by capability and state (ERG-2348) |
 | `flags` | task | The list of problem flags below, each with `code`, `level`, `since` and a sentence in words |
 | `attention` | task | `stuck` if any flag is at that level, else `slow` if any is, else `none` |
 

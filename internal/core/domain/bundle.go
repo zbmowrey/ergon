@@ -23,7 +23,7 @@ type Bundle struct {
 	Attachments []BundleAttachment
 	// Questions are its questions with their answers, open ones first (04#8; never cut).
 	Questions []BundleQuestion
-	// Operations are the operations on a task the caller may call (available_operations).
+	// Operations are the operations on the task the caller may call now (available_operations).
 	Operations []string
 	// Cuts are what was left out to keep within the budget, in the cut order.
 	Cuts []Cut

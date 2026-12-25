@@ -251,8 +251,8 @@ func operations() []Operation {
 		dropOp(),
 		{Name: ops.OpTaskGet, args: []member{
 			taskArg(),
-			{name: "include", only: domain.SurfaceAPI, schema: described(str(), "Lists to add to the task, comma separated: attachments, links, children (the first 50 of each).")},
-			{name: "include", only: domain.SurfaceMCP, schema: described(listOf(oneOfWords("attachments", "links", "children")), "Lists to add to the task: attachments, links, children (the first 50 of each).")},
+			{name: "include", only: domain.SurfaceAPI, schema: described(str(), "Lists to add to the task, comma separated: comments, attachments, links, children (the first 50 of each).")},
+			{name: "include", only: domain.SurfaceMCP, schema: described(listOf(oneOfWords("comments", "attachments", "links", "children")), "Lists to add to the task: comments, attachments, links, children (the first 50 of each).")},
 			opt("view", described(oneOfWords("full", "summary"),
 				"full (the default): every field. summary: the key fields, the last 3 notes and the link, within 1,500 characters; no include.")),
 		}, Result: TaskGot(), Status: ok},

@@ -73,7 +73,7 @@ func Show(r *web.Request) *web.Response {
 	props["attempts"] = attempts
 	props["brief"] = text
 	props["version"] = live(got.Task)
-	props["menu"] = MenuFor(got.Task.Status, got.Task.DeletedAt != nil)
+	props["menu"] = MenuFor(got.Operations)
 	props["editable"] = EditableFields(rd.laneKeys())
 	props["zone"] = loc.String()
 	props["link_kinds"] = LinkKinds()

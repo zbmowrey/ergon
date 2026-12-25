@@ -64,14 +64,25 @@ func (m *model) getAs(rt *rapid.T, c domain.Caller, ref, view string, want *doma
 		}
 		return s.Task, err
 	case "full":
-		include := rapid.SampledFrom([][]string{nil, {ops.IncludeAttachments}, {ops.IncludeLinks}}).Draw(rt, "include")
+		include := rapid.SampledFrom([][]string{nil, {ops.IncludeAttachments}, {ops.IncludeLinks}, {ops.IncludeComments}}).Draw(rt, "include")
 		w, err := m.h.GetTaskWith(ctx, c, ref, include)
 		if err == nil && want != nil && slices.Contains(include, ops.IncludeLinks) && len(w.Links) != m.linksOf(want.ID) {
 			rt.Fatalf("task.get %s with links answered %d links; the model holds %d", ref, len(w.Links), m.linksOf(want.ID))
 		}
+		if n := m.commentsOnAsked(want, include); err == nil && (len(w.Comments) != min(n, ops.IncludeMax) || w.MoreComments != (n > ops.IncludeMax)) {
+			rt.Fatalf("task.get %s with %v answered %d comments, more %v; the model holds %d", ref, include, len(w.Comments), w.MoreComments, n)
+		}
 		return w.Task, err
 	}
 	return m.h.GetTask(ctx, c, ref)
+}
+
+// commentsOnAsked is how many comments the model holds on task when include asks for them, else 0.
+func (m *model) commentsOnAsked(task *domain.Task, include []string) int {
+	if task == nil || !slices.Contains(include, ops.IncludeComments) {
+		return 0
+	}
+	return m.commentsOn(task)
 }
 
 // lastNotes are the last ops.SummaryNotes comments of task, oldest first.
