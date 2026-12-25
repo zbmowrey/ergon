@@ -861,9 +861,9 @@ record. No new story; S-18 (backups and a proven restore) moved here from phase 
 - **E7.2 Measures M3 to M5** (section 8) are reported from that period; M3 and M4 pass.
 - **E7.3 Restore drill on record** (10#8, S-18; moved from E4.5 by W4-17d). The cluster's daily
   restore test is the drill (owner, ERG-2063): the newest backup is restored to scratch storage and
-  the task, comment and event counts match production within its limits; date, restore point, time taken and data gap
-  are recorded, and they are within the targets or the targets were changed by decision. No older
-  than 90 days at `1.0.0`. Not asked: a start of the image on the restored data, or a chosen time.
+  the task, comment and event counts match production within its limits; date, restore point, time
+  taken and data gap are recorded, and they are within the targets or the targets were changed by
+  decision. No older than 90 days at `1.0.0`. Not asked: a start of the image on the restored data, or a chosen time.
 - **E7.4 Runbook.** Every row of 10#10 is a full entry that has been run once.
 - **E7.5 Standards.** The OSPS Level 2 report is stored (less what Q5 = A rules out, said in the
   README); every Scorecard check is at or above its v1 target in 09#2.4.
