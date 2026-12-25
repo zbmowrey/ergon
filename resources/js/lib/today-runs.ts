@@ -23,15 +23,24 @@ export function isSilent(run: RunRow, asOf: Date): boolean {
     return asOf.getTime() - new Date(run.last_reported_at).getTime() > SILENT_MS;
 }
 
-/** The counts in words; a silent run counts as silent, not as running, and an unread list is never 0. */
+/**
+ * The counts in words, each open run counted once. A silent run counts as silent, not as running, but one that
+ * waits for somebody stays with the waiting ones, which say how many of them are also silent. An unread list is never 0.
+ */
 export function runCounts({ open, ended, ended_states }: TodayRunsData, asOf: Date): string {
     const counts: Record<string, number> = {};
+    let waitingSilent = 0;
     for (const r of open?.items ?? []) {
-        const word = isSilent(r, asOf) ? 'silent' : runWord(r.state);
+        const silent = isSilent(r, asOf);
+        const waiting = r.state === 'waiting';
+        if (silent && waiting) waitingSilent++;
+        const word = silent && !waiting ? 'silent' : runWord(r.state);
         counts[word] = (counts[word] ?? 0) + 1;
     }
-    const words = (names: string[]) => names.filter((n) => counts[n]).map((n) => `${counts[n]} ${n}`);
-    const now = open?.problem ? ['open jobs unavailable'] : words(['running', 'needs somebody', 'silent']);
+    const also = (name: string) =>
+        name === runWord('waiting') && waitingSilent ? ` (${waitingSilent} also silent)` : '';
+    const words = (names: string[]) => names.filter((n) => counts[n]).map((n) => `${counts[n]} ${n}${also(n)}`);
+    const now = open?.problem ? ['open jobs unavailable'] : words(['running', runWord('waiting'), 'silent']);
     if (open?.more) now.push('more open');
     const ends = Object.keys(STATES)
         .filter((s) => ended_states[s])

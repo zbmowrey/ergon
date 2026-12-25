@@ -65,6 +65,18 @@ describe('TodayRuns', () => {
         expect(onTime).not.toContain('may have stopped');
     });
 
+    it('keeps a silent job that waits for somebody among the waiting ones, counted once', () => {
+        const late = { last_reported_at: '2026-12-22T16:15:00Z' };
+        const waiting = run({ id: 'b', state: 'waiting', ...late });
+        const alone = render(data({ open: list([waiting]) }));
+        expect(alone).toContain('data-testid="runs-counts">1 needs somebody (1 also silent)<');
+        expect(alone).toContain('No report for 45 min: may have stopped');
+        const mixed = render(
+            data({ open: list([run(), waiting, run({ id: 'c', state: 'waiting' }), run({ id: 'd', ...late })]) }),
+        );
+        expect(mixed).toContain('>1 running · 2 needs somebody (1 also silent) · 1 silent<');
+    });
+
     it('tells no jobs from no feed, and an idle scheduler from neither', () => {
         const none = render(data());
         expect(none).toContain('No open job is reported.');
