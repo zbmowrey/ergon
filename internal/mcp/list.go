@@ -25,9 +25,9 @@ func listTools(core *ops.Core) sdk.Middleware {
 			entries[ToolName(e.Name)] = e
 		}
 	}
-	needs := map[string]domain.Capability{}
+	byName := map[string]prompt{}
 	for _, p := range prompts(core) {
-		needs[p.def.Name] = p.needs
+		byName[p.def.Name] = p
 	}
 	return func(next sdk.MethodHandler) sdk.MethodHandler {
 		return func(ctx context.Context, method string, req sdk.Request) (sdk.Result, error) {
@@ -49,7 +49,7 @@ func listTools(core *ops.Core) sdk.Middleware {
 				})
 				list.CacheScope = scopePrivate
 			case *sdk.ListPromptsResult: // a prompt is shown to a caller who holds what it needs (05#12)
-				list.Prompts = slices.DeleteFunc(list.Prompts, func(p *sdk.Prompt) bool { return !slices.Contains(caps, needs[p.Name]) })
+				list.Prompts = slices.DeleteFunc(list.Prompts, func(p *sdk.Prompt) bool { return !byName[p.Name].allows(caps) })
 				list.CacheScope = scopePrivate
 			case *sdk.ListResourcesResult: // resources are reads (05#11)
 				list.Resources = slices.DeleteFunc(list.Resources, func(*sdk.Resource) bool { return !reads })

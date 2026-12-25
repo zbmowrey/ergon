@@ -45,6 +45,9 @@ func TestResourcesAnswerAsTheirTools(t *testing.T) {
 	if res := call(t, cs, "task_create", map[string]any{"title": "Seen by URI", "scope": "This", "idempotency_key": "k-1"}); res.IsError {
 		t.Fatal(res)
 	}
+	if res := call(t, cs, "question_ask", map[string]any{"task": "ERG-1", "body": "Which one?", "idempotency_key": "k-2"}); res.IsError {
+		t.Fatal(res)
+	}
 	events := call(t, cs, "event_list", map[string]any{}).StructuredContent
 	for _, c := range []struct {
 		uri, tool string
@@ -52,6 +55,7 @@ func TestResourcesAnswerAsTheirTools(t *testing.T) {
 	}{
 		{"ergon://tasks/ERG-1", "task_get", map[string]any{"task": "ERG-1", "view": "summary"}},
 		{"ergon://tasks/ERG-1/bundle", "task_bundle", map[string]any{"task": "ERG-1"}},
+		{"ergon://questions/open", "question_list", map[string]any{}},
 		{"ergon://meta", "meta_describe", map[string]any{"part": "index"}},
 	} {
 		got, err := readJSON(t, cs, c.uri)
@@ -88,8 +92,8 @@ func mustJSON(t *testing.T, v any) string {
 // TestE3_3AWorkerTokenListsOnlyWhatAWorkerMayUse: E3.3 in process. A worker's token (read and
 // consume, 05#15) lists exactly the tools those allow and none that need produce, dispatch, relay
 // or admin, each within 64 characters with Claude Code's prefix (05#15); it sees the resources and
-// the read prompts, not file_task, which it may not get. The owner sees all three prompts and the
-// resources of 05#11 built so far (W3-11a); a token without read sees no resource or prompt.
+// the prompts to read and to work, not file_task, which it may not get, nor owner_queue. The owner
+// sees every prompt and the resources of 05#11; a token that only consumes sees work_task alone.
 func TestE3_3AWorkerTokenListsOnlyWhatAWorkerMayUse(t *testing.T) {
 	h := harness.NewCore(t)
 	c := cfg
@@ -101,7 +105,7 @@ func TestE3_3AWorkerTokenListsOnlyWhatAWorkerMayUse(t *testing.T) {
 	if got, want := toolNames(t, cs), allowedTools(worker); !slices.Equal(got, want) {
 		t.Errorf("a worker lists %v, want %v", got, want)
 	}
-	if names := promptNames(t, cs); !slices.Equal(names, []string{"brief", "triage"}) {
+	if names := promptNames(t, cs); !slices.Equal(names, []string{"brief", "triage", "work_task"}) {
 		t.Errorf("a worker's prompts: %v", names)
 	}
 	_, err := cs.GetPrompt(context.Background(), &sdk.GetPromptParams{Name: "file_task", Arguments: map[string]string{"words": "x"}})
@@ -109,17 +113,17 @@ func TestE3_3AWorkerTokenListsOnlyWhatAWorkerMayUse(t *testing.T) {
 		t.Errorf("file_task for a worker: %v", err)
 	}
 	owner := ownerSession(t)
-	if names := promptNames(t, owner); !slices.Equal(names, []string{"brief", "file_task", "triage"}) {
+	if names := promptNames(t, owner); !slices.Equal(names, []string{"brief", "file_task", "owner_queue", "triage", "work_task"}) {
 		t.Errorf("the owner's prompts: %v", names)
 	}
 	for _, s := range []*sdk.ClientSession{cs, owner} {
-		if uris := resourceURIs(t, s); !slices.Equal(uris, []string{"ergon://attachments/{id}", "ergon://meta", "ergon://tasks/{task}", "ergon://tasks/{task}/bundle"}) {
+		if uris := resourceURIs(t, s); !slices.Equal(uris, []string{"ergon://attachments/{id}", "ergon://meta", "ergon://questions/open", "ergon://tasks/{task}", "ergon://tasks/{task}/bundle"}) {
 			t.Errorf("resources: %v", uris)
 		}
 	}
 	consume := []domain.Capability{domain.CapConsume}
 	nothing := session(t, srv.URL, harness.Token(t, h, "consumer", consume, consume))
-	if uris, names := resourceURIs(t, nothing), promptNames(t, nothing); len(uris)+len(names) != 0 {
+	if uris, names := resourceURIs(t, nothing), promptNames(t, nothing); len(uris) != 0 || !slices.Equal(names, []string{"work_task"}) {
 		t.Errorf("a token without read sees %v %v", uris, names)
 	}
 }

@@ -17,20 +17,20 @@ import (
 
 // The resources of 05#11 (MCP-15) built so far: conveniences over reads, each answering exactly
 // what its read tool answers with default arguments, as application/json; a file's resource is
-// its bytes, as attachment_download carries them. The open questions come with question_list
-// (phase 4); W3-11a.
+// its bytes, as attachment_download carries them.
 const (
 	uriTasks     = "ergon://tasks/"
 	uriTask      = uriTasks + "{task}"
 	bundleSuffix = "/bundle"
 	uriBundle    = uriTask + bundleSuffix
+	uriQuestions = "ergon://questions/open"
 	uriMeta      = "ergon://meta"
 	mimeJSON     = "application/json"
 )
 
 func addResources(s *sdk.Server, core *ops.Core, appURL string) {
 	s.AddResourceTemplate(&sdk.ResourceTemplate{
-		URITemplate: uriTask, Name: "task", MIMEType: mimeJSON,
+		URITemplate: uriTask, Name: argTask, MIMEType: mimeJSON,
 		Description: "A task's summary view, as task_get with view summary",
 	}, readResource(func(ctx context.Context, c domain.Caller, uri string) (any, error) {
 		key, ok := taskOf(uri, "")
@@ -71,6 +71,16 @@ func addResources(s *sdk.Server, core *ops.Core, appURL string) {
 		res.CacheScope = scopePrivate
 		return res, nil
 	})
+	s.AddResource(&sdk.Resource{
+		URI: uriQuestions, Name: "open_questions", MIMEType: mimeJSON,
+		Description: "The open questions, oldest first, as question_list with no filter",
+	}, readResource(func(ctx context.Context, c domain.Caller, _ string) (any, error) {
+		page, err := core.ListQuestions(ctx, c, ops.QuestionList{})
+		if err != nil {
+			return nil, err
+		}
+		return transport.QuestionPageJSON(page), nil
+	}))
 	s.AddResource(&sdk.Resource{
 		URI: uriMeta, Name: "meta", MIMEType: mimeJSON,
 		Description: "What is valid, by part and size, as meta_describe with part index",
