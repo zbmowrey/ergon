@@ -89,6 +89,26 @@ func TestDecodeTaskInputNamesEveryValueOfTheWrongType(t *testing.T) {
 	}
 }
 
+// A whole number past int64 is refused as out_of_range, like one just over the field's bound, in
+// every whole-number field a Producer writes (ERG-2321).
+func TestAWholeNumberPastInt64IsOutOfRange(t *testing.T) {
+	for _, f := range domain.TaskFields() {
+		if f.Kind != domain.KindInt || !f.WritableBy(domain.WriterProducer) {
+			continue
+		}
+		for _, v := range []string{"99999999999999999999", "-99999999999999999999"} {
+			in, err := transport.DecodeTaskInput(map[string]json.RawMessage{f.Name: json.RawMessage(v)})
+			if err == nil {
+				err = domain.CheckInput(in, domain.WriterProducer)
+			}
+			ref, ok := domain.RefusalOf(err)
+			if !ok || len(ref.Fields) != 1 || ref.Fields[0].Field != f.Name || ref.Fields[0].Code != domain.FieldOutOfRange {
+				t.Errorf("%s = %s: %v, want out_of_range", f.Name, v, err)
+			}
+		}
+	}
+}
+
 func TestDecodeTaskInputAsksForTheZoneOfATimeWithout(t *testing.T) {
 	for _, v := range []string{"2026-12-20T09:00:00", "2026-12-20T09:00:00.5", "2026-12-20 09:00:00", "2026-12-20T09:00", "2026-12-20"} {
 		_, err := transport.DecodeTaskInput(map[string]json.RawMessage{"due_at": json.RawMessage(`"` + v + `"`)})

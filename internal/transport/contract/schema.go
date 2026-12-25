@@ -153,7 +153,11 @@ func kindSchema(f domain.Field) *Schema {
 func Task() *Schema {
 	members := make([]member, 0, len(domain.TaskFields()))
 	for _, f := range domain.TaskFields() {
-		members = append(members, member{name: f.Name, schema: fieldSchema(f), required: f.Null == domain.NullNever})
+		s := fieldSchema(f)
+		if f.Name == "expected_minutes" { // one stored before the bound is shown as it is (ERG-2321)
+			s.Maximum = nil
+		}
+		members = append(members, member{name: f.Name, schema: s, required: f.Null == domain.NullNever})
 	}
 	return object("A task: every field of the domain model's section 4 by name.", members...)
 }

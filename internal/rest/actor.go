@@ -7,7 +7,6 @@ import (
 	"maps"
 	"net/http"
 	"slices"
-	"strconv"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
@@ -85,8 +84,8 @@ func tooLong(err error, value json.RawMessage) bool {
 	if !errors.As(err, &typeErr) || typeErr.Type.String() != "int64" {
 		return false
 	}
-	_, err = strconv.ParseInt(string(value), 10, 64)
-	return errors.Is(err, strconv.ErrRange)
+	_, past := transport.PastInt64(value)
+	return past
 }
 
 // actorDisable is POST /actors/{actor}/disable; the body, if any, carries the reason.

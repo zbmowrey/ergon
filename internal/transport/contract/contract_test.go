@@ -33,6 +33,18 @@ func TestEveryOperationOnRESTOrMCPHasAContract(t *testing.T) {
 	}
 }
 
+// An estimate stored before its upper bound is still shown, so only the arguments state the bound
+// (ERG-2321).
+func TestOnlyTheArgumentsBoundAnEstimate(t *testing.T) {
+	t.Parallel()
+	if most := contract.Task().Properties["expected_minutes"].Maximum; most != nil {
+		t.Errorf("a task's estimate is shown up to %.0f only", *most)
+	}
+	if most := contract.TaskCreate().Properties["expected_minutes"].Maximum; most == nil || *most != domain.ExpectedMinutesMax {
+		t.Errorf("task.create takes an estimate up to %v", most)
+	}
+}
+
 // TestEverySchemaResolves: each argument and result schema is valid JSON Schema 2020-12.
 func TestEverySchemaResolves(t *testing.T) {
 	t.Parallel()
