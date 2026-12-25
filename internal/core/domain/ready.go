@@ -75,7 +75,7 @@ func GuardApproval(before, t *Task, changed []string) (bool, error) {
 	switch {
 	case !t.RequiresApproval || i < 0:
 		return false, nil
-	case ApprovalPending(before):
+	case ApprovalPending(before) && t.CurrentAttemptID == nil && t.Status != StatusInReview:
 		return t.Status == StatusReady, nil // ready since before the setting was on
 	case slices.Contains([]Status{StatusClaimed, StatusInProgress, StatusNeedsOwner, StatusInReview}, t.Status):
 		return false, guarded(changed[i], "is part of what the owner approves: it changes only while nobody works on the task, and then the task needs a new approval")

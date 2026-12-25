@@ -185,6 +185,9 @@ func TestSwitchingOnStopsWhatIsReadyWithoutAnApproval(t *testing.T) {
 	if _, err = on.FinishAttempt(ctx, producer, finish); codeOf(err) != domain.CodeNotEligible {
 		t.Errorf("a claimed task without its approval finishes: %v", err)
 	}
+	if _, refused := edited(t, on, held.Key, domain.Input{"goal": "h"}); refused != "goal" {
+		t.Errorf("a new brief for it: refused on %q", refused)
+	}
 	if got, _ := edited(t, on, task.Key, domain.Input{"goal": "h"}); got.Task.Status != domain.StatusNeedsOwner {
 		t.Errorf("its next change leaves it %s; want needs_owner", got.Task.Status)
 	}
@@ -268,6 +271,33 @@ func TestARedactionEndsTheApproval(t *testing.T) {
 			}
 		}
 	}
+}
+
+// A redaction must not open the brief to a change while a worker goes on with it (third review).
+func TestAHeldTasksBriefStandsAgainstARedaction(t *testing.T) {
+	h, device := enrolled(t)
+	ctx := context.Background()
+	admin := domain.Caller{ActorID: domain.OwnerActorID(), Surface: domain.SurfaceAPI, Scopes: domain.AllCapabilities()}
+	task := signedTask(t, h, device)
+	claim, err := h.ClaimTask(ctx, producer, ops.QueueClaim{Task: &task.Key})
+	if err != nil {
+		t.Fatal(err)
+	}
+	redact := ops.RedactInput{Entity: domain.EntityTask, ID: task.Key, Field: "goal", Reason: new("private")}
+	if _, err = h.Redact(ctx, admin, redact); codeOf(err) != domain.CodeTaskHeld {
+		t.Errorf("a redaction under a claim: %v; want task_held", err)
+	}
+	if _, refused := edited(t, h, task.Key, domain.Input{"goal": "evil"}); refused != "goal" {
+		t.Errorf("a new goal after it: refused on %q", refused)
+	}
+	attempt := claim.Attempt.Attempt.ID.String()
+	if _, err = h.ReleaseAttempt(ctx, admin, ops.AttemptRelease{Attempt: attempt, Reason: new("to redact"), Force: true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = h.Redact(ctx, admin, redact); err != nil {
+		t.Errorf("a redaction after the release: %v", err)
+	}
+	notWorkedOn(t, h, task.Key)
 }
 
 func TestAnAnswerDoesNotLeaveATaskWaitingUnseen(t *testing.T) {

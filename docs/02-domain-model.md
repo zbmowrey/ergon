@@ -656,7 +656,8 @@ shown.
   claimed, in progress, waiting or in review such a change is refused. No task that needs an approval and
   has none is claimed or started (`not_eligible`, reason `approval`) or revived (`attempt_ended`). The
   approval lasts until the task is closed, over several attempts if it takes them; `task.reopen` clears it,
-  and so does redacting a field it covers. The page shows every field an approval covers, and after a
+  and so does redacting a field it covers, which is refused `task_held` while someone works on the task:
+  take it back first. The page shows every field an approval covers, and after a
   change it takes no approval until the owner says they read it again.
 - **PK-6 Passkeys come from the console.** `ergon passkey:enrol` prints a one-time code, good for 10
   minutes; the owner gives it to the page `/passkeys` and the device makes the key. Without the code the

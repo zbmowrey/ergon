@@ -125,14 +125,22 @@ func (c *Core) redactRow(ctx context.Context, in RedactInput, now time.Time) (*r
 }
 
 // redactTask redacts the task's field. With passkeys on, that ends an approval the field was part of: the
-// text the owner approved is gone (02#11.1, PK-5). Only the approval's fields go into the event, so the
-// redacted value does not come back with them.
+// text the owner approved is gone (02#11.1, PK-5). While someone works on that approval it is refused, as
+// any change of the text is. Only the approval's fields go into the event, so the redacted value does not
+// come back with them.
 func (c *Core) redactTask(t *domain.Task, field string, now time.Time, x *redacted) error {
-	held := *t
+	was := *t
 	domain.RedactTask(t, field)
-	clears := c.ports.PasskeyRequired && t.ApprovedAt != nil && domain.ApprovalCovers(domain.Changed(&held, t))
+	if !c.ports.PasskeyRequired || !t.RequiresApproval || t.ApprovedAt == nil || !domain.ApprovalCovers(domain.Changed(&was, t)) {
+		return nil
+	}
+	if t.CurrentAttemptID != nil || t.Status == domain.StatusInReview {
+		return &domain.RefusalError{
+			Code: domain.CodeTaskHeld, Detail: "someone works on this text with the owner's approval: take the task back first (attempt.release with force, or review.request_changes), then redact",
+		}
+	}
 	before := *t
-	if err := lapse(t, clears && t.RequiresApproval, now); err != nil || !clears {
+	if err := lapse(t, true, now); err != nil {
 		return err
 	}
 	x.lapsed = domain.TaskChanges(&before, t)
