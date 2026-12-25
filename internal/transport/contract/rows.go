@@ -116,7 +116,7 @@ func Me() *Schema {
 func Setting() *Schema {
 	return object("A setting and its value.",
 		req("key", str()), req("kind", str()), req("value", anyJSON()), req("default", anyJSON()), req("min", number()),
-		req("values", listOf(str())), req("doc", str()), maybe("updated_at", when()))
+		maybe("max", number()), req("values", listOf(str())), req("doc", str()), maybe("updated_at", when()))
 }
 
 // metaParts is meta.describe's content, by part (02#16.3, 05#8).

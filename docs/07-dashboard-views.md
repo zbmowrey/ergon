@@ -545,7 +545,8 @@ per day as above, each with its count. The frame counts of section 2 come from i
 
 ## 11. Settings this doc adds or fixes
 
-All changed with `setting.set` (`admin`), audited.
+All changed with `setting.set` (`admin`), audited. The `lease` and `flow` ones
+that are times, or factors of one, have an upper bound (`02-domain-model.md` section 18).
 
 | Setting | Default | Section |
 |---|---|---|
