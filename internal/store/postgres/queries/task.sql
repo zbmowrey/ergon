@@ -66,7 +66,14 @@ WHERE id = $1;
 
 -- name: LockTask :one
 -- Takes the task's row lock until the transaction ends, so two writers of one task go one at a time.
-SELECT id FROM tasks WHERE id = $1 FOR UPDATE;
+-- NO KEY: the foreign keys of other rows to this one (a child, a link) are still checked at once, so
+-- a write to a child, which holds event_counter by then, never waits for a write to its parent.
+SELECT id FROM tasks WHERE id = $1 FOR NO KEY UPDATE;
+
+-- name: LockParent :exec
+-- The key share that the foreign key to the parent takes when last_event_seq is set, taken before
+-- event_counter: only a change of the parent's external_ref, a unique key, makes it wait.
+SELECT id FROM tasks WHERE id = (SELECT c.parent_id FROM tasks c WHERE c.id = $1) FOR KEY SHARE;
 
 -- name: DeleteTaskTags :exec
 DELETE FROM task_tags WHERE task_id = $1;

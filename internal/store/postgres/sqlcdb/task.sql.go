@@ -352,11 +352,24 @@ func (q *Queries) LockOrder(ctx context.Context) error {
 	return err
 }
 
+const lockParent = `-- name: LockParent :exec
+SELECT id FROM tasks WHERE id = (SELECT c.parent_id FROM tasks c WHERE c.id = $1) FOR KEY SHARE
+`
+
+// The key share that the foreign key to the parent takes when last_event_seq is set, taken before
+// event_counter: only a change of the parent's external_ref, a unique key, makes it wait.
+func (q *Queries) LockParent(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, lockParent, id)
+	return err
+}
+
 const lockTask = `-- name: LockTask :one
-SELECT id FROM tasks WHERE id = $1 FOR UPDATE
+SELECT id FROM tasks WHERE id = $1 FOR NO KEY UPDATE
 `
 
 // Takes the task's row lock until the transaction ends, so two writers of one task go one at a time.
+// NO KEY: the foreign keys of other rows to this one (a child, a link) are still checked at once, so
+// a write to a child, which holds event_counter by then, never waits for a write to its parent.
 func (q *Queries) LockTask(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
 	row := q.db.QueryRowContext(ctx, lockTask, id)
 	var id_2 uuid.UUID

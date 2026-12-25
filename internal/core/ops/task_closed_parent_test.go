@@ -106,6 +106,13 @@ func TestTheGraphLockComesFirst(t *testing.T) {
 		func() error { _, err := closeTask(h, filer, b.Key); return err },
 		func() error { _, err := reopenTask(h, filer, b.Key, false); return err },
 		func() error { _, err := drop(h, filer, b.Key, domain.ResolutionDuplicate, a.Key); return err },
+		func() error {
+			_, err := h.ClaimTask(context.Background(), filer, ops.QueueClaim{Task: &a.Key})
+			if codeOf(err) == domain.CodeNotEligible { // it has children
+				return nil
+			}
+			return err
+		},
 	} {
 		locked = nil
 		if err := op(); err != nil || len(locked) == 0 || locked[0] != uuid.Nil || slices.Contains(locked[1:], uuid.Nil) {
