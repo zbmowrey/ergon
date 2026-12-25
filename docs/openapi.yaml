@@ -4762,6 +4762,7 @@ components:
             expected_minutes:
               type: [integer, "null"]
               minimum: 1
+              maximum: 525600
             lane:
               type: [string, "null"]
             reasoning_effort:
@@ -7103,6 +7104,7 @@ components:
         expected_minutes:
           type: [integer, "null"]
           minimum: 1
+          maximum: 525600
         lane:
           type: [string, "null"]
         reasoning_effort:
@@ -7348,6 +7350,7 @@ components:
         expected_minutes:
           type: [integer, "null"]
           minimum: 1
+          maximum: 525600
         lane:
           type: [string, "null"]
         reasoning_effort:
@@ -7516,6 +7519,7 @@ components:
               expected_minutes:
                 type: [integer, "null"]
                 minimum: 1
+                maximum: 525600
               lane:
                 type: [string, "null"]
               reasoning_effort:
@@ -7701,6 +7705,7 @@ components:
         expected_minutes:
           type: [integer, "null"]
           minimum: 1
+          maximum: 525600
         lane:
           type: [string, "null"]
         reasoning_effort:
@@ -7989,6 +7994,7 @@ components:
         expected_minutes:
           type: [integer, "null"]
           minimum: 1
+          maximum: 525600
         lane:
           type: [string, "null"]
         reasoning_effort:
@@ -8344,6 +8350,7 @@ components:
               expected_minutes:
                 type: [integer, "null"]
                 minimum: 1
+                maximum: 525600
               lane:
                 type: [string, "null"]
               reasoning_effort:
@@ -8685,6 +8692,7 @@ components:
               expected_minutes:
                 type: [integer, "null"]
                 minimum: 1
+                maximum: 525600
               lane:
                 type: [string, "null"]
               reasoning_effort:
@@ -8978,6 +8986,7 @@ components:
         expected_minutes:
           type: [integer, "null"]
           minimum: 1
+          maximum: 525600
         lane:
           type: [string, "null"]
         reasoning_effort:

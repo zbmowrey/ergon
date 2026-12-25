@@ -35,12 +35,16 @@ type SettingDef struct {
 }
 
 // The most a setting that becomes a duration may be, so none overflows one: a lease, a day; any
-// other time, a year; a factor of a time, 100 (decision ERG-2287).
+// other time, a year; a factor of a time, 100 (decision ERG-2287). A heartbeat interval is at most
+// an hour, because the sweep waits one out after each start, and a task has at most 100 expired
+// attempts (decision ERG-2321).
 const (
-	LeaseSecondsMax = 86400
-	daysMax         = 365
-	secondsMax      = daysMax * 86400
-	factorMax       = 100
+	LeaseSecondsMax    = 86400
+	heartbeatMax       = 3600
+	expiredAttemptsMax = 100
+	daysMax            = 365
+	secondsMax         = daysMax * 86400
+	factorMax          = 100
 )
 
 // agingDefaults are the statuses with a clock in 07#7.3, each with its slow and stuck defaults in
@@ -71,10 +75,10 @@ func Settings() []SettingDef {
 	out := []SettingDef{
 		{Key: SettingKeyPrefix, Kind: SettingText, Default: DefaultKeyPrefix, Doc: "Task keys (02#4.1): 1 to 10 capital letters"},
 		upTo(n("lease.seconds", 1800, 1, "CL-4; a lane may override it"), LeaseSecondsMax),
-		upTo(n("lease.heartbeat_seconds", 300, 1, "CL-4"), secondsMax),
+		upTo(n("lease.heartbeat_seconds", 300, 1, "CL-4"), heartbeatMax),
 		upTo(n("lease.late_after_seconds", 600, 1, "lease_state late, flag heartbeat_late"), secondsMax),
 		upTo(n("lease.sweep_seconds", 30, 1, "CL-8"), secondsMax),
-		n("lease.max_expired_attempts", 3, 1, "CL-8"),
+		upTo(n("lease.max_expired_attempts", 3, 1, "CL-8"), expiredAttemptsMax),
 		n("attachments.max_total_bytes", 5368709120, 0, "AT-1, AR-09"),
 		upTo(n("flow.start_after_seconds", 300, 0, "flag not_started"), secondsMax),
 		{Key: "flow.over_expected_factor", Kind: SettingNumber, Default: 1.5, Min: 1, Max: factorMax, Doc: "flag over_expected"},

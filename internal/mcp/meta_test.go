@@ -69,7 +69,7 @@ func TestMetaDescribeGivesTheUpperBoundsOverMCP(t *testing.T) {
 	for _, s := range set.Settings {
 		bounds[s.Key] = s.Max
 	}
-	if most := bounds["lease.seconds"]; most == nil || *most != 86400 || bounds["lease.max_expired_attempts"] != nil {
+	if most := bounds["lease.seconds"]; most == nil || *most != 86400 || bounds["dashboard.refresh_seconds"] != nil {
 		t.Errorf("the settings' upper bounds: %+v", set.Settings)
 	}
 }

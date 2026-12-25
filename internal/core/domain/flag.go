@@ -186,7 +186,8 @@ func attemptFlags(f FlagFacts, th FlagThresholds, now time.Time) []Flag {
 		})
 	}
 	if a := openAttempt(f.Attempts); t.Status == StatusInProgress && a != nil && a.StartedAt != nil && t.ExpectedMinutes != nil {
-		limit := time.Duration(float64(*t.ExpectedMinutes) * th.OverExpectedFactor * float64(time.Minute))
+		minutes := min(*t.ExpectedMinutes, ExpectedMinutesMax) // one stored before the bound may be over it
+		limit := time.Duration(float64(minutes) * th.OverExpectedFactor * float64(time.Minute))
 		if wall := now.Sub(*a.StartedAt); wall > limit {
 			out = append(out, Flag{
 				FlagOverExpected, AttentionSlow, a.StartedAt.Add(limit),

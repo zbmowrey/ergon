@@ -193,7 +193,7 @@ All set by the Producer, all nullable, all shown to the Consumer and the Observe
 | `confidence` | int | null | P | P O | 1 to 5: how sure the estimates are |
 | `risk` | enum(risk) | null | P | P C O | How bad a mistake would be |
 | `reversible` | bool | null | P | P C O | Whether the work can be undone cheaply |
-| `expected_minutes` | int | null | P | C O | How long one attempt should take. Used by the "over expected" flag (section 15) |
+| `expected_minutes` | int | null | P | C O | How long one attempt should take, at most 525600 (365 days). One stored before that bound counts as it. Used by the "over expected" flag (section 15) |
 
 ### 4.6 Routing
 
@@ -1157,8 +1157,9 @@ All provisional. Settings are changed with `setting.set`; limits are fixed per r
 | `dashboard.idle_window_hours` | 24 | Idle workers (07 section 3.4) |
 | `dashboard.refresh_seconds` | 30 | Dashboard refresh (07 section 6) |
 
-A `lease` or `flow` setting that becomes a duration, or is a factor of one, has an upper bound, which `meta.describe` gives as `max`
-(ERG-2287): `lease.seconds` 86400 (24 hours); `lease.heartbeat_seconds`, `lease.late_after_seconds`,
+A `lease` setting, and a `flow` setting that becomes a duration or is a factor of one, has an upper bound, which `meta.describe` gives as `max`
+(ERG-2287, ERG-2321): `lease.seconds` 86400 (24 hours); `lease.heartbeat_seconds` 3600 (one hour, because
+the sweep ends nothing for one interval after a start); `lease.max_expired_attempts` 100; `lease.late_after_seconds`,
 `lease.sweep_seconds`, `flow.start_after_seconds` and the `flow.aging` seconds 31536000 (365 days);
 `flow.aging.window_days` 365; `flow.over_expected_factor` and `flow.aging.adaptive_factor` 100. A higher value is refused with `out_of_range`. One stored before the
 bound is still shown as it is, and counts as the bound.

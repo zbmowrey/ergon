@@ -53,6 +53,9 @@ func TestCheckSettingRefusesWhatTheRuleDoesNot(t *testing.T) {
 		{"lease.seconds", "9223372036854775807", domain.CodeValidationFailed, domain.FieldOutOfRange},
 		{"lease.seconds", "99999999999999999999", domain.CodeValidationFailed, domain.FieldOutOfRange},
 		{"lease.sweep_seconds", "31536001", domain.CodeValidationFailed, domain.FieldOutOfRange},
+		{"lease.heartbeat_seconds", "3601", domain.CodeValidationFailed, domain.FieldOutOfRange},
+		{"lease.max_expired_attempts", "101", domain.CodeValidationFailed, domain.FieldOutOfRange},
+		{"lease.max_expired_attempts", "9223372036854775807", domain.CodeValidationFailed, domain.FieldOutOfRange},
 		{"flow.aging.adaptive_factor", "100.5", domain.CodeValidationFailed, domain.FieldOutOfRange},
 		{"flow.aging.window_days", "366", domain.CodeValidationFailed, domain.FieldOutOfRange},
 		{"flow.over_expected_factor", "0.5", domain.CodeValidationFailed, domain.FieldOutOfRange},
@@ -78,12 +81,12 @@ func TestCheckSettingRefusesWhatTheRuleDoesNot(t *testing.T) {
 	}
 }
 
-// Every setting counted in seconds or in days of the ageing window becomes a duration, and every
-// factor multiplies one, so each has an upper bound, which it takes (ERG-2287).
-func TestEveryDurationSettingHasAnUpperBound(t *testing.T) {
+// Every lease setting has an upper bound, and so has every other setting that becomes a duration or
+// multiplies one; each takes its bound (ERG-2287, ERG-2321).
+func TestEveryLeaseAndDurationSettingHasAnUpperBound(t *testing.T) {
 	for _, s := range domain.Settings() {
-		becomes := strings.HasSuffix(s.Key, "_seconds") && !strings.HasPrefix(s.Key, "dashboard.") || s.Kind == domain.SettingNumber || s.Key == "lease.seconds" || s.Key == "flow.aging.window_days"
-		if becomes != (s.Max != 0) {
+		bounded := strings.HasPrefix(s.Key, "lease.") || strings.HasSuffix(s.Key, "_seconds") && !strings.HasPrefix(s.Key, "dashboard.") || s.Kind == domain.SettingNumber || s.Key == "flow.aging.window_days"
+		if bounded != (s.Max != 0) {
 			t.Errorf("%s: upper bound %.0f", s.Key, s.Max)
 		}
 		if s.Max == 0 {
@@ -93,8 +96,10 @@ func TestEveryDurationSettingHasAnUpperBound(t *testing.T) {
 			t.Errorf("%s: its upper bound is refused: %v", s.Key, err)
 		}
 	}
-	if s, _ := domain.SettingNamed("lease.seconds"); s.Max != 86400 {
-		t.Errorf("lease.seconds: at most %.0f, want 86400", s.Max)
+	for key, most := range map[string]float64{"lease.seconds": 86400, "lease.heartbeat_seconds": 3600, "lease.max_expired_attempts": 100} {
+		if s, _ := domain.SettingNamed(key); s.Max != most {
+			t.Errorf("%s: at most %.0f, want %.0f", key, s.Max, most)
+		}
 	}
 }
 
