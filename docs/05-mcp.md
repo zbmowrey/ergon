@@ -333,7 +333,7 @@ All need `read`; all carry `readOnlyHint: true`. Default and maximum sizes are i
 
 | Tool | Input | Returns |
 |---|---|---|
-| `task_get` | **`task`**; `view` (`summary`, or `full`, the default: W2-37a); `fields` (with `full`: only these fields); `include` (any of `comments`, `attachments`, `links`, `attempts`, `questions`, `children`); `include_limit` (per part) | TaskSummary, or TaskFull. Unknown key: `not_found` with up to 3 close keys (P-20) |
+| `task_get` | **`task`**; `view` (`summary`, or `full`, the default: W2-37a); `include` (with `full`; as built: any of `attachments`, `links`, `questions`, `children`, the first 50 of each. The tool's input schema does not name `questions`; the server takes it) | TaskSummary, or TaskFull. Unknown key: `not_found` with up to 3 close keys (P-20) |
 | `task_list` | Filters, all optional and combined with AND: `status` (list), `status_group` (`backlog`, `queued`, `active`, `waiting`, `closed` or `open`; default `open`), `lane`, `tags` (all of), `project`, `repo`, `area`, `type`, `priority`, `reasoning_effort`, `agent_kind` (W2-34b), `holder`, `parent`, `flag`, `attention`, `waiting_on_owner`, `created_after`, `created_before`, `updated_after`, `due_before`; `order` (default the one list of 13.5; or `updated_at`, `created_at`, `age_in_status`, `due_at`, each with `direction`); `fields` (extra fields on each row); `limit`; `cursor` | Page of TaskRow. Soft-deleted tasks (PQ-2) are left out; there is no `deleted` argument (FX-26) |
 | `task_search` | **`q`**; `status`; `status_group` (default `open`); `lane`; `project`; `tags`; `created_after`; `limit` (W3-06c) | `{items, truncated}`: rows of `{key, title, status, project, lane, updated_at, score, matched_field, snippet}`, best first; `snippet` at most 200 characters; under 4,000 characters unless `limit` is named. Soft-deleted tasks are left out |
 | `task_bundle` | **`task`**; `max_bytes`; `format` (`json`, default, or `brief`) | Bundle (section 9.3), or with `brief` the same bundle as one Markdown document (9.3, FX-23) |
@@ -394,7 +394,7 @@ records those rows as known and fails on any new one. The caps are owed to a lat
 | `task_list` | 20 rows | 100 | 32 KB; the page ends early with `truncated: true` and a `next_cursor` |
 | `task_search` | 10 (W3-06c) | 25 | 4,000 characters unless `limit` is named, then 8 KB |
 | `task_get` `summary` | one task | | 1,500 characters (P-20) |
-| `task_get` `full` | `include_limit` 10 per part | 50 per part | 64 KB; a comment, result or attachment field over 32 KB is cut |
+| `task_get` `full` | 50 per list in `include`; no argument changes it | 50 | 64 KB; a comment, result or attachment field over 32 KB is cut |
 | `task_bundle`, `queue_claim` | `max_bytes` 64 KB | 200 KB (C-06) | as asked; see 9.3 |
 | `task_history` | 50 events | 200 | 64 KB; values over 200 characters cut unless `full_values` |
 | `comment_list`, `attachment_list`, `attempt_list`, `question_list` | 20 | 100 | 32 KB; a field over 32 KB is cut |
