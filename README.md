@@ -91,9 +91,10 @@ call to `/mcp`:
 
 ## Status
 
-Ergon is **pre-1.0** and under construction. The first build phase is done: the pipeline from a
-commit to a signed release to a running deployment works, and its gates have each been seen to
-refuse a bad change. The second build phase is done: tasks work on both REST and MCP (release 0.10.0). The third build phase is done: filing, search, batches, files, the brief and MCP resources and prompts (release 0.16.0). The fifth and sixth are done: the dashboard, then stuck and slow markers, saved views and the Workers, Flow and Settings pages. It is built on Laravel Go, which is itself in beta.
+Ergon is **pre-1.0**. Everything planned for version 1 is built: tasks over REST and MCP, the queue
+with leases, and the dashboard. It has carried its maintainer's own agent work since 2026-12-20. What is
+left before 1.0.0 is the final review ([docs/11-roadmap.md](docs/11-roadmap.md), section 5.6).
+It is built on Laravel Go, which is itself in beta.
 Version 1 is meant for a private network only: it is not hardened for exposure to the internet.
 
 ## Guard rails and Scorecard

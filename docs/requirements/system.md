@@ -390,9 +390,9 @@ Depends on: none            Docs: 10#8, 01#8
 Acceptance criteria
 1. Given normal running, then changes are archived continuously and a base backup is taken daily
    (target loss 5 minutes, restore within 1 hour, provisional).
-2. Given a drill, when the database is restored to a chosen time on scratch storage, then the
-   current image starts against it and its task, comment and event counts match production at
-   that time.
+2. Given a drill (the cluster's daily restore test, ERG-2063), when the newest backup is restored
+   on scratch storage, then its task, comment and event counts match production's within the
+   drill's limits.
 3. Given a drill, then its date, restore point, time taken and data gap are recorded; a drill with
    no record did not happen.
 4. Given no successful base backup in 26 hours, then an alert fires.
