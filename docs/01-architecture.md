@@ -439,11 +439,12 @@ the constraints make a bug there a refused write and not a corrupt row.
   `task.close`, `task.drop` and a claim by name. They take it before any row, so a write that
   waits for it holds nothing (PC-3, PC-4, PC-7; ERG-2433, ERG-2525). `link.add` takes it before it
   writes. A pull does not take it: filing a child takes the parent's key share before it reads
-  the parent, which waits for a claim of it, and a pull skips a task that is shared.
+  the parent, which waits for a pull of it; a pull skips a task that is shared, and once it holds
+  a task it looks again for a child filed since its statement began.
 - **The row lock lets foreign keys through.** It is `FOR NO KEY UPDATE`: a write to a child ends
   with a foreign key check on its parent while it holds the event counter (7.4), and with
   `FOR UPDATE` that check waited for whoever wrote the parent, who waited for the counter.
-  Two writes still block it, a claim and a change of the parent's `external_ref` (a unique key), so
+  Two writes still block it, a pull and a change of the parent's `external_ref` (a unique key), so
   a write takes the key share on its task's parent before the counter. A change of `external_ref`
   takes the full row lock from the start: one that grew into it deadlocked with `link.add`
   (ERG-2525).

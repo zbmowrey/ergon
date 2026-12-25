@@ -89,13 +89,12 @@ func TestAClaimNeverTakesATaskThatGetsAChild(t *testing.T) {
 		"a pull":  func(string) ops.QueueClaim { return ops.QueueClaim{Lane: new("race")} },
 	} {
 		t.Run(name, func(t *testing.T) {
+			fileReady(t, core, 300, "race") // the more a pull has to pass, the longer it takes to lock
 			var got ops.ClaimAnswer
-			races(64, func(int) (a, b func() error) {
-				key := fileReady(t, core, 1, "race")[0]
-				p, err := core.GetTask(ctx, c, key)
-				if err != nil {
-					t.Fatal(err)
-				}
+			var key string
+			races(128, func(int) (a, b func() error) {
+				p := fileUrgent(t, core, c, "race")
+				key = p.Key
 				return func() error {
 						_, err := core.CreateTask(ctx, c, ops.TaskInput{Fields: domain.Input{"title": "child", "parent_id": p.ID}})
 						return err
@@ -104,13 +103,27 @@ func TestAClaimNeverTakesATaskThatGetsAChild(t *testing.T) {
 						return err
 					}
 			}, func(pass int, child, claimed error) {
-				none := codeIs(claimed, domain.CodeNotEligible) || claimed == nil && !got.Claimed
-				if held := codeIs(child, domain.CodeTaskHeld) && claimed == nil && got.Claimed; held == (child == nil && none) {
-					t.Fatalf("pass %d: the child: %v; the claim: %v, claimed %v; want one of them refused", pass, child, claimed, got.Claimed)
+				took := claimed == nil && got.Claimed && got.Task.Key == key
+				lost := codeIs(claimed, domain.CodeNotEligible) || claimed == nil && !took
+				if held := codeIs(child, domain.CodeTaskHeld) && took; held == (child == nil && lost) {
+					t.Fatalf("pass %d: the child: %v; the claim: %v, took it %v; want one of them refused", pass, child, claimed, took)
 				}
 			})
 		})
 	}
+}
+
+// fileUrgent files a ready task that a pull of the lane takes before the others.
+func fileUrgent(t *testing.T, core *ops.Core, c domain.Caller, lane string) domain.Task {
+	t.Helper()
+	p, err := core.CreateTask(context.Background(), c, ops.TaskInput{Fields: domain.Input{"title": "parent", "goal": "g", "lane": lane, "priority": string(domain.PriorityUrgent)}})
+	if err == nil {
+		_, err = core.ReadyTask(context.Background(), c, ops.TaskReady{Task: p.Key})
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
 }
 
 // family files a parent and its child.

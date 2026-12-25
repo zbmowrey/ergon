@@ -357,7 +357,7 @@ SELECT id FROM tasks WHERE id = (SELECT c.parent_id FROM tasks c WHERE c.id = $1
 `
 
 // The key share that the foreign key to the parent takes when last_event_seq is set, taken before
-// event_counter: it waits for a claim of the parent and for a change of its external_ref.
+// event_counter: it waits for a pull of the parent and for a change of its external_ref.
 func (q *Queries) LockParent(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.ExecContext(ctx, lockParent, id)
 	return err
@@ -481,8 +481,8 @@ const shareTaskKey = `-- name: ShareTaskKey :exec
 SELECT id FROM tasks WHERE id = $1 FOR KEY SHARE
 `
 
-// What filing a child takes on the parent before it reads it: a claim holds FOR UPDATE, and skips a
-// task that is shared, so the claim is seen or does not happen (PC-3).
+// What filing a child takes on the parent before it reads it: a pull holds FOR UPDATE and skips a
+// task that is shared, so the child sees the claim or the pull, looking again, the child (PC-3).
 func (q *Queries) ShareTaskKey(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.ExecContext(ctx, shareTaskKey, id)
 	return err

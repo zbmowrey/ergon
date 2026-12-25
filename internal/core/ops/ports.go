@@ -123,7 +123,7 @@ type TaskLocker interface {
 	// LockTaskKey takes the stronger row lock that a change of the task's external_ref needs. It
 	// comes before any other lock of a row, so no write asks for more than it holds (01#7.3).
 	LockTaskKey(ctx context.Context, id uuid.UUID) error
-	// ParentTask is Task for a task about to get a child, read once a claim of it or a change of its
+	// ParentTask is Task for a task about to get a child, read once a pull of it or a change of its
 	// external_ref has ended; none begins until the unit ends.
 	ParentTask(ctx context.Context, id uuid.UUID) (domain.Task, error)
 }
