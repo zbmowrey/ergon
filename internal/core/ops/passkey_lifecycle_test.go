@@ -289,8 +289,8 @@ func TestAHeldTasksBriefStandsAgainstARedaction(t *testing.T) {
 	redact := ops.RedactInput{Entity: domain.EntityTask, ID: task.Key, Field: "goal", Reason: new("private")}
 	stands := func(when string) {
 		t.Helper()
-		if _, err := h.Redact(ctx, admin, redact); codeOf(err) != domain.CodeTaskHeld {
-			t.Errorf("a redaction %s: %v; want task_held", when, err)
+		if _, held := h.Redact(ctx, admin, redact); codeOf(held) != domain.CodeTaskHeld {
+			t.Errorf("a redaction %s: %v; want task_held", when, held)
 		}
 		if _, refused := edited(t, h, task.Key, domain.Input{"goal": "evil"}); refused != "goal" {
 			t.Errorf("a new goal %s: refused on %q", when, refused)
