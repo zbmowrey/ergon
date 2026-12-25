@@ -23,13 +23,18 @@ func (b brokenClose) ListTasks(ctx context.Context, q ops.TaskListQuery) ([]doma
 	return ts, errors.Join(b.err("ListTasks"), err)
 }
 
-// Task fails as "Task", and as "Held" answers the task with an open attempt (PC-3).
 func (b brokenClose) Task(ctx context.Context, id uuid.UUID) (domain.Task, error) {
 	t, err := b.Store.Task(ctx, id)
+	return t, errors.Join(b.err("Task"), err)
+}
+
+// TaskForUpdate fails as "TaskForUpdate", and as "Held" answers the task with an open attempt (PC-3).
+func (b brokenClose) TaskForUpdate(ctx context.Context, id uuid.UUID) (domain.Task, error) {
+	t, err := b.brokenLinks.TaskForUpdate(ctx, id)
 	if *b.fail == "Held" {
 		t.CurrentAttemptID = &id
 	}
-	return t, errors.Join(b.err("Task"), err)
+	return t, err
 }
 
 func (b brokenClose) Lanes(ctx context.Context) ([]domain.Lane, error) {

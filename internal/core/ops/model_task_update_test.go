@@ -1,6 +1,7 @@
 package ops_test
 
 import (
+	"cmp"
 	"context"
 	"maps"
 	"slices"
@@ -64,6 +65,9 @@ func (m *model) updateInput(rt *rapid.T) (ops.TaskUpdate, int) {
 		in.Fields["agent_kind"] = rapid.SampledFrom([]string{"test", "claude-code", "codex", "nope"}).Draw(rt, "agent kind")
 	}
 	laterFields(rt, in.Fields)
+	if i >= 0 && !m.hasChild(m.tasks[i].ID, false) {
+		m.withParent(rt, in.Fields)
+	}
 	if sometimes(rt, 8, "without the version") {
 		return in, i
 	}
@@ -99,7 +103,7 @@ func (m *model) expectUpdate(c domain.Caller, in ops.TaskUpdate, i int) domain.C
 	if code := timesRefusal(t, in.Fields); code != "" {
 		return code
 	}
-	return m.expectRouting(c, t, in.Fields)
+	return cmp.Or(m.expectParent(t, in.Fields), m.expectRouting(c, t, in.Fields))
 }
 
 // expectRouting is what a changed agent_kind and lane must meet: an enabled agent has the kind

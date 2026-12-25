@@ -1,9 +1,11 @@
 package ops
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/google/uuid"
 
@@ -17,10 +19,11 @@ import (
 // fieldParentID is the parent's field and the one its refusals name.
 const fieldParentID = "parent_id"
 
-// parentOf reads the task a write names as parent. One that is not there is refused naming
-// parent_id; one with an open attempt cannot be given a child (PC-3, task_held).
-func (c *Core) parentOf(ctx context.Context, id uuid.UUID) (domain.Task, error) {
-	p, err := c.ports.Tasks.Task(ctx, id)
+// parentOf locks and reads the task a write names as parent of child. One that is not there is
+// refused naming parent_id; one with an open attempt cannot be given a child (PC-3, task_held), and
+// a closed or deleted one takes no open child (PC-7).
+func (c *Core) parentOf(ctx context.Context, id uuid.UUID, child domain.Status) (domain.Task, error) {
+	p, err := c.ports.Tasks.TaskForUpdate(ctx, id)
 	if errors.Is(err, ErrNotFound) {
 		return p, parentProblem(domain.FieldNoSuchRow, "names no task")
 	}
@@ -30,7 +33,67 @@ func (c *Core) parentOf(ctx context.Context, id uuid.UUID) (domain.Task, error) 
 	if p.CurrentAttemptID != nil {
 		return p, &domain.RefusalError{Code: domain.CodeTaskHeld, Detail: "the parent has an open attempt and cannot be given a child; release it first (PC-3)"}
 	}
-	return p, nil
+	return p, c.takes(ctx, p, child)
+}
+
+// takes is PC-7 (decision ERG-2433): no open task is put under a closed or deleted parent, where
+// nobody would look for it. p is read under its lock, so a close or drop of it at the same moment
+// comes wholly before (and is seen here) or after (and sees the child).
+func (c *Core) takes(ctx context.Context, p domain.Task, child domain.Status) error {
+	state, way := string(p.Status), "reopen"
+	switch {
+	case !child.Open() || (p.Status.Open() && p.DeletedAt == nil):
+		return nil
+	case p.DeletedAt != nil:
+		state, way = "deleted", "restore (an admin does) and reopen"
+	}
+	key, err := c.taskKey(ctx, p.Number)
+	if err != nil {
+		return err
+	}
+	r, _ := domain.RefusalOf(parentProblem(domain.FieldNotAllowed, "is "+key+", which is "+state))
+	r.Detail = fmt.Sprintf("the parent %s is %s and takes no open child: %s %s first, or give the task another parent or none (PC-7)", key, state, way, key)
+	return r
+}
+
+// underOpen is PC-7 for a task that is reopened under the parent it has.
+func (c *Core) underOpen(ctx context.Context, t *domain.Task) error {
+	if t.ParentID == nil {
+		return nil
+	}
+	p, err := c.ports.Tasks.TaskForUpdate(ctx, *t.ParentID)
+	if err != nil {
+		return err
+	}
+	return c.takes(ctx, p, domain.StatusInbox)
+}
+
+// lockTasks locks tasks in id order (01#7.3). One that is not there is left to the read that names it.
+func (c *Core) lockTasks(ctx context.Context, ids []uuid.UUID) error {
+	slices.SortFunc(ids, func(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) })
+	for _, id := range ids {
+		if _, err := c.ports.Tasks.TaskForUpdate(ctx, id); err != nil && !errors.Is(err, ErrNotFound) {
+			return err
+		}
+	}
+	return nil
+}
+
+// taskUnder is taskForUpdate with the parent locked too, in id order: to, or the parent it has.
+func (c *Core) taskUnder(ctx context.Context, ref string, to *uuid.UUID) (domain.Task, error) {
+	t, err := c.task(ctx, ref)
+	if err != nil {
+		return domain.Task{}, err
+	}
+	if to == nil {
+		to = t.ParentID
+	}
+	if to != nil {
+		if err = c.lockTasks(ctx, []uuid.UUID{t.ID, *to}); err != nil {
+			return domain.Task{}, err
+		}
+	}
+	return c.taskForUpdate(ctx, ref)
 }
 
 func parentProblem(code domain.FieldCode, problem string) error {
@@ -83,7 +146,7 @@ func (c *Core) levelsBelow(ctx context.Context, t uuid.UUID) (int, error) {
 	return n, nil
 }
 
-// reparent is PC-1 and PC-3 for task.update when parent_id changed to a task.
+// reparent is PC-1, PC-3 and PC-7 for task.update when parent_id changed to a task.
 func (c *Core) reparent(ctx context.Context, before, after domain.Task) error {
 	if after.ParentID == nil || (before.ParentID != nil && *before.ParentID == *after.ParentID) {
 		return nil
@@ -91,7 +154,7 @@ func (c *Core) reparent(ctx context.Context, before, after domain.Task) error {
 	if *after.ParentID == after.ID {
 		return &domain.RefusalError{Code: domain.CodeCycle, Detail: "a task cannot be its own parent (PC-1)"}
 	}
-	parent, err := c.parentOf(ctx, *after.ParentID)
+	parent, err := c.parentOf(ctx, *after.ParentID, after.Status)
 	if err != nil {
 		return err
 	}

@@ -810,6 +810,11 @@ the top of `ready` is what is pulled next.
 - **PC-6** A new child can copy `project`, `repo`, `area`, `tags`, `lane` and the work contract
   from its parent when the call asks for it. They are copied once; later edits to either do
   not reach the other.
+- **PC-7** An open task is never put under a closed (`done`, `dropped`) or deleted parent: filing,
+  moving or reopening it there is refused with `validation_failed` (`parent_id`, `not_allowed`),
+  naming the parent and the way out. The parent's row is locked for the check, so a close or drop
+  at the same moment comes wholly before or after. A closed task may be moved there, and an open
+  one that was there before this rule stays, and can be edited and closed (ERG-2433).
 
 ### 13.7 Deletion (owner, PQ-2)
 
@@ -978,7 +983,7 @@ dashboard each offer them under their own shapes and names, and add nothing of t
 |---|---|---|---|---|
 | `task.create` | produce | `title`; any field marked P (`parent_id` among them); `inherit` (PC-6); `reason` | Files one task (T-01). Returns `id`, `key` and status | A M U |
 | `task.create_batch` | produce | Up to 50 items, each with `task.create`'s fields (not `inherit`), a local name, and optionally `parent` and `links`, which may use the local names; one `reason` | Files all of them or none. Returns each local name with its `id` and `key` | A M |
-| `task.update` | produce; relay with `on_behalf_of` (LN-3, `owner_words`) | Any fields marked P; `expected_version` | Changes the named fields. Rules LN-3, AP-3, OR-3, PC-1, PC-3 | A M U |
+| `task.update` | produce; relay with `on_behalf_of` (LN-3, `owner_words`) | Any fields marked P; `expected_version` | Changes the named fields. Rules LN-3, AP-3, OR-3, PC-1, PC-3, PC-7 | A M U |
 | `task.tag`, `task.untag` | produce | Tag names | Adds or removes tags, one event per call | A M U |
 | `task.move` | produce | `before` or `after` a task, or top or bottom of a priority | Places the task in the list (OR-2) | A M U |
 | `task.ready` | produce | | T-02 or T-03 | A M U |
@@ -988,7 +993,7 @@ dashboard each offer them under their own shapes and names, and add nothing of t
 | `task.decide_approval` | admin, relay | `approved` or `declined`; note | AP-2 (T-13, T-14) | A M U |
 | `task.close` | produce | `reason` (required); `force` | T-23; PC-4 | A M U |
 | `task.drop` | produce | `resolution` and `reason` (required); the other task for `duplicate` and `superseded`; `cascade`; `force` | T-22; PC-4 | A M U |
-| `task.reopen` | produce | `ready` | T-24 | A M U |
+| `task.reopen` | produce | `ready` | T-24, PC-7 | A M U |
 | `link.add` | produce | The two tasks, `kind`, `note` | Section 7 | A M U |
 | `link.remove` | produce | The link | LK-4 | A M U |
 | `comment.add` | produce, consume; relay for `on_behalf_of` | Task; `body`; `kind`; `reply_to` (Ergon records the attempt, if written during one) | Section 8 | A M U |

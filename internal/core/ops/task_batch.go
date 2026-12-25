@@ -65,6 +65,9 @@ func (f *batchFiler) file(ctx context.Context) ([]BatchCreated, []effect, error)
 	if err != nil {
 		return nil, nil, err
 	}
+	if err = f.lockParents(ctx); err != nil {
+		return nil, nil, err
+	}
 	var effects []effect
 	for _, i := range order {
 		e, err := f.task(ctx, i)
@@ -85,6 +88,22 @@ func (f *batchFiler) file(ctx context.Context) ([]BatchCreated, []effect, error)
 		out[i] = BatchCreated{LocalName: it.LocalName, Task: f.tasks[i]}
 	}
 	return out, effects, nil
+}
+
+// lockParents locks the tasks that items name as parent, in id order (01#7.3). An "@name" is not
+// filed yet, and a name that is no task is refused where its item is filed.
+func (f *batchFiler) lockParents(ctx context.Context) error {
+	var ids []uuid.UUID
+	for _, it := range f.in.Items {
+		if id, ok := it.Fields[fieldParentID].(uuid.UUID); ok {
+			ids = append(ids, id)
+		} else if it.Parent != nil {
+			if t, err := f.c.task(ctx, *it.Parent); err == nil {
+				ids = append(ids, t.ID)
+			}
+		}
+	}
+	return f.c.lockTasks(ctx, ids)
 }
 
 // task files item i as task.create would, its parent "@name" being that item's new task.

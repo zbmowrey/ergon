@@ -262,7 +262,7 @@ Columns: **Tool**; **Who** (capability, or the role in the row, as in section 16
 
 | Tool | Who | Hint | Input | Returns |
 |---|---|---|---|---|
-| `task_create` | produce | A | **`title`**; any field the domain model marks P (sections 4.1 to 4.7, 4.9, 4.10: `description`, `type`, `external_ref`, `owner_words`, `source_kind`, `source_ref`, `source_url`, `tags`, `project`, `repo`, `area`, `priority`, `status_note`, `blocked_on`, the estimates, the routing fields, the nine contract fields, `due_at`, `not_before`, `custom`); `parent_id` (the parent's `id`, a UUID: a key such as `ERG-12` is refused `wrong_type`); `inherit` (list of `classification`, `tags`, `lane`, `contract`; PC-6). Links and attachments are not taken here: add them afterwards with `link_add` and `attachment_add` | `task` (TaskRef), `url` (the task's detail pane) |
+| `task_create` | produce | A | **`title`**; any field the domain model marks P (sections 4.1 to 4.7, 4.9, 4.10: `description`, `type`, `external_ref`, `owner_words`, `source_kind`, `source_ref`, `source_url`, `tags`, `project`, `repo`, `area`, `priority`, `status_note`, `blocked_on`, the estimates, the routing fields, the nine contract fields, `due_at`, `not_before`, `custom`); `parent_id` (the parent's `id`, a UUID: a key such as `ERG-12` is refused `wrong_type`; a closed or deleted parent is refused `validation_failed`, PC-7); `inherit` (list of `classification`, `tags`, `lane`, `contract`; PC-6). Links and attachments are not taken here: add them afterwards with `link_add` and `attachment_add` | `task` (TaskRef), `url` (the task's detail pane) |
 | `task_create_batch` | produce | A | **`items`**: 1 to 50 items, each the input of `task_create` (but not `inherit`) plus **`local_name`**, `parent` and `links` (`[{kind, to, note}]`); `parent` and a link's `to` may name another item as `@name` (W3-07a) | `created`: list of `{local_name, task: TaskRef}` in input order. All or none |
 | `task_update` | produce; relay with `on_behalf_of` for `owner_words` once set and for a move into a guarded lane (LN-3) | D I | **`task`**; any field marked P, null to clear (OP-6); **`expected_version`**; `on_behalf_of` | `task`, `changed` (field names), `approval_cleared` (bool, AP-3) |
 | `task_tag` | produce | A I | **`task`**, **`tags`** (1 to 30 names) | `task`, `tags` (the whole set after) |
@@ -287,7 +287,7 @@ Columns: **Tool**; **Who** (capability, or the role in the row, as in section 16
 | `task_unblock` | produce | D | **`task`** | `task` (to `ready` or `inbox`, T-21) |
 | `task_close` | produce | D | **`task`**, **`reason`**, `force` | `task` |
 | `task_drop` | produce | D | **`task`**, **`resolution`** (`wont_do`, `duplicate`, `superseded`, `obsolete`), **`reason`**, `other_task` (required for `duplicate` and `superseded`), `force`, `cascade`. A task with open children is refused `open_children` unless `cascade` is true, which drops every open task below it too, all or none; a held one refuses the call `task_held`, with `force` or without (PC-4) | `task`; with `cascade`, `dropped_children` (TaskRefs, deepest first) |
-| `task_reopen` | produce | D | **`task`**, `ready` | `task` |
+| `task_reopen` | produce | D | **`task`**, `ready`. A child of a closed or deleted parent is refused `validation_failed`, naming the parent (PC-7) | `task` |
 
 ### 7.3 Questions, approval and review
 

@@ -32,7 +32,7 @@ func (m *model) drop(rt *rapid.T) {
 	}
 	in.Reason = rapid.SampledFrom([]*string{new("filed twice"), nil, new(" ")}).Draw(rt, "reason")
 	in.Force = rapid.Bool().Draw(rt, "force")
-	in.Cascade = rapid.Bool().Draw(rt, "cascade") // the model files no children: see task_cascade_test.go
+	in.Cascade = rapid.Bool().Draw(rt, "cascade") && (i < 0 || !m.hasChild(m.tasks[i].ID, true)) // over open children: see task_cascade_test.go
 	code := m.expectDrop(rt, c, in, i)
 	before := m.written()
 	got, err := m.h.DropTask(context.Background(), c, in)

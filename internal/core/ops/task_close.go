@@ -59,19 +59,23 @@ func (c *Core) CloseTask(ctx context.Context, caller domain.Caller, in TaskClose
 
 // ReopenTask moves a done or dropped task to inbox, or to ready when the call asks and the ready
 // rule holds (T-24). It clears resolution, closed_at and result_attempt_id; attempts and history stay.
+// A child of a closed or deleted parent is refused (PC-7).
 func (c *Core) ReopenTask(ctx context.Context, caller domain.Caller, in TaskReopen) (domain.Task, error) {
 	return transit(ctx, c, caller, mover[TaskReopen]{
 		op: OpTaskReopen, in: in, task: in.Task, reason: in.Reason,
 		validate: func(in TaskReopen) error { return domain.CheckReason(in.Reason) },
 		move: func(ctx context.Context, t *domain.Task) (domain.Move, error) {
 			m := domain.Move{Op: OpTaskReopen, Note: in.Reason, Ready: in.Ready}
-			if !in.Ready || t.Status.Open() {
-				return m, nil
+			if t.Status.Open() {
+				return m, nil // the table refuses it
 			}
-			var err error
-			m.Facts, err = c.readyFacts(ctx, t)
+			err := c.underOpen(ctx, t)
+			if err == nil && in.Ready {
+				m.Facts, err = c.readyFacts(ctx, t)
+			}
 			return m, err
 		},
+		withParent: true,
 	})
 }
 
@@ -93,6 +97,15 @@ type mover[In any] struct {
 	// itself, it ends the open attempt as cancelled (F-1, W4-08).
 	takes bool
 	force bool
+	// withParent locks the task's parent with it (PC-7).
+	withParent bool
+}
+
+func (mv mover[In]) locked(ctx context.Context, c *Core) (domain.Task, error) {
+	if mv.withParent {
+		return c.taskUnder(ctx, mv.task, nil)
+	}
+	return c.taskForUpdate(ctx, mv.task)
 }
 
 // transit runs a mover: the task locked, the move decided by domain.Transit, one event with the
@@ -101,7 +114,7 @@ func transit[In any](ctx context.Context, c *Core, caller domain.Caller, mv move
 	out, err := write(ctx, c, caller, writeOp[In, *domain.Task]{
 		op: mv.op, in: mv.in, validate: mv.validate,
 		body: withAfter(mv.after, func(ctx context.Context, _ In, now time.Time) (*domain.Task, []effect, error) {
-			before, err := c.taskForUpdate(ctx, mv.task)
+			before, err := mv.locked(ctx, c)
 			if err != nil {
 				return nil, nil, err
 			}

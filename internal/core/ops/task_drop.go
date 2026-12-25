@@ -1,7 +1,6 @@
 package ops
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"slices"
@@ -156,11 +155,10 @@ func (c *Core) lockBelow(ctx context.Context, ref string) ([]*domain.Task, error
 		if len(ids) == 0 {
 			return below, nil
 		}
-		slices.SortFunc(ids, func(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) })
+		if err := c.lockTasks(ctx, ids); err != nil {
+			return nil, err
+		}
 		for _, id := range ids {
-			if _, err := c.ports.Tasks.TaskForUpdate(ctx, id); err != nil {
-				return nil, err
-			}
 			locked[id] = true
 		}
 	}

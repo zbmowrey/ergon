@@ -267,7 +267,7 @@ operation is `POST` on the row it acts on, with the operation's verb as the last
 | `task.decide_approval` | `POST /tasks/{task}/decide_approval` | admin, relay | | | yes | 200 task |
 | `task.close` | `POST /tasks/{task}/close` | produce | | yes | | 200 task |
 | `task.drop` | `POST /tasks/{task}/drop` | produce | | yes | | 200 task. A parent with open children is refused `open_children` unless the body says `cascade: true`, which drops the open tasks below it too (PC-4); the answer then adds `cascaded`, their keys, deepest first |
-| `task.reopen` | `POST /tasks/{task}/reopen` | produce | | | | 200 task |
+| `task.reopen` | `POST /tasks/{task}/reopen` | produce | | | | 200 task. A child of a closed or deleted parent is refused (PC-7) |
 | `task.delete` | `POST /tasks/{task}/delete` | admin | | | | 200 task (soft delete: sets `deleted_at`; only a closed task) |
 | `task.restore` | `POST /tasks/{task}/restore` | admin | | | | 200 task (clears `deleted_at`) |
 | `link.add` | `POST /links` | produce | | | | 201 link |
@@ -312,6 +312,9 @@ Notes on the writes:
   `task.create`'s fields (not `inherit`) plus a `local_name`, `parent` (an id or a key) and
   `links` (`[{kind, to, note}]`); `parent` or a link's `to` may name another item's `local_name`
   as `"@name"`.
+- A parent that is closed or deleted takes no open child (PC-7): `task.create`, `task.create_batch`,
+  `task.update` and `task.reopen` answer 422 `validation_failed`, its `errors` naming
+  `parent_id` with `not_allowed` (in a batch `items/0/parent_id`), its `detail` the parent and the way out.
 - `task.tag` and `task.untag` take `{names: [...]}`; an unchanged set is not an error and
   writes no event (E-2).
 - `task.move` takes exactly one of `{before: task}`, `{after: task}`, `{top: priority}`,

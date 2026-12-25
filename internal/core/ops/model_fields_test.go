@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
+	"github.com/google/uuid"
 	"pgregory.net/rapid"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
@@ -49,6 +51,44 @@ func laterFields(rt *rapid.T, in domain.Input) {
 	if sometimes(rt, 6, "setting requires_approval") {
 		in["requires_approval"] = rapid.Bool().Draw(rt, "requires approval")
 	}
+}
+
+// withParent now and then names a filed task as the parent.
+func (m *model) withParent(rt *rapid.T, in domain.Input) {
+	if len(m.tasks) > 0 && sometimes(rt, 3, "with a parent") {
+		in["parent_id"] = m.tasks[rapid.IntRange(0, len(m.tasks)-1).Draw(rt, "parent")].ID
+	}
+}
+
+// expectParent is what the parent in names must meet for t, which has no children: not t itself nor
+// too deep (PC-1), not held (PC-3), and not closed or deleted while t is open (PC-7).
+func (m *model) expectParent(t domain.Task, in domain.Input) domain.Code {
+	id, ok := in["parent_id"].(uuid.UUID)
+	if !ok || (t.ParentID != nil && *t.ParentID == id) {
+		return ""
+	}
+	above := 1
+	for p := m.byID(id); p.ParentID != nil; above++ {
+		p = m.byID(*p.ParentID)
+	}
+	switch {
+	case id == t.ID:
+		return domain.CodeCycle
+	case m.byID(id).CurrentAttemptID != nil:
+		return domain.CodeTaskHeld
+	case above > domain.ParentDepthMax, t.Status.Open() && m.closedAbove(&id):
+		return domain.CodeValidationFailed
+	}
+	return ""
+}
+
+func (m *model) byID(id uuid.UUID) domain.Task {
+	return m.tasks[slices.IndexFunc(m.tasks, func(k domain.Task) bool { return k.ID == id })]
+}
+
+// closedAbove says whether parent is a closed or deleted task (PC-7).
+func (m *model) closedAbove(parent *uuid.UUID) bool {
+	return parent != nil && (m.byID(*parent).DeletedAt != nil || !m.byID(*parent).Status.Open())
 }
 
 // seed files up to five good tasks before the drawn steps, through the same checks as task.create.
