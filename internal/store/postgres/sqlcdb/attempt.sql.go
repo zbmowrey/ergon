@@ -20,6 +20,7 @@ WHERE t.status = 'ready' AND t.deleted_at IS NULL AND t.type <> 'group'
 AND t.lane = ANY(string_to_array($1::text, ','))
 AND ($2::boolean OR t.agent_kind IS NULL OR t.agent_kind = $3::text)
 AND (t.not_before IS NULL OR t.not_before <= $4::timestamptz)
+AND (NOT $5::boolean OR NOT t.requires_approval OR t.approved_at IS NOT NULL)
 AND NOT EXISTS (SELECT 1 FROM tasks c WHERE c.parent_id = t.id)
 AND NOT EXISTS (
 SELECT 1 FROM links l JOIN tasks d ON d.id = l.to_task_id
@@ -36,6 +37,7 @@ type ClaimNextParams struct {
 	AnyKind   bool
 	AgentKind sql.NullString
 	Now       time.Time
+	Approved  bool
 }
 
 // CL-1, CL-2 (01#7.3): the first eligible task of the lanes named, in the one order of 13.5,
@@ -46,6 +48,7 @@ func (q *Queries) ClaimNext(ctx context.Context, arg ClaimNextParams) (uuid.UUID
 		arg.AnyKind,
 		arg.AgentKind,
 		arg.Now,
+		arg.Approved,
 	)
 	var id uuid.UUID
 	err := row.Scan(&id)
@@ -58,6 +61,7 @@ WHERE t.status = 'ready' AND t.deleted_at IS NULL AND t.type <> 'group'
 AND t.lane = ANY(string_to_array($1::text, ','))
 AND ($2::boolean OR t.agent_kind IS NULL OR t.agent_kind = $3::text)
 AND (t.not_before IS NULL OR t.not_before <= $4::timestamptz)
+AND (NOT $5::boolean OR NOT t.requires_approval OR t.approved_at IS NOT NULL)
 AND NOT EXISTS (SELECT 1 FROM tasks c WHERE c.parent_id = t.id)
 AND NOT EXISTS (
 SELECT 1 FROM links l JOIN tasks d ON d.id = l.to_task_id
@@ -71,6 +75,7 @@ type CountEligibleTasksParams struct {
 	AnyKind   bool
 	AgentKind sql.NullString
 	Now       time.Time
+	Approved  bool
 }
 
 func (q *Queries) CountEligibleTasks(ctx context.Context, arg CountEligibleTasksParams) (int64, error) {
@@ -79,6 +84,7 @@ func (q *Queries) CountEligibleTasks(ctx context.Context, arg CountEligibleTasks
 		arg.AnyKind,
 		arg.AgentKind,
 		arg.Now,
+		arg.Approved,
 	)
 	var column_1 int64
 	err := row.Scan(&column_1)
@@ -91,6 +97,7 @@ WHERE t.status = 'ready' AND t.deleted_at IS NULL AND t.type <> 'group'
 AND t.lane = ANY(string_to_array($1::text, ','))
 AND ($2::boolean OR t.agent_kind IS NULL OR t.agent_kind = $3::text)
 AND (t.not_before IS NULL OR t.not_before <= $4::timestamptz)
+AND (NOT $5::boolean OR NOT t.requires_approval OR t.approved_at IS NOT NULL)
 AND NOT EXISTS (SELECT 1 FROM tasks c WHERE c.parent_id = t.id)
 AND NOT EXISTS (
 SELECT 1 FROM links l JOIN tasks d ON d.id = l.to_task_id
@@ -98,7 +105,7 @@ WHERE l.from_task_id = t.id AND l.kind = 'depends_on' AND d.status <> 'done'
 )
 AND NOT EXISTS (SELECT 1 FROM lanes ln WHERE ln.key = t.lane AND ln.archived_at IS NOT NULL)
 ORDER BY CASE t.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END, t.ordinal, t.number
-LIMIT $5
+LIMIT $6
 `
 
 type EligibleTasksParams struct {
@@ -106,6 +113,7 @@ type EligibleTasksParams struct {
 	AnyKind   bool
 	AgentKind sql.NullString
 	Now       time.Time
+	Approved  bool
 	RowLimit  int32
 }
 
@@ -116,6 +124,7 @@ func (q *Queries) EligibleTasks(ctx context.Context, arg EligibleTasksParams) ([
 		arg.AnyKind,
 		arg.AgentKind,
 		arg.Now,
+		arg.Approved,
 		arg.RowLimit,
 	)
 	if err != nil {

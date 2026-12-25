@@ -13,6 +13,21 @@ import (
 	"github.com/google/uuid"
 )
 
+const dropPasskeyChallenges = `-- name: DropPasskeyChallenges :exec
+DELETE FROM passkey_challenges WHERE used_at IS NULL AND op = $1 AND expires_at <= $2::timestamptz
+`
+
+type DropPasskeyChallengesParams struct {
+	Op    string
+	Until time.Time
+}
+
+// The unused ones of op that end at until or before; a used one stays, for it says what it decided.
+func (q *Queries) DropPasskeyChallenges(ctx context.Context, arg DropPasskeyChallengesParams) error {
+	_, err := q.db.ExecContext(ctx, dropPasskeyChallenges, arg.Op, arg.Until)
+	return err
+}
+
 const insertPasskeyChallenge = `-- name: InsertPasskeyChallenge :exec
 INSERT INTO passkey_challenges (challenge, nonce, op, entity_id, created_at, expires_at)
 VALUES ($1, $2, $3, $4, $5, $6)

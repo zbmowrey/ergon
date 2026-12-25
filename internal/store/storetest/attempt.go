@@ -29,6 +29,7 @@ var attemptCases = []struct { //nolint:gochecknoglobals // a read-only table of 
 	{"ATaskHasAtMostOneOpenAttempt", attemptOneOpen},
 	{"AClaimTakesTheFirstEligibleTaskInOrder", claimOrder},
 	{"EveryEligibleTaskIsReadWhenAskedFor", eligiblePastAPage},
+	{"AClaimCanAskForTheApproval", claimApproved},
 }
 
 func newAttempt(task domain.Task, number int64, lane string) domain.Attempt {
@@ -238,5 +239,41 @@ func claimOrder(t *testing.T, s Subject) {
 	q.Lanes = []string{"fable"}
 	if err := unit(t, s, func(ctx context.Context) error { _, err := s.Queue.ClaimNext(ctx, q); return err }); !errors.Is(err, ops.ErrNotFound) {
 		t.Errorf("ClaimNext of an empty lane: %v", err)
+	}
+}
+
+// claimApproved: a query that asks for approved tasks passes over one that needs an approval and has
+// none (02#11.1, PK-5); any other query does not look.
+func claimApproved(t *testing.T, s Subject) {
+	ctx := context.Background()
+	of := func(n int64, needs bool, approved *time.Time) domain.Task {
+		tk := newTask(t, n, domain.Input{})
+		tk.Status, tk.Lane, tk.RequiresApproval, tk.ApprovedAt = domain.StatusReady, new(laneOpus), needs, approved
+		if approved != nil {
+			tk.ApprovedBy = new(domain.OwnerActorID())
+		}
+		return tk
+	}
+	pending, plain, approved := of(1, true, nil), of(2, false, nil), of(3, true, &at)
+	if err := insertAttempts(t, s, []domain.Task{pending, plain, approved}); err != nil {
+		t.Fatalf("insert: %v", err)
+	}
+	q := ops.ClaimQuery{Lanes: []string{laneOpus}, AnyKind: true, Now: at}
+	if _, count, err := s.Queue.EligibleTasks(ctx, q, 10); err != nil || count != 3 {
+		t.Errorf("without the filter: %d, %v; want 3", count, err)
+	}
+	q.Approved = true
+	ids, count, err := s.Queue.EligibleTasks(ctx, q, 10)
+	if want := []uuid.UUID{plain.ID, approved.ID}; err != nil || count != 2 || !slices.Equal(ids, want) {
+		t.Errorf("approved only: %v (%d), %v; want %v", ids, count, err, want)
+	}
+	if err := unit(t, s, func(ctx context.Context) error {
+		got, err := s.Queue.ClaimNext(ctx, q)
+		if got != plain.ID {
+			t.Errorf("ClaimNext: %v, want the first with no approval missing", got)
+		}
+		return err
+	}); err != nil {
+		t.Error(err)
 	}
 }

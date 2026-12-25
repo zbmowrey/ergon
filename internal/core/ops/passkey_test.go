@@ -229,6 +229,7 @@ func TestARiskyQuestionNeedsThePasskeyAndAPlainOneDoesNot(t *testing.T) {
 	lettered := []domain.QuestionOption{{Key: "A", Label: "Approve the deletion"}, {Key: "B", Label: "Keep it"}}
 	for what, in := range map[string]domain.QuestionInput{
 		"marked risky": {Risky: true}, "an unmarked approval": {Options: approvalOptions()}, "an approval by its label": {Options: lettered},
+		"an approval in other words": {Options: []domain.QuestionOption{{Key: "A", Label: "**Yes, approved**"}, {Key: "B", Label: "No"}}},
 	} {
 		t.Run(what, func(t *testing.T) { riskyAnswer(t, h, device, relay, askQuestion(t, h, in)) })
 	}

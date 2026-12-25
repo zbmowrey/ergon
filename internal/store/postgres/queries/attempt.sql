@@ -67,6 +67,7 @@ WHERE t.status = 'ready' AND t.deleted_at IS NULL AND t.type <> 'group'
 AND t.lane = ANY(string_to_array(sqlc.arg(lanes)::text, ','))
 AND (sqlc.arg(any_kind)::boolean OR t.agent_kind IS NULL OR t.agent_kind = sqlc.narg(agent_kind)::text)
 AND (t.not_before IS NULL OR t.not_before <= sqlc.arg(now)::timestamptz)
+AND (NOT sqlc.arg(approved)::boolean OR NOT t.requires_approval OR t.approved_at IS NOT NULL)
 AND NOT EXISTS (SELECT 1 FROM tasks c WHERE c.parent_id = t.id)
 AND NOT EXISTS (
 SELECT 1 FROM links l JOIN tasks d ON d.id = l.to_task_id
@@ -84,6 +85,7 @@ WHERE t.status = 'ready' AND t.deleted_at IS NULL AND t.type <> 'group'
 AND t.lane = ANY(string_to_array(sqlc.arg(lanes)::text, ','))
 AND (sqlc.arg(any_kind)::boolean OR t.agent_kind IS NULL OR t.agent_kind = sqlc.narg(agent_kind)::text)
 AND (t.not_before IS NULL OR t.not_before <= sqlc.arg(now)::timestamptz)
+AND (NOT sqlc.arg(approved)::boolean OR NOT t.requires_approval OR t.approved_at IS NOT NULL)
 AND NOT EXISTS (SELECT 1 FROM tasks c WHERE c.parent_id = t.id)
 AND NOT EXISTS (
 SELECT 1 FROM links l JOIN tasks d ON d.id = l.to_task_id
@@ -99,6 +101,7 @@ WHERE t.status = 'ready' AND t.deleted_at IS NULL AND t.type <> 'group'
 AND t.lane = ANY(string_to_array(sqlc.arg(lanes)::text, ','))
 AND (sqlc.arg(any_kind)::boolean OR t.agent_kind IS NULL OR t.agent_kind = sqlc.narg(agent_kind)::text)
 AND (t.not_before IS NULL OR t.not_before <= sqlc.arg(now)::timestamptz)
+AND (NOT sqlc.arg(approved)::boolean OR NOT t.requires_approval OR t.approved_at IS NOT NULL)
 AND NOT EXISTS (SELECT 1 FROM tasks c WHERE c.parent_id = t.id)
 AND NOT EXISTS (
 SELECT 1 FROM links l JOIN tasks d ON d.id = l.to_task_id

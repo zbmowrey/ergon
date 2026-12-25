@@ -276,14 +276,26 @@ func (c *Core) holdAttempt(ctx context.Context, caller domain.Caller, op, ref st
 	if err := c.mayCall(ctx, caller, op, h.byActor); err != nil {
 		return nil, err
 	}
+	h.revive = (op == OpAttemptHeartbeat || op == OpAttemptFinish) && h.byActor && a.Revivable(&t)
+	if err := c.stillApproved(h, op); err != nil {
+		return nil, err
+	}
 	if a.Open() || op == OpAttemptRecordUsage { // usage is recorded after the finish too (C-19)
 		return h, nil
 	}
-	if (op == OpAttemptHeartbeat || op == OpAttemptFinish) && h.byActor && a.Revivable(&t) {
-		h.revive = true
+	if h.revive {
 		return h, nil
 	}
 	return nil, c.attemptEnded(ctx, &a, &t)
+}
+
+// stillApproved refuses to start or revive an attempt on a task that waits for the owner's approval
+// (02#11.1, PK-5).
+func (c *Core) stillApproved(h *held, op string) error {
+	if c.ports.PasskeyRequired && domain.ApprovalPending(&h.task) && (h.revive || op == OpAttemptStart) {
+		return domain.NotEligibleError([]string{domain.NotEligibleApproval})
+	}
+	return nil
 }
 
 // mayCall is CL-9's who: an attempt's actors; release and record_usage also let a Producer in (F-1, C-19).

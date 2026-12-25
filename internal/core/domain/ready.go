@@ -64,20 +64,22 @@ func ApprovalLapses(t *Task, changed []string) bool {
 }
 
 // GuardApproval keeps what the owner approved with a passkey what is worked on (02#11.1). It reports
-// whether a change from before to t clears the approval: any change of the brief does, however often the
-// task was claimed. It refuses a change that would let the task go on without that approval: dropping
-// requires_approval, or a new brief while someone holds the task, reviews it or waits on it.
+// whether a change from before to t sends the task back to the owner: any change but one of the planning
+// fields does, however often the task was claimed. It refuses to drop requires_approval, and any such
+// change while someone holds the task, reviews it or waits on it.
 func GuardApproval(before, t *Task, changed []string) (bool, error) {
 	if before.RequiresApproval && !t.RequiresApproval {
 		return false, guarded("requires_approval", "cannot be turned off: only the owner's passkey ends the wait for an approval")
 	}
-	brief := strings.Fields("title owner_words repo lane goal scope allowed_changes verification prohibited data_handling known_context deliverable escalation")
-	i := slices.IndexFunc(changed, func(f string) bool { return slices.Contains(brief, f) })
-	if !t.RequiresApproval || t.ApprovedAt == nil || i < 0 {
+	planning := strings.Fields("priority ordinal tags effort impact confidence expected_minutes due_at not_before")
+	i := slices.IndexFunc(changed, func(f string) bool { return !slices.Contains(planning, f) })
+	switch {
+	case !t.RequiresApproval || i < 0:
 		return false, nil
-	}
-	if slices.Contains([]Status{StatusClaimed, StatusInProgress, StatusNeedsOwner, StatusInReview}, t.Status) {
-		return false, guarded(changed[i], "is part of what the owner approved: it changes only while nobody works on the task, and then the task needs a new approval")
+	case ApprovalPending(before):
+		return t.Status == StatusReady, nil // ready since before the setting was on
+	case slices.Contains([]Status{StatusClaimed, StatusInProgress, StatusNeedsOwner, StatusInReview}, t.Status):
+		return false, guarded(changed[i], "is part of what the owner approves: it changes only while nobody works on the task, and then the task needs a new approval")
 	}
 	return true, nil
 }

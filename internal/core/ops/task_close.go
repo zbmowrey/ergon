@@ -64,7 +64,7 @@ func (c *Core) ReopenTask(ctx context.Context, caller domain.Caller, in TaskReop
 		op: OpTaskReopen, in: in, task: in.Task, reason: in.Reason,
 		validate: func(in TaskReopen) error { return domain.CheckReason(in.Reason) },
 		move: func(ctx context.Context, t *domain.Task) (domain.Move, error) {
-			m := domain.Move{Op: OpTaskReopen, Note: in.Reason, Ready: in.Ready}
+			m := domain.Move{Op: OpTaskReopen, Note: in.Reason, Ready: in.Ready, Reapprove: c.ports.PasskeyRequired}
 			if t.Status.Open() {
 				return m, nil // the table refuses it
 			}
@@ -73,6 +73,11 @@ func (c *Core) ReopenTask(ctx context.Context, caller domain.Caller, in TaskReop
 				m.Facts, err = c.readyFacts(ctx, t)
 			}
 			return m, err
+		},
+		apply: func(t *domain.Task, _ time.Time) {
+			if c.ports.PasskeyRequired {
+				t.ApprovedAt, t.ApprovedBy = nil, nil // one approval, one run (02#11.1, PK-5)
+			}
 		},
 		graph: true,
 	})

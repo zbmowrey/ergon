@@ -204,8 +204,8 @@ func (q *Question) NeedsPasskey() bool {
 }
 
 func approvalWord(s string) bool {
-	s = strings.ToLower(strings.TrimSpace(s))
-	return strings.HasPrefix(s, OptionApprove) || strings.HasPrefix(s, OptionDecline)
+	s = strings.ToLower(s)
+	return strings.Contains(s, "approv") || strings.Contains(s, OptionDecline)
 }
 
 // Answered records the owner's answer on q at now (Q-5, Q-6): the words verbatim, the option, who

@@ -98,7 +98,7 @@ func (c *Core) peekLane(ctx context.Context, l domain.Lane, includeAccepted bool
 	if includeAccepted {
 		lanes = append(lanes, l.AcceptsFrom...)
 	}
-	q := ClaimQuery{Lanes: lanes, AnyKind: true, Now: now}
+	q := ClaimQuery{Lanes: lanes, AnyKind: true, Now: now, Approved: c.ports.PasskeyRequired}
 	ids, n, err := c.ports.Queue.EligibleTasks(ctx, q, limit)
 	if err != nil {
 		return LanePeek{}, err

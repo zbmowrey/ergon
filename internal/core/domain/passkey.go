@@ -30,8 +30,29 @@ const PasskeyTTL = 3 * time.Minute
 // EnrolmentTTL is how long the console's code for a new passkey may be used.
 const EnrolmentTTL = 10 * time.Minute
 
-// OpPasskeyEnrol names an enrolment among the challenges; a decision's carries its operation's name.
-const OpPasskeyEnrol = "passkey.enrol" //nolint:gosec // G101: an operation's name, no secret
+// What the console and the enrolment page do to the owner's passkeys, as the events name it. An
+// enrolment's challenge carries the first; a decision's carries its operation's name.
+const (
+	OpPasskeyEnrol    = "passkey.enrol"    //nolint:gosec // G101: an operation's name, no secret
+	OpPasskeyRegister = "passkey.register" //nolint:gosec // G101: an operation's name, no secret
+	OpPasskeyRemove   = "passkey.remove"
+)
+
+// PasskeyEvent records op on the owner's passkeys: k as it was (nil for a new one) and as it is, or no
+// change for a new enrolment code.
+func PasskeyEvent(op string, before, k *Passkey) *Event {
+	e := &Event{Action: op, Entity: EntityActor, EntityID: OwnerActorID()}
+	values := func(k *Passkey) row {
+		r := row{names: []string{"passkey"}, values: map[string]any{"passkey": nil}}
+		if k != nil && k.RemovedAt == nil {
+			r.values["passkey"] = k.Name + " (" + k.ID.String() + ")"
+		}
+		return r
+	}
+	was := values(before)
+	e.Changes = rowChanges(&was, values(k))
+	return e
+}
 
 // RelyingParty is the site a passkey is made for: its host, and the one origin its pages have.
 type RelyingParty struct{ ID, Origin string }

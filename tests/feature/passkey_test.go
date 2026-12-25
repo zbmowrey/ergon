@@ -2,6 +2,7 @@ package feature_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -119,6 +120,10 @@ func TestAnApprovalNeedsThePasskeyThroughThePage(t *testing.T) {
 	client.WithoutRedirects().Post("/waiting/"+key+"/decide", form(passkeyField(t, device, challenge))).AssertRedirect("/waiting")
 	waits("the answer for another task")
 
+	page := pageObject(t, client.Get("/waiting").AssertOK().Body)
+	if shown := fmt.Sprint(page.Props["approvals"]); !strings.Contains(shown, "brief:map[goal:approve me]") {
+		t.Errorf("the page does not show what is approved: %s", shown)
+	}
 	challenge, problem := prompted(t, client, "/waiting/"+key+"/passkey", form())
 	if problem != "" {
 		t.Fatal(problem)

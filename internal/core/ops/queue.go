@@ -222,7 +222,7 @@ func (c *Core) claimLane(ctx context.Context, key *string) (*domain.Lane, error)
 // pull is CL-2 and LN-2: the first eligible task of the lane and any, or when none and the claim
 // says include_accepted, of the lanes it accepts from.
 func (c *Core) pull(ctx context.Context, l domain.Lane, includeAccepted bool, holder domain.Actor, now time.Time) (domain.Task, bool, bool, error) {
-	q := ClaimQuery{Lanes: []string{l.Key, domain.LaneAny}, AgentKind: holder.AgentKind, Now: now}
+	q := ClaimQuery{Lanes: []string{l.Key, domain.LaneAny}, AgentKind: holder.AgentKind, Now: now, Approved: c.ports.PasskeyRequired}
 	id, err := c.ports.Queue.ClaimNext(ctx, q)
 	accepted := false
 	if errors.Is(err, ErrNotFound) && includeAccepted && len(l.AcceptsFrom) > 0 {
@@ -358,7 +358,7 @@ func contractSnapshot(t *domain.Task) json.RawMessage {
 // lane archived.
 func (c *Core) eligibilityFacts(ctx context.Context, t *domain.Task) (domain.EligibilityFacts, error) {
 	ready, err := c.readyFacts(ctx, t)
-	f := domain.EligibilityFacts{HasChildren: ready.HasChildren, LaneArchived: ready.LaneArchived}
+	f := domain.EligibilityFacts{HasChildren: ready.HasChildren, LaneArchived: ready.LaneArchived, Approval: c.ports.PasskeyRequired}
 	if err != nil {
 		return f, err
 	}

@@ -182,7 +182,8 @@ func (c *Core) settle(ctx context.Context, caller domain.Caller, before domain.T
 			return false, err
 		}
 	}
-	return lapses, lapse(t, lapses, now)
+	err = lapse(t, lapses, now)
+	return before.ApprovedAt != nil && t.ApprovedAt == nil, err
 }
 
 // updatable is fileable for a changed task: a new external_ref is free, a new agent_kind is an

@@ -3,6 +3,7 @@ package services
 import (
 	"errors"
 	"net/url"
+	"strings"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
@@ -48,6 +49,19 @@ func UnstorableQuery(values url.Values) bool {
 // TaskRow is a task as one row of the List: task.list's summary view (04#7.3).
 func TaskRow(t domain.Task) map[string]any {
 	return transport.TaskSummaryJSON(t)
+}
+
+// ApprovalRow is a task as the owner approves it with a passkey: its summary and, under brief, the text
+// a worker would follow (02#11.1), so that nothing is signed unseen.
+func ApprovalRow(t domain.Task) map[string]any {
+	row, full, brief := transport.TaskSummaryJSON(t), transport.TaskJSON(t), map[string]any{}
+	for name := range strings.FieldsSeq("owner_words repo parent_id source_url risk goal scope allowed_changes verification prohibited data_handling known_context deliverable escalation") {
+		if full[name] != nil {
+			brief[name] = full[name]
+		}
+	}
+	row["brief"] = brief
+	return row
 }
 
 // WithFlags is a task's JSON with its flags and attention (W6-07), for a page that shows markers.

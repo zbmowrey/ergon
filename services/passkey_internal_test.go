@@ -29,6 +29,7 @@ func TestPasskeysAreForAppURLsSite(t *testing.T) {
 	for url, want := range map[string]domain.RelyingParty{
 		"https://ergon.example":       {ID: "ergon.example", Origin: "https://ergon.example"},
 		"https://ergon.example:8443/": {ID: "ergon.example", Origin: "https://ergon.example:8443"},
+		"https://Ergon.Example:443":   {ID: "ergon.example", Origin: "https://ergon.example"},
 		"http://localhost:8000":       {ID: "localhost", Origin: "http://localhost:8000"},
 		"http://ergon.example":        {}, "https://192.0.2.7": {}, "": {}, "https://": {}, "://": {},
 	} {

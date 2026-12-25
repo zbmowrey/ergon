@@ -27,6 +27,8 @@ export interface TaskRow {
     flags?: Flag[] | null;
     attention?: string | null;
     version?: number;
+    /** What a worker would follow, on an approval that needs a passkey: the filled fields by name. */
+    brief?: Record<string, string>;
 }
 
 /** What a reader would notice changing in a row or card; a live refresh that changes it marks it briefly. */

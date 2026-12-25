@@ -19,3 +19,7 @@ SELECT * FROM passkey_challenges WHERE challenge = $1 FOR UPDATE;
 -- name: UsePasskeyChallenge :execrows
 -- Once only, whatever the code above the store does.
 UPDATE passkey_challenges SET used_at = $2, passkey_id = $3 WHERE challenge = $1 AND used_at IS NULL;
+
+-- name: DropPasskeyChallenges :exec
+-- The unused ones of op that end at until or before; a used one stays, for it says what it decided.
+DELETE FROM passkey_challenges WHERE used_at IS NULL AND op = $1 AND expires_at <= sqlc.arg(until)::timestamptz;

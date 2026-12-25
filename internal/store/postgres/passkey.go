@@ -66,3 +66,8 @@ func (s *Store) UsePasskeyChallenge(ctx context.Context, challenge []byte, passk
 	}
 	return err
 }
+
+// DropPasskeyChallenges deletes unused challenges.
+func (s *Store) DropPasskeyChallenges(ctx context.Context, op string, until time.Time) error {
+	return s.q(ctx).DropPasskeyChallenges(ctx, sqlcdb.DropPasskeyChallengesParams{Op: op, Until: until})
+}

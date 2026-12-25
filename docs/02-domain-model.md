@@ -637,7 +637,7 @@ shown.
   risky question, a revision included. Anything that does not carry the owner's passkey is refused
   `forbidden`, with words that send the owner to Waiting on me. The refusal rolls everything back.
 - **PK-2 What is risky.** A question marked `risky`, and every question that is an approval: one with an
-  option whose key or label starts with "approve" or "decline". No caller can lower that. A task's
+  option whose key or label contains "approv" or "decline". No caller can lower that. A task's
   approval has no mark: it is always risky.
 - **PK-3 One request, one decision.** The page asks for a challenge for the decision it is about to send
   (`POST /waiting/{key}/passkey`, `POST /questions/{key}/passkey`). The challenge is a hash of a fresh
@@ -649,14 +649,17 @@ shown.
   site's frame; that the device verified the user (not only a touch); the ES256 signature with a
   registered key; and that the key's counter, where it has one, went up. The used challenge keeps
   which passkey decided what.
-- **PK-5 The approval stays with what was approved.** `requires_approval` cannot be turned off. A change
-  of the brief (`title`, `owner_words`, `repo`, `lane`, `goal`, `scope`, `allowed_changes`,
-  `verification`, `prohibited`, `data_handling`, `known_context`, `deliverable`, `escalation`) clears the
-  approval, however often the task was claimed; while the task is claimed, in progress, waiting or in
-  review such a change is refused.
+- **PK-5 One approval, for what was approved, once.** `requires_approval` cannot be turned off. A change
+  of any field but the planning ones (`priority`, `ordinal`, `tags`, `effort`, `impact`, `confidence`,
+  `expected_minutes`, `due_at`, `not_before`) clears the approval, however often the task was claimed, and
+  a ready task goes back to `needs_owner` (T-25); so does turning `requires_approval` on. While the task is
+  claimed, in progress, waiting or in review such a change is refused. No task that needs an approval and
+  has none is claimed, started or revived, whatever its status (`not_eligible`, reason `approval`). The
+  approval lasts until the task is closed, over several attempts if it takes them; `task.reopen` clears it.
 - **PK-6 Passkeys come from the console.** `ergon passkey:enrol` prints a one-time code, good for 10
   minutes; the owner gives it to the page `/passkeys` and the device makes the key. Without the code the
-  session adds none. `passkey:list` and `passkey:remove` are console commands too. No key registered
+  session adds none. A new code or a removal ends the code before it. `passkey:list` and `passkey:remove`
+  are console commands too. A code, a new key and a removal are each an event on the owner's actor. No key registered
   means nobody can approve: enrol first, then switch the setting on.
 
 What it does not stop, so that nobody counts on it:
@@ -668,6 +671,11 @@ What it does not stop, so that nobody counts on it:
   start a prompt of its own, or change what the page shows. **Touch the sensor only right after pressing
   the button yourself.** Such a program could also try to use an enrolment code: enrol with none
   running, and check `passkey:list` afterwards.
+- The signature covers the task's own fields. A worker also reads the task's parent, attachments, links and
+  comments, and those can change after the approval: what an approved task may do has to stand in the task.
+- An approval a token gave before the setting was on stays valid until its task is closed or changed.
+- A producer can file the same work again without `requires_approval`, as an asker can word a question
+  plainly (below). The setting protects the approval, not the choice to ask for one.
 - The device decides how it verifies the user: some take the computer's password in place of a finger.
 - It covers these two operations. A relay token can still answer a question that is neither marked nor
   an approval, write a `decision` comment, accept a review, consent to a guarded lane (LN-3) and
@@ -689,7 +697,7 @@ realtime channel signals from (D-04).
 | `on_behalf_of` | ref(actor) | null | The owner, when relayed (rule A-3) |
 | `session_ref`, `worker_label` | text | null | The session context the caller stated (rule A-2) |
 | `surface` | enum(surface) | req | How the call arrived |
-| `action` | text | req | The name of the operation in section 16 (`task.update`, `attempt.finish`). One action is not an operation: `attempt.stale_call`, which records a refused call (rule CL-9) |
+| `action` | text | req | The name of the operation in section 16 (`task.update`, `attempt.finish`). Not operations: `attempt.stale_call`, which records a refused call (rule CL-9), and `passkey.enrol`, `passkey.register` and `passkey.remove`, which the console and the passkey page do (11.1) |
 | `entity` | enum(entity) | req | What kind of row changed |
 | `entity_id` | uuid | req | Which row |
 | `task_id` | ref(task) | null* | Set for every event about a task or anything on it, so that one task's history is one lookup |
@@ -956,7 +964,7 @@ never accepted in a write.
 | `lease_state` | attempt | `live`: the lease has not run out and the last heartbeat (or the claim) is newer than the late threshold · `late`: the lease has not run out, the heartbeat is older than that, and the holder is not held (a held holder's lease reads `live` until it runs out, C-18, W4-11c) · `expired`: the lease has run out and the sweep has not ended the attempt yet · `stopped`: the attempt is `waiting` · `none`: the attempt has ended |
 | `wall_seconds` | attempt | `ended_at` (or now) minus `started_at`; null if it never started |
 | `eligible` | task | Rule CL-1, without the parts that depend on who asks |
-| `not_eligible_because` | task | Why not, as codes: `status`, `parent`, `dependency_open`, `dependency_dropped`, `not_before`, `lane_archived` |
+| `not_eligible_because` | task | Why not, as codes: `status`, `parent`, `dependency_open`, `dependency_dropped`, `not_before`, `lane_archived`, `approval` (11.1) |
 | `waiting_on` | task | The tasks it `depends_on` that are not `done` |
 | `blocks` | task | The open tasks that `depends_on` it |
 | `children` | parent | Count of children in total and by status group |

@@ -68,7 +68,7 @@ which process needs it, and leaves out the ones whose default is right.
 | `REVERB_SERVER_HOST`, `REVERB_SERVER_PORT` | reverb | no | Where Reverb listens. Must differ from web's port when both share a pod |
 | `REVERB_HOST`, `REVERB_PORT`, `REVERB_SCHEME` | web, worker | no | Where publishers reach Reverb (the pod's loopback). The reverb container itself reads `REVERB_SERVER_HOST` and `REVERB_SERVER_PORT`; the browser takes the key and the address from the page (W1-17b), so it needs none |
 | `LOG_FORMAT=json` | all | no | One JSON object per line on stderr (the default is text) |
-| `ERGON_APPROVAL_PASSKEY` (Ergon's own) | all | no | `on` or `off` (the default). On: approvals and risky answers need the owner's passkey (3.1). Any other value, or `on` with an `APP_URL` that browsers make no passkey for (no https, or a bare address), stops the start. It is an environment variable and not a setting in the database, because an admin token can change those |
+| `ERGON_APPROVAL_PASSKEY` (Ergon's own) | all | no | `on` or `off` (the default, also when empty). On: approvals and risky answers need the owner's passkey (3.1). Any other value, or `on` with an `APP_URL` that browsers make no passkey for (no https, or a bare address), stops the start. It is an environment variable and not a setting in the database, because an admin token can change those |
 | `METRICS_ADDR` (Ergon's own) | web, worker | no | Separate listener for `/metrics`, never routed publicly (section 7); one address per process (W1-16c) |
 
 Reverb itself runs with a ping interval of 30 seconds, shorter than every proxy's idle timeout on
@@ -100,7 +100,9 @@ On:
    on a second device, so that a lost one locks nobody out.
 4. `ergon passkey:list` must show those keys and no other. If it shows another, `ergon passkey:remove <id>`.
 5. Set `ERGON_APPROVAL_PASSKEY=on` on every Ergon container and roll out.
-6. Check: approve a harmless task in Waiting on me (the device asks), and send the same call with a
+6. Approvals given before this stay valid. Go through the `task.decide_approval` events of the
+   tasks still open, and close or change every task whose approval the owner does not remember.
+7. Check: approve a harmless task in Waiting on me (the device asks), and send the same call with a
    token (403).
 
 Off: set it to `off` (or remove it) and roll out. Passkeys stay registered; nothing else changes.

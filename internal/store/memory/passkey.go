@@ -71,6 +71,16 @@ func (s *Store) UsePasskeyChallenge(_ context.Context, challenge []byte, passkey
 	return nil
 }
 
+// DropPasskeyChallenges deletes the unused challenges of op that end at until or before.
+func (s *Store) DropPasskeyChallenges(_ context.Context, op string, until time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.rows.challenges = slices.DeleteFunc(slices.Clone(s.rows.challenges), func(c domain.PasskeyChallenge) bool {
+		return c.UsedAt == nil && c.Op == op && !c.ExpiresAt.After(until)
+	})
+	return nil
+}
+
 // challenge finds a kept challenge; the caller holds the lock.
 func (s *Store) challenge(challenge []byte) *domain.PasskeyChallenge {
 	i := slices.IndexFunc(s.rows.challenges, func(c domain.PasskeyChallenge) bool { return bytes.Equal(c.Challenge, challenge) })

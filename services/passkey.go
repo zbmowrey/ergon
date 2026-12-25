@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"strings"
 
 	"go.laravel.com/config"
 
@@ -14,7 +15,7 @@ import (
 )
 
 // EnvApprovalPasskey is the setting that makes approvals and risky answers need the owner's passkey
-// (02#11.1): on or off, off when unset.
+// (02#11.1): on or off, off when unset or empty.
 const EnvApprovalPasskey = "ERGON_APPROVAL_PASSKEY" //nolint:gosec // G101: a variable's name, no secret
 
 // ErrApprovalPasskey is returned for a value of EnvApprovalPasskey that is neither on nor off: a typing
@@ -41,11 +42,18 @@ func relyingParty(appURL string) domain.RelyingParty {
 	if err != nil {
 		return domain.RelyingParty{}
 	}
-	host := u.Hostname()
+	host, port := strings.ToLower(u.Hostname()), u.Port()
+	if (u.Scheme == "https" && port == "443") || (u.Scheme == "http" && port == "80") {
+		port = "" // a browser's origin leaves its scheme's own port out
+	}
 	if host == "" || net.ParseIP(host) != nil || (u.Scheme != "https" && (u.Scheme != "http" || host != "localhost")) {
 		return domain.RelyingParty{}
 	}
-	return domain.RelyingParty{ID: host, Origin: u.Scheme + "://" + u.Host}
+	origin := u.Scheme + "://" + host
+	if port != "" {
+		origin += ":" + port
+	}
+	return domain.RelyingParty{ID: host, Origin: origin}
 }
 
 // WithPasskey is caller with the passkey's answer a page's form sent, as lib/passkey.ts writes it: JSON

@@ -180,6 +180,8 @@ type ClaimQuery struct {
 	AgentKind *string
 	AnyKind   bool
 	Now       time.Time
+	// Approved passes over a task that needs an approval and has none (02#11.1, PK-5).
+	Approved bool
 }
 
 // Queue picks tasks for a claim (01#7.3).
@@ -543,4 +545,6 @@ type PasskeyStore interface {
 	// UsePasskeyChallenge marks the challenge used by the passkey at now, or returns ErrNotFound when it
 	// is not there or was used before.
 	UsePasskeyChallenge(ctx context.Context, challenge []byte, passkey uuid.UUID, now time.Time) error
+	// DropPasskeyChallenges deletes the unused challenges of op that end at until or before.
+	DropPasskeyChallenges(ctx context.Context, op string, until time.Time) error
 }

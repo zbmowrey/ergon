@@ -1,8 +1,9 @@
 -- The owner's passkeys and the challenges they answer (docs/02-domain-model.md section 11.1, decision
 -- ERG-2543): with ERGON_APPROVAL_PASSKEY on, an approval and an answer to a risky question need a
 -- passkey's signature made for that one request and decision. Nothing here is a secret: a passkey's row
--- holds the public key, and an enrolment's challenge is a hash of the console's one-time code. Rows are
--- never deleted; a removed passkey keeps its row, and a used challenge says which passkey decided what.
+-- holds the public key, and an enrolment's challenge is a hash of the console's one-time code. A
+-- removed passkey keeps its row, and a used challenge stays: it says which passkey decided what. Unused
+-- challenges are deleted once they are old.
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
 

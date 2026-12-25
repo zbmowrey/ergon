@@ -60,13 +60,16 @@ func read(ctx context.Context, core *ops.Core, caller domain.Caller, status doma
 	list, err := services.TaskListQuery(url.Values{
 		"status": {string(status)}, "limit": {strconv.Itoa(ops.PageMax)},
 	})
-	out := Section{Items: []map[string]any{}, Passkey: core.PasskeyRequired()}
+	out, row := Section{Items: []map[string]any{}, Passkey: core.PasskeyRequired()}, services.TaskRow
+	if out.Passkey && reason == domain.ReasonApproval {
+		row = services.ApprovalRow
+	}
 	if err == nil {
 		var page ops.TaskPage
 		page, err = core.ListTasks(ctx, caller, list)
 		for _, t := range page.Tasks {
 			if reason == "" || (t.StatusReason != nil && *t.StatusReason == reason) {
-				out.Items = append(out.Items, services.TaskRow(t))
+				out.Items = append(out.Items, row(t))
 			}
 		}
 		out.More = page.NextCursor() != ""

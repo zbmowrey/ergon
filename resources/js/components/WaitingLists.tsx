@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { type ReactNode, useState } from 'react';
 
+import { CONTRACT } from '../lib/task';
 import { ago } from '../lib/task-query';
 import { QuestionList, type Questions, ReviewForm } from './Answering';
 import type { TaskRow } from './TaskTable';
@@ -106,6 +107,41 @@ function Body({ section, empty, children }: { section: Section; empty: string; c
     );
 }
 
+const BRIEF = [
+    ['owner_words', "Owner's words"],
+    ...CONTRACT,
+    ['repo', 'Repo'],
+    ['risk', 'Risk'],
+    ['parent_id', 'Parent task (its text is not part of this approval)'],
+    ['source_url', 'Source address'],
+];
+
+/** What the owner is about to approve with a passkey, in full, and a warning when it changed under the reader. */
+function Brief({ brief }: { brief: Record<string, string> }) {
+    const text = JSON.stringify(brief);
+    const [read, setRead] = useState(text);
+    return (
+        <>
+            {read !== text && (
+                <p role="alert" className="mt-2 rounded-md border border-stuck-line bg-stuck-bg p-2 text-sm text-stuck">
+                    ⚠ This task changed after you opened the page. Read it again.{' '}
+                    <button type="button" className="link" onClick={() => setRead(text)}>
+                        I have read it
+                    </button>
+                </p>
+            )}
+            <dl data-testid="brief" className="mt-2 grid gap-1 text-sm">
+                {BRIEF.filter(([name]) => brief[name]).map(([name, label]) => (
+                    <div key={name}>
+                        <dt className="text-muted">{label}</dt>
+                        <dd className="break-words whitespace-pre-wrap">{brief[name]}</dd>
+                    </div>
+                ))}
+            </dl>
+        </>
+    );
+}
+
 function Approval({ task, now, onDecide, busy }: { task: TaskRow; now: Date; onDecide: Decide; busy: boolean }) {
     const [note, setNote] = useState('');
     const noteId = `note-${task.id}`;
@@ -120,6 +156,7 @@ function Approval({ task, now, onDecide, busy }: { task: TaskRow; now: Date; onD
                     · {task.priority} · waiting {ago(task.status_changed_at, now)}
                 </span>
             </p>
+            {task.brief && <Brief brief={task.brief} />}
             <div className="mt-2 flex flex-wrap items-end gap-2">
                 <label htmlFor={noteId} className="flex flex-col text-sm">
                     Note (optional)
