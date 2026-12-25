@@ -802,8 +802,9 @@ the top of `ready` is what is pulled next.
 - **PC-3** A task with an open attempt cannot be given a child (`task_held`). Release it first.
 - **PC-4** `task.close` on a parent is refused with `open_children` while any child is open.
   `task.drop` on a parent with open children is refused unless the call says `cascade: true`,
-  which drops every open child with the same resolution and reason, one event each.
-  `cascade` is not built yet (W2-36a): drop or close the open children first, deepest first.
+  which drops every open child, their open children and so on, deepest first, with the same
+  resolution and reason, one event each, all or none. A held task below refuses the whole call
+  (`task_held`), with `force` or without: `force` takes only the task the call names (ERG-2372).
 - **PC-5** A child's status never moves its parent. The counts of children by status, and
   whether a parent could now be closed, are derived (section 15).
 - **PC-6** A new child can copy `project`, `repo`, `area`, `tags`, `lane` and the work contract
@@ -986,7 +987,7 @@ dashboard each offer them under their own shapes and names, and add nothing of t
 | `task.unblock` | produce | | T-21 | A M U |
 | `task.decide_approval` | admin, relay | `approved` or `declined`; note | AP-2 (T-13, T-14) | A M U |
 | `task.close` | produce | `reason` (required); `force` | T-23; PC-4 | A M U |
-| `task.drop` | produce | `resolution` and `reason` (required); the other task for `duplicate` and `superseded`; `cascade` (not built yet, W2-36a); `force` | T-22; PC-4 | A M U |
+| `task.drop` | produce | `resolution` and `reason` (required); the other task for `duplicate` and `superseded`; `cascade`; `force` | T-22; PC-4 | A M U |
 | `task.reopen` | produce | `ready` | T-24 | A M U |
 | `link.add` | produce | The two tasks, `kind`, `note` | Section 7 | A M U |
 | `link.remove` | produce | The link | LK-4 | A M U |

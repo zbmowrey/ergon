@@ -40,7 +40,8 @@ func drop(h harness.Core, c domain.Caller, task string, r domain.Resolution, oth
 	if other != "" {
 		in.Drop.OtherTask = &other
 	}
-	return h.DropTask(context.Background(), c, in)
+	got, err := h.DropTask(context.Background(), c, in)
+	return got.Task, err
 }
 
 // A drop as superseded links the other task to the dropped one and writes the task's event, then

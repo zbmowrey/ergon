@@ -12,10 +12,13 @@ func DecodeTaskUnready(task string, body map[string]any) (ops.TaskUnready, error
 }
 
 // decodeForce reads force: true or false.
-func decodeForce(v any, into *bool) []domain.FieldProblem {
+func decodeForce(v any, into *bool) []domain.FieldProblem { return decodeFlag(argForce, v, into) }
+
+// decodeFlag reads the argument name: true or false.
+func decodeFlag(name string, v any, into *bool) []domain.FieldProblem {
 	b, isBool := v.(bool)
 	if !isBool && v != nil {
-		return []domain.FieldProblem{{Field: argForce, Code: domain.FieldWrongType, Problem: mustBeBool}}
+		return []domain.FieldProblem{{Field: name, Code: domain.FieldWrongType, Problem: mustBeBool}}
 	}
 	*into = b
 	return nil

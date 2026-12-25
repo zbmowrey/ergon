@@ -84,7 +84,7 @@ func ts5Walk(t *testing.T, version string) {
 	ts5Call(t, cs, ops.OpTaskBlock, map[string]any{"task": waiting["key"], "reason": "walk", "reason_code": "no_response", "blocked_on": "walk"})
 	ts5Call(t, cs, ops.OpTaskUnblock, map[string]any{"task": waiting["key"]})
 	called[ops.OpTaskUnready], called[ops.OpTaskBlock], called[ops.OpTaskUnblock] = true, true, true
-	ts5Call(t, cs, ops.OpTaskDrop, map[string]any{"task": other["key"], "resolution": "duplicate", "other_task": task["key"], "reason": "walk"})
+	ts5Call(t, cs, ops.OpTaskDrop, map[string]any{"task": other["key"], "resolution": "duplicate", "other_task": task["key"], "reason": "walk", "cascade": true})
 	called[ops.OpTaskDrop] = true
 	ts5Queue(t, cs, called)
 	ts5Questions(t, cs, called)

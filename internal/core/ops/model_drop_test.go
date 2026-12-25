@@ -32,6 +32,7 @@ func (m *model) drop(rt *rapid.T) {
 	}
 	in.Reason = rapid.SampledFrom([]*string{new("filed twice"), nil, new(" ")}).Draw(rt, "reason")
 	in.Force = rapid.Bool().Draw(rt, "force")
+	in.Cascade = rapid.Bool().Draw(rt, "cascade") // the model files no children: see task_cascade_test.go
 	code := m.expectDrop(rt, c, in, i)
 	before := m.written()
 	got, err := m.h.DropTask(context.Background(), c, in)
@@ -43,7 +44,7 @@ func (m *model) drop(rt *rapid.T) {
 	if err != nil {
 		rt.Fatalf("task.drop of %+v was refused: %v", in, err)
 	}
-	m.dropped(rt, before, i, in, got)
+	m.dropped(rt, before, i, in, got.Task)
 }
 
 // expectDrop is the code the model expects task.drop to refuse in with, or "" when it is accepted.

@@ -15,8 +15,11 @@ func TestDecodeTaskDropRefusesWhatItCannotRead(t *testing.T) {
 	if in, err = transport.DecodeTaskDrop("ERG-1", map[string]any{"resolution": "obsolete", "other_task": nil}); err != nil || in.Drop.OtherTask != nil {
 		t.Errorf("a null other_task: %+v %v", in, err)
 	}
+	if in, err = transport.DecodeTaskDrop("ERG-1", map[string]any{"cascade": true}); err != nil || !in.Cascade || in.Force {
+		t.Errorf("cascade: %+v %v", in, err)
+	}
 	for field, body := range map[string]map[string]any{
-		"cascade": {"resolution": "wont_do", "cascade": true}, "resolution": {"resolution": 7}, "reason": {"reason": []any{}},
+		"cascade": {"cascade": "yes"}, "children": {"children": true}, "resolution": {"resolution": 7}, "reason": {"reason": []any{}},
 	} {
 		_, err := transport.DecodeTaskDrop("ERG-1", body)
 		if r, ok := domain.RefusalOf(err); !ok || len(r.Fields) != 1 || r.Fields[0].Field != field {

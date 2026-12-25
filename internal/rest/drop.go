@@ -7,8 +7,9 @@ import (
 	"github.com/zbmowrey/ergon/internal/transport"
 )
 
-// taskDrop is POST /tasks/{task}/drop (04#6.1): resolution, other_task and reason. It answers 200
-// with the task as dropped.
+// taskDrop is POST /tasks/{task}/drop (04#6.1): resolution, other_task, reason, force and
+// cascade. It answers 200 with the task as dropped and, to a cascade, the keys of the tasks below it
+// dropped with it.
 func (a *api) taskDrop(w http.ResponseWriter, r *http.Request) {
 	var body map[string]any
 	if !readJSON(w, r, &body) {
@@ -24,5 +25,13 @@ func (a *api) taskDrop(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, transport.TaskJSON(got))
+	out := transport.TaskJSON(got.Task)
+	if in.Cascade {
+		keys := make([]string, 0, len(got.Cascaded))
+		for _, t := range got.Cascaded {
+			keys = append(keys, t.Key)
+		}
+		out["cascaded"] = keys
+	}
+	writeJSON(w, http.StatusOK, out)
 }

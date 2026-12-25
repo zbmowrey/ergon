@@ -274,6 +274,14 @@ func taskCreateMembers() []member {
 	return append(members, opt("inherit", inherit), reason())
 }
 
+// DropResult is task.drop's REST answer: the task, and what a cascade dropped with it.
+func DropResult() *Schema {
+	s := Task().CloneSchemas()
+	s.Description = "The task as dropped: every field of the domain model's section 4 by name, and cascaded."
+	s.Properties["cascaded"] = described(listOf(str()), "The keys of the tasks below it dropped with it, deepest first: only with cascade.")
+	return s
+}
+
 // TaskCreated is task.create's REST answer: the task and the link to its detail pane (P-01).
 func TaskCreated() *Schema {
 	s := Task().CloneSchemas()

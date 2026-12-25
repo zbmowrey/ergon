@@ -266,7 +266,7 @@ operation is `POST` on the row it acts on, with the operation's verb as the last
 | `task.unblock` | `POST /tasks/{task}/unblock` | produce | | | | 200 task |
 | `task.decide_approval` | `POST /tasks/{task}/decide_approval` | admin, relay | | | yes | 200 task |
 | `task.close` | `POST /tasks/{task}/close` | produce | | yes | | 200 task |
-| `task.drop` | `POST /tasks/{task}/drop` | produce | | yes | | 200 task. A parent with open children is refused `open_children`: drop or close them first (`cascade` and `cascaded` are not built yet, W2-36a) |
+| `task.drop` | `POST /tasks/{task}/drop` | produce | | yes | | 200 task. A parent with open children is refused `open_children` unless the body says `cascade: true`, which drops the open tasks below it too (PC-4); the answer then adds `cascaded`, their keys, deepest first |
 | `task.reopen` | `POST /tasks/{task}/reopen` | produce | | | | 200 task |
 | `task.delete` | `POST /tasks/{task}/delete` | admin | | | | 200 task (soft delete: sets `deleted_at`; only a closed task) |
 | `task.restore` | `POST /tasks/{task}/restore` | admin | | | | 200 task (clears `deleted_at`) |
@@ -607,7 +607,7 @@ Every error is an RFC 9457 problem document (`application/problem+json`), render
 | `attempt_ended` | 409 | `outcome`, `ended_by`, `ended_at`, `end_note`, `current_holder` | no: stop work on it |
 | `actor_held` | 409 | `held_reason` | after the hold is lifted |
 | `evidence_required` | 422 | | after adding `verified` |
-| `open_children` | 409 | none yet: `detail` names up to 20 keys (W2-36b) | after closing them |
+| `open_children` | 409 | none yet: `detail` names up to 20 keys (W2-36b) | after closing them, or with `cascade` on `task.drop` |
 | `cycle` | 422 | `cycle` (keys in order) | no |
 | `duplicate` | 409 | `existing` (id and key, or link id) | no: use the existing row |
 | `question_closed` | 409 | `state` | as a revision, or not at all |
