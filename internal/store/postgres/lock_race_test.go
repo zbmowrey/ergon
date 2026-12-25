@@ -92,13 +92,14 @@ func TestAClaimNeverTakesATaskThatGetsAChild(t *testing.T) {
 			fileReady(t, core, 300, "race") // the more a pull has to pass, the longer it takes to lock
 			var got ops.ClaimAnswer
 			var key string
-			races(128, func(int) (a, b func() error) {
+			races(256, func(pass int) (a, b func() error) {
 				p := fileUrgent(t, core, c, "race")
 				key = p.Key
 				return func() error {
 						_, err := core.CreateTask(ctx, c, ops.TaskInput{Fields: domain.Input{"title": "child", "parent_id": p.ID}})
 						return err
 					}, func() (err error) {
+						time.Sleep(time.Duration(pass*7%41) * 150 * time.Microsecond) // up to 6 ms: the child is filed in 2 to 4
 						got, err = core.ClaimTask(ctx, c, claim(key))
 						return err
 					}
