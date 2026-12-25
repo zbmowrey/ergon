@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Ergon is pre-1.0. Only the latest minor release receives security fixes.
+Only the latest 1.x release receives security fixes. The 0.x releases are no longer supported.
 
 ## Reporting a vulnerability
 

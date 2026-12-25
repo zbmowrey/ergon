@@ -8,10 +8,9 @@ Written by T16 (2026-12-11). Every story in `producer.md`, `consumer.md`, `obser
 
 **Phase 4 is done (2026-12-20).** See [the W4-17 review](../11-roadmap.md#53-phase-4-queue-and-dispatch)
 for lease recovery (C-04, S-11), result hand-in (C-09) and the stage 1 exit test.
-S-18 remains in phase 7: its drill is the cluster's daily restore test (ERG-2063), first recorded on
-2026-12-24 (started by hand) and passed on schedule on 2026-12-25. Its status stays empty because
-`in work` and `done` need a test named for each criterion (section 8), and the backups, the drill
-and the alert live outside this repository.
+**Phase 7 is done (2026-12-25).** Its last story, S-18, is proven outside this repository: the
+backups, the drill (the cluster's daily restore test, ERG-2063) and the alert belong to the cluster.
+Section 8 lists the proof of each criterion (decision ERG-1975b).
 Production has run in `pull` since 2026-12-20 (`11-roadmap.md` 5.6.1).
 
 93 stories: 22 Producer, 19 Consumer, 20 Observer, 32 system. "Pending owner" gives the day the
@@ -103,7 +102,7 @@ which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it la
 | S-15 | Catch up after a gap or a reconnect | must | S | 06#6.3 |  | 5 | done |
 | S-16 | Every page works with the socket off | must | S | 06#6.5, 06#8, 03#2 |  | 5 (from 1) | done |
 | S-17 | Clock-driven markers refresh with no event | should | S | 06#6.4, 07#6 |  | 6 | done |
-| S-18 | Back up continuously and prove a restore | must | M | 10#8, 01#8 |  | 7 (from 1) |  |
+| S-18 | Back up continuously and prove a restore | must | M | 10#8, 01#8 |  | 7 (from 1) | done |
 | S-19 | Logs, metrics and alerts for the service | must | M | 10#7, 01#12 |  | 4 (from 1) | done |
 | S-20 | No secret or owner content in logs, fixtures or diffs | must | S | 03#2, 10#7, 04#3.1 |  | 4 (from 1) | done |
 | S-22 | A deploy proves itself in a stability window, or rolls back | must | S | 10#9 |  | 5 (from 1) | done |
@@ -273,6 +272,9 @@ The story checks of `11-roadmap.md` section 4.4 (`tools/stories`, run by `just s
 - **Story status** is the last column of section 1: empty (not started), `in work` or `done`. The
   task that starts a story marks it `in work` in its pull request; from then on every numbered
   criterion needs a test named with the story id and the criterion number (`C04_AC2`, DOD-S-7).
+- **Outside proofs** are the last table: a criterion met by something outside this repository has a
+  row with its proof and the decision that accepts it, in place of a test (ERG-1975b). The check
+  reads that the row is whole; whether the proof holds is for the review of the pull request.
 - **Phase status** is the table below: `open` or `done`. A phase may be marked `done` only when
   every story whose phase it is, is `done` (DOD-P-1).
 - **Dependency exceptions** are the only stories allowed to depend on a story of a later phase
@@ -282,7 +284,8 @@ The story checks of `11-roadmap.md` section 4.4 (`tools/stories`, run by `just s
 Rule ids the checks report: TR-1 a story missing from section 1; TR-2 a row for an unknown story,
 or a story twice; TR-3 a row with no phase; TR-4 a dependency on a later phase, or on an unknown
 story; TR-5 an unknown status; TR-6 a phase marked done with a story not done; CT-1 a criterion of
-a story in work or done with no test; CT-2 a test that names a criterion that does not exist.
+a story in work or done with no test and no outside proof; CT-2 a test or an outside proof that names
+a criterion that does not exist; CT-3 an outside proof without its one criterion, proof or decision.
 
 | Phase | Status |
 |---|---|
@@ -292,8 +295,15 @@ a story in work or done with no test; CT-2 a test that names a criterion that do
 | 4 | done |
 | 5 | done |
 | 6 | done |
-| 7 | open |
+| 7 | done |
 
 | Story | Depends on | Decision |
 |---|---|---|
 | P-17 | P-09 | P2-d |
+
+| Criterion | Proof outside this repository | Decision |
+|---|---|---|
+| S18_AC1 | The cluster's PostgreSQL archives its changes continuously and takes a base backup daily at 03:00Z. The restore of 2026-12-25 05:15Z replayed changes up to its own start and took 117 s | ERG-1975b |
+| S18_AC2 | The scheduled restore test of 2026-12-25, 05:15Z: tasks 2241, comments 2234 and events 12402, each equal in the live and the restored database | ERG-1975b |
+| S18_AC3 | The deployment record's drill table: date, restore point, time taken and data gap of the runs of 2026-12-24 and 2026-12-25 | ERG-1975b |
+| S18_AC4 | The cluster's alert on the age of the newest backup: critical over 26 hours, held for 30 minutes, and when the measurement itself is missing | ERG-1975b |
