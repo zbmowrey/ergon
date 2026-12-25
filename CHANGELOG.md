@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.0.0](https://github.com/zbmowrey/ergon/compare/v0.37.0...v1.0.0) (2026-12-25)
+
+
+### Features
+
+* **api:** name the open operations in task.get (ERG-2348) ([#527](https://github.com/zbmowrey/ergon/issues/527)) ([2e8542c](https://github.com/zbmowrey/ergon/commit/2e8542c194ab00b4bc4a977de47cbaa9a26bbf91))
+* **api:** refuse an open task under a closed parent (ERG-2433) ([#531](https://github.com/zbmowrey/ergon/issues/531)) ([b2e9603](https://github.com/zbmowrey/ergon/commit/b2e96039d272242670761317303116bb71dbc773))
+
+
+### Bug Fixes
+
+* **realtime:** keep the text of a crash out of the log ([#530](https://github.com/zbmowrey/ergon/issues/530)) ([28ca724](https://github.com/zbmowrey/ergon/commit/28ca7249f6117dee1372753b0585b147b33f6b2f))
+
+
+### Documentation
+
+* **release:** close phase 7 for 1.0.0 (ERG-1975) ([#532](https://github.com/zbmowrey/ergon/issues/532)) ([0559188](https://github.com/zbmowrey/ergon/commit/05591887f5c5215ad02f83886adb6e64ea0cfe83))
+
 ## [0.37.0](https://github.com/zbmowrey/ergon/compare/v0.36.0...v0.37.0) (2026-12-25)
 
 
