@@ -3,7 +3,9 @@ package feature_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -41,6 +43,28 @@ func TestACommittedWriteQueuesOnePublishJobPerSignal(t *testing.T) {
 // mistake) loses the signal and never fails the write (PL-4).
 func TestTheAdapterNeverPanicsTheCaller(_ *testing.T) {
 	realtime.Adapter{}.Committed(context.Background(), []ops.Signal{{Action: ops.OpTaskCreate}})
+}
+
+// secretContext panics on its first use, with a value that must never reach the log.
+type secretContext struct{ context.Context }
+
+func (secretContext) Value(any) any { panic("made-up-secret-7f3a") }
+
+// A crash while queueing logs how many signals were lost and the type of the value, not its text,
+// which may quote a task or a token (ERG-2425).
+func TestACrashWhileQueueingLogsNoTextOfIt(t *testing.T) {
+	sink := capturedLog(t)
+
+	realtime.Adapter{}.Committed(secretContext{context.Background()}, []ops.Signal{{Action: ops.OpTaskCreate}})
+
+	lines := sink.All(t)
+	if len(lines) != 1 {
+		t.Fatalf("want one log line, got %v", lines)
+	}
+	logged := fmt.Sprint(lines)
+	if lines[0]["panic"] != "a string, not shown" || lines[0]["count"] != float64(1) || strings.Contains(logged, "made-up-secret") {
+		t.Errorf("logged %s; want the count and the type of the value, and no text of it", logged)
+	}
 }
 
 func TestARefusedWriteQueuesNothing(t *testing.T) {

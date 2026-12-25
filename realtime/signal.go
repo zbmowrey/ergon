@@ -2,7 +2,6 @@ package realtime
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"time"
 
@@ -10,6 +9,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/queue"
 
+	"github.com/zbmowrey/ergon/internal/core/domain/panics"
 	"github.com/zbmowrey/ergon/internal/core/ops"
 	"github.com/zbmowrey/ergon/services/metrics"
 )
@@ -78,7 +78,7 @@ func (Adapter) Committed(ctx context.Context, signals []ops.Signal) {
 	}
 	defer func() {
 		if p := recover(); p != nil {
-			slog.ErrorContext(ctx, "signals not queued", "count", len(signals), "panic", fmt.Sprint(p))
+			slog.ErrorContext(ctx, "signals not queued", "count", len(signals), "panic", panics.Cause(p))
 		}
 	}()
 	queuedAt := date.Now(ctx)

@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/zbmowrey/ergon/internal/core/domain/panics"
 )
 
 // recoverCalls answers a request whose handling panics as the internal error it is, in the form of
@@ -27,7 +29,7 @@ func recoverCalls() sdk.Middleware {
 				if isTool && classes[call.Params.Name] != "" {
 					what += " " + call.Params.Name
 				}
-				failure := fmt.Errorf("%s panicked: %w\n%s", what, panicCause(p), callStack())
+				failure := fmt.Errorf("%s panicked: %w\n%s", what, panics.Cause(p), callStack())
 				if isTool {
 					res, err = toolError(ctx, caller(call), failure), nil
 					return
@@ -52,13 +54,4 @@ func callStack() string {
 			return b.String()
 		}
 	}
-}
-
-// panicCause is what the log may say of a panic: the Go runtime's own message, else only the
-// value's type, since a message built by the code that panicked may quote the call's arguments.
-func panicCause(p any) error {
-	if err, ok := p.(runtime.Error); ok {
-		return err
-	}
-	return fmt.Errorf("a %T, not shown", p)
 }
