@@ -68,7 +68,10 @@ func (c *Core) ReopenTask(ctx context.Context, caller domain.Caller, in TaskReop
 			if t.Status.Open() {
 				return m, nil // the table refuses it
 			}
-			err := c.underOpen(ctx, t)
+			var err error
+			if t.ParentID != nil {
+				_, err = c.parentOf(ctx, *t.ParentID, domain.StatusInbox)
+			}
 			if err == nil && in.Ready {
 				m.Facts, err = c.readyFacts(ctx, t)
 			}

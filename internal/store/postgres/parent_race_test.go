@@ -9,10 +9,8 @@ import (
 	"github.com/zbmowrey/ergon/internal/core/ops"
 )
 
-// TestAParentDroppedWhileAChildComesNeverKeepsItOpen is TS-4 for PC-7 (ERG-2433): on two
-// connections at the same moment a parent is dropped, with cascade or without, and a child is filed
-// under it, moved there or reopened there. Whoever is second sees the first. Without the parent's
-// row lock both land, and the child stays open under a closed parent.
+// TestAParentDroppedWhileAChildComesNeverKeepsItOpen is TS-4 for PC-7 (ERG-2433): at the same moment
+// a parent is dropped, with cascade or without, and a child is filed, moved or reopened under it.
 func TestAParentDroppedWhileAChildComesNeverKeepsItOpen(t *testing.T) {
 	core, ctx, reason := newCore(t, scratchSchema(t)), context.Background(), new("not needed")
 	c := domain.Caller{ActorID: actor, Surface: domain.SurfaceAPI}

@@ -1,6 +1,7 @@
 package ops
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"slices"
@@ -64,6 +65,11 @@ type dropRun struct {
 }
 
 func (r dropRun) body(ctx context.Context) (*Dropped, []effect, error) {
+	if r.in.Drop.OtherTask != nil { // the graph lock comes before a task's (01#7.3)
+		if err := r.c.ports.Links.LockGraph(ctx); err != nil {
+			return nil, nil, err
+		}
+	}
 	d, m, err := r.decided(ctx)
 	if err != nil {
 		return nil, nil, err
@@ -155,10 +161,11 @@ func (c *Core) lockBelow(ctx context.Context, ref string) ([]*domain.Task, error
 		if len(ids) == 0 {
 			return below, nil
 		}
-		if err := c.lockTasks(ctx, ids); err != nil {
-			return nil, err
-		}
+		slices.SortFunc(ids, func(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) })
 		for _, id := range ids {
+			if _, err := c.ports.Tasks.TaskForUpdate(ctx, id); err != nil {
+				return nil, err
+			}
 			locked[id] = true
 		}
 	}
@@ -242,9 +249,6 @@ func (r dropRun) link(ctx context.Context, d *Dropped) (*domain.Event, error) {
 	}
 	if err == nil && slices.ContainsFunc(d.Cascaded, func(t *domain.Task) bool { return t.ID == other.ID }) {
 		err = domain.DropOtherCascaded()
-	}
-	if err == nil {
-		err = c.ports.Links.LockGraph(ctx)
 	}
 	if err != nil {
 		return nil, err

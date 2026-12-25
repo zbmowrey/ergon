@@ -90,9 +90,12 @@ func (f *batchFiler) file(ctx context.Context) ([]BatchCreated, []effect, error)
 	return out, effects, nil
 }
 
-// lockNamed locks the tasks that items name as parent or link to, in id order (01#7.3). An "@name"
-// is not filed yet, and a name that is no task is refused where it is used.
+// lockNamed takes the graph lock, then, in id order, the tasks that items name as parent or link to
+// (01#7.3). An "@name" is not filed yet, and a name that is no task is refused where it is used.
 func (f *batchFiler) lockNamed(ctx context.Context) error {
+	if err := f.c.ports.Links.LockGraph(ctx); err != nil {
+		return err
+	}
 	var ids []uuid.UUID
 	for _, it := range f.in.Items {
 		if id, ok := it.Fields[fieldParentID].(uuid.UUID); ok {
@@ -164,9 +167,6 @@ func (f *batchFiler) link(ctx context.Context, from *domain.Task, l domain.Batch
 		return effect{}, err
 	}
 	link := domain.NewLink(domain.Link{ID: f.c.ports.IDs.New(), From: from.ID, To: to, Kind: l.Kind, Note: l.Note, CreatedBy: f.by, CreatedAt: f.now})
-	if err = f.c.ports.Links.LockGraph(ctx); err != nil {
-		return effect{}, err
-	}
 	if err = f.c.linkFree(ctx, link); err != nil {
 		return effect{}, err
 	}

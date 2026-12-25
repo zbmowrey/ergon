@@ -287,7 +287,7 @@ Columns: **Tool**; **Who** (capability, or the role in the row, as in section 16
 | `task_unblock` | produce | D | **`task`** | `task` (to `ready` or `inbox`, T-21) |
 | `task_close` | produce | D | **`task`**, **`reason`**, `force` | `task` |
 | `task_drop` | produce | D | **`task`**, **`resolution`** (`wont_do`, `duplicate`, `superseded`, `obsolete`), **`reason`**, `other_task` (required for `duplicate` and `superseded`), `force`, `cascade`. A task with open children is refused `open_children` unless `cascade` is true, which drops every open task below it too, all or none; a held one refuses the call `task_held`, with `force` or without (PC-4) | `task`; with `cascade`, `dropped_children` (TaskRefs, deepest first) |
-| `task_reopen` | produce | D | **`task`**, `ready`. A child of a closed or deleted parent is refused `validation_failed`, naming the parent (PC-7) | `task` |
+| `task_reopen` | produce | D | **`task`**, `ready` | `task` |
 
 ### 7.3 Questions, approval and review
 

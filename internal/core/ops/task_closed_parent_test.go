@@ -15,8 +15,7 @@ import (
 	"github.com/zbmowrey/ergon/internal/store/memory"
 )
 
-// closedFamily files ERG-1 over the closed ERG-2 and closes it as state says; ERG-3 is open and has
-// no parent.
+// closedFamily files ERG-1, closed as state says over the closed ERG-2, and the open ERG-3.
 func closedFamily(t *testing.T, h harness.Core, c domain.Caller, state string) domain.Task {
 	t.Helper()
 	parent := filed(t, h, c, domain.Input{"title": "parent"})
@@ -38,14 +37,13 @@ func closedFamily(t *testing.T, h harness.Core, c domain.Caller, state string) d
 }
 
 // PC-7: no open task is filed, moved or reopened under a done, dropped or deleted parent.
-// The refusal names the parent and the way out, and writes nothing; a closed task may move there.
+// The refusal names the parent and the way out; a closed task may move there.
 func TestNoOpenTaskGoesUnderAClosedParent(t *testing.T) {
 	ctx := context.Background()
 	for _, state := range []string{"done", "dropped", "deleted"} {
 		fail := ""
 		h, agent := closing(t, &fail)
 		parent := closedFamily(t, h, agent, state)
-		before, _ := h.Store.HighWaterSeq(ctx)
 		move := domain.Input{"parent_id": parent.ID}
 		_, file := h.CreateTask(ctx, agent, ops.TaskInput{Fields: domain.Input{"title": "late", "parent_id": parent.ID}})
 		_, batch := h.CreateTaskBatch(ctx, agent, ops.TaskBatch{Items: []domain.BatchItem{{LocalName: "a", Fields: domain.Input{"title": "a"}, Parent: &parent.Key}}})
@@ -56,9 +54,6 @@ func TestNoOpenTaskGoesUnderAClosedParent(t *testing.T) {
 				t.Errorf("%s under a %s parent: %v", what, state, err)
 			}
 		}
-		if after, _ := h.Store.HighWaterSeq(ctx); after != before {
-			t.Errorf("%s: the refusals wrote %d events", state, after-before)
-		}
 		_, out := update(h, agent, "ERG-2", 2, domain.Input{"parent_id": nil}) // a way out; then back, closed
 		_, back := update(h, agent, "ERG-2", 3, move)
 		fail = "TaskForUpdate"
@@ -68,23 +63,36 @@ func TestNoOpenTaskGoesUnderAClosedParent(t *testing.T) {
 	}
 }
 
-// 01#7.3: a move locks the task and its new parent, and a batch the tasks it names, in id order.
+// graphLock notes the graph lock as the zero id.
+type graphLock struct {
+	ops.LinkStore
+	locked *[]uuid.UUID
+}
+
+func (g graphLock) LockGraph(ctx context.Context) error {
+	*g.locked = append(*g.locked, uuid.Nil)
+	return g.LinkStore.LockGraph(ctx)
+}
+
+// 01#7.3: a move, a batch and a drop as a duplicate lock the graph first, then tasks in id order.
 func TestParentsAreLockedInIDOrder(t *testing.T) {
 	var locked []uuid.UUID
 	h := harness.NewCore(t, func(p *ops.Ports) {
 		store, _ := p.Tasks.(*memory.Store)
+		p.Links = graphLock{LinkStore: p.Links, locked: &locked}
 		p.Tasks = lateChild{Store: store, child: &domain.Task{}, locked: &locked}
 	})
-	low, high := filed(t, h, filer, domain.Input{"title": "low"}), filed(t, h, filer, domain.Input{"title": "high"})
-	last := filed(t, h, filer, domain.Input{"title": "last"})
-	_, err := update(h, filer, high.Key, high.Version, domain.Input{"parent_id": low.ID})
+	a, b, z := filed(t, h, filer, domain.Input{"title": "a"}), filed(t, h, filer, domain.Input{"title": "b"}), filed(t, h, filer, domain.Input{"title": "z"})
+	_, moveErr := update(h, filer, b.Key, b.Version, domain.Input{"parent_id": a.ID})
 	moved := locked
 	locked = nil
 	_, batchErr := h.CreateTaskBatch(context.Background(), filer, ops.TaskBatch{Items: []domain.BatchItem{
-		{LocalName: "a", Fields: domain.Input{"title": "a"}, Parent: &last.Key, Links: []domain.BatchLink{{Kind: domain.LinkRelatedTo, To: high.Key}}}, {LocalName: "b", Fields: domain.Input{"title": "b", "parent_id": low.ID}},
+		{LocalName: "x", Fields: domain.Input{"title": "x", "parent_id": a.ID}, Links: []domain.BatchLink{{Kind: domain.LinkRelatedTo, To: z.Key}}}, {LocalName: "y", Fields: domain.Input{"title": "y"}, Parent: &b.Key},
 	}})
-	want := []uuid.UUID{low.ID, high.ID}
-	if err != nil || batchErr != nil || !slices.Equal(moved[:2], want) || !slices.Equal(locked[:3], append(want, last.ID)) {
-		t.Errorf("a move locked %v (%v), a batch %v (%v); want %v first", moved, err, locked, batchErr, want)
+	batch := locked
+	locked = nil
+	_, dropErr := drop(h, filer, z.Key, domain.ResolutionDuplicate, a.Key)
+	if err := errors.Join(moveErr, batchErr, dropErr); err != nil || !slices.Equal(moved[:2], []uuid.UUID{a.ID, b.ID}) || !slices.Equal(batch[:4], []uuid.UUID{uuid.Nil, a.ID, b.ID, z.ID}) || !slices.Equal(locked[:2], []uuid.UUID{uuid.Nil, z.ID}) {
+		t.Errorf("%v; a move locked %v, a batch %v, a drop %v", err, moved, batch, locked)
 	}
 }

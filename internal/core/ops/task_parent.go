@@ -56,18 +56,6 @@ func (c *Core) takes(ctx context.Context, p domain.Task, child domain.Status) er
 	return r
 }
 
-// underOpen is PC-7 for a task that is reopened under the parent it has.
-func (c *Core) underOpen(ctx context.Context, t *domain.Task) error {
-	if t.ParentID == nil {
-		return nil
-	}
-	p, err := c.ports.Tasks.TaskForUpdate(ctx, *t.ParentID)
-	if err != nil {
-		return err
-	}
-	return c.takes(ctx, p, domain.StatusInbox)
-}
-
 // lockTasks locks tasks in id order (01#7.3). One that is not there is left to the read that names it.
 func (c *Core) lockTasks(ctx context.Context, ids []uuid.UUID) error {
 	slices.SortFunc(ids, func(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) })
