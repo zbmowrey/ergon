@@ -67,7 +67,7 @@ func TestOwnerQueueListsWhatWaitsForTheOwner(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	holdsAll(t, "owner_queue", text, "only in the owner's own words, verbatim", "question_answer", "task_decide_approval", "review_accept", "get that answered first", "at most 500 characters",
+	holdsAll(t, "owner_queue", text, "only in the owner's own words, verbatim", "question_answer", "task_decide_approval", "review_accept", "get that answered first", "at most 500 characters", "comment_add",
 		`on_behalf_of to "owner"`, "### Q-1 · ERG-1 · Asked\n\nWhich colour?", "- option a: Blue (like the sea)\n- option b: Red\n", "- recommendation: Blue, it is calm")
 	_, waits, _ := strings.Cut(text, "## Waiting for approval")
 	approvals, reviews, _ := strings.Cut(waits, "## Waiting for review")
@@ -288,7 +288,7 @@ func TestOwnerQueueIsForWhoMayRecordTheAnswer(t *testing.T) {
 			t.Fatal(err)
 		}
 		text, _ := res.Messages[0].Content.(*sdk.TextContent)
-		if text == nil || strings.Contains(text.Text, "on_behalf_of") != row.relayed {
+		if text == nil || strings.Contains(text.Text, "on_behalf_of") != row.relayed || strings.Contains(text.Text, "comment_add") {
 			t.Errorf("owner_queue for %s: %+v", handle, res.Messages[0].Content)
 		}
 	}

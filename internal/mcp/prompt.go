@@ -217,7 +217,12 @@ func ownerQueue(core *ops.Core) func(context.Context, domain.Caller, map[string]
 		b.WriteString("- An approval: task_decide_approval with task, decision approved or declined, and the owner's words in note. ")
 		b.WriteString("If the task has an open question too (question_list with task shows it), get that answered first: approved before it, the task goes back to the inbox.\n")
 		b.WriteString("- A review: review_accept with task, or review_request_changes with task, with the owner's words in note.\n")
-		fmt.Fprintf(&b, "- A note holds at most %d characters. Never shorten the owner's words to fit: put them whole in a comment_add with task, kind decision and body, and an exact excerpt in the note.\n", domain.LineMax)
+		fmt.Fprintf(&b, "- A note holds at most %d characters. Never shorten the owner's words to fit: ", domain.LineMax)
+		if slices.Contains(caps, domain.CapProduce) {
+			b.WriteString("put them whole in a comment_add with task, kind decision and body, and an exact excerpt in the note.\n")
+		} else { // comment_add needs produce
+			b.WriteString("leave the item open and tell the owner why.\n")
+		}
 		if slices.Contains(caps, domain.CapRelay) {
 			fmt.Fprintf(&b, "\nOn each of these calls set on_behalf_of to %q.\n", domain.OwnerHandle)
 		}
