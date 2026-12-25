@@ -560,7 +560,7 @@ malformed request, an unsupported protocol version, a header that does not match
 
 A bug that panics inside a request costs that request only (ERG-2225): a tool answers `internal`,
 a resource, a prompt or a list the JSON-RPC internal error (-32603), and the server goes on. The
-log line has the method, the tool and the stack, never the arguments.
+log line has the method, the tool and the stack, never the text of an argument.
 
 ## 14. Parity with the API
 
