@@ -136,7 +136,7 @@ func (c *Core) refFree(ctx context.Context, ref *string) error {
 	case err == nil:
 		return &domain.RefusalError{
 			Code: domain.CodeDuplicate, Detail: "external_ref is already on task " + other.String(),
-			Fields: []domain.FieldProblem{{Field: "external_ref", Code: domain.FieldTaken, Problem: "is already on task " + other.String()}},
+			Fields: []domain.FieldProblem{{Field: fieldExternalRef, Code: domain.FieldTaken, Problem: "is already on task " + other.String()}},
 		}
 	case errors.Is(err, ErrNotFound):
 		return nil

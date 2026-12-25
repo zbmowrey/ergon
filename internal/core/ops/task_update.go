@@ -56,7 +56,7 @@ func checkTaskUpdate(in TaskUpdate) error {
 // updateTask answers a pointer whose task the effect names, so it gets the event's seq (record).
 func (c *Core) updateTask(caller domain.Caller) func(context.Context, TaskUpdate, time.Time) (*TaskUpdated, []effect, error) {
 	return func(ctx context.Context, in TaskUpdate, now time.Time) (*TaskUpdated, []effect, error) {
-		before, err := c.taskForUpdate(ctx, in.Task)
+		before, err := c.taskToUpdate(ctx, in)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -226,6 +226,20 @@ func (c *Core) guardedMove(ctx context.Context, caller domain.Caller, l domain.L
 		Code: domain.CodeForbidden, Capability: domain.CapRelay,
 		Detail: "lane " + l.Key + " is guarded: moving a task into it needs the owner's consent, admin or relay on_behalf_of the owner (LN-3)",
 	}
+}
+
+// taskToUpdate is taskForUpdate with the lock that task.update's fields need.
+func (c *Core) taskToUpdate(ctx context.Context, in TaskUpdate) (domain.Task, error) {
+	if _, ok := in.Fields[fieldExternalRef]; ok {
+		t, err := c.task(ctx, in.Task)
+		if err == nil {
+			err = c.ports.Tasks.LockTaskKey(ctx, t.ID)
+		}
+		if err != nil {
+			return domain.Task{}, err
+		}
+	}
+	return c.taskForUpdate(ctx, in.Task)
 }
 
 // taskForUpdate reads the task ref names under its row lock, with its key.

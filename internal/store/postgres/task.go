@@ -67,9 +67,22 @@ func (s *Store) Task(ctx context.Context, id uuid.UUID) (domain.Task, error) {
 	return t, nil
 }
 
-// TaskForUpdate takes the task's row lock (FOR UPDATE) and then reads it.
+// TaskForUpdate takes the task's row lock (FOR NO KEY UPDATE) and then reads it.
 func (s *Store) TaskForUpdate(ctx context.Context, id uuid.UUID) (domain.Task, error) {
 	if _, err := found(s.q(ctx).LockTask(ctx, id)); err != nil {
+		return domain.Task{}, err
+	}
+	return s.Task(ctx, id)
+}
+
+// LockTaskKey takes the task's full row lock (FOR UPDATE), which a change of external_ref needs.
+func (s *Store) LockTaskKey(ctx context.Context, id uuid.UUID) error {
+	return s.q(ctx).LockTaskKey(ctx, id)
+}
+
+// ParentTask takes the task's key share (FOR KEY SHARE) and then reads it.
+func (s *Store) ParentTask(ctx context.Context, id uuid.UUID) (domain.Task, error) {
+	if err := s.q(ctx).ShareTaskKey(ctx, id); err != nil {
 		return domain.Task{}, err
 	}
 	return s.Task(ctx, id)
@@ -81,7 +94,10 @@ func (s *Store) UpdateTask(ctx context.Context, t domain.Task) error {
 	if _, err := found(q.LockTask(ctx, t.ID)); err != nil {
 		return err
 	}
-	err := q.UpdateTask(ctx, sqlcdb.UpdateTaskParams(taskRow(t)))
+	err := q.LockParent(ctx, t.ID)
+	if err == nil {
+		err = q.UpdateTask(ctx, sqlcdb.UpdateTaskParams(taskRow(t)))
+	}
 	if err == nil {
 		err = q.DeleteTaskTags(ctx, t.ID)
 	}

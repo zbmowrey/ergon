@@ -171,6 +171,14 @@ func taskUpdate(t *testing.T, s Subject) {
 			t.Fatalf("TaskForUpdate: %v", err)
 		}
 		sameTask(t, got, want)
+		err = s.Unit.Do(context.Background(), func(ctx context.Context) (err error) {
+			got, err = s.Tasks.ParentTask(ctx, want.ID)
+			return errors.Join(err, s.Tasks.LockTaskKey(ctx, want.ID))
+		})
+		if err != nil {
+			t.Fatalf("ParentTask, LockTaskKey: %v", err)
+		}
+		sameTask(t, got, want)
 	}
 }
 

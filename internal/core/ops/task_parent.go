@@ -18,11 +18,14 @@ import (
 // fieldParentID is the parent's field and the one its refusals name.
 const fieldParentID = "parent_id"
 
+// fieldExternalRef is the one task field with a unique key, which its row lock must cover.
+const fieldExternalRef = "external_ref"
+
 // parentOf reads the task a write names as parent of child, under the graph lock. One that is not there is
 // refused naming parent_id; one with an open attempt cannot be given a child (PC-3, task_held), and
 // a closed or deleted one takes no open child (PC-7).
 func (c *Core) parentOf(ctx context.Context, id uuid.UUID, child domain.Status) (domain.Task, error) {
-	p, err := c.ports.Tasks.Task(ctx, id)
+	p, err := c.ports.Tasks.ParentTask(ctx, id)
 	if errors.Is(err, ErrNotFound) {
 		return p, parentProblem(domain.FieldNoSuchRow, "names no task")
 	}
@@ -69,8 +72,8 @@ func (c *Core) underOpen(ctx context.Context, t *domain.Task) error {
 }
 
 // underGraph takes the graph lock (01#7.3), when the call needs it, before body touches a row. Every
-// write that brings a task under a parent, and task.close and task.drop, is under it, so the two never
-// cross (PC-7); a call that waits for it holds nothing, so it cannot be part of a deadlock.
+// write that brings a task under a parent, and task.close, task.drop and a claim by name, is under it, so
+// they never cross (PC-3, PC-7); a call that waits for it holds nothing, so it cannot be part of a deadlock.
 func underGraph[In, Out any](c *Core, needs func(In) bool, body func(context.Context, In, time.Time) (Out, []effect, error)) func(context.Context, In, time.Time) (Out, []effect, error) {
 	return func(ctx context.Context, in In, now time.Time) (Out, []effect, error) {
 		if needs(in) {

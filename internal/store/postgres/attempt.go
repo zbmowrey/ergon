@@ -104,9 +104,19 @@ func rowLimit(n int) int32 {
 	return int32(max(0, min(n, 1<<20))) // #nosec G115 -- bounded above
 }
 
-// ClaimNext is the claim statement of 01#7.3: one SELECT ... FOR UPDATE SKIP LOCKED.
+// ClaimNext is the claim statement of 01#7.3: one SELECT ... FOR UPDATE SKIP LOCKED. The statement
+// does not see a child filed after it began, so the locked task is looked at once more; from then on
+// no child can come (ParentTask), and the next pass sees the one that did and takes another task.
 func (s *Store) ClaimNext(ctx context.Context, q ops.ClaimQuery) (uuid.UUID, error) {
-	return found(s.q(ctx).ClaimNext(ctx, sqlcdb.ClaimNextParams(claimParams(q))))
+	for {
+		id, err := found(s.q(ctx).ClaimNext(ctx, sqlcdb.ClaimNextParams(claimParams(q))))
+		if err != nil {
+			return id, err
+		}
+		if split, err := s.q(ctx).HasChild(ctx, id); err != nil || !split {
+			return id, err
+		}
+	}
 }
 
 // EligibleTasks reads the pull order's first tasks and how many are eligible.

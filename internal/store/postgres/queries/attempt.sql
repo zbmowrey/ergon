@@ -77,6 +77,9 @@ ORDER BY CASE t.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' T
 LIMIT 1
 FOR UPDATE OF t SKIP LOCKED;
 
+-- name: HasChild :one
+SELECT EXISTS (SELECT 1 FROM tasks WHERE parent_id = sqlc.arg(parent)::uuid);
+
 -- name: EligibleTasks :many
 -- queue.peek: the eligible tasks of the lanes named, in pull order, without locks.
 SELECT t.id FROM tasks t

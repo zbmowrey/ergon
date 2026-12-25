@@ -32,6 +32,14 @@ func (b brokenClose) Task(ctx context.Context, id uuid.UUID) (domain.Task, error
 	return t, errors.Join(b.err("Task"), err)
 }
 
+func (b brokenClose) ParentTask(ctx context.Context, id uuid.UUID) (domain.Task, error) {
+	return b.Task(ctx, id)
+}
+
+func (b brokenClose) LockTaskKey(ctx context.Context, id uuid.UUID) error {
+	return errors.Join(b.err("LockTaskKey"), b.Store.LockTaskKey(ctx, id))
+}
+
 func (b brokenClose) Lanes(ctx context.Context) ([]domain.Lane, error) {
 	ls, err := b.Store.Lanes(ctx)
 	return ls, errors.Join(b.err("Lanes"), err)
