@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.36.0](https://github.com/zbmowrey/ergon/compare/v0.35.0...v0.36.0) (2026-12-25)
+
+
+### ⚠ BREAKING CHANGES
+
+* **api:** PUT /settings/{key} refuses lease.heartbeat_seconds over 3600 and lease.max_expired_attempts over 100, and every task write refuses expected_minutes over 525600. A client that sends more must send at most the max that GET /meta lists.
+
+### Bug Fixes
+
+* **api:** bound the last lease and estimate values (ERG-2321) ([#516](https://github.com/zbmowrey/ergon/issues/516)) ([fa3c088](https://github.com/zbmowrey/ergon/commit/fa3c088e75c3dd04f36428451d27897f61f6eca8))
+* **api:** close small gaps in bundle, forms and paging ([#517](https://github.com/zbmowrey/ergon/issues/517)) ([9ce5780](https://github.com/zbmowrey/ergon/commit/9ce578006d8e5fc131c550381c150b4ee7e226bb))
+* **store:** tell of more after 200 questions (ERG-2356) ([#519](https://github.com/zbmowrey/ergon/issues/519)) ([6704bdf](https://github.com/zbmowrey/ergon/commit/6704bdf6d9e1cf2f3d10f035a62a7b6ac941af5d))
+
 ## [0.35.0](https://github.com/zbmowrey/ergon/compare/v0.34.1...v0.35.0) (2026-12-25)
 
 
