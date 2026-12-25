@@ -355,12 +355,15 @@ type CommentStore interface {
 }
 
 // CommentQuery selects a page of one task's comments: of the kinds named (every kind when none),
-// after the comment the page before ended with.
+// added later than Since when it is set, oldest first or Newest first, and after the comment the
+// page before ended with, in that order.
 type CommentQuery struct {
-	Task  uuid.UUID
-	Kinds []string
-	After *domain.Comment
-	Limit int
+	Task   uuid.UUID
+	Kinds  []string
+	Since  *time.Time
+	Newest bool
+	After  *domain.Comment
+	Limit  int
 }
 
 // TagQuery selects a page of tags by name.

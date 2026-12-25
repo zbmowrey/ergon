@@ -46,6 +46,10 @@ func commentsByTask(t *testing.T, s Subject) {
 		{ops.CommentQuery{Task: one.ID, Limit: 2}, []domain.Comment{note, tried}},
 		{ops.CommentQuery{Task: one.ID, After: &tried, Limit: 2}, []domain.Comment{fix}},
 		{ops.CommentQuery{Task: one.ID, Kinds: []string{domain.CommentNote, domain.CommentNext}, Limit: 50}, []domain.Comment{note, fix}},
+		{ops.CommentQuery{Task: one.ID, Since: &tried.CreatedAt, Limit: 50}, []domain.Comment{fix}},
+		{ops.CommentQuery{Task: one.ID, Newest: true, Limit: 2}, []domain.Comment{fix, tried}},
+		{ops.CommentQuery{Task: one.ID, Newest: true, After: &tried, Limit: 2}, []domain.Comment{note}},
+		{ops.CommentQuery{Task: one.ID, Newest: true, Since: &note.CreatedAt, After: &fix, Limit: 2}, []domain.Comment{tried}},
 		{ops.CommentQuery{Task: uuid.Must(uuid.NewV7()), Limit: 50}, []domain.Comment{}},
 	}
 	for i, p := range pages {

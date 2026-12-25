@@ -368,7 +368,7 @@ All need `read` (section 3.2). None writes an event (E-5). Safe to retry; no ide
 | `attempt.get` | `GET /attempts/{attempt}` | One attempt with result, usage, derived `lease_state` and `wall_seconds` |
 | `attempt.list` | `GET /attempts` | A page of attempts; filters `task`, `holder`, `claimed_by`, `state`, `outcome`, `lease_state`, `lane` (FX-25) |
 | `question.list` | `GET /questions` | A page; default: open questions, oldest first; filters `state`, `task`, `blocking` |
-| `comment.list` | `GET /tasks/{task}/comments` | A page, oldest first; filters `kind`, `attempt` |
+| `comment.list` | `GET /tasks/{task}/comments` | A page, oldest first or with `order=newest` newest first; filters `kind`, `after` (added later than this time), `attempt` (not taken yet) |
 | `attachment.list` | `GET /tasks/{task}/attachments` | A page; filters `role`, `kind`, `removed` |
 | `attachment.get` | `GET /attachments/{attachment}` | One attachment's fields |
 | `attachment.download` | `GET /attachments/{attachment}/content` | The bytes (section 9) |

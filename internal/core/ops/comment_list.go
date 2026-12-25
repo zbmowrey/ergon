@@ -3,38 +3,51 @@ package ops
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
 )
 
-// OpCommentList reads a page of one task's comments, oldest first (04#7, P-10).
+// OpCommentList reads a page of one task's comments, oldest first unless asked for newest (04#7, P-10).
 const OpCommentList = "comment.list"
 
+// The orders of comment.list: by the time added, the id breaking a tie.
+const (
+	CommentOrderOldest = "oldest"
+	CommentOrderNewest = "newest"
+)
+
 // CommentList is what comment.list takes: the task by id or key, the kinds to keep (all when
-// none), the cursor (the id of the last comment of the page before) and how many (0: PageDefault).
+// none), After (only comments added later than it), the order (CommentOrderOldest when empty), the
+// cursor (the id of the last comment of the page before) and how many (0: PageDefault).
 type CommentList struct {
 	Task   string
 	Kinds  []string
+	After  *time.Time
+	Order  string
 	Cursor string
 	Limit  int
 }
 
-// CommentPage is a page of comments, oldest first; More says that later ones were left out: ask
-// again with the last one's id as the cursor.
+// CommentPage is a page of comments in the order asked for; More says that some were left out: ask
+// again with the last one's id as the cursor and the same filters and order.
 type CommentPage struct {
 	Comments []domain.Comment
 	More     bool
 }
 
-// ListComments reads a page of a task's comments, oldest first, of the kinds asked for (P-10
-// criterion 1: a new comment comes after those already there).
+// ListComments reads a page of a task's comments, of the kinds and after the time asked for, oldest
+// first by default (P-10 criterion 1: a new comment comes after those already there).
 func (c *Core) ListComments(ctx context.Context, caller domain.Caller, in CommentList) (CommentPage, error) {
 	return read(ctx, c, caller, OpCommentList, func(ctx context.Context) (CommentPage, error) {
 		limit, err := Page{Limit: in.Limit}.check()
 		if err == nil {
 			err = checkKinds(in.Kinds)
+		}
+		if err == nil {
+			err = checkCommentOrder(in.Order)
 		}
 		if err != nil {
 			return CommentPage{}, err
@@ -43,11 +56,13 @@ func (c *Core) ListComments(ctx context.Context, caller domain.Caller, in Commen
 		if err != nil {
 			return CommentPage{}, err
 		}
-		after, err := c.commentCursor(ctx, t.ID, in.Cursor)
+		cursor, err := c.commentCursor(ctx, t.ID, in.Cursor)
 		if err != nil {
 			return CommentPage{}, err
 		}
-		rows, err := c.ports.Comments.TaskComments(ctx, CommentQuery{Task: t.ID, Kinds: in.Kinds, After: after, Limit: limit + 1})
+		rows, err := c.ports.Comments.TaskComments(ctx, CommentQuery{
+			Task: t.ID, Kinds: in.Kinds, Since: in.After, Newest: in.Order == CommentOrderNewest, After: cursor, Limit: limit + 1,
+		})
 		if err != nil {
 			return CommentPage{}, err
 		}
@@ -64,6 +79,16 @@ func checkKinds(kinds []string) error {
 		}
 	}
 	return nil
+}
+
+func checkCommentOrder(order string) error {
+	switch order {
+	case "", CommentOrderOldest, CommentOrderNewest:
+		return nil
+	}
+	return &domain.RefusalError{Code: domain.CodeValidationFailed, Detail: filterNotValid, Fields: []domain.FieldProblem{{
+		Field: "order", Code: domain.FieldNotAllowed, Problem: "must be " + CommentOrderOldest + " or " + CommentOrderNewest,
+	}}}
 }
 
 // commentCursor is the comment a page continues after: cursor is its id, and it must be on task.

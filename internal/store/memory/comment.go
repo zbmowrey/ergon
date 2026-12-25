@@ -51,17 +51,22 @@ func (s *Store) Comment(_ context.Context, id uuid.UUID) (domain.Comment, error)
 	return domain.Comment{}, ops.ErrNotFound
 }
 
-// TaskComments returns a page of one task's comments, oldest first, as the database orders them.
+// TaskComments returns a page of one task's comments, oldest or newest first, as the database orders them.
 func (s *Store) TaskComments(_ context.Context, q ops.CommentQuery) ([]domain.Comment, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	order := commentOrder
+	if q.Newest {
+		order = func(a, b domain.Comment) int { return commentOrder(b, a) }
+	}
 	out := []domain.Comment{}
 	for _, c := range s.rows.comments {
-		if c.TaskID == q.Task && (len(q.Kinds) == 0 || slices.Contains(q.Kinds, c.Kind)) && (q.After == nil || commentOrder(*q.After, c) < 0) {
+		if c.TaskID == q.Task && (len(q.Kinds) == 0 || slices.Contains(q.Kinds, c.Kind)) &&
+			(q.Since == nil || c.CreatedAt.After(*q.Since)) && (q.After == nil || order(*q.After, c) < 0) {
 			out = append(out, c)
 		}
 	}
-	slices.SortFunc(out, commentOrder)
+	slices.SortFunc(out, order)
 	return out[:min(len(out), q.Limit, domain.PageMax)], nil
 }
 

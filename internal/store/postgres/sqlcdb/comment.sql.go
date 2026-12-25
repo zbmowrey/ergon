@@ -119,25 +119,90 @@ const listTaskComments = `-- name: ListTaskComments :many
 SELECT id, task_id, author, on_behalf_of, kind, body, reply_to, created_at, version, edited_at FROM comments
 WHERE task_id = $1
 AND ($2::text IS NULL OR kind = ANY(string_to_array($2::text, ',')))
-AND ($3::timestamptz IS NULL OR (created_at, id) > ($3::timestamptz, $4::uuid))
+AND ($3::timestamptz IS NULL OR created_at > $3::timestamptz)
+AND ($4::timestamptz IS NULL OR (created_at, id) > ($4::timestamptz, $5::uuid))
 ORDER BY created_at, id
-LIMIT $5
+LIMIT $6
 `
 
 type ListTaskCommentsParams struct {
 	TaskID   uuid.UUID
 	Kinds    sql.NullString
+	Since    sql.NullTime
 	AfterAt  sql.NullTime
 	AfterID  uuid.NullUUID
 	RowLimit int32
 }
 
 // A page of one task's comments, oldest first: of the kinds named (comma separated; every kind
-// when null), after the position (created_at, id) when it is set.
+// when null), added later than since, after the position (created_at, id), each when it is set.
 func (q *Queries) ListTaskComments(ctx context.Context, arg ListTaskCommentsParams) ([]Comment, error) {
 	rows, err := q.db.QueryContext(ctx, listTaskComments,
 		arg.TaskID,
 		arg.Kinds,
+		arg.Since,
+		arg.AfterAt,
+		arg.AfterID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Comment
+	for rows.Next() {
+		var i Comment
+		if err := rows.Scan(
+			&i.ID,
+			&i.TaskID,
+			&i.Author,
+			&i.OnBehalfOf,
+			&i.Kind,
+			&i.Body,
+			&i.ReplyTo,
+			&i.CreatedAt,
+			&i.Version,
+			&i.EditedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTaskCommentsNewest = `-- name: ListTaskCommentsNewest :many
+SELECT id, task_id, author, on_behalf_of, kind, body, reply_to, created_at, version, edited_at FROM comments
+WHERE task_id = $1
+AND ($2::text IS NULL OR kind = ANY(string_to_array($2::text, ',')))
+AND ($3::timestamptz IS NULL OR created_at > $3::timestamptz)
+AND ($4::timestamptz IS NULL OR (created_at, id) < ($4::timestamptz, $5::uuid))
+ORDER BY created_at DESC, id DESC
+LIMIT $6
+`
+
+type ListTaskCommentsNewestParams struct {
+	TaskID   uuid.UUID
+	Kinds    sql.NullString
+	Since    sql.NullTime
+	AfterAt  sql.NullTime
+	AfterID  uuid.NullUUID
+	RowLimit int32
+}
+
+// ListTaskComments newest first: the same parameters, the position before the page's comments. A
+// query of its own, so the index gives the order either way.
+func (q *Queries) ListTaskCommentsNewest(ctx context.Context, arg ListTaskCommentsNewestParams) ([]Comment, error) {
+	rows, err := q.db.QueryContext(ctx, listTaskCommentsNewest,
+		arg.TaskID,
+		arg.Kinds,
+		arg.Since,
 		arg.AfterAt,
 		arg.AfterID,
 		arg.RowLimit,
