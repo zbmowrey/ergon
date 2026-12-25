@@ -102,7 +102,7 @@ func (a *api) taskList(w http.ResponseWriter, r *http.Request) {
 	}
 	page, err := a.core.ListTasks(r.Context(), transport.Caller(r, domain.SurfaceAPI), ops.TaskList{
 		Query: args.Query, Parent: args.Parent, CreatedBy: args.CreatedBy, After: args.After, Limit: args.Limit, QueryID: args.QueryID,
-		Attention: args.Attention,
+		Attention: args.Attention, FlagCodes: args.FlagCodes,
 	})
 	if err != nil {
 		fail(w, r, err)

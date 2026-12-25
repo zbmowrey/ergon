@@ -35,6 +35,9 @@ type TaskListInput struct {
 	UpdatedAfter  string   `json:"updated_after,omitempty"`
 	DueBefore     string   `json:"due_before,omitempty"`
 	Attention     []string `json:"attention,omitempty"`
+	Holder        []string `json:"holder,omitempty"`
+	Flag          []string `json:"flag,omitempty"`
+	Waiting       *bool    `json:"waiting_on_owner,omitempty"`
 	Order         string   `json:"order,omitempty"`
 	Direction     string   `json:"direction,omitempty"`
 	Fields        []string `json:"fields,omitempty"`
@@ -67,7 +70,7 @@ func taskListTools(core *ops.Core) map[string]func(*sdk.Server, ops.Entry) {
 				if err == nil {
 					page, err = core.ListTasks(ctx, c, ops.TaskList{
 						Query: args.Query, Parent: args.Parent, CreatedBy: args.CreatedBy, After: args.After, Limit: args.Limit, QueryID: args.QueryID,
-						Attention: args.Attention,
+						Attention: args.Attention, FlagCodes: args.FlagCodes,
 					})
 				}
 				if err != nil {
@@ -109,12 +112,25 @@ func listArgs(in TaskListInput) (transport.TaskListArgs, error) {
 			}
 		}
 	}
+	addDerived(v, in)
 	args, err := transport.ParseTaskList(v)
 	if p := (*transport.ParamError)(nil); errors.As(err, &p) {
 		name := map[string]string{"tag": "tags", "sort": "order"}[p.Name]
 		return args, invalid(cmp(name, p.Name), p.Code, p.Problem)
 	}
 	return args, err
+}
+
+// addDerived adds holder, flag and waiting_on_owner; an empty name is refused, not dropped.
+func addDerived(v url.Values, in TaskListInput) {
+	for name, values := range map[string][]string{"holder": in.Holder, transport.ArgFlag: in.Flag} {
+		if len(values) > 0 {
+			v[name] = values
+		}
+	}
+	if in.Waiting != nil {
+		v.Set(transport.ArgWaiting, strconv.FormatBool(*in.Waiting))
+	}
 }
 
 // sortOf is REST's sort for 05's order and direction; age_in_status runs against status_changed_at.

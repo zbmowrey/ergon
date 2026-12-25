@@ -16,13 +16,13 @@ const SearchBudget = 3900
 const fieldKey = "key"
 
 // ParseTaskSearch reads task.search's query on REST (04#7.6): q, and task.list's filters and limit
-// but deleted (FX-26); a search has no sort, cursor or view.
+// but deleted (FX-26), attention and flag; a search has no sort, cursor or view.
 func ParseTaskSearch(values url.Values) (string, TaskListArgs, error) {
 	rest := url.Values{}
 	for name, v := range values {
 		switch {
 		case name == "q":
-		case slices.Contains([]string{"deleted", "sort", "cursor", "view", KeyAttention}, name):
+		case slices.Contains([]string{"deleted", "sort", "cursor", "view", KeyAttention, ArgFlag}, name):
 			return "", TaskListArgs{}, &ParamError{Name: name, Code: domain.FieldUnknown, Problem: "is not an argument of task.search"}
 		default:
 			rest[name] = v

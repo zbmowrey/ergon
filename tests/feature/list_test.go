@@ -3,6 +3,7 @@ package feature_test
 import (
 	"net/url"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -127,6 +128,10 @@ func TestAnAddressItCannotReadShowsAProblemNotAnError(t *testing.T) {
 	page = listPage(t, client, url.Values{"q": {"x"}})
 	if p, _ := page["problem"].(string); p == "" {
 		t.Errorf("q=x (too short): want a problem, got %v", page)
+	}
+	page = listPage(t, client, url.Values{"q": {"kiwi"}, "flag": {"aging"}})
+	if p, _ := page["problem"].(string); !strings.Contains(p, "flag") {
+		t.Errorf("q with flag: want a problem naming flag, got %v", page)
 	}
 }
 

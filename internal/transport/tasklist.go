@@ -33,22 +33,31 @@ type TaskListArgs struct {
 	Limit             int
 	QueryID           string
 	Full              bool
-	// Attention is derived (02#15), so the core applies it, not the store.
+	// Attention and FlagCodes are derived (02#15), so the core applies them, not the store.
 	Attention []domain.Attention
+	FlagCodes []domain.FlagCode
 }
 
 // taskListParams are the names task.list takes (04#7.1 to 7.3); the filters on what later phases
-// build (holder, flag, eligible, waiting_on_owner, linked_to) come with them.
+// build (eligible, linked_to) come with them.
 var taskListParams = []string{ //nolint:gochecknoglobals // a read-only list of names
 	"status", "status_group", "include_closed", "type", "priority", "lane", "project", "repo", "area", "risk",
 	"resolution", "reasoning_effort", "agent_kind", "tag", "any_tag", "parent", "deleted", "created_by", "external_ref", "created_after",
 	"created_before", "updated_after", "closed_after", "due_before", KeyAttention, argView, "sort", argLimit, argCursor,
+	argHolder, ArgFlag, ArgWaiting,
 }
 
 // The page's arguments.
 const (
 	argLimit  = "limit"
 	argCursor = "cursor"
+)
+
+// The filters on the open attempt, the flags and what waits on the owner.
+const (
+	argHolder  = "holder"
+	ArgFlag    = "flag"
+	ArgWaiting = "waiting_on_owner"
 )
 
 // pageParams name the page, not the query: a cursor holds across them.
@@ -101,6 +110,16 @@ func (p *listParser) filter(a *TaskListArgs) {
 			p.bad(KeyAttention, domain.FieldNotAllowed, "takes slow or stuck")
 		}
 		a.Attention = append(a.Attention, domain.Attention(w))
+	}
+	for _, w := range p.words(ArgFlag) {
+		if !slices.Contains(domain.FlagCodes(), domain.FlagCode(w)) {
+			p.bad(ArgFlag, domain.FieldNotAllowed, w+" is not a flag")
+		}
+		a.FlagCodes = append(a.FlagCodes, domain.FlagCode(w))
+	}
+	f.Holders = p.words(argHolder)
+	if p.one(ArgWaiting) != nil {
+		f.WaitingOnOwner = new(p.boolean(ArgWaiting))
 	}
 }
 

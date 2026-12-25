@@ -127,6 +127,10 @@ func parse(query url.Values) (request, error) {
 			rest[name] = v
 		}
 	}
+	// Closed tasks have no holder, nor flags, and seldom wait: the period's numbers would mislead.
+	if err := services.RefuseFilters(rest, "flag", "holder", "waiting_on_owner"); err != nil {
+		return request{}, err
+	}
 	list, err := services.TaskListQuery(rest)
 	if err != nil {
 		return request{}, err

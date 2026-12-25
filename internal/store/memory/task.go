@@ -140,15 +140,34 @@ func (s *Store) CountTasksByStatus(context.Context) (map[domain.Status]int, erro
 	return out, nil
 }
 
+// besideMatching are copies of the tasks that pass f's filters on their open attempt and questions
+// (domain.TaskFilter.RelationsMatch). The caller holds the lock.
+func (s *Store) besideMatching(f domain.TaskFilter) []domain.Task {
+	holder, asked := map[uuid.UUID]string{}, map[uuid.UUID]bool{}
+	for _, a := range s.rows.attempts {
+		if a.Open() {
+			holder[a.TaskID] = s.rows.actors[a.Holder].Handle
+		}
+	}
+	for _, q := range s.rows.questions {
+		if q.State == domain.QuestionOpen {
+			asked[q.TaskID] = true
+		}
+	}
+	tasks := make([]domain.Task, 0, len(s.rows.tasks))
+	for _, t := range s.rows.tasks {
+		if f.RelationsMatch(t.Status, holder[t.ID], asked[t.ID]) {
+			tasks = append(tasks, cloneTask(t))
+		}
+	}
+	return tasks
+}
+
 // ListTasks runs the domain's rule over copies of the tasks (domain.ListTasks).
 func (s *Store) ListTasks(_ context.Context, q ops.TaskListQuery) ([]domain.Task, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	tasks := make([]domain.Task, 0, len(s.rows.tasks))
-	for _, t := range s.rows.tasks {
-		tasks = append(tasks, cloneTask(t))
-	}
-	return domain.ListTasks(tasks, q.Query, q.After, q.Limit), nil
+	return domain.ListTasks(s.besideMatching(q.Query.Filter), q.Query, q.After, q.Limit), nil
 }
 
 // SearchTasks runs the domain's rule over copies of the tasks and their comments
@@ -156,10 +175,7 @@ func (s *Store) ListTasks(_ context.Context, q ops.TaskListQuery) ([]domain.Task
 func (s *Store) SearchTasks(_ context.Context, q ops.TaskSearchQuery) ([]domain.SearchHit, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	tasks := make([]domain.Task, 0, len(s.rows.tasks))
-	for _, t := range s.rows.tasks {
-		tasks = append(tasks, cloneTask(t))
-	}
+	tasks := s.besideMatching(q.Filter)
 	comments := map[[16]byte][]string{}
 	for _, c := range s.rows.comments {
 		comments[c.TaskID] = append(comments[c.TaskID], c.Body)
