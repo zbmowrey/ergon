@@ -75,9 +75,19 @@ func (c *Core) underOpen(ctx context.Context, t *domain.Task, status domain.Stat
 // write that brings a task under a parent, and task.close, task.drop and a claim by name, is under it, so
 // they never cross (PC-3, PC-7); a call that waits for it holds nothing, so it cannot be part of a deadlock.
 func underGraph[In, Out any](c *Core, needs func(In) bool, body func(context.Context, In, time.Time) (Out, []effect, error)) func(context.Context, In, time.Time) (Out, []effect, error) {
+	return underLock(c.ports.Links.LockGraph, needs, body)
+}
+
+// underOrder takes the lock of the one order of tasks (OR-1 to OR-3), when the call gives a task a
+// place in it, after the graph lock and before body touches a row or a tag (01#7.3).
+func underOrder[In, Out any](c *Core, needs func(In) bool, body func(context.Context, In, time.Time) (Out, []effect, error)) func(context.Context, In, time.Time) (Out, []effect, error) {
+	return underLock(c.ports.Tasks.LockOrder, needs, body)
+}
+
+func underLock[In, Out any](lock func(context.Context) error, needs func(In) bool, body func(context.Context, In, time.Time) (Out, []effect, error)) func(context.Context, In, time.Time) (Out, []effect, error) {
 	return func(ctx context.Context, in In, now time.Time) (Out, []effect, error) {
 		if needs(in) {
-			if err := c.ports.Links.LockGraph(ctx); err != nil {
+			if err := lock(ctx); err != nil {
 				var none Out
 				return none, nil, err
 			}

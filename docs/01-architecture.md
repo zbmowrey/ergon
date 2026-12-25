@@ -421,8 +421,8 @@ the constraints make a bug there a refused write and not a corrupt row.
 - **Read committed, with the task row as the lock** (AR-07). Every write that touches a task
   locks that task's row first, then reads and decides. So two writes to one task run one after
   the other, and `version`, the single open attempt and the transition table hold without a
-  stricter isolation level. An operation on several tasks (a batch, a cascade) locks them in id
-  order.
+  stricter isolation level. An operation on several tasks (a batch, a cascade) is under the
+  graph lock, so two of them never cross.
 - **Claim** (rules CL-1, CL-2, CL-4). One statement picks the first eligible task in the order of
   13.5 for the lane, locking it and **skipping rows that are locked**; the same transaction
   inserts the attempt, moves the task and writes the event. Eligibility is in the statement's
@@ -442,6 +442,11 @@ the constraints make a bug there a refused write and not a corrupt row.
   child takes the parent's key share before it reads the parent, which waits for a pull of it; a
   pull skips a task that is shared, and once it holds a task it looks again for a child filed since
   its statement began.
+- **Then the order's lock, then rows, then tags, then the event counter** (ERG-2525). A write that
+  gives a task a place (filing, a batch, `task.move`, a new priority) takes the order's lock before
+  any row. A row lock comes with the key share of the task's parent. Tags no task has used are
+  added after every row is locked, in name order: a batch locks the tasks it names and adds the
+  tags of all its items before it files the first.
 - **The row lock lets foreign keys through.** It is `FOR NO KEY UPDATE`: a write to a child ends
   with a foreign key check on its parent while it holds the event counter (7.4), and with
   `FOR UPDATE` that check waited for whoever wrote the parent, who waited for the counter.
