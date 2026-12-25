@@ -404,9 +404,11 @@ func (c *Core) closeQuestion(ctx context.Context, w questionClose, now time.Time
 
 // endWait is Q-3: a task in needs_owner with no open blocking question left and no approval pending
 // goes to its resume status (T-13). Back to in_progress, its attempt runs again with a fresh lease
-// (CL-7). It reports whether the task moved.
+// (CL-7). With passkeys on, a wait for an answer also ends without the approval: the task goes to inbox,
+// and its next task.ready asks for it where the owner sees it. It reports whether the task moved.
 func (c *Core) endWait(ctx context.Context, op string, t *domain.Task, now time.Time) (bool, error) {
-	if t.Status != domain.StatusNeedsOwner || domain.ApprovalPending(t) {
+	asked := t.StatusReason != nil && *t.StatusReason == domain.ReasonQuestion
+	if t.Status != domain.StatusNeedsOwner || (domain.ApprovalPending(t) && (!asked || !c.ports.PasskeyRequired)) {
 		return false, nil
 	}
 	facts, err := c.readyFacts(ctx, t)

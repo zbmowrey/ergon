@@ -1,7 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { type ReactNode, useState } from 'react';
 
-import { CONTRACT } from '../lib/task';
+import { CONTRACT, FACTS } from '../lib/task';
 import { ago } from '../lib/task-query';
 import { QuestionList, type Questions, ReviewForm } from './Answering';
 import type { TaskRow } from './TaskTable';
@@ -107,44 +107,44 @@ function Body({ section, empty, children }: { section: Section; empty: string; c
     );
 }
 
-const BRIEF = [
+const LABELS = new Map([
     ['owner_words', "Owner's words"],
+    ['description', 'Description'],
     ...CONTRACT,
-    ['repo', 'Repo'],
-    ['risk', 'Risk'],
+    ...FACTS,
     ['parent_id', 'Parent task (its text is not part of this approval)'],
-    ['source_url', 'Source address'],
-];
+]);
 
-/** What the owner is about to approve with a passkey, in full, and a warning when it changed under the reader. */
-function Brief({ brief }: { brief: Record<string, string> }) {
-    const text = JSON.stringify(brief);
-    const [read, setRead] = useState(text);
+type BriefFields = NonNullable<TaskRow['brief']>;
+
+function words(value: unknown): string {
+    if (typeof value === 'boolean') return value ? 'yes' : 'no';
+    return typeof value === 'string' ? value : JSON.stringify(value);
+}
+
+/** Every field the owner is about to approve with a passkey, the known ones first in their usual order. */
+function Brief({ brief }: { brief: BriefFields }) {
+    const names = [...new Set([...LABELS.keys(), ...Object.keys(brief)])];
     return (
-        <>
-            {read !== text && (
-                <p role="alert" className="mt-2 rounded-md border border-stuck-line bg-stuck-bg p-2 text-sm text-stuck">
-                    ⚠ This task changed after you opened the page. Read it again.{' '}
-                    <button type="button" className="link" onClick={() => setRead(text)}>
-                        I have read it
-                    </button>
-                </p>
-            )}
-            <dl data-testid="brief" className="mt-2 grid gap-1 text-sm">
-                {BRIEF.filter(([name]) => brief[name]).map(([name, label]) => (
+        <dl data-testid="brief" className="mt-2 grid gap-1 text-sm">
+            {names
+                .filter((name) => brief[name] !== undefined && name !== 'title' && words(brief[name]) !== '{}')
+                .map((name) => (
                     <div key={name}>
-                        <dt className="text-muted">{label}</dt>
-                        <dd className="break-words whitespace-pre-wrap">{brief[name]}</dd>
+                        <dt className="text-muted">{LABELS.get(name) ?? name.replaceAll('_', ' ')}</dt>
+                        <dd className="break-words whitespace-pre-wrap">{words(brief[name])}</dd>
                     </div>
                 ))}
-            </dl>
-        </>
+        </dl>
     );
 }
 
 function Approval({ task, now, onDecide, busy }: { task: TaskRow; now: Date; onDecide: Decide; busy: boolean }) {
     const [note, setNote] = useState('');
     const noteId = `note-${task.id}`;
+    // A brief that changed under the reader has to be read again before it can be approved.
+    const text = JSON.stringify(task.brief);
+    const [read, setRead] = useState(text);
     return (
         <li data-testid="approval-row" className="panel p-3">
             <p className="text-sm">
@@ -157,6 +157,14 @@ function Approval({ task, now, onDecide, busy }: { task: TaskRow; now: Date; onD
                 </span>
             </p>
             {task.brief && <Brief brief={task.brief} />}
+            {read !== text && (
+                <p role="alert" className="mt-2 rounded-md border border-stuck-line bg-stuck-bg p-2 text-sm text-stuck">
+                    ⚠ {task.key} changed after you opened the page. Read it again.{' '}
+                    <button type="button" className="link" onClick={() => setRead(text)}>
+                        I have read it
+                    </button>
+                </p>
+            )}
             <div className="mt-2 flex flex-wrap items-end gap-2">
                 <label htmlFor={noteId} className="flex flex-col text-sm">
                     Note (optional)
@@ -170,7 +178,7 @@ function Approval({ task, now, onDecide, busy }: { task: TaskRow; now: Date; onD
                 </label>
                 <button
                     type="button"
-                    disabled={busy}
+                    disabled={busy || read !== text}
                     onClick={() => void onDecide(task, 'approved', note)}
                     className="btn btn-primary"
                 >

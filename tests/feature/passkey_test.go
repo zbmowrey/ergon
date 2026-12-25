@@ -121,7 +121,7 @@ func TestAnApprovalNeedsThePasskeyThroughThePage(t *testing.T) {
 	waits("the answer for another task")
 
 	page := pageObject(t, client.Get("/waiting").AssertOK().Body)
-	if shown := fmt.Sprint(page.Props["approvals"]); !strings.Contains(shown, "brief:map[goal:approve me]") {
+	if shown := fmt.Sprint(page.Props["approvals"]); !strings.Contains(shown, "goal:approve me") {
 		t.Errorf("the page does not show what is approved: %s", shown)
 	}
 	challenge, problem := prompted(t, client, "/waiting/"+key+"/passkey", form())

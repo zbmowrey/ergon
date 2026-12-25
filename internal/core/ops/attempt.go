@@ -276,8 +276,8 @@ func (c *Core) holdAttempt(ctx context.Context, caller domain.Caller, op, ref st
 	if err := c.mayCall(ctx, caller, op, h.byActor); err != nil {
 		return nil, err
 	}
-	h.revive = (op == OpAttemptHeartbeat || op == OpAttemptFinish) && h.byActor && a.Revivable(&t)
-	if err := c.stillApproved(h, op); err != nil {
+	h.revive = (op == OpAttemptHeartbeat || op == OpAttemptFinish) && h.byActor && a.Revivable(&t) && !c.unapproved(&t)
+	if err := c.mayStart(h, op); err != nil {
 		return nil, err
 	}
 	if a.Open() || op == OpAttemptRecordUsage { // usage is recorded after the finish too (C-19)
@@ -289,10 +289,16 @@ func (c *Core) holdAttempt(ctx context.Context, caller domain.Caller, op, ref st
 	return nil, c.attemptEnded(ctx, &a, &t)
 }
 
-// stillApproved refuses to start or revive an attempt on a task that waits for the owner's approval
-// (02#11.1, PK-5).
-func (c *Core) stillApproved(h *held, op string) error {
-	if c.ports.PasskeyRequired && domain.ApprovalPending(&h.task) && (h.revive || op == OpAttemptStart) {
+// unapproved reports whether t may not be worked on yet: with passkeys on, it waits for the owner's
+// approval (02#11.1, PK-5).
+func (c *Core) unapproved(t *domain.Task) bool {
+	return c.ports.PasskeyRequired && domain.ApprovalPending(t)
+}
+
+// mayStart refuses to start a claimed attempt on an unapproved task; a finish would start it too (T-06).
+func (c *Core) mayStart(h *held, op string) error {
+	starts := op == OpAttemptStart || (op == OpAttemptFinish && h.attempt.State == domain.AttemptClaimed)
+	if starts && c.unapproved(&h.task) {
 		return domain.NotEligibleError([]string{domain.NotEligibleApproval})
 	}
 	return nil

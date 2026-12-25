@@ -654,8 +654,10 @@ shown.
   `expected_minutes`, `due_at`, `not_before`) clears the approval, however often the task was claimed, and
   a ready task goes back to `needs_owner` (T-25); so does turning `requires_approval` on. While the task is
   claimed, in progress, waiting or in review such a change is refused. No task that needs an approval and
-  has none is claimed, started or revived, whatever its status (`not_eligible`, reason `approval`). The
-  approval lasts until the task is closed, over several attempts if it takes them; `task.reopen` clears it.
+  has none is claimed or started (`not_eligible`, reason `approval`) or revived (`attempt_ended`). The
+  approval lasts until the task is closed, over several attempts if it takes them; `task.reopen` clears it,
+  and so does redacting a field it covers. The page shows every field an approval covers, and after a
+  change it takes no approval until the owner says they read it again.
 - **PK-6 Passkeys come from the console.** `ergon passkey:enrol` prints a one-time code, good for 10
   minutes; the owner gives it to the page `/passkeys` and the device makes the key. Without the code the
   session adds none. A new code or a removal ends the code before it. `passkey:list` and `passkey:remove`

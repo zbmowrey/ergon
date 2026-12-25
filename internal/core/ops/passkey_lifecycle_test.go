@@ -65,11 +65,11 @@ func TestAnExpiredAttemptDoesNotCarryAChangedBriefOn(t *testing.T) {
 	if refused != "" || !got.ApprovalCleared || got.Task.Status != domain.StatusBlocked {
 		t.Fatalf("a new goal while blocked: %s, cleared %v, refused on %q", got.Task.Status, got.ApprovalCleared, refused)
 	}
-	if _, err := h.Heartbeat(ctx, producer, ops.AttemptCall{Attempt: attempt}); codeOf(err) != domain.CodeNotEligible {
+	if _, err := h.Heartbeat(ctx, producer, ops.AttemptCall{Attempt: attempt}); codeOf(err) != domain.CodeAttemptEnded {
 		t.Errorf("a heartbeat revives it: %v", err)
 	}
 	finish := ops.AttemptFinish{Attempt: attempt, Outcome: new("done"), Summary: new("done")}
-	if _, err := h.FinishAttempt(ctx, producer, finish); codeOf(err) != domain.CodeNotEligible {
+	if _, err := h.FinishAttempt(ctx, producer, finish); codeOf(err) != domain.CodeAttemptEnded {
 		t.Errorf("a result revives it: %v", err)
 	}
 	notWorkedOn(t, h, task.Key)
@@ -181,6 +181,10 @@ func TestSwitchingOnStopsWhatIsReadyWithoutAnApproval(t *testing.T) {
 	if _, err = on.StartAttempt(ctx, producer, ops.AttemptCall{Attempt: claim.Attempt.Attempt.ID.String()}); codeOf(err) != domain.CodeNotEligible {
 		t.Errorf("a claimed task without its approval starts: %v", err)
 	}
+	finish := ops.AttemptFinish{Attempt: claim.Attempt.Attempt.ID.String(), Outcome: new("done"), Summary: new("done")}
+	if _, err = on.FinishAttempt(ctx, producer, finish); codeOf(err) != domain.CodeNotEligible {
+		t.Errorf("a claimed task without its approval finishes: %v", err)
+	}
 	if got, _ := edited(t, on, task.Key, domain.Input{"goal": "h"}); got.Task.Status != domain.StatusNeedsOwner {
 		t.Errorf("its next change leaves it %s; want needs_owner", got.Task.Status)
 	}
@@ -232,5 +236,54 @@ func TestPasskeyChangesAreEventsAndCodesEnd(t *testing.T) {
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("events:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+func TestARedactionEndsTheApproval(t *testing.T) {
+	h, device := enrolled(t)
+	ctx := context.Background()
+	admin := domain.Caller{ActorID: domain.OwnerActorID(), Surface: domain.SurfaceAPI, Scopes: domain.AllCapabilities()}
+	task := signedTask(t, h, device)
+	redact := ops.RedactInput{Entity: domain.EntityTask, ID: task.Key, Field: "goal", Reason: new("private")}
+	if _, err := h.Redact(ctx, admin, redact); err != nil {
+		t.Fatal(err)
+	}
+	got, err := h.GetTask(ctx, browser, task.Key)
+	if err != nil || got.ApprovedAt != nil || got.Status != domain.StatusNeedsOwner {
+		t.Errorf("redacted: %s, approved at %v, %v", got.Status, got.ApprovedAt, err)
+	}
+	notWorkedOn(t, h, task.Key)
+	events, err := h.Store.Events(ctx, ops.EventQuery{Through: 1 << 40, Limit: ops.PageMax, TaskID: &task.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	last := events[len(events)-1]
+	if last.Action != ops.OpAdminRedact || last.ToStatus == nil || *last.ToStatus != domain.StatusNeedsOwner || len(last.Changes) < 3 {
+		t.Errorf("the redaction's event: %+v", last)
+	}
+	for _, e := range events {
+		for _, change := range e.Changes {
+			if strings.Contains(string(change.Before)+string(change.After), "approve me") {
+				t.Errorf("%s still holds the redacted goal", e.Action)
+			}
+		}
+	}
+}
+
+func TestAnAnswerDoesNotLeaveATaskWaitingUnseen(t *testing.T) {
+	h, _ := enrolled(t)
+	ctx := context.Background()
+	task := filed(t, h, producer, domain.Input{"title": "x", "goal": "g", "lane": domain.LaneAny, "requires_approval": true})
+	q, err := h.AskQuestion(ctx, producer, ops.QuestionAsk{Task: task.Key, Question: domain.QuestionInput{Body: new("Which colour?")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := h.AnswerQuestion(ctx, browser, ops.QuestionAnswer{Question: q.Question.Question.Key, Answer: new("blue")})
+	if err != nil || r.Task.Status != domain.StatusInbox {
+		t.Fatalf("answered: %s, %v; want inbox", r.Task.Status, err)
+	}
+	got, err := h.ReadyTask(ctx, producer, ops.TaskReady{Task: task.Key})
+	if err != nil || got.Status != domain.StatusNeedsOwner || *got.StatusReason != domain.ReasonApproval {
+		t.Errorf("made ready: %s, %v; want it to wait for the approval", got.Status, err)
 	}
 }

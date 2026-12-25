@@ -3,7 +3,6 @@ package services
 import (
 	"errors"
 	"net/url"
-	"strings"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
@@ -51,11 +50,11 @@ func TaskRow(t domain.Task) map[string]any {
 	return transport.TaskSummaryJSON(t)
 }
 
-// ApprovalRow is a task as the owner approves it with a passkey: its summary and, under brief, the text
-// a worker would follow (02#11.1), so that nothing is signed unseen.
+// ApprovalRow is a task as the owner approves it with a passkey: its summary and, under brief, every
+// field the approval covers that has a value (02#11.1), so that nothing is signed unseen.
 func ApprovalRow(t domain.Task) map[string]any {
 	row, full, brief := transport.TaskSummaryJSON(t), transport.TaskJSON(t), map[string]any{}
-	for name := range strings.FieldsSeq("owner_words repo parent_id source_url risk goal scope allowed_changes verification prohibited data_handling known_context deliverable escalation") {
+	for _, name := range domain.ApprovedFields() {
 		if full[name] != nil {
 			brief[name] = full[name]
 		}
