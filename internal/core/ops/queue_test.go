@@ -2,6 +2,8 @@ package ops_test
 
 import (
 	"context"
+	"encoding/json"
+	"math"
 	"slices"
 	"testing"
 	"time"
@@ -241,6 +243,41 @@ func TestQueueClaimLanesKindsAndLeases(t *testing.T) {
 	r.ready("quick", "short", domain.PriorityNormal)
 	if a := r.claim(r.one, ops.QueueClaim{Lane: new("short")}); !a.Lease.ExpiresAt.Equal(r.h.Clock.Now().Add(10 * time.Minute)) {
 		t.Errorf("the lane's lease: %+v", a.Lease)
+	}
+}
+
+// A lease length stored before there was an upper bound is still read as it is, and a claim counts
+// it as the bound instead of overflowing (ERG-2287).
+func TestAStoredLeaseOverTheBoundCountsAsTheBound(t *testing.T) {
+	r := newQueueRig(t)
+	huge := "9223372036854775807"
+	for _, key := range []string{"lease.seconds", "lease.late_after_seconds", "flow.aging.window_days"} {
+		if err := r.h.Store.PutSetting(r.ctx, key, json.RawMessage(huge), r.started); err != nil {
+			t.Fatal(err)
+		}
+	}
+	long := domain.Lane{ID: harness.CountingID(900), Key: "long", Name: "Long", AcceptsFrom: []string{}, LeaseSeconds: new(int64(math.MaxInt64))}
+	if err := r.h.Store.PutLane(r.ctx, long); err != nil {
+		t.Fatal(err)
+	}
+	for _, lane := range []string{"opus", "long"} {
+		r.ready("work", lane, domain.PriorityNormal)
+		a := r.claim(r.one, ops.QueueClaim{Lane: &lane})
+		if !a.Claimed || !a.Lease.ExpiresAt.Equal(r.h.Clock.Now().Add(24*time.Hour)) || a.Lease.LateAfterSeconds != 365*86400 {
+			t.Errorf("%s: %+v", lane, a.Lease)
+		}
+		if s, err := r.h.SummarizeFlow(r.ctx, ownerOnUI, ops.FlowQuery{Attention: 5}); err != nil || len(s.Attention) != 0 {
+			t.Errorf("%s: fresh work needs attention: %+v %v", lane, s.Attention, err)
+		}
+	}
+	r.h.Clock.Advance(time.Hour)
+	if n := r.sweep(); n != 0 {
+		t.Errorf("%d live leases ended", n)
+	}
+	meta, err := r.h.DescribeMeta(r.ctx, ownerOnUI)
+	i := slices.IndexFunc(meta.Settings, func(s ops.SettingValue) bool { return s.Key == "lease.seconds" })
+	if err != nil || i < 0 || string(meta.Settings[i].Value) != huge {
+		t.Errorf("lease.seconds as stored: %+v %v", meta.Settings, err)
 	}
 }
 

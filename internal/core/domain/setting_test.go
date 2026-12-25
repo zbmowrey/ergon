@@ -3,6 +3,8 @@ package domain_test
 import (
 	"encoding/json"
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
@@ -47,6 +49,11 @@ func TestCheckSettingRefusesWhatTheRuleDoesNot(t *testing.T) {
 		{"lease.seconds", `"1800"`, domain.CodeValidationFailed, domain.FieldWrongType},
 		{"lease.seconds", "1.5", domain.CodeValidationFailed, domain.FieldWrongType},
 		{"lease.seconds", "0", domain.CodeValidationFailed, domain.FieldOutOfRange},
+		{"lease.seconds", "86401", domain.CodeValidationFailed, domain.FieldOutOfRange},
+		{"lease.seconds", "9223372036854775807", domain.CodeValidationFailed, domain.FieldOutOfRange},
+		{"lease.seconds", "99999999999999999999", domain.CodeValidationFailed, domain.FieldOutOfRange},
+		{"lease.sweep_seconds", "31536001", domain.CodeValidationFailed, domain.FieldOutOfRange},
+		{"flow.aging.window_days", "366", domain.CodeValidationFailed, domain.FieldOutOfRange},
 		{"flow.over_expected_factor", "0.5", domain.CodeValidationFailed, domain.FieldOutOfRange},
 		{"flow.aging.mode", `"sometimes"`, domain.CodeValidationFailed, domain.FieldNotAllowed},
 		{"flow.aging.mode", "3", domain.CodeValidationFailed, domain.FieldWrongType},
@@ -67,6 +74,26 @@ func TestCheckSettingRefusesWhatTheRuleDoesNot(t *testing.T) {
 	}
 	if got, err := domain.CheckSetting("instance.time_zone", json.RawMessage(`"Europe/Paris"`)); err != nil || string(got) != `"Europe/Paris"` {
 		t.Errorf("a zone: %s, %v", got, err)
+	}
+}
+
+// Every setting counted in seconds or in days of the ageing window becomes a duration, so each has
+// an upper bound, which it takes (ERG-2287).
+func TestEveryDurationSettingHasAnUpperBound(t *testing.T) {
+	for _, s := range domain.Settings() {
+		becomes := strings.HasSuffix(s.Key, "_seconds") && !strings.HasPrefix(s.Key, "dashboard.") || s.Key == "lease.seconds" || s.Key == "flow.aging.window_days"
+		if becomes != (s.Max != 0) {
+			t.Errorf("%s: upper bound %.0f", s.Key, s.Max)
+		}
+		if s.Max == 0 {
+			continue
+		}
+		if _, err := domain.CheckSetting(s.Key, json.RawMessage(strconv.FormatFloat(s.Max, 'f', -1, 64))); err != nil {
+			t.Errorf("%s: its upper bound is refused: %v", s.Key, err)
+		}
+	}
+	if s, _ := domain.SettingNamed("lease.seconds"); s.Max != 86400 {
+		t.Errorf("lease.seconds: at most %.0f, want 86400", s.Max)
 	}
 }
 

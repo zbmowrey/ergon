@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"fmt"
 	"math"
 	"slices"
 	"time"
@@ -47,8 +48,8 @@ type LaneSave struct {
 }
 
 // CheckLaneSave is the pure validation of lane.save's input: the key's slug rule, a name and a
-// description of one line, accepted lanes that are slugs other than the lane itself, a positive
-// lease and a position of at least 0.
+// description of one line, accepted lanes that are slugs other than the lane itself, a lease
+// from 1 to LeaseSecondsMax and a position of at least 0.
 func CheckLaneSave(in LaneSave) error {
 	var p problems
 	if !SlugValid(in.Key) {
@@ -67,8 +68,8 @@ func CheckLaneSave(in LaneSave) error {
 		}
 		break
 	}
-	if in.LeaseSeconds != nil && *in.LeaseSeconds < 1 {
-		p.add("lease_seconds", bad(FieldOutOfRange, "must be at least 1, or null for the instance setting"))
+	if in.LeaseSeconds != nil && (*in.LeaseSeconds < 1 || *in.LeaseSeconds > LeaseSecondsMax) {
+		p.add("lease_seconds", bad(FieldOutOfRange, fmt.Sprintf("must be from 1 to %d, or null for the instance setting", LeaseSecondsMax)))
 	}
 	if in.Position != nil && *in.Position < 0 {
 		p.add(fieldPosition, bad(FieldOutOfRange, "must be at least 0"))

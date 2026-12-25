@@ -47,14 +47,16 @@ func TestSettingSetIsAuditedAndKeepsToTheRule(t *testing.T) {
 // admin, and checks each refusal names what it should.
 func settingRefusals(t *testing.T, put func(as api, key, body string) *reply, owner, agent api) {
 	t.Helper()
-	p := wantProblem(t, put(owner, "lease.seconds", `{"value": 0}`), http.StatusUnprocessableEntity, "validation_failed")
-	var code any
-	if errs, _ := p["errors"].([]any); len(errs) == 1 {
-		first, _ := errs[0].(map[string]any)
-		code = first["code"]
-	}
-	if code != "out_of_range" {
-		t.Errorf("a value below the rule: %v", p["errors"])
+	for _, value := range []string{"0", "86401", "9223372036854775807", "99999999999999999999"} {
+		p := wantProblem(t, put(owner, "lease.seconds", `{"value": `+value+`}`), http.StatusUnprocessableEntity, "validation_failed")
+		var code, field any
+		if errs, _ := p["errors"].([]any); len(errs) == 1 {
+			first, _ := errs[0].(map[string]any)
+			code, field = first["code"], first["field"]
+		}
+		if code != "out_of_range" || field != "value" {
+			t.Errorf("a lease of %s, outside the rule: %v", value, p["errors"])
+		}
 	}
 	if p := wantProblem(t, put(owner, "no.such", `{"value": 1}`), http.StatusNotFound, "not_found"); p["entity"] != "setting" {
 		t.Errorf("an unknown key: %v", p)

@@ -3,6 +3,7 @@ package storetest
 import (
 	"context"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/google/uuid"
@@ -16,6 +17,7 @@ var laneCases = []struct { //nolint:gochecknoglobals // a read-only table of the
 }{
 	{"LaneBuiltinIsThere", laneBuiltin},
 	{"LaneRoundTripsAndIsReplaced", laneRoundTrip},
+	{"LanesOfOnePositionAreInByteOrderOfTheirKeys", laneOrder},
 	{"LaneKeyIsUnique", laneUnique},
 }
 
@@ -59,6 +61,25 @@ func laneRoundTrip(t *testing.T, s Subject) {
 	changed.Key = "opus" // a key never changes
 	if err != nil || len(got) != 2 || !reflect.DeepEqual(got[1], changed) || got[0].Key != domain.LaneAny {
 		t.Fatalf("replaced, by position then key:\n got %+v %v\nwant %+v", got, err, changed)
+	}
+}
+
+// laneOrder: a language's order puts ab before a-c, which byte order does not (ERG-2287).
+func laneOrder(t *testing.T, s Subject) {
+	want := []string{"a-c", "a1", "ab", domain.LaneAny}
+	for _, k := range []string{"ab", "a1", "a-c"} {
+		l := domain.Lane{ID: uuid.Must(uuid.NewV7()), Key: k, Name: k, AcceptsFrom: []string{}}
+		if err := unit(t, s, func(ctx context.Context) error { return s.Lanes.PutLane(ctx, l) }); err != nil {
+			t.Fatalf("PutLane %s: %v", k, err)
+		}
+	}
+	got, err := s.Lanes.Lanes(context.Background())
+	keys := make([]string, 0, len(got))
+	for _, l := range got {
+		keys = append(keys, l.Key)
+	}
+	if err != nil || !slices.Equal(keys, want) {
+		t.Fatalf("Lanes: %v %v, want %v", keys, err, want)
 	}
 }
 
