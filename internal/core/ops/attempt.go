@@ -201,6 +201,7 @@ type attemptOp[I any] struct {
 	ref      string
 	validate func(I) error
 	body     func(context.Context, *held, time.Time) ([]effect, error)
+	closes   bool // it may close the task, so it is under the graph lock (PC-4)
 }
 
 // attemptWrite runs an attempt operation through the pipeline: the attempt and its task locked,
@@ -224,7 +225,7 @@ func attemptWrite[I any](ctx context.Context, c *Core, caller domain.Caller, w a
 func attemptUnit[I any](ctx context.Context, c *Core, caller domain.Caller, w attemptOp[I]) (AttemptAnswer, error) {
 	return write(ctx, c, caller, writeOp[I, AttemptAnswer]{
 		op: w.op, in: w.in, validate: w.validate,
-		body: func(ctx context.Context, _ I, now time.Time) (AttemptAnswer, []effect, error) {
+		body: underGraph(c, func(I) bool { return w.closes }, func(ctx context.Context, _ I, now time.Time) (AttemptAnswer, []effect, error) {
 			h, err := c.holdAttempt(ctx, caller, w.op, w.ref)
 			if err != nil {
 				return AttemptAnswer{}, nil, err
@@ -248,7 +249,7 @@ func attemptUnit[I any](ctx context.Context, c *Core, caller domain.Caller, w at
 				ans.Lease = h.terms.wire(h.attempt.LeaseExpiresAt)
 			}
 			return ans, effects, nil
-		},
+		}),
 	})
 }
 

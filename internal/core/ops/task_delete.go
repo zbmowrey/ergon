@@ -48,12 +48,15 @@ func (c *Core) setDeleted(
 			}
 			return domain.CheckReason(in.Reason)
 		},
-		body: func(ctx context.Context, in TaskDeletion, now time.Time) (*domain.Task, []effect, error) {
+		body: underGraph(c, func(TaskDeletion) bool { return op == OpTaskRestore }, func(ctx context.Context, in TaskDeletion, now time.Time) (*domain.Task, []effect, error) {
 			before, err := c.taskForUpdate(ctx, in.Task)
 			if err != nil {
 				return nil, nil, err
 			}
 			t, changed, err := change(before, now)
+			if err == nil && changed && op == OpTaskRestore {
+				err = c.underOpen(ctx, &t, t.Status) // it may have been reopened while it was deleted
+			}
 			if err != nil || !changed {
 				return &before, nil, err
 			}
@@ -63,7 +66,7 @@ func (c *Core) setDeleted(
 			}
 			e := &domain.Event{Action: op, Entity: domain.EntityTask, EntityID: t.ID, Changes: domain.TaskChanges(&before, &t), Reason: in.Reason}
 			return &t, []effect{{event: e, task: &t}}, nil
-		},
+		}),
 	})
 	if err != nil {
 		return domain.Task{}, err

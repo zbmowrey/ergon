@@ -22,10 +22,10 @@ type queueRig struct {
 	t        *testing.T
 }
 
-func newQueueRig(t *testing.T) *queueRig {
+func newQueueRig(t *testing.T, change ...func(*ops.Ports)) *queueRig {
 	t.Helper()
 	r := &queueRig{
-		h: harness.NewCore(t), ctx: context.Background(), t: t,
+		h: harness.NewCore(t, change...), ctx: context.Background(), t: t,
 		one: domain.Caller{ActorID: harness.Agent(1).ID, Surface: domain.SurfaceAPI, RequestID: "r"},
 		two: domain.Caller{ActorID: harness.Agent(2).ID, Surface: domain.SurfaceMCP, RequestID: "r"},
 	}

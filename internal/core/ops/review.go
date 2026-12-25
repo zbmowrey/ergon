@@ -41,7 +41,13 @@ func (c *Core) RequestChanges(ctx context.Context, caller domain.Caller, in Revi
 
 func (c *Core) review(ctx context.Context, caller domain.Caller, in ReviewNote, op string) (domain.Task, error) {
 	var result *domain.Attempt
+	accept := op == OpReviewAccept
+	var check func(context.Context, uuid.UUID) error
+	if accept {
+		check = c.childrenClosed // PC-4: a child can be filed while the task waits in review
+	}
 	return transit(ctx, c, caller, mover[ReviewNote]{
+		check: check, graph: accept,
 		op: op, in: in, task: in.Task, reason: cmp.Or(in.Reason, in.Note),
 		validate: func(in ReviewNote) error { return checkReviewNote(in, op == OpReviewRequestChanges) },
 		move: func(ctx context.Context, t *domain.Task) (domain.Move, error) {
@@ -57,7 +63,7 @@ func (c *Core) review(ctx context.Context, caller domain.Caller, in ReviewNote, 
 			return m, c.mayReview(ctx, caller, result)
 		},
 		apply: func(t *domain.Task, _ time.Time) {
-			if op == OpReviewAccept && result != nil {
+			if accept && result != nil {
 				t.ResultAttemptID = &result.ID
 			}
 		},

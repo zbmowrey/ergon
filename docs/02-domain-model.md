@@ -747,7 +747,7 @@ different thing and lives in `03-definition-of-done.md`.
 | T-12 | `inbox`, `ready` | `needs_owner` | `question.ask` (blocking) | produce | `resume_status` is the status it came from |
 | T-13 | `needs_owner` | `resume_status` | `question.answer`, `question.withdraw`, `task.decide_approval` (approved) | admin, relay; withdraw: the asker, produce | When nothing is left to wait for (Q-3). To `in_progress`: same attempt, state `running`, fresh lease. To `ready`: the ready rule is checked again; if it fails the task goes to `inbox` |
 | T-14 | `needs_owner` | `inbox` | `task.decide_approval` (declined) | admin, relay | Reason `approval_declined` |
-| T-15 | `in_progress` | `done` | `attempt.finish` (`done`) | attempt's actors | `review_required` is false. Rules R-1, R-2. Sets `resolution` `completed`, `result_attempt_id`, `closed_at` |
+| T-15 | `in_progress` | `done` | `attempt.finish` (`done`) | attempt's actors | `review_required` is false. Rules R-1, R-2, PC-4. Sets `resolution` `completed`, `result_attempt_id`, `closed_at` |
 | T-16 | `in_progress` | `in_review` | `attempt.finish` (`done`) | attempt's actors | `review_required` is true |
 | T-17 | `in_progress` | `blocked` | `attempt.finish` (`partial`, `blocked`, `failed`) | attempt's actors | Reason `attempt_partial`, `attempt_blocked` or `attempt_failed`; `resume_status` `ready`. A Producer decides what happens next: reroute, split, or unblock |
 | T-18 | `in_review` | `done` | `review.accept` | admin, relay; produce if not the attempt's holder | As T-15 |
@@ -800,7 +800,9 @@ the top of `ready` is what is pulled next.
   lane, and uses only the statuses `inbox`, `ready` (read as "open"), `needs_owner`, `blocked`,
   `done` and `dropped`.
 - **PC-3** A task with an open attempt cannot be given a child (`task_held`). Release it first.
-- **PC-4** `task.close` on a parent is refused with `open_children` while any child is open.
+- **PC-4** `task.close` on a parent is refused with `open_children` while any child is open. So
+  are `review.accept` and an `attempt.finish` that would make the task `done`: a child can be
+  filed while the task waits in review, or once its attempt expired (ERG-2525).
   `task.drop` on a parent with open children is refused unless the call says `cascade: true`,
   which drops every open child, their open children and so on, deepest first, with the same
   resolution and reason, one event each, all or none. A held task below refuses the whole call
@@ -812,8 +814,8 @@ the top of `ready` is what is pulled next.
   not reach the other.
 - **PC-7** An open task is never put under a closed (`done`, `dropped`) or deleted parent: filing,
   moving or reopening it there is refused with `validation_failed` (`parent_id`, `not_allowed`),
-  naming the parent and the way out. These writes, `task.close` and `task.drop` take the graph
-  lock first (01#7.3), so two of them at the same moment run one after the other. A closed task may
+  naming the parent and the way out. So is a `task.restore` of a task that was reopened while it
+  was deleted (ERG-2525). These writes, and those of PC-4, take the graph lock first (01#7.3), so two of them at the same moment run one after the other. A closed task may
   be moved there, and an open one that was there before this rule stays, and can be edited and
   closed (ERG-2433).
 
@@ -829,8 +831,9 @@ A task is never hard deleted. It can be hidden with a soft delete, which the own
   and every view. `task.list` takes `deleted` = `exclude` (default), `include` or `only`; the
   last two need `admin`. `task.get` and `task.history` still return it, with `deleted_at` set,
   and links to it still show its key and title.
-- **DL-3** `task.restore` (admin) clears `deleted_at`. The task comes back as it was. Deleting a
-  deleted task or restoring a live one changes nothing and writes no event (E-2).
+- **DL-3** `task.restore` (admin) clears `deleted_at`. The task comes back as it was; one that is
+  open does not come back under a closed or deleted parent (PC-7). Deleting a deleted task or
+  restoring a live one changes nothing and writes no event (E-2).
 - **DL-4** Nothing is removed. Redaction (E-7) stays the one way content is erased (DM-11).
 
 ## 14. Claim, lease and heartbeat
@@ -1011,9 +1014,9 @@ dashboard each offer them under their own shapes and names, and add nothing of t
 | `attempt.heartbeat` | the attempt's actors | Attempt; `progress_note` | CL-6; CL-10 | A M |
 | `attempt.nudge` | dispatch | Attempt; probe or nudge; note | CL-12 | A M |
 | `attempt.release` | the attempt's actors; produce with `force` | Attempt; `reason` (required) | T-07; Q-4 | A M U |
-| `attempt.finish` | the attempt's actors | Attempt; `outcome` (`done`, `partial`, `blocked`, `failed`); the result fields; usage; `blocked_on` | T-15 to T-17; R-1, R-2; CL-10 | A M |
+| `attempt.finish` | the attempt's actors | Attempt; `outcome` (`done`, `partial`, `blocked`, `failed`); the result fields; usage; `blocked_on` | T-15 to T-17; R-1, R-2; CL-10; PC-4 | A M |
 | `attempt.record_usage` | the attempt's actors; produce | Attempt; usage fields | Sets the figures named, on an open or ended attempt. A figure already set is replaced and the old one stays in the event | A M |
-| `review.accept` | admin, relay; produce if not the attempt's holder | Task; note | T-18 | A M U |
+| `review.accept` | admin, relay; produce if not the attempt's holder | Task; note | T-18, PC-4 | A M U |
 | `review.request_changes` | as `review.accept` | Task; note (required) | T-19 | A M U |
 | `actor.hold`, `actor.unhold` | dispatch, admin | Actor; `reason` | Sets or clears the hold (section 3) | A M U |
 | `lane.save`, `lane.archive` | admin | The lane's fields | Section 6 | A U |
@@ -1022,7 +1025,7 @@ dashboard each offer them under their own shapes and names, and add nothing of t
 | `setting.set` | admin | Key and value | Section 18 | A U |
 | `admin.redact` | admin | Entity, row, field; `reason` (required) | E-7 | A U |
 | `task.delete` | admin | `reason` (required) | DL-1, DL-2: sets `deleted_at` on a closed task (owner, PQ-2) | A U |
-| `task.restore` | admin | | DL-3: clears `deleted_at` | A U |
+| `task.restore` | admin | | DL-3: clears `deleted_at`; PC-7 | A U |
 | `credential.issue` | admin | Actor, `name`, `scopes`, `expires_at` | Issues a token and returns its secret once (`04-api.md` section 3.1) | A U |
 | `credential.revoke` | admin; any actor for its own | Credential; `reason` | Sets `revoked_at` (`04-api.md` section 3.1) | A U |
 | `run.report` | report | A whole report of one run (section 22) | Creates or moves on a scheduled run (RU-2 to RU-5); touches no task | A |

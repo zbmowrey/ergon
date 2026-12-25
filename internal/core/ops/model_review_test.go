@@ -145,6 +145,8 @@ func (m *model) expectReview(rt *rapid.T, c domain.Caller, r reviewCase) domain.
 		return domain.CodeInvalidTransition
 	case r.finished != nil && r.finished.IsActor(c.ActorID) && !admin:
 		return domain.CodeForbidden
+	case r.accept && m.hasChild(m.tasks[r.i].ID, true):
+		return domain.CodeOpenChildren // PC-4
 	}
 	return ""
 }
