@@ -5,7 +5,7 @@
 
 ### ⚠ BREAKING CHANGES
 
-* **api:** PUT /lanes/{lane} and PUT /settings/{key} refuse a lease over 86400 seconds, and any other duration setting over 365 days, and a time factor over 100. A client that sends a longer one must send at most the setting's max, which GET /meta lists. Signed-off-by: zbmowrey <14931610+zbmowrey@users.noreply.github.com>
+* **api:** PUT /lanes/{lane} and PUT /settings/{key} refuse a lease over 86400 seconds, and any other duration setting over 365 days, and a time factor over 100. A client that sends a longer one must send at most the setting's max, which GET /meta lists.
 
 ### Features
 
