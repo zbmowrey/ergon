@@ -42,7 +42,7 @@ func (c *Core) DropTask(ctx context.Context, caller domain.Caller, in TaskDrop) 
 	d, err := write(ctx, c, caller, writeOp[TaskDrop, *Dropped]{
 		op: OpTaskDrop, in: in,
 		validate: func(in TaskDrop) error { return domain.CheckDrop(in.Drop, in.Reason) },
-		body:     c.dropTask(caller),
+		body:     underGraph(c, always, c.dropTask(caller)),
 	})
 	if err != nil {
 		return Dropped{}, err
@@ -244,9 +244,6 @@ func (r dropRun) link(ctx context.Context, d *Dropped) (*domain.Event, error) {
 	}
 	if err == nil && slices.ContainsFunc(d.Cascaded, func(t *domain.Task) bool { return t.ID == other.ID }) {
 		err = domain.DropOtherCascaded()
-	}
-	if err == nil {
-		err = c.ports.Links.LockGraph(ctx)
 	}
 	if err != nil {
 		return nil, err

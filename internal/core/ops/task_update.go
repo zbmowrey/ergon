@@ -34,7 +34,8 @@ type TaskUpdated struct {
 // (OP-6); the owner's words are write-once for agents (CheckOwnerWords).
 func (c *Core) UpdateTask(ctx context.Context, caller domain.Caller, in TaskUpdate) (TaskUpdated, error) {
 	out, err := write(ctx, c, caller, writeOp[TaskUpdate, *TaskUpdated]{
-		op: OpTaskUpdate, in: in, validate: checkTaskUpdate, body: c.updateTask(caller),
+		op: OpTaskUpdate, in: in, validate: checkTaskUpdate,
+		body: underGraph(c, func(in TaskUpdate) bool { return namesParent(in.Fields) }, c.updateTask(caller)),
 	})
 	if err != nil {
 		return TaskUpdated{}, err

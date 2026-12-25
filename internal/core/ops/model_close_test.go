@@ -70,10 +70,8 @@ func (m *model) reopen(rt *rapid.T) {
 	case code != "":
 	case codeOf(domain.CheckReason(in.Reason)) != "":
 		code = codeOf(domain.CheckReason(in.Reason))
-	case i < 0:
-		code = domain.CodeNotFound
-	case m.tasks[i].Status.Open():
-		code = domain.CodeInvalidTransition
+	default:
+		code = m.expectReopen(i)
 	}
 	before := m.written()
 	got, err := m.h.ReopenTask(context.Background(), c, in)
@@ -89,6 +87,18 @@ func (m *model) reopen(rt *rapid.T) {
 		rt.Fatalf("task.reopen of %+v answered %+v; want status %s", in, got, want)
 	}
 	m.moved(rt, before, ops.OpTaskReopen, i, got)
+}
+
+func (m *model) expectReopen(i int) domain.Code {
+	switch {
+	case i < 0:
+		return domain.CodeNotFound
+	case m.tasks[i].Status.Open():
+		return domain.CodeInvalidTransition
+	case m.closedAbove(m.tasks[i].ParentID):
+		return domain.CodeValidationFailed // PC-7
+	}
+	return ""
 }
 
 // drawTask is a filed task, by its index and key, or now and then one that is not there (-1).

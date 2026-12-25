@@ -27,7 +27,8 @@ type TaskInput struct {
 // seq of its one event (OP-9).
 func (c *Core) CreateTask(ctx context.Context, caller domain.Caller, in TaskInput) (domain.Task, error) {
 	t, err := write(ctx, c, caller, writeOp[TaskInput, *domain.Task]{
-		op: OpTaskCreate, in: in, validate: checkTaskInput, body: c.createTask(caller.ActorID),
+		op: OpTaskCreate, in: in, validate: checkTaskInput,
+		body: underGraph(c, func(in TaskInput) bool { return namesParent(in.Fields) }, c.createTask(caller.ActorID)),
 	})
 	if err != nil {
 		return domain.Task{}, err
@@ -81,13 +82,13 @@ func (c *Core) createTask(by uuid.UUID) func(context.Context, TaskInput, time.Ti
 }
 
 // childFields is a new task's fields: as given, and for a child the groups of its parent's fields
-// inherit asks for (PC-6), once the parent is found able to take a child (PC-1, PC-3).
+// inherit asks for (PC-6), once the parent is found able to take a child (PC-1, PC-3, PC-7).
 func (c *Core) childFields(ctx context.Context, in TaskInput) (domain.Input, error) {
 	id, ok := in.Fields[fieldParentID].(uuid.UUID)
 	if !ok {
 		return in.Fields, nil
 	}
-	parent, err := c.parentOf(ctx, id)
+	parent, err := c.parentOf(ctx, id, domain.StatusInbox)
 	if err == nil {
 		err = c.placeUnder(ctx, uuid.Nil, parent, 0)
 	}

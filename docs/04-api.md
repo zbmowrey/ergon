@@ -312,6 +312,9 @@ Notes on the writes:
   `task.create`'s fields (not `inherit`) plus a `local_name`, `parent` (an id or a key) and
   `links` (`[{kind, to, note}]`); `parent` or a link's `to` may name another item's `local_name`
   as `"@name"`.
+- A parent that is closed or deleted takes no open child (PC-7): `task.create`, `task.create_batch`,
+  `task.update` and `task.reopen` answer 422 `validation_failed`, its `errors` naming
+  `parent_id` with `not_allowed` (in a batch `items/0/parent_id`), its `detail` the parent and the way out.
 - `task.tag` and `task.untag` take `{names: [...]}`; an unchanged set is not an error and
   writes no event (E-2).
 - `task.move` takes exactly one of `{before: task}`, `{after: task}`, `{top: priority}`,

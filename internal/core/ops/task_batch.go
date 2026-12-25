@@ -37,7 +37,7 @@ func (c *Core) CreateTaskBatch(ctx context.Context, caller domain.Caller, in Tas
 		validate: func(in TaskBatch) error {
 			return errors.Join(domain.CheckBatch(in.Items, domain.WriterProducer), domain.CheckReason(in.Reason))
 		},
-		body: c.createBatch(caller.ActorID),
+		body: underGraph(c, always, c.createBatch(caller.ActorID)),
 	})
 }
 
@@ -140,9 +140,6 @@ func (f *batchFiler) link(ctx context.Context, from *domain.Task, l domain.Batch
 		return effect{}, err
 	}
 	link := domain.NewLink(domain.Link{ID: f.c.ports.IDs.New(), From: from.ID, To: to, Kind: l.Kind, Note: l.Note, CreatedBy: f.by, CreatedAt: f.now})
-	if err = f.c.ports.Links.LockGraph(ctx); err != nil {
-		return effect{}, err
-	}
 	if err = f.c.linkFree(ctx, link); err != nil {
 		return effect{}, err
 	}

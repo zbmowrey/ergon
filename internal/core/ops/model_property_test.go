@@ -2,6 +2,7 @@ package ops_test
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -258,6 +259,7 @@ func (m *model) create(rt *rapid.T) {
 	c := caller(rt)
 	c.IdempotencyKey = rapid.SampledFrom([]string{"k1", "", "k2", "k3", "k4", "k5", "k6", "bad\nkey", strings.Repeat("k", 201)}).Draw(rt, "key")
 	in := taskInput(rt)
+	m.withParent(rt, in.Fields)
 	m.sent = append(m.sent, sent{c: c, in: in})
 	m.send(rt, c, in)
 }
@@ -325,8 +327,9 @@ func (m *model) expectCreate(c domain.Caller, in ops.TaskInput) (outcome, error)
 		}
 		return outcome{replay: &prev}, nil
 	}
-	if _, err := domain.NewTask(domain.Filing{}, in.Fields, domain.WriterProducer, m.h.Clock.Now()); codeOf(err) != "" {
-		return outcome{code: codeOf(err), keep: k != "", call: call}, nil // the times (P-21), checked in the unit
+	_, err = domain.NewTask(domain.Filing{}, in.Fields, domain.WriterProducer, m.h.Clock.Now())
+	if code := cmp.Or(m.expectParent(domain.Task{Status: domain.StatusInbox}, in.Fields), codeOf(err)); code != "" {
+		return outcome{code: code, keep: k != "", call: call}, nil // the times (P-21), checked in the unit
 	}
 	ref, _ := in.Fields["external_ref"].(string)
 	if ref != "" && slices.ContainsFunc(m.tasks, func(t domain.Task) bool { return t.ExternalRef != nil && *t.ExternalRef == ref }) {
