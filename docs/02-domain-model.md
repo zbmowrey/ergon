@@ -1157,7 +1157,7 @@ All provisional. Settings are changed with `setting.set`; limits are fixed per r
 | `dashboard.idle_window_hours` | 24 | Idle workers (07 section 3.4) |
 | `dashboard.refresh_seconds` | 30 | Dashboard refresh (07 section 6) |
 
-A setting that becomes a duration has an upper bound, which `meta.describe` gives as `max`
+A `lease` or `flow` setting that becomes a duration, or is a factor of one, has an upper bound, which `meta.describe` gives as `max`
 (ERG-2287): `lease.seconds` 86400 (24 hours); `lease.heartbeat_seconds`, `lease.late_after_seconds`,
 `lease.sweep_seconds`, `flow.start_after_seconds` and the `flow.aging` seconds 31536000 (365 days);
 `flow.aging.window_days` 365; `flow.over_expected_factor` and `flow.aging.adaptive_factor` 100. A higher value is refused with `out_of_range`. One stored before the
