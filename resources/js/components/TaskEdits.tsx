@@ -46,7 +46,7 @@ export function fieldText(v: unknown): string {
 }
 
 /** A field's value as its input takes it: a time as local time in the zone, any other as words. */
-export function editText(field: Editable, v: unknown, zone: string): string {
+function editText(field: Editable, v: unknown, zone: string): string {
     return field.kind === 'time' && typeof v === 'string' ? localTime(v, zone) : fieldText(v);
 }
 
@@ -98,6 +98,8 @@ export function FieldEditor(p: {
     const read = (text: string) => (p.field.kind === 'time' ? timeWords(text, zone) : text);
     const id = 'edit-' + p.field.name;
     const errKey = 'edit_' + p.field.name;
+    // Only a stale edit has it: any other refusal keeps the version the editor opened on.
+    const staleKey = errKey + '_changed';
     if (!open) {
         return (
             <div className="flex flex-wrap items-baseline gap-2">
@@ -145,8 +147,9 @@ export function FieldEditor(p: {
                             <input
                                 type="hidden"
                                 name="version"
-                                value={sentVersion(opened, p.version, Boolean(errors[errKey] ?? errors.version))}
+                                value={sentVersion(opened, p.version, Boolean(errors[staleKey] ?? errors.version))}
                             />
+                            {p.field.kind === 'time' && <input type="hidden" name="zone" value={zone} />}
                             <Input
                                 id={id}
                                 field={p.field}
@@ -156,10 +159,10 @@ export function FieldEditor(p: {
                             />
                             <ReasonBox id={id + '-reason'} />
                             <Refusal id={id + '-refused'} text={errors[errKey] ?? errors.field ?? errors.version} />
-                            {errors[errKey] && (
+                            {errors[staleKey] && (
                                 <Conflict
                                     field={p.field.name}
-                                    changed={changedFields(errors[errKey + '_changed'], p.field.name)}
+                                    changed={changedFields(errors[staleKey], p.field.name)}
                                     opened={read(openedText)}
                                     now={read(p.current)}
                                     mine={read(value)}
@@ -167,8 +170,12 @@ export function FieldEditor(p: {
                                 />
                             )}
                             <div className="flex gap-2">
-                                <button type="submit" disabled={processing} className={button}>
-                                    {processing ? 'Saving…' : errors[errKey] ? 'Apply mine on top' : 'Save'}
+                                <button
+                                    type="submit"
+                                    disabled={processing || (!errors[staleKey] && value === openedText)}
+                                    className={button}
+                                >
+                                    {processing ? 'Saving…' : errors[staleKey] ? 'Apply mine on top' : 'Save'}
                                 </button>
                                 <button
                                     type="button"
@@ -178,7 +185,7 @@ export function FieldEditor(p: {
                                         setOpen(false);
                                     }}
                                 >
-                                    {errors[errKey] ? 'Discard mine' : 'Cancel'}
+                                    {errors[staleKey] ? 'Discard mine' : 'Cancel'}
                                 </button>
                             </div>
                         </>

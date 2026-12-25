@@ -455,7 +455,7 @@ the same way (glossary: break-glass). The history labels them (section 5 point 8
 
 ### 9.1 What each control calls
 
-Due and not before are shown and entered in `instance.time_zone`, which the page names beside them. A
+Facts and these editors show and take times in `instance.time_zone`, named beside them; the history keeps UTC. A
 text that is not the field's kind (a whole number, a time) is refused in words, and nothing is written.
 
 | Control in the detail pane | Operation |

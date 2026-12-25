@@ -94,6 +94,7 @@ type FieldForm struct {
 	Value   string `json:"value"`
 	Version string `json:"version"`
 	Reason  string `json:"reason"`
+	Zone    string `json:"zone"` // the zone a time was entered in, as the page showed it
 }
 
 // Rules requires a field the page edits and a version.
@@ -120,6 +121,9 @@ func Edit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if form.Zone != "" && form.Zone != loc.String() {
+		return say(errKey, "The time zone is now "+loc.String()+". Check the time and save again.")
+	}
 	value, problem := FieldValue(form.Field, form.Value, loc)
 	if problem != "" {
 		return say(errKey, problem)
@@ -127,7 +131,7 @@ func Edit(r *web.Request) *web.Response {
 	in := ops.TaskUpdate{Task: key, Fields: domain.Input{form.Field: value}, ExpectedVersion: &version, Reason: text(form.Reason)}
 	if _, err = core.UpdateTask(r.Context(), caller, in); err != nil {
 		if ref, ok := domain.RefusalOf(err); ok && ref.Code == domain.CodeVersionConflict {
-			return stale(errKey, ref.ChangedFields)
+			return stale(errKey, append(ref.ChangedFields, form.Field))
 		}
 		return refused(errKey, err)
 	}
@@ -164,7 +168,7 @@ func FieldValue(name, posted string, loc *time.Location) (value any, problem str
 		layout = localSeconds
 	}
 	at, err := time.ParseInLocation(layout, *v, loc)
-	if err != nil {
+	if err != nil || at.Year() < 1000 { // a year typed with two digits
 		return nil, "Give a date and a time, such as 2026-03-31T17:00, not “" + *v + "”."
 	}
 	if at.Format(layout) != *v {
@@ -192,11 +196,10 @@ func zone(ctx context.Context, core *ops.Core, caller domain.Caller) (*time.Loca
 // the fields changed since the page loaded, comma separated, so the editor can show each one now
 // beside the owner's text and offer "apply mine on top" or "discard mine".
 func stale(key string, changed []string) *web.Response {
-	errs := validation.Errors{{Field: key, Messages: []string{StaleEdit}}}
-	if len(changed) > 0 {
-		errs = append(errs, validation.FieldError{Field: key + "_changed", Messages: []string{strings.Join(changed, ",")}})
-	}
-	return web.Fail(&web.InputError{Fields: errs})
+	return web.Fail(&web.InputError{Fields: validation.Errors{
+		{Field: key, Messages: []string{StaleEdit}},
+		{Field: key + "_changed", Messages: []string{strings.Join(changed, ",")}},
+	}})
 }
 
 // say is one form's error, in the page's own words.

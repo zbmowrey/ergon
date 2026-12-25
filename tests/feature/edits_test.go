@@ -81,56 +81,58 @@ func TestO15_AC1_TheTaskPageEditsFactsEstimatesAndTimes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	post := client.WithoutRedirects()
+	post, zone := client.WithoutRedirects(), "America/New_York"
 	now := func() domain.Task {
 		got, _ := core.GetTask(ctx, ownerCaller, task.Key)
 		return got
 	}
-	save := func(field, value string, version int64) {
+	save := func(field, value string, version int64) string {
 		t.Helper()
-		post.Post("/t/"+task.Key+"/fields", url.Values{"field": {field}, "value": {value}, "version": {strconv.FormatInt(version, 10)}}).AssertStatus(302)
+		post.Post("/t/"+task.Key+"/fields", url.Values{"field": {field}, "value": {value}, "version": {strconv.FormatInt(version, 10)}, "zone": {zone}}).AssertStatus(302)
+		return fmt.Sprint(pageObject(t, client.Get("/t/"+task.Key).AssertOK().Body).Props["errors"])
 	}
-	for _, f := range [][2]string{
-		{"type", "bug"},
-		{"repo", "ergon"},
-		{"area", "dashboard"},
-		{"effort", "2"},
-		{"impact", "4"},
-		{"confidence", "5"},
-		{"expected_minutes", "45"},
-		{"due_at", "2026-07-01T17:00"},
-		{"not_before", "2026-01-05T09:00:30"},
+	for _, f := range [][3]string{ // field, value, and the words of its refusal; none: it is stored
+		{"type", "bug", ""},
+		{"type", "", "may not be null"},
+		{"repo", "ergon", ""},
+		{"area", "dashboard", ""},
+		{"effort", "3", ""},
+		{"effort", "", ""},
+		{"effort", "2", ""},
+		{"effort", "much", "whole number"},
+		{"effort", "6", "from 1 to 5"},
+		{"impact", "4", ""},
+		{"confidence", "5", ""},
+		{"expected_minutes", "45", ""},
+		{"not_before", "2026-01-05T09:00:30", ""},
+		{"due_at", "2026-01-01T00:00", "before not_before"},
+		{"due_at", "2026-08-01T17:00", ""},
+		{"due_at", "", ""},
+		{"due_at", "2026-07-01T17:00", ""},
+		{"due_at", "soon", "a date and a time"},
 	} {
 		before := now().Version
-		if save(f[0], f[1], before); now().Version != before+1 {
-			t.Errorf("%s = %s was not stored", f[0], f[1])
+		errs := save(f[0], f[1], before)
+		if stored := now().Version == before+1; stored != (f[2] == "") || !strings.Contains(errs, f[2]) || strings.Contains(errs, "_changed") {
+			t.Errorf("%s = %q: stored %t, errors %s", f[0], f[1], stored, errs)
 		}
 	}
 	got := now()
 	facts := fmt.Sprintf("%s %s %s %d %d %d %d", got.Type, *got.Repo, *got.Area, *got.Effort, *got.Impact, *got.Confidence, *got.ExpectedMinutes)
-	if facts != "bug ergon dashboard 2 4 5 45" {
-		t.Errorf("facts and estimates %s", facts)
+	times := got.DueAt.UTC().Format(time.RFC3339) + " " + got.NotBefore.UTC().Format(time.RFC3339)
+	if facts != "bug ergon dashboard 2 4 5 45" || times != "2026-07-01T21:00:00Z 2026-01-05T14:00:30Z" {
+		t.Errorf("stored %s, due and not before %s", facts, times)
 	}
-	due, start := time.Date(2026, 7, 1, 21, 0, 0, 0, time.UTC), time.Date(2026, 1, 5, 14, 0, 30, 0, time.UTC)
-	if !got.DueAt.Equal(due) || !got.NotBefore.Equal(start) {
-		t.Errorf("due %v, not before %v", got.DueAt, got.NotBefore)
+	// Only a stale edit names the fields changed meanwhile; a time entered in another zone is asked for again.
+	if errs := save("due_at", "2026-08-01T17:00", got.Version-1); !strings.Contains(errs, taskpage.StaleEdit) || !strings.Contains(errs, "edit_due_at_changed") {
+		t.Errorf("stale: %s", errs)
 	}
-	if zone := pageObject(t, client.Get("/t/"+task.Key).AssertOK().Body).Props["zone"]; zone != "America/New_York" {
-		t.Errorf("zone %v", zone)
+	zone = "UTC"
+	if errs := save("due_at", "2026-08-01T17:00", got.Version); !strings.Contains(errs, "time zone is now America/New_York") {
+		t.Errorf("another zone: %s", errs)
 	}
-
-	// Refused, nothing written: a stale version, no number, no time, out of range, due before not before.
-	save("due_at", "2026-08-01T17:00", got.Version-1)
-	for _, f := range [][2]string{{"effort", "much"}, {"due_at", "soon"}, {"effort", "6"}, {"type", ""}, {"due_at", "2026-01-01T00:00"}} {
-		save(f[0], f[1], got.Version)
-	}
-	if after := now(); after.Version != got.Version {
-		t.Errorf("a refused edit wrote: %+v", after)
-	}
-	save("due_at", "", got.Version)
-	save("effort", "", got.Version+1)
-	if after := now(); after.DueAt != nil || after.Effort != nil {
-		t.Errorf("not cleared: due %v effort %v", after.DueAt, after.Effort)
+	if shown := pageObject(t, client.Get("/t/"+task.Key).AssertOK().Body).Props["zone"]; shown != "America/New_York" || now().Version != got.Version {
+		t.Errorf("zone %v, version %d", shown, now().Version)
 	}
 }
 
@@ -144,6 +146,7 @@ func TestO15_AC1_AFieldTextThatIsNoValueIsRefusedInWords(t *testing.T) {
 		{"expected_minutes", "an hour", "whole number"},
 		{"due_at", "tomorrow", "a date and a time"},
 		{"not_before", "2026-03-31", "a date and a time"},
+		{"due_at", "0026-03-31T17:00", "a date and a time"},
 		{"due_at", "2026-03-29T02:30", "Europe/Paris skip that time"}, // the clocks go from 02:00 to 03:00
 	} {
 		if v, problem := taskpage.FieldValue(c.field, c.posted, paris); v != nil || !strings.Contains(problem, c.words) {

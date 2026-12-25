@@ -222,7 +222,10 @@ export function localTime(iso: string, zone: string): string {
     const at = new Date(iso);
     if (Number.isNaN(at.getTime())) return iso;
     const local = at.toLocaleString('sv-SE', { timeZone: zone, dateStyle: 'short', timeStyle: 'medium' });
-    return local.replace(' ', 'T').replace(/(T..:..):00$/, '$1');
+    return local
+        .padStart(19, '0')
+        .replace(' ', 'T')
+        .replace(/(T..:..):00$/, '$1');
 }
 
 /** An input's local time for reading: 2026-03-31 17:00 (Europe/Paris). */
