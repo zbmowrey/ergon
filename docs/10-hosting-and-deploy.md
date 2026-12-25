@@ -181,6 +181,8 @@ release, so until then the poller pins nothing, reports nothing and keeps its ET
 again on the next run (PW-1a). By hand:
 `ergon_deploy.py running-image <digest>` (DOD-P-6: every container of the image, init
 containers included, runs the digest, read from the pods' `imageID`), `smoke` and `window`.
+A finished pod (phase Succeeded or Failed, as a node shutdown leaves them) counts as no pod: it runs
+nothing, and it stays listed for days. One that finishes after the pin still fails the release (ERG-2579).
 
 Every stable release deploys (D-34); pre-releases never do. Rollback is reverting the pin commit
 (section 9).

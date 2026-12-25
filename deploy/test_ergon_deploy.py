@@ -53,6 +53,14 @@ def pod(digest: str, uid: str = "u1", restarts: int = 0, ready: bool = True) -> 
                        "containerStatuses": [c("web"), c("tls", "docker.io/library/caddy", "sha256:" + "c" * 64), c("worker")]}}
 
 
+def finished(digest: str, phase: str = "Succeeded", uid: str = "left") -> dict:
+    """A pod its node shut down or evicted: still listed, not being deleted, no container running."""
+    p = pod(digest, uid=uid, ready=False)
+    p["metadata"]["name"] = f"ergon-{uid}"
+    p["status"]["phase"] = phase
+    return p
+
+
 class FakeCluster:
     """Pods that move to the newest pinned digest after one look, as a rollout would."""
 
@@ -201,6 +209,10 @@ class ListAndLiveTest(unittest.TestCase):
 
         self.assertEqual(d.read_series(d.metrics_texts(C(), get))["broadcasts"], 4.0)
         self.assertEqual(asked, ["http://192.0.2.9:9090/metrics", "http://192.0.2.9:9091/metrics"])
+        # A finished pod may keep its address (ERG-2579); nothing listens there.
+        pods.append({**pods[0], "status": {"podIP": "192.0.2.8", "phase": "Succeeded"}})
+        d.metrics_texts(C(), get)
+        self.assertEqual(asked[2:], asked[:2])
 
 
 class Clock:
@@ -403,6 +415,29 @@ class RollBackTest(Base):
         self.check(release())
         self.verified(0)
 
+    def test_a_finished_pod_of_the_old_release_does_not_roll_back(self) -> None:
+        """ERG-2579: 1.0.0 was rolled back for a 0.37.0 pod that a node shutdown had finished."""
+        dep = self.deployer()
+        look = dep.cluster.pods
+        dep.cluster.pods = lambda: [finished(OLD.digest), *look()]
+        self.assertEqual(dep.apply(), 0)
+        self.assertEqual(d.read_pin(self.store.path.read_text(), IMAGE), NEW)
+        self.assertEqual(self.state.load().get("refused", []), [])
+
+    def test_a_pod_that_finishes_after_the_pin_rolls_back(self) -> None:
+        """An evicted pod of the new release fails it, though its replacement is healthy: seen after
+        the rollout (look 3) or only after the window (look 9; it began and ended between looks)."""
+        for since in (3, 9):
+            with self.subTest(since=since):
+                self.setUp()
+                dep = self.deployer()
+                look = dep.cluster.pods
+                dep.cluster.pods = lambda look=look, dep=dep, since=since: [
+                    *look(), *([finished(NEW.digest, "Failed")] if dep.cluster.looks >= since else [])]
+                self.assertEqual(dep.apply(), 1)
+                self.assertEqual(d.read_pin(self.store.path.read_text(), IMAGE), OLD)
+                self.assertIn("ergon-left: finished during the deploy", self.reports[-1])
+
     def test_a_failed_smoke_puts_the_previous_pin_back(self) -> None:
         self.assertEqual(self.deployer({"/mcp": 401}).apply(), 1)
         self.assertEqual(d.read_pin(self.store.path.read_text(), IMAGE), OLD)
@@ -456,6 +491,31 @@ class ChecksTest(unittest.TestCase):
         gone = pod(OLD.digest)
         gone["metadata"]["deletionTimestamp"] = "now"
         self.assertEqual(RI([gone, pod(NEW.digest)], NEW.digest), [])
+
+    def test_a_finished_pod_is_no_running_pod(self) -> None:
+        """ERG-2579: a node shutdown leaves its pods behind as Succeeded, for days."""
+        for phase in ("Succeeded", "Failed"):
+            left = finished(OLD.digest, phase)
+            self.assertEqual(RI([left, pod(NEW.digest)], NEW.digest), [])
+            self.assertEqual(RI([left], NEW.digest), ["no pod is running"])
+            self.assertEqual(d.restarts([left, pod(NEW.digest)]), {"u1": 0})
+        # A pod that still runs the old digest, or is not ready, holds the rollout as before.
+        self.assertIn("web: runs", "; ".join(RI([pod(OLD.digest, uid="u2"), pod(NEW.digest)], NEW.digest)))
+        self.assertIn("not ready", "; ".join(RI([pod(NEW.digest, uid="u2", ready=False), pod(NEW.digest)], NEW.digest)))
+
+    def test_the_new_pod_finishing_in_the_window_fails_it(self) -> None:
+        clock = Clock()
+        seq = iter([[pod(NEW.digest)]] + [[finished(NEW.digest, "Failed", uid="u1"), pod(NEW.digest, uid="u2")]] * 9)
+
+        class C:
+            def pods(self) -> list[dict]:
+                return next(seq)
+
+            def log(self, *a: object) -> str:
+                return ""
+
+        problems, _ = d.window(C(), d.Smoke("https://app", "t", answers({})), 60, 30, set(), clock.sleep, clock)
+        self.assertIn("replaced", problems[0])
 
     def test_error_kinds(self) -> None:
         log = '{"level":"error","msg":"a"}\n{"severity":"FATAL","message":"b"}\nplain\npanic: c\n{bad\n'
