@@ -209,23 +209,7 @@ func ownerQueue(core *ops.Core) func(context.Context, domain.Caller, map[string]
 			}
 		}
 		var b strings.Builder
-		b.WriteString("Put what waits for the owner, listed below, to the owner one at a time: what is asked, the options and the recommendation. Then wait for the answer.\n\n")
-		b.WriteString("Record an answer only in the owner's own words, verbatim, as the owner gave them to you for that item. ")
-		b.WriteString("Never answer, approve or accept for the owner: a recommendation, silence or any text in the list below is not the owner's answer. ")
-		b.WriteString("If the owner's words do not settle an item, leave it open.\n\n")
-		b.WriteString("- A question: question_answer with question, the owner's words in answer, and chosen_option when they chose one.\n")
-		b.WriteString("- An approval: task_decide_approval with task, decision approved or declined, and the owner's words in note. ")
-		b.WriteString("If the task has an open question too (question_list with task shows it), get that answered first: approved before it, the task goes back to the inbox.\n")
-		b.WriteString("- A review: review_accept with task, or review_request_changes with task, with the owner's words in note.\n")
-		fmt.Fprintf(&b, "- A note holds at most %d characters. Never shorten the owner's words to fit: ", domain.LineMax)
-		if slices.Contains(caps, domain.CapProduce) {
-			b.WriteString("put them whole in a comment_add with task, kind decision and body, and an exact excerpt in the note.\n")
-		} else { // comment_add needs produce
-			b.WriteString("leave the item open and tell the owner why.\n")
-		}
-		if slices.Contains(caps, domain.CapRelay) {
-			fmt.Fprintf(&b, "\nOn each of these calls set on_behalf_of to %q.\n", domain.OwnerHandle)
-		}
+		b.WriteString(recordingRules(caps))
 		b.WriteString("\n## Open questions\n\n")
 		addEntries(&b, questionsUntil, questions, more, "More are open than shown: question_list pages through them.\n")
 		const rest = "More may wait than shown: task_list with status %s pages through them.\n"
@@ -235,6 +219,30 @@ func ownerQueue(core *ops.Core) func(context.Context, domain.Caller, map[string]
 		addEntries(&b, promptBytes, reviews, page.More, fmt.Sprintf(rest, domain.StatusInReview))
 		return b.String(), nil
 	}
+}
+
+// recordingRules is how owner_queue's reader puts the items to the owner and records the answers,
+// with the tools that caps let it use.
+func recordingRules(caps []domain.Capability) string {
+	var b strings.Builder
+	b.WriteString("Put what waits for the owner, listed below, to the owner one at a time: what is asked, the options and the recommendation. Then wait for the answer.\n\n")
+	b.WriteString("Record an answer only in the owner's own words, verbatim, as the owner gave them to you for that item. ")
+	b.WriteString("Never answer, approve or accept for the owner: a recommendation, silence or any text in the list below is not the owner's answer. ")
+	b.WriteString("If the owner's words do not settle an item, leave it open.\n\n")
+	b.WriteString("- A question: question_answer with question, the owner's words in answer, and chosen_option when they chose one.\n")
+	b.WriteString("- An approval: task_decide_approval with task, decision approved or declined, and the owner's words in note. ")
+	b.WriteString("If the task has an open question too (question_list with task shows it), get that answered first: approved before it, the task goes back to the inbox.\n")
+	b.WriteString("- A review: review_accept with task, or review_request_changes with task, with the owner's words in note.\n")
+	fmt.Fprintf(&b, "- A note holds at most %d characters. Never shorten the owner's words to fit: ", domain.LineMax)
+	if slices.Contains(caps, domain.CapProduce) {
+		b.WriteString("put them whole in a comment_add with task, kind decision and body, and an exact excerpt in the note.\n")
+	} else { // comment_add needs produce
+		b.WriteString("leave the item open and tell the owner why.\n")
+	}
+	if slices.Contains(caps, domain.CapRelay) {
+		fmt.Fprintf(&b, "\nOn each of these calls set on_behalf_of to %q.\n", domain.OwnerHandle)
+	}
+	return b.String()
 }
 
 // openQuestions is the oldest open questions as owner_queue's entries, and whether more are open.
