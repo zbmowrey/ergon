@@ -489,8 +489,7 @@ for parity.
 | `ergon://questions/open` | static | `question_list` with no filter |
 | `ergon://meta` | static | `meta_describe`, `part: index` |
 
-As built (W3-11a, W3-11b, W3-05): the task, bundle, attachment and meta resources; the open
-questions come with `question_list` (phase 4). The attachment resource is the file's bytes, as
+As built (W3-11a, W3-11b, W3-05, ERG-2371): all five. The attachment resource is the file's bytes, as
 `attachment_download` carries them with no offset (text or a base64 blob, its own media type). The lists are
 filtered by the caller's capabilities like `tools/list`, and a refusal is a JSON-RPC error
 (not_found is "Resource not found"; another refusal carries the ToolError as `data`). Tool
@@ -515,9 +514,13 @@ reads made with the caller's token, capped at 32 KB, and asks the model to act t
 | `triage` | `lane` | The `blocked` tasks with their reason and their last attempt's summary, and the choices for each: unblock, reroute (`task_update` of `lane`), split (`task_create` with `parent_id`) or drop |
 | `brief` | **`task`** | The brief of that task (C-07): `task_bundle` with `format: "brief"`, as one user message holding the Markdown. Rendered with a 32 KB budget, the prompt cap, in the same cut order; the never-cut parts may take it over. It does not advance `notified_seq`, since prompts never write (FX-24) |
 
-As built (W3-11a, W3-11b): `file_task` (needs produce), `triage` and `brief` (need read); a prompt
-is listed only to a caller holding what it needs. `work_task` and `owner_queue` come with the
-queue, attempts, questions and review in phase 4, and so does `triage`'s last-attempt summary.
+As built (W3-11a, W3-11b, ERG-2371): all five. A prompt is listed only to a caller holding what it
+needs: `file_task` produce; `work_task` consume; `triage` and `brief` read; `owner_queue` read, and
+admin or relay, since only those record the owner's answer (Q-5). `work_task` takes a task or a lane,
+not both. `owner_queue` says that an answer is recorded only in the owner's own words. It shows up to
+20 questions, oldest first, each cut at 6 KB with a mark, and says when more wait than it shows.
+In both lists a last attempt is its outcome and its summary (the note it ended with, if it was never
+finished), on one line of at most 600 bytes.
 
 ## 13. Errors
 

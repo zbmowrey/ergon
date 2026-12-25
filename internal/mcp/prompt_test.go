@@ -88,9 +88,11 @@ func checkTriage(t *testing.T, cs *sdk.ClientSession) {
 // promptArgs fills each prompt so that its whole text shows; a new prompt needs a row here.
 func promptArgs() map[string]map[string]string {
 	return map[string]map[string]string{
-		"file_task": {"words": "W", "project": "ergon"},
-		"triage":    {},
-		"brief":     {"task": "ERG-1"},
+		"file_task":   {"words": "W", "project": "ergon"},
+		"work_task":   {"lane": "any"},
+		"owner_queue": {},
+		"triage":      {},
+		"brief":       {"task": "ERG-1"},
 	}
 }
 

@@ -60,6 +60,8 @@ const (
 	listBytes   = 32 << 10
 )
 
+const argLane = "lane"
+
 func taskListTools(core *ops.Core) map[string]func(*sdk.Server, ops.Entry) {
 	return map[string]func(*sdk.Server, ops.Entry){
 		ops.OpTaskList: func(s *sdk.Server, e ops.Entry) {
@@ -101,7 +103,7 @@ func listArgs(in TaskListInput) (transport.TaskListArgs, error) {
 	}
 	v := url.Values{"limit": {strconv.Itoa(in.Limit)}}
 	for name, values := range map[string][]string{
-		"status": in.Status, "status_group": {in.StatusGroup}, "type": in.Type, "priority": in.Priority, "lane": in.Lane,
+		"status": in.Status, "status_group": {in.StatusGroup}, "type": in.Type, "priority": in.Priority, argLane: in.Lane,
 		"project": in.Project, "repo": in.Repo, "area": in.Area, "reasoning_effort": in.Effort, "agent_kind": in.AgentKind, "tag": in.Tags, "parent": {in.Parent},
 		"created_after": {in.CreatedAfter}, "created_before": {in.CreatedBefore}, "updated_after": {in.UpdatedAfter},
 		"due_before": {in.DueBefore}, "sort": {sort}, "cursor": {in.Cursor}, transport.KeyAttention: in.Attention,
