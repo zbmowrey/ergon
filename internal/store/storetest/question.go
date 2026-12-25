@@ -19,6 +19,7 @@ var questionCases = []struct { //nolint:gochecknoglobals // a read-only table of
 }{
 	{"AQuestionRoundTripsAndItsAnswerIsWritten", questionRoundTrip},
 	{"QuestionsAreListedByTheirFilters", questionList},
+	{"AFullQuestionPageTellsOfTheNext", questionFullPage},
 }
 
 func newQuestion(t *testing.T, s Subject, task domain.Task, blocking bool) domain.Question {
@@ -92,6 +93,23 @@ func questionRoundTrip(t *testing.T, s Subject) {
 	}
 	if got, _ := s.Questions.TaskQuestions(ctx, task.ID); len(got) != 2 || !reflect.DeepEqual(got[0], answered) || !reflect.DeepEqual(got[1], withdrawn) {
 		t.Errorf("TaskQuestions after the answer:\n got %+v\nwant %+v and %+v", got, answered, withdrawn)
+	}
+}
+
+// questionFullPage: one question more than the largest page is given too when the core asks for a page
+// and one more, which is how question.list knows that more follow.
+func questionFullPage(t *testing.T, s Subject) {
+	task := newTask(t, 1, domain.Input{})
+	all := make([]domain.Question, domain.PageMax+1)
+	for i := range all {
+		all[i] = newQuestion(t, s, task, false)
+	}
+	if err := insertQuestions(t, s, []domain.Task{task}, all...); err != nil {
+		t.Fatalf("insert: %v", err)
+	}
+	got, err := s.Questions.ListQuestions(context.Background(), ops.QuestionQuery{Limit: domain.PageMax + 1})
+	if err != nil || !reflect.DeepEqual(got, all) {
+		t.Errorf("ListQuestions: %d %v, want all %d in order", len(got), err, len(all))
 	}
 }
 

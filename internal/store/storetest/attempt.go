@@ -28,6 +28,7 @@ var attemptCases = []struct { //nolint:gochecknoglobals // a read-only table of 
 	{"AnAttemptRoundTripsAndItsLifeIsWritten", attemptRoundTrip},
 	{"ATaskHasAtMostOneOpenAttempt", attemptOneOpen},
 	{"AClaimTakesTheFirstEligibleTaskInOrder", claimOrder},
+	{"EveryEligibleTaskIsReadWhenAskedFor", eligiblePastAPage},
 }
 
 func newAttempt(task domain.Task, number int64, lane string) domain.Attempt {
@@ -160,6 +161,24 @@ func attemptOneOpen(t *testing.T, s Subject) {
 	}
 	if err := insertAttempts(t, s, nil, newAttempt(task, 2, laneOpus)); err != nil {
 		t.Errorf("a new attempt once the first ended: %v", err)
+	}
+}
+
+// eligiblePastAPage: more eligible tasks than a page holds are all read when the core asks for that
+// many, as queue.peek does to find the oldest ready one.
+func eligiblePastAPage(t *testing.T, s Subject) {
+	tasks := make([]domain.Task, domain.PageMax+1)
+	for i := range tasks {
+		tasks[i] = newTask(t, int64(i+1), domain.Input{})
+		tasks[i].Status, tasks[i].Lane = domain.StatusReady, new(laneOpus)
+	}
+	if err := insertAttempts(t, s, tasks); err != nil {
+		t.Fatalf("insert: %v", err)
+	}
+	q := ops.ClaimQuery{Lanes: []string{laneOpus}, AnyKind: true, Now: at}
+	ids, count, err := s.Queue.EligibleTasks(context.Background(), q, len(tasks))
+	if err != nil || count != len(tasks) || len(ids) != len(tasks) {
+		t.Errorf("EligibleTasks: %d ids of %d, %v; want all %d", len(ids), count, err, len(tasks))
 	}
 }
 

@@ -98,12 +98,10 @@ func (s *Store) ExpiredAttempts(ctx context.Context, now time.Time, limit int) (
 	}))
 }
 
-// rowLimit is a page size as the statements take it: at most PageMax.
+// rowLimit is a row count as the statements take it. The core holds a page to PageMax and asks for
+// one row more to learn whether others follow, so the count is not cut to PageMax here.
 func rowLimit(n int) int32 {
-	if n < 0 || n > domain.PageMax {
-		n = domain.PageMax
-	}
-	return int32(n)
+	return int32(max(0, min(n, 1<<20))) // #nosec G115 -- bounded above
 }
 
 // ClaimNext is the claim statement of 01#7.3: one SELECT ... FOR UPDATE SKIP LOCKED.
