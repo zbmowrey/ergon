@@ -364,6 +364,9 @@ type CommentQuery struct {
 	Newest bool
 	After  *domain.Comment
 	Limit  int
+
+	// Attempt keeps only the comments written while working it.
+	Attempt *uuid.UUID
 }
 
 // TagQuery selects a page of tags by name.

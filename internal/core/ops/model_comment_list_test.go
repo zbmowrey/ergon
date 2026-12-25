@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"slices"
 
+	"github.com/google/uuid"
 	"pgregory.net/rapid"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
@@ -37,6 +38,7 @@ func (m *model) commentList(rt *rapid.T) {
 	if len(m.comments) > 0 && sometimes(rt, 3, "a time") {
 		in.After = new(rapid.SampledFrom(m.comments).Draw(rt, "after").CreatedAt)
 	}
+	in.Attempt = m.drawAttemptRef(rt)
 	code := m.commentListCode(rt, c, in, i, after)
 	before := m.written()
 	page, err := m.h.ListComments(context.Background(), c, in)
@@ -64,7 +66,8 @@ func (m *model) commentsOf(task [16]byte, in ops.CommentList, after *domain.Comm
 		slices.Reverse(all)
 	}
 	for _, cm := range all {
-		if cm.TaskID == task && past && (in.Kinds == nil || slices.Contains(in.Kinds, cm.Kind)) && (in.After == nil || cm.CreatedAt.After(*in.After)) {
+		if cm.TaskID == task && past && (in.Kinds == nil || slices.Contains(in.Kinds, cm.Kind)) && (in.After == nil || cm.CreatedAt.After(*in.After)) &&
+			(in.Attempt == "" || cm.AttemptID != nil && cm.AttemptID.String() == in.Attempt) {
 			out = append(out, cm)
 		}
 		if after != nil && cm.ID == after.ID {
@@ -74,8 +77,22 @@ func (m *model) commentsOf(task [16]byte, in ops.CommentList, after *domain.Comm
 	return out
 }
 
+// drawAttemptRef is sometimes the id of one of the attempts claims made, else "".
+func (m *model) drawAttemptRef(rt *rapid.T) string {
+	if len(m.attempts) == 0 || !sometimes(rt, 3, "an attempt") {
+		return ""
+	}
+	return rapid.SampledFrom(m.attempts).Draw(rt, "of attempt").String()
+}
+
+// attemptOf says whether the attempt with id ref is one of task's.
+func (m *model) attemptOf(ref string, task uuid.UUID) bool {
+	a, err := m.h.Store.Attempt(context.Background(), uuid.MustParse(ref))
+	return err == nil && a.TaskID == task
+}
+
 // commentListCode is the refusal the model expects of comment.list, in the core's order: the
-// caller, the kind, the task, then the cursor; "" for none.
+// caller, the kind, the task, the attempt, then the cursor; "" for none.
 func (m *model) commentListCode(rt *rapid.T, c domain.Caller, in ops.CommentList, i int, after *domain.Comment) domain.Code {
 	switch code := m.admits(rt, c, domain.CapRead); {
 	case code != "":
@@ -83,6 +100,8 @@ func (m *model) commentListCode(rt *rapid.T, c domain.Caller, in ops.CommentList
 	case in.Kinds != nil && !domain.CommentKindValid(in.Kinds[0]):
 		return domain.CodeValidationFailed
 	case i < 0:
+		return domain.CodeNotFound
+	case in.Attempt != "" && !m.attemptOf(in.Attempt, m.tasks[i].ID):
 		return domain.CodeNotFound
 	case after != nil && after.TaskID != m.tasks[i].ID:
 		return domain.CodeValidationFailed

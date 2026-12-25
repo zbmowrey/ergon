@@ -2503,7 +2503,7 @@ paths:
         default: {$ref: '#/components/responses/Internal'}
     get:
       operationId: comment.list
-      summary: Read a page of one task's comments, oldest or newest first, by kind and time
+      summary: Read a page of one task's comments, oldest or newest first, by kind, attempt and time
       tags: [comment]
       x-ergon-capability: [read]
       parameters:
@@ -2521,6 +2521,13 @@ paths:
           schema:
             type: string
             description: 'Only comments of these kinds: any of note, decision, tried, failed, worked, learned, next; repeat it or separate values with commas.'
+        - name: attempt
+          in: query
+          required: false
+          schema:
+            type: string
+            description: Written by its actors while working this attempt of the task. A comment added before Ergon kept this has none.
+            format: uuid
         - name: after
           in: query
           required: false

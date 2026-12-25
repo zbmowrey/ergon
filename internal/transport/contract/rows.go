@@ -69,7 +69,7 @@ func Attachment() *Schema {
 		req("created_at", when()), maybe("removed_at", when()), maybe("removed_by", id()))
 }
 
-// Comment is a comment (02#8). attempt_id and edited_at are null until attempts and comment.edit.
+// Comment is a comment (02#8). attempt_id is null outside an attempt, edited_at until an edit.
 func Comment() *Schema {
 	return object("A comment (domain model section 8).",
 		req("id", id()), req("task_id", id()), maybe("attempt_id", id()), req("author", id()), maybe("on_behalf_of", id()),

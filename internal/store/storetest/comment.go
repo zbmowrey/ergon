@@ -20,6 +20,7 @@ var commentCases = []struct { //nolint:gochecknoglobals // a read-only table of 
 }{
 	{"CommentsAreKeptByTaskOldestFirstInPages", commentsByTask},
 	{"CommentsOfOneTimePageBothWaysPastAFullPage", commentsOfOneTime},
+	{"ACommentKeepsItsAttemptAndIsFoundByIt", commentAttempt},
 	{"AnEditedCommentKeepsItsBodyEditTimeAndVersion", commentEdited},
 }
 
@@ -87,6 +88,37 @@ func commentsOfOneTime(t *testing.T, s Subject) {
 		slices.Reverse(newest)
 		if !reflect.DeepEqual(oldest, all) || !reflect.DeepEqual(newest, all) {
 			t.Errorf("limit %d: %d oldest first and %d newest first, want the %d added, each once and in order", limit, len(oldest), len(newest), len(all))
+		}
+	}
+}
+
+func commentAttempt(t *testing.T, s Subject) {
+	ctx := context.Background()
+	one := newTask(t, 1, domain.Input{})
+	first, second := newAttempt(one, 1, laneOpus), newAttempt(one, 2, laneOpus)
+	first.End(domain.OutcomeReleased, domain.OwnerActorID(), new("again"), at)
+	if err := insertAttempts(t, s, []domain.Task{one}, first, second); err != nil {
+		t.Fatalf("insert: %v", err)
+	}
+	all := make([]domain.Comment, 0, 4)
+	for i, attempt := range []*uuid.UUID{nil, &first.ID, &second.ID, &first.ID} {
+		all = append(all, domain.Comment{
+			ID: uuid.Must(uuid.NewV7()), TaskID: one.ID, AttemptID: attempt, Author: domain.OwnerActorID(), Kind: domain.CommentNote,
+			Body: "x", CreatedAt: at.Add(time.Duration(i) * time.Second), Version: 1,
+		})
+	}
+	insertComments(t, s, nil, all)
+	for _, p := range []struct {
+		q    ops.CommentQuery
+		want []domain.Comment
+	}{
+		{ops.CommentQuery{Task: one.ID, Limit: 9}, all},
+		{ops.CommentQuery{Task: one.ID, Attempt: &first.ID, Limit: 9}, []domain.Comment{all[1], all[3]}},
+		{ops.CommentQuery{Task: one.ID, Attempt: &first.ID, Newest: true, Limit: 1}, []domain.Comment{all[3]}},
+		{ops.CommentQuery{Task: one.ID, Attempt: &first.ID, Newest: true, After: &all[3], Limit: 9}, []domain.Comment{all[1]}},
+	} {
+		if got, err := s.Comments.TaskComments(ctx, p.q); err != nil || !reflect.DeepEqual(got, p.want) {
+			t.Errorf("TaskComments of attempt %v:\n got %+v %v\nwant %+v", p.q.Attempt, got, err, p.want)
 		}
 	}
 }

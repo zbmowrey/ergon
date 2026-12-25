@@ -29,6 +29,9 @@ type CommentList struct {
 	Order  string
 	Cursor string
 	Limit  int
+
+	// Attempt keeps only the comments written while working it.
+	Attempt string
 }
 
 // CommentPage is a page of comments in the order asked for; More says that some were left out: ask
@@ -56,12 +59,16 @@ func (c *Core) ListComments(ctx context.Context, caller domain.Caller, in Commen
 		if err != nil {
 			return CommentPage{}, err
 		}
+		attempt, err := c.taskAttempt(ctx, t.ID, in.Attempt)
+		if err != nil {
+			return CommentPage{}, err
+		}
 		cursor, err := c.commentCursor(ctx, t.ID, in.Cursor)
 		if err != nil {
 			return CommentPage{}, err
 		}
 		rows, err := c.ports.Comments.TaskComments(ctx, CommentQuery{
-			Task: t.ID, Kinds: in.Kinds, Since: in.After, Newest: in.Order == CommentOrderNewest, After: cursor, Limit: limit + 1,
+			Task: t.ID, Kinds: in.Kinds, Attempt: attempt, Since: in.After, Newest: in.Order == CommentOrderNewest, After: cursor, Limit: limit + 1,
 		})
 		if err != nil {
 			return CommentPage{}, err
@@ -79,6 +86,26 @@ func checkKinds(kinds []string) error {
 		}
 	}
 	return nil
+}
+
+// taskAttempt is the id of the attempt ref names when it is one of task's, nil for none. One that
+// is not there, or is another task's, is not found.
+func (c *Core) taskAttempt(ctx context.Context, task uuid.UUID, ref string) (*uuid.UUID, error) {
+	if ref == "" {
+		return nil, nil
+	}
+	id, err := attemptID(ref, filterNotValid)
+	if err != nil {
+		return nil, err
+	}
+	a, err := c.ports.Attempts.Attempt(ctx, id)
+	if err == nil && a.TaskID != task {
+		err = ErrNotFound
+	}
+	if err != nil {
+		return nil, notFoundAttempt(err, ref+" of this task")
+	}
+	return &id, nil
 }
 
 func checkCommentOrder(order string) error {

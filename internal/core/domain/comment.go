@@ -31,11 +31,12 @@ const commentKinds = "must be one of note, decision, tried, failed, worked, lear
 
 // Comment is a dated note on a task (02#8, P-10). It never changes the task's fields (CM-4) and
 // is never deleted (CM-3). A correction is a new comment whose ReplyTo is the old one (P-10
-// criterion 4). A nullable field is a pointer; the attempt and edited_at come with attempts
-// (phase 4) and comment.edit (phase 5).
+// criterion 4). A nullable field is a pointer. AttemptID is the attempt its author was working
+// when it was added; a comment stored before Ergon kept it has none.
 type Comment struct {
 	ID         uuid.UUID
 	TaskID     uuid.UUID
+	AttemptID  *uuid.UUID
 	Author     uuid.UUID
 	OnBehalfOf *uuid.UUID
 	Kind       string
@@ -128,7 +129,7 @@ func ReplyElsewhere() error {
 }
 
 // NewComment is a checked input as the comment it makes on base, which holds what Ergon sets: the
-// id, task, author, on_behalf_of (the owner's id when the caller speaks for the owner, A-3), the
+// id, task, attempt, author, on_behalf_of (the owner's id when the caller speaks for the owner, A-3), the
 // comment it replies to (already found on the task) and the time. The kind is note unless given;
 // the version is 1.
 func NewComment(base Comment, in CommentInput) Comment {
