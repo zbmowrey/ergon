@@ -343,7 +343,7 @@ consumer may take.
 | `description` | text | null | O | P C O | What kind of work belongs here; shown to the Producer when it routes |
 | `accepts_from` | set<ref(lane)> | req | O | P C O | Other lanes whose tasks a consumer of this lane may also take when it asks to (may be empty) |
 | `guarded` | bool | req | O | P C O | Default false. If true, an existing task can be moved into this lane only by the owner or on the owner's behalf (rule LN-3) |
-| `lease_seconds` | int | null | O | C O | Lease length for claims in this lane; null means the instance setting |
+| `lease_seconds` | int | null | O | C O | Lease length for claims in this lane, from 1 to 86400 (a day); null means the instance setting |
 | `position` | int | req | O | O | Display order |
 | `archived_at` | time | null | O | P O | An archived lane takes no new tasks and gives no claims |
 
@@ -1156,6 +1156,12 @@ All provisional. Settings are changed with `setting.set`; limits are fixed per r
 | `dashboard.closed_window_days` | 7 | Board's done and dropped columns (07 section 3.2) |
 | `dashboard.idle_window_hours` | 24 | Idle workers (07 section 3.4) |
 | `dashboard.refresh_seconds` | 30 | Dashboard refresh (07 section 6) |
+
+A `lease` or `flow` setting that becomes a duration, or is a factor of one, has an upper bound, which `meta.describe` gives as `max`
+(ERG-2287): `lease.seconds` 86400 (24 hours); `lease.heartbeat_seconds`, `lease.late_after_seconds`,
+`lease.sweep_seconds`, `flow.start_after_seconds` and the `flow.aging` seconds 31536000 (365 days);
+`flow.aging.window_days` 365; `flow.over_expected_factor` and `flow.aging.adaptive_factor` 100. A higher value is refused with `out_of_range`. One stored before the
+bound is still shown as it is, and counts as the bound.
 
 The flow and dashboard values are fixed in `07-dashboard-views.md` section 11; the two tables
 are kept the same (RF-11).

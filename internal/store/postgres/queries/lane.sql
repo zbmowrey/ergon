@@ -1,5 +1,5 @@
 -- name: ListLanes :many
-SELECT * FROM lanes ORDER BY position, key;
+SELECT * FROM lanes ORDER BY position, key COLLATE "C";
 
 -- name: PutLane :exec
 -- The key is never changed once written.

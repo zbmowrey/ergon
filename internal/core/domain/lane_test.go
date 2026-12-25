@@ -1,6 +1,7 @@
 package domain_test
 
 import (
+	"math"
 	"testing"
 	"time"
 
@@ -34,12 +35,14 @@ func TestCheckLaneSaveRefusesEachBadField(t *testing.T) {
 		"accepts bad": {domain.LaneSave{Key: "opus", Name: "Opus", AcceptsFrom: []string{"Son net"}}, "accepts_from"},
 		"accepts own": {domain.LaneSave{Key: "opus", Name: "Opus", AcceptsFrom: []string{"sonnet", "opus"}}, "accepts_from"},
 		"lease":       {domain.LaneSave{Key: "opus", Name: "Opus", LeaseSeconds: new(int64(0))}, "lease_seconds"},
+		"lease over":  {domain.LaneSave{Key: "opus", Name: "Opus", LeaseSeconds: new(int64(86401))}, "lease_seconds"},
+		"lease huge":  {domain.LaneSave{Key: "opus", Name: "Opus", LeaseSeconds: new(int64(math.MaxInt64))}, "lease_seconds"},
 		"position":    {domain.LaneSave{Key: "opus", Name: "Opus", Position: new(int64(-1))}, "position"},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) { refusedOn(t, domain.CheckLaneSave(c.in), domain.CodeValidationFailed, c.field) })
 	}
-	good := domain.LaneSave{Key: "opus", Name: "Opus", Description: new("Hard work"), AcceptsFrom: []string{"sonnet"}, LeaseSeconds: new(int64(900)), Position: new(int64(0))}
+	good := domain.LaneSave{Key: "opus", Name: "Opus", Description: new("Hard work"), AcceptsFrom: []string{"sonnet"}, LeaseSeconds: new(int64(86400)), Position: new(int64(0))}
 	if err := domain.CheckLaneSave(good); err != nil {
 		t.Errorf("a good lane: %v", err)
 	}

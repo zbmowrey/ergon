@@ -24,7 +24,12 @@ func (c *Core) flagThresholds(ctx context.Context) (domain.FlagThresholds, error
 		def, _ := domain.SettingNamed(key)
 		_ = json.Unmarshal(settingValue(def, set).Value, v) // a stored setting passed CheckSetting
 	}
-	num := func(key string) float64 { var v float64; value(key, &v); return v }
+	num := func(key string) float64 {
+		def, _ := domain.SettingNamed(key)
+		var v float64
+		value(key, &v)
+		return def.Capped(v)
+	}
 	sec := func(key string) time.Duration { return time.Duration(num(key)) * time.Second }
 	var mode string
 	value("flow.aging.mode", &mode)

@@ -378,7 +378,7 @@ func (c *Core) leaseTerms(ctx context.Context, lane string) (leaseTerms, error) 
 		def, _ := domain.SettingNamed(key)
 		var v float64
 		_ = json.Unmarshal(settingValue(def, set).Value, &v) // a stored setting passed CheckSetting
-		return int64(v)
+		return int64(def.Capped(v))
 	}
 	sec := func(key string) time.Duration { return time.Duration(n(key)) * time.Second }
 	t := leaseTerms{
@@ -388,7 +388,7 @@ func (c *Core) leaseTerms(ctx context.Context, lane string) (leaseTerms, error) 
 	lanes, err := c.ports.Lanes.Lanes(ctx)
 	for _, l := range lanes {
 		if l.Key == lane && l.LeaseSeconds != nil {
-			t.lease = time.Duration(*l.LeaseSeconds) * time.Second
+			t.lease = time.Duration(min(*l.LeaseSeconds, domain.LeaseSecondsMax)) * time.Second // one stored before the bound may be over it
 		}
 	}
 	return t, err

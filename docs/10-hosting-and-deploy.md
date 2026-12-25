@@ -257,8 +257,9 @@ lane with a single consumer that dies does not alert; its task shows as stuck on
 ## 8. Backup and restore
 
 - **What:** Postgres only (D-36). Continuous WAL archiving plus a daily base backup gives
-  the means for point-in-time recovery; target RPO 5 minutes, RTO 1 hour (provisional; measured
-  once, on 2026-12-24, by a drill started by hand, for the newest backup and not a chosen time).
+  the means for point-in-time recovery; target RPO 5 minutes, RTO 1 hour (provisional;
+  measured by the daily restore test, by hand on 2026-12-24 and on schedule on 2026-12-25, for the
+  newest backup and not a chosen time).
 - **Retention: 30 days** (provisional, FX-33), and it bounds how long erased content survives.
   Redaction (E-7) deletes an attachment's bytes, and overwrites a field, in the live database at
   once; copies stay in the WAL archive and base backups until retention runs out, then are gone.
