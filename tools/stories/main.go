@@ -352,7 +352,7 @@ func outsideProofs(path string, lines []string) ([]ref, []finding) {
 		switch {
 		case !strings.HasPrefix(strings.TrimSpace(l), "|"):
 			inTable = false
-		case c[0] == "Criterion":
+		case len(c) == 3 && c[0] == "Criterion" && c[1] == "Proof outside this repository" && c[2] == "Decision":
 			inTable = true
 		case !inTable || strings.HasPrefix(c[0], "---"):
 		default:

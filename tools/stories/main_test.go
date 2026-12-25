@@ -102,19 +102,20 @@ func TestAListedExceptionAllowsALaterDependency(t *testing.T) {
 // A criterion proven outside the repository counts through its row, and only through a whole one: the
 // story below has one criterion and no test.
 func TestAnOutsideProofStandsInForATestOnlyWithItsProofAndDecision(t *testing.T) {
-	const table = "\n| Criterion | Proof outside this repository | Decision |\n|---|---|---|\n"
+	const header = "| Criterion | Proof outside this repository | Decision |"
 	cases := []struct {
-		name, row string
-		code      int
-		want      string
+		name, header, row string
+		code              int
+		want              string
 	}{
-		{"a whole row", "| S01_AC1 | the daily restore test | PH-99 |", 0, "clean"},
-		{"no row", "", 1, "CT-1 "},
-		{"no proof", "| S01_AC1 |  | PH-99 |", 1, "CT-3 "},
-		{"no decision", "| S01_AC1 | the daily restore test |  |", 1, "CT-3 "},
-		{"a story, not a criterion", "| S-01 | the daily restore test | PH-99 |", 1, "CT-3 "},
-		{"two criteria in one row", "| S01_AC1, S01_AC2 | the daily restore test | PH-99 |", 1, "CT-3 "},
-		{"a criterion that does not exist", "| S01_AC4 | the daily restore test | PH-99 |", 1, "CT-2 "},
+		{"a whole row", header, "| S01_AC1 | the daily restore test | PH-99 |", 0, "clean"},
+		{"no row", header, "", 1, "CT-1 "},
+		{"a row of another table", "| Criterion | Note | Owner |", "| S01_AC1 | to do | somebody |", 1, "CT-1 "},
+		{"no proof", header, "| S01_AC1 |  | PH-99 |", 1, "CT-3 "},
+		{"no decision", header, "| S01_AC1 | the daily restore test |  |", 1, "CT-3 "},
+		{"a story, not a criterion", header, "| S-01 | the daily restore test | PH-99 |", 1, "CT-3 "},
+		{"two criteria in one row", header, "| S01_AC1, S01_AC2 | the daily restore test | PH-99 |", 1, "CT-3 "},
+		{"a criterion that does not exist", header, "| S01_AC4 | the daily restore test | PH-99 |", 1, "CT-2 "},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -124,7 +125,7 @@ func TestAnOutsideProofStandsInForATestOnlyWithItsProofAndDecision(t *testing.T)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := os.WriteFile(tr, append(b, []byte(table+c.row+"\n")...), 0o600); err != nil { //nolint:gosec // path is inside t.TempDir()
+			if err := os.WriteFile(tr, append(b, []byte("\n"+c.header+"\n|---|---|---|\n"+c.row+"\n")...), 0o600); err != nil { //nolint:gosec // path is inside t.TempDir()
 				t.Fatal(err)
 			}
 			if code, out := runIn(t, dir); code != c.code || !strings.Contains(out, c.want) {

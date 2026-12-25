@@ -476,7 +476,7 @@ The README is a product of build phase 1 and is checked at its exit (S-01 criter
    "the work", and Aristotle's word for a thing's proper function; then what the service does with
    work: **holds it, hands it out, shows it moving, records it done.** (S-01.1)
 2. **Badges directly under the title:** CI (`ci.yml` on main), latest release, OpenSSF Scorecard
-   (`api.scorecard.dev` badge for the repo), licence; the Best Practices badge when earned. (S-01.3)
+   (`api.scorecard.dev` badge for the repo), licence. (S-01.3)
 3. **The three users,** a short paragraph each, named Producer, Consumer and Observer as in the
    docs, each described by its function: the Producer turns a conversation into work with a stated
    goal; the Consumer takes the work its lane is for and does it; the Observer watches the work move
@@ -601,7 +601,7 @@ Authors"; host settings kept as code with a drift check).
 
 **Q5, merge approval: answered A (owner, Q5 = A, 2026-12-11).** No required approval. An agent
 merges its own PR when every required check is green; the owner observes and breaks glass.
-Code-Review stays 0 and Branch-Protection about 4, and the README says why (section 8). A solo
+Code-Review stays 0 and Branch-Protection 3, and the README says why (section 8). A solo
 maintainer cannot approve their own pull request, and Scorecard does not count review by a bot or
 an AI. Option B, one required approval from the owner on every agent PR (Code-Review and
 Branch-Protection about 8, OSPS QA-07.01 within reach), was weighed and not taken: every change
