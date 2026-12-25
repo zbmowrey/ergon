@@ -18,12 +18,24 @@ ORDER BY created_at, id;
 
 -- name: ListTaskComments :many
 -- A page of one task's comments, oldest first: of the kinds named (comma separated; every kind
--- when null), after the position (created_at, id) when it is set.
+-- when null), added later than since, after the position (created_at, id), each when it is set.
 SELECT * FROM comments
 WHERE task_id = sqlc.arg(task_id)
 AND (sqlc.narg(kinds)::text IS NULL OR kind = ANY(string_to_array(sqlc.narg(kinds)::text, ',')))
+AND (sqlc.narg(since)::timestamptz IS NULL OR created_at > sqlc.narg(since)::timestamptz)
 AND (sqlc.narg(after_at)::timestamptz IS NULL OR (created_at, id) > (sqlc.narg(after_at)::timestamptz, sqlc.narg(after_id)::uuid))
 ORDER BY created_at, id
+LIMIT sqlc.arg(row_limit);
+
+-- name: ListTaskCommentsNewest :many
+-- ListTaskComments newest first: the same parameters, the position before the page's comments. A
+-- query of its own, so the index gives the order either way.
+SELECT * FROM comments
+WHERE task_id = sqlc.arg(task_id)
+AND (sqlc.narg(kinds)::text IS NULL OR kind = ANY(string_to_array(sqlc.narg(kinds)::text, ',')))
+AND (sqlc.narg(since)::timestamptz IS NULL OR created_at > sqlc.narg(since)::timestamptz)
+AND (sqlc.narg(after_at)::timestamptz IS NULL OR (created_at, id) < (sqlc.narg(after_at)::timestamptz, sqlc.narg(after_id)::uuid))
+ORDER BY created_at DESC, id DESC
 LIMIT sqlc.arg(row_limit);
 
 -- name: RedactComment :execrows

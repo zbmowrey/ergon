@@ -2,6 +2,7 @@ package transport
 
 import (
 	"encoding/json"
+	"time"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
@@ -42,6 +43,19 @@ var (
 	commentSetByErgon = []string{"id", fieldTaskID, fieldAttemptID, "author", fieldCreatedAt, "edited_at", "version"} //nolint:gochecknoglobals // a read-only list of names
 	commentLater      = []string{"attempt"}                                                                           //nolint:gochecknoglobals // a read-only list of names
 )
+
+// CommentAfter reads comment.list's after, the same on REST and MCP: an RFC 3339 time, nil when
+// it is left out; a *ParamError when it is not one.
+func CommentAfter(s string) (*time.Time, error) {
+	if s == "" {
+		return nil, nil
+	}
+	t, err := time.Parse(time.RFC3339Nano, s)
+	if err != nil {
+		return nil, &ParamError{Name: "after", Code: domain.FieldMalformed, Problem: "must be an RFC 3339 time with its zone"}
+	}
+	return new(domain.StorageTime(t)), nil
+}
 
 // DecodeCommentAdd reads comment.add's arguments from JSON by name, the same on REST (the body
 // with the path's task) and MCP (the tool's arguments): kind, body, reply_to and reason, and

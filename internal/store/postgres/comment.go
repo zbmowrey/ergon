@@ -41,17 +41,26 @@ func (s *Store) Comment(ctx context.Context, id uuid.UUID) (domain.Comment, erro
 	return commentOf(r), nil
 }
 
-// TaskComments reads a page of one task's comments, oldest first, in one statement.
+// TaskComments reads a page of one task's comments, oldest or newest first, in one statement.
 func (s *Store) TaskComments(ctx context.Context, q ops.CommentQuery) ([]domain.Comment, error) {
-	p := sqlcdb.ListTaskCommentsParams{TaskID: q.Task, RowLimit: int32(min(q.Limit, domain.PageMax))} //nolint:gosec // at most PageMax
+	p := sqlcdb.ListTaskCommentsParams{TaskID: q.Task, RowLimit: int32(min(q.Limit, domain.PageMax+1))} //nolint:gosec // at most PageMax and the one that tells of more
 	if len(q.Kinds) > 0 {
 		p.Kinds = sql.NullString{String: strings.Join(q.Kinds, ","), Valid: true}
+	}
+	if q.Since != nil {
+		p.Since = sql.NullTime{Time: q.Since.UTC(), Valid: true}
 	}
 	if q.After != nil {
 		p.AfterAt = sql.NullTime{Time: q.After.CreatedAt, Valid: true}
 		p.AfterID = uuid.NullUUID{UUID: q.After.ID, Valid: true}
 	}
-	rows, err := s.q(ctx).ListTaskComments(ctx, p)
+	var rows []sqlcdb.Comment
+	var err error
+	if q.Newest {
+		rows, err = s.q(ctx).ListTaskCommentsNewest(ctx, sqlcdb.ListTaskCommentsNewestParams(p))
+	} else {
+		rows, err = s.q(ctx).ListTaskComments(ctx, p)
+	}
 	if err != nil {
 		return nil, err
 	}

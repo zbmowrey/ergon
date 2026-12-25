@@ -342,7 +342,7 @@ All need `read`; all carry `readOnlyHint: true`. Default and maximum sizes are i
 | `attempt_get` | **`attempt`** | AttemptView, `task` (TaskRef) |
 | `attempt_list` | `task`, `holder`, `claimed_by` (FX-25), `lane`, `state`, `outcome`, `lease_state`; `order` (default `last_heartbeat_at` oldest first); `limit`; `cursor` | Page of AttemptView; result fields cut to `summary` unless one `task` is named |
 | `question_list` | `state` (default `open`), `task`, `asked_by`, `limit`, `cursor` | Page of Question; open ones oldest first, the rest newest first |
-| `comment_list` | **`task`**, `kinds`, `after` (a time), `order` (default oldest first), `limit`, `cursor` | Page of Comment |
+| `comment_list` | **`task`**, `kinds`, `after` (a time: added later than it), `order` (`oldest`, the default, or `newest` first), `limit`, `cursor` | Page of Comment |
 | `attachment_list` | **`task`**, `role`, `kind`, `include_removed`, `limit`, `cursor` | Page of Attachment |
 | `attachment_get` | **`attachment`** | Attachment |
 | `attachment_download` | **`attachment`**; `offset` and `length` (bytes, for text) | Section 10.2 |
@@ -447,7 +447,8 @@ A cut never happens inside `owner_words` or a question's answer: both sit in nev
 ### 9.5 Paging
 Cursors are opaque, follow the list's order (keyset, so a page is stable while tasks change), and
 are valid with the same filters only; a cursor used with other filters is refused
-(`validation_failed` on `cursor`).
+(`validation_failed` on `cursor`), except where the cursor is the last row's id alone
+(`comment_list`, `attachment_list`): those go on from the row it names.
 
 ## 10. Files over MCP
 
