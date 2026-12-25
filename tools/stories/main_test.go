@@ -70,9 +70,9 @@ func TestEachCanaryFailsWithItsRule(t *testing.T) {
 		{"a dependency on an unknown story", "docs/consumer.md", "Depends on: P-01", "Depends on: P-77", "TR-4", "C-01 depends on P-77, which no story file defines"},
 		{"an unknown status", "docs/traceability.md", "| 2 | in work |", "| 2 | started |", "TR-5", "P-01 has status \"started\""},
 		{"a done phase with a story not done", "docs/traceability.md", "| 2 | open |", "| 2 | done |", "TR-6", "phase 2 is marked done but P-01 is not done"},
-		{"a done story with one criterion untested", "tests/p01_test.go", "\tt.Run(\"P01_AC2 refuses no words\", func(t *testing.T) {})\n", "", "CT-1", "P-01 is in work but no test is named for criteria P01_AC2"},
-		{"a test naming a criterion that does not exist", "web/list.test.tsx", "O01_AC1", "O01_AC4", "CT-2", "a test names O-01 criterion 4"},
-		{"a Python test naming a criterion that does not exist", "deploy/test_p01.py", "P01_AC1", "P01_AC7", "CT-2", "a test names P-01 criterion 7"},
+		{"a done story with one criterion untested", "tests/p01_test.go", "\tt.Run(\"P01_AC2 refuses no words\", func(t *testing.T) {})\n", "", "CT-1", "P-01 is in work but no test is named and no outside proof is listed for criteria P01_AC2"},
+		{"a test naming a criterion that does not exist", "web/list.test.tsx", "O01_AC1", "O01_AC4", "CT-2", "a test or outside proof names O-01 criterion 4"},
+		{"a Python test naming a criterion that does not exist", "deploy/test_p01.py", "P01_AC1", "P01_AC7", "CT-2", "a test or outside proof names P-01 criterion 7"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -96,6 +96,41 @@ func TestAListedExceptionAllowsALaterDependency(t *testing.T) {
 	}
 	if code, out := runIn(t, dir); code != 0 {
 		t.Fatalf("want a pass with the exception listed, got exit %d:\n%s", code, out)
+	}
+}
+
+// A criterion proven outside the repository counts through its row, and only through a whole one: the
+// story below has one criterion and no test.
+func TestAnOutsideProofStandsInForATestOnlyWithItsProofAndDecision(t *testing.T) {
+	const table = "\n| Criterion | Proof outside this repository | Decision |\n|---|---|---|\n"
+	cases := []struct {
+		name, row string
+		code      int
+		want      string
+	}{
+		{"a whole row", "| S01_AC1 | the daily restore test | PH-99 |", 0, "clean"},
+		{"no row", "", 1, "CT-1 "},
+		{"no proof", "| S01_AC1 |  | PH-99 |", 1, "CT-3 "},
+		{"no decision", "| S01_AC1 | the daily restore test |  |", 1, "CT-3 "},
+		{"a story, not a criterion", "| S-01 | the daily restore test | PH-99 |", 1, "CT-3 "},
+		{"two criteria in one row", "| S01_AC1, S01_AC2 | the daily restore test | PH-99 |", 1, "CT-3 "},
+		{"a criterion that does not exist", "| S01_AC4 | the daily restore test | PH-99 |", 1, "CT-2 "},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			dir := fixture(t, "tests/s01_test.go", "TestS01_AC1", "TestTheReadme")
+			tr := filepath.Join(dir, "docs", "traceability.md")
+			b, err := os.ReadFile(tr) //nolint:gosec // path is inside t.TempDir()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(tr, append(b, []byte(table+c.row+"\n")...), 0o600); err != nil { //nolint:gosec // path is inside t.TempDir()
+				t.Fatal(err)
+			}
+			if code, out := runIn(t, dir); code != c.code || !strings.Contains(out, c.want) {
+				t.Fatalf("want exit %d with %q, got exit %d:\n%s", c.code, c.want, code, out)
+			}
+		})
 	}
 }
 

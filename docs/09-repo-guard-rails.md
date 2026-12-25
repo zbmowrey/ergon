@@ -141,9 +141,9 @@ Targets for each check (check list and scoring from ossf/scorecard `docs/checks.
 | Check (risk) | Day 1 | v1 | How | Why not 10, where not |
 |---|---|---|---|---|
 | Binary-Artifacts (high) | 10 | 10 | A5 large and binary file check; `dist/` ignored | |
-| Branch-Protection (high) | ~3 | ~4 | ruleset in 2.2 | Tier 2 needs at least one required reviewer, and Q5 = A sets none (section 11). Tier 4 needs two reviewers. Estimate, not measured |
+| Branch-Protection (high) | ~3 | 3 | ruleset in 2.2; 4 needs up-to-date branches or last-push approval, both off (ERG-1975c) | Tier 2 needs at least one required reviewer, and Q5 = A sets none (section 11). Tier 4 needs two reviewers. Estimate, not measured |
 | CI-Tests (low) | 10 | 10 | GitHub Actions check runs on every PR | |
-| CII-Best-Practices (low) | 0 | 5 | passing badge at bestpractices.dev, self-certified | registering is an outward act: owner approves it when v1 nears |
+| CII-Best-Practices (low) | 0 | 0 | none | The badge is not registered: the owner dropped it for v1 (ERG-1975c) |
 | Code-Review (high) | 0 | 0 | none: agents merge their own PRs (Q5 = A) | Review by a bot or an AI does not count; with one human, nothing else can. Accepted and said so in the README (section 8) |
 | Contributors (low) | 0 | 0 | none | Needs contributors from three organisations; accepted |
 | Dangerous-Workflow (critical) | 10 | 10 | no `pull_request_target` or `workflow_run` with a PR checkout; zizmor gate | |
@@ -446,7 +446,7 @@ name in the public repo, D-19); the owner may change it.
 
 ### 7.2 Other files
 
-- **SECURITY.md:** supported versions (pre-1.0: the latest minor only); report through GitHub
+- **SECURITY.md:** supported versions (the latest 1.x release only); report through GitHub
   private vulnerability reporting (the advisory URL, which also meets Scorecard's link
   requirement); acknowledgement within 5 business days, assessment within 30 days, coordinated
   disclosure within 90 days; scope (the service, its API and MCP surface, release artifacts) and
@@ -489,7 +489,7 @@ The README is a product of build phase 1 and is checked at its exit (S-01 criter
 5. **Quick start:** run it locally in one command; link to the generic deploy guide (doc 10).
 6. **Interfaces:** links to the REST API doc and `openapi.yaml`, and to the MCP doc, with one
    example call each.
-7. **Status:** pre-1.0; built on Laravel Go, which is itself beta; LAN-only in v1 (D-16).
+7. **Status:** version 1; built on Laravel Go, which is itself beta; LAN-only in v1 (D-16).
 8. **Guard rails and Scorecard:** one paragraph on the gates, and why Code-Review and
    Branch-Protection score low (Q5 = A: one human maintainer, agents merge on green checks, and AI
    review is not counted as review).

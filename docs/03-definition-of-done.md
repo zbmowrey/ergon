@@ -55,7 +55,7 @@ A story is done when every line holds for the change that delivers it.
 
 | Id | Rule | Control | Check |
 |---|---|---|---|
-| DOD-S-7 | Every acceptance criterion has at least one test, named with the story id and criterion number (`C04_AC2` in the test name), at the layer the brief named (DOR-9) | — | script (phase 1: list criteria from `requirements/`, match test names, fail on a missing one) |
+| DOD-S-7 | Every acceptance criterion has at least one test, named with the story id and criterion number (`C04_AC2` in the test name), at the layer the brief named (DOR-9), or, where what meets it is outside this repository, a row in the traceability file's table of outside proofs (ERG-1975b) | — | script (phase 1: list criteria from `requirements/`, match test names, fail on a missing one) |
 | DOD-S-8 | Each new test was seen failing for the right reason before the code that passes it; for a bug, the regression test came first | — | review (the brief's result records the red run) |
 | DOD-S-9 | Acceptance tests changed in the same pull request as the code they test are listed in the PR body with the reason; a weakened assertion (removed check, exact to approximate, new skip) needs the story changed first | T7 test-code analysis | review (agent-written tests weaken assertions; `TS-12`) |
 | DOD-S-10 | Test-strength floors in section 6 hold for the changed packages: strict runner, diff coverage, isolation | T1, T2, T6, T7 | gate |

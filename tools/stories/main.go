@@ -6,7 +6,9 @@
 //
 // Criterion-to-test match (DOD-S-7): every numbered criterion of a story marked "in work" or
 // "done" has a test whose name carries the story id and criterion number (C04_AC2), and no test
-// names a criterion that does not exist.
+// names a criterion that does not exist. A criterion whose proof lies outside this repository (the
+// cluster's backups, say) may instead have a row in the traceability file's table of outside
+// proofs, which names the proof and the decision that accepts it (decision ERG-1975b).
 //
 // Each finding starts with its rule id. Exit status: 0 clean, 1 findings, 2 the check could not
 // run (a file is missing or unreadable), which is never read as a pass.
@@ -135,7 +137,9 @@ func check(docs, tests string) ([]finding, error) {
 	if err != nil {
 		return nil, err
 	}
-	findings = append(findings, criteria(stories, order, rows, refs)...)
+	outside, outsideFindings := outsideProofs(tr, lines)
+	findings = append(findings, outsideFindings...)
+	findings = append(findings, criteria(stories, order, rows, append(refs, outside...))...)
 	return findings, nil
 }
 
@@ -336,6 +340,34 @@ func parsePhaseRow(c []string) (int, error) {
 	return n, nil
 }
 
+// outsideProofs reads the table "| Criterion | Proof outside this repository | Decision |": each row
+// stands in for the test of one criterion. A row that does not name exactly one criterion, its proof
+// and its decision proves nothing (CT-3).
+func outsideProofs(path string, lines []string) ([]ref, []finding) {
+	var refs []ref
+	var findings []finding
+	inTable := false
+	for i, l := range lines {
+		c := cells(l)
+		switch {
+		case !strings.HasPrefix(strings.TrimSpace(l), "|"):
+			inTable = false
+		case c[0] == "Criterion":
+			inTable = true
+		case !inTable || strings.HasPrefix(c[0], "---"):
+		default:
+			place := fmt.Sprintf("%s:%d", path, i+1)
+			named := refsIn(c[0], place)
+			if len(c) != 3 || len(named) != 1 || c[1] == "" || c[2] == "" {
+				findings = append(findings, finding{"CT-3", place, fmt.Sprintf("the outside proof of %q needs one criterion (S18_AC1), its proof and its decision", c[0])})
+				continue
+			}
+			refs = append(refs, named...)
+		}
+	}
+	return refs, findings
+}
+
 // traceInput is everything the traceability rules read: the stories (in file order), their
 // table rows, the phase statuses and the listed dependency exceptions.
 type traceInput struct {
@@ -479,7 +511,7 @@ func testedCriteria(stories map[string]*story, refs []ref) (map[string]map[int]b
 	for _, r := range refs {
 		s, ok := stories[r.story]
 		if !ok || r.criterion < 1 || r.criterion > s.criteria {
-			findings = append(findings, finding{"CT-2", r.place, fmt.Sprintf("a test names %s criterion %d, which does not exist", r.story, r.criterion)})
+			findings = append(findings, finding{"CT-2", r.place, fmt.Sprintf("a test or outside proof names %s criterion %d, which does not exist", r.story, r.criterion)})
 			continue
 		}
 		if tested[r.story] == nil {
@@ -490,8 +522,8 @@ func testedCriteria(stories map[string]*story, refs []ref) (map[string]map[int]b
 	return tested, findings
 }
 
-// criteria applies rules CT-1 and CT-2: every criterion of a story in work or done has a test
-// that names it, and no test names a criterion that does not exist.
+// criteria applies rules CT-1 and CT-2: every criterion of a story in work or done has a test or an
+// outside proof that names it, and neither names a criterion that does not exist.
 func criteria(stories map[string]*story, order []string, rows map[string]row, refs []ref) []finding {
 	tested, findings := testedCriteria(stories, refs)
 	for _, id := range order {
@@ -510,7 +542,7 @@ func criteria(stories map[string]*story, order []string, rows map[string]row, re
 			sort.Strings(missing)
 			findings = append(findings, finding{
 				"CT-1", fmt.Sprintf("%s:%d", s.file, s.line),
-				fmt.Sprintf("%s is %s but no test is named for criteria %s", id, st, strings.Join(missing, ", ")),
+				fmt.Sprintf("%s is %s but no test is named and no outside proof is listed for criteria %s", id, st, strings.Join(missing, ", ")),
 			})
 		}
 	}
