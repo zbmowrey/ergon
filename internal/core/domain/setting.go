@@ -34,12 +34,13 @@ type SettingDef struct {
 	Doc    string   `json:"doc"`
 }
 
-// The longest a setting that becomes a duration may be, so none overflows one: a lease, a day; any
-// other, a year (decision ERG-2287).
+// The most a setting that becomes a duration may be, so none overflows one: a lease, a day; any
+// other time, a year; a factor of a time, 100 (decision ERG-2287).
 const (
 	LeaseSecondsMax = 86400
 	daysMax         = 365
 	secondsMax      = daysMax * 86400
+	factorMax       = 100
 )
 
 // agingDefaults are the statuses with a clock in 07#7.3, each with its slow and stuck defaults in
@@ -76,7 +77,7 @@ func Settings() []SettingDef {
 		n("lease.max_expired_attempts", 3, 1, "CL-8"),
 		n("attachments.max_total_bytes", 5368709120, 0, "AT-1, AR-09"),
 		upTo(n("flow.start_after_seconds", 300, 0, "flag not_started"), secondsMax),
-		{Key: "flow.over_expected_factor", Kind: SettingNumber, Default: 1.5, Min: 1, Doc: "flag over_expected"},
+		{Key: "flow.over_expected_factor", Kind: SettingNumber, Default: 1.5, Min: 1, Max: factorMax, Doc: "flag over_expected"},
 		n("flow.retried_after_attempts", 2, 1, "flag retried"),
 	}
 	for _, a := range agingDefaults() {
@@ -86,7 +87,7 @@ func Settings() []SettingDef {
 	}
 	return append(out,
 		SettingDef{Key: "flow.aging.mode", Kind: SettingText, Default: "adaptive", Values: []string{"adaptive", "fixed"}, Doc: "07#7.4"},
-		SettingDef{Key: "flow.aging.adaptive_factor", Kind: SettingNumber, Default: 2.0, Min: 1, Doc: "07#7.4"},
+		SettingDef{Key: "flow.aging.adaptive_factor", Kind: SettingNumber, Default: 2.0, Min: 1, Max: factorMax, Doc: "07#7.4"},
 		n("flow.aging.min_samples", 20, 1, "07#7.4"),
 		upTo(n("flow.aging.window_days", 30, 1, "07#7.4"), daysMax),
 		n("flow.min_samples", 5, 1, "07#10"),
@@ -136,7 +137,11 @@ func (s SettingDef) checkNumber(value json.RawMessage) issue {
 		return bad(FieldWrongType, "must be a "+string(s.Kind))
 	}
 	if s.Capped(f) != f { // before the whole-number check, which a number past int64 fails
-		return bad(FieldOutOfRange, fmt.Sprintf("must be at most %.0f", s.Max))
+		most := fmt.Sprintf("must be at most %.0f", s.Max)
+		if s.Max >= LeaseSecondsMax { // only seconds go this high; the Settings page takes minutes
+			most += fmt.Sprintf(" seconds (%.0f hours)", s.Max/3600)
+		}
+		return bad(FieldOutOfRange, most)
 	}
 	if s.Kind == SettingInteger {
 		var n int64

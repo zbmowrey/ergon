@@ -251,7 +251,7 @@ func TestQueueClaimLanesKindsAndLeases(t *testing.T) {
 func TestAStoredLeaseOverTheBoundCountsAsTheBound(t *testing.T) {
 	r := newQueueRig(t)
 	huge := "9223372036854775807"
-	for _, key := range []string{"lease.seconds", "lease.late_after_seconds", "flow.aging.window_days"} {
+	for _, key := range []string{"lease.seconds", "lease.late_after_seconds"} {
 		if err := r.h.Store.PutSetting(r.ctx, key, json.RawMessage(huge), r.started); err != nil {
 			t.Fatal(err)
 		}

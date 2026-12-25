@@ -53,6 +53,7 @@ func TestCheckSettingRefusesWhatTheRuleDoesNot(t *testing.T) {
 		{"lease.seconds", "9223372036854775807", domain.CodeValidationFailed, domain.FieldOutOfRange},
 		{"lease.seconds", "99999999999999999999", domain.CodeValidationFailed, domain.FieldOutOfRange},
 		{"lease.sweep_seconds", "31536001", domain.CodeValidationFailed, domain.FieldOutOfRange},
+		{"flow.aging.adaptive_factor", "100.5", domain.CodeValidationFailed, domain.FieldOutOfRange},
 		{"flow.aging.window_days", "366", domain.CodeValidationFailed, domain.FieldOutOfRange},
 		{"flow.over_expected_factor", "0.5", domain.CodeValidationFailed, domain.FieldOutOfRange},
 		{"flow.aging.mode", `"sometimes"`, domain.CodeValidationFailed, domain.FieldNotAllowed},
@@ -77,11 +78,11 @@ func TestCheckSettingRefusesWhatTheRuleDoesNot(t *testing.T) {
 	}
 }
 
-// Every setting counted in seconds or in days of the ageing window becomes a duration, so each has
-// an upper bound, which it takes (ERG-2287).
+// Every setting counted in seconds or in days of the ageing window becomes a duration, and every
+// factor multiplies one, so each has an upper bound, which it takes (ERG-2287).
 func TestEveryDurationSettingHasAnUpperBound(t *testing.T) {
 	for _, s := range domain.Settings() {
-		becomes := strings.HasSuffix(s.Key, "_seconds") && !strings.HasPrefix(s.Key, "dashboard.") || s.Key == "lease.seconds" || s.Key == "flow.aging.window_days"
+		becomes := strings.HasSuffix(s.Key, "_seconds") && !strings.HasPrefix(s.Key, "dashboard.") || s.Kind == domain.SettingNumber || s.Key == "lease.seconds" || s.Key == "flow.aging.window_days"
 		if becomes != (s.Max != 0) {
 			t.Errorf("%s: upper bound %.0f", s.Key, s.Max)
 		}
