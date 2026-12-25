@@ -132,13 +132,15 @@ func TestPromptsNameOnlyWhatTheToolsTake(t *testing.T) {
 // TestMisnamedFindsAWrongName: the check sees a wrong argument, one word or several, and a tool
 // that is not there.
 func TestMisnamedFindsAWrongName(t *testing.T) {
-	tools := map[string][]string{"task_create": {"title", "parent_id"}, "task_update": {"lane"}}
+	tools := map[string][]string{"task_create": {"title", "parent_id"}, "task_update": {"lane"}, "task_list": {"status"}}
 	for text, want := range map[string]int{
 		"split it (task_create with parent_id) or reroute it (task_update of lane)": 0,
 		"call task_create with a short title":                                       0,
 		"split it (task_create with parent)":                                        1,
 		"call task_create with a title and owner_word set":                          1,
-		"call task_make": 1,
+		"call task_make":                      1,
+		"task_list with status needs_owner":   0,
+		"task_create with status needs_owner": 2,
 	} {
 		if got := misnamed(text, tools); len(got) != want {
 			t.Errorf("%q: %v, want %d", text, got, want)
@@ -153,15 +155,15 @@ var (
 )
 
 // misnamed lists the names in text that are neither a tool nor an argument of the tool named
-// last before them, and the words straight after "<tool> with" or "<tool> of" that are not one
-// of its arguments (articles aside).
+// last before them (or a status, for a tool that takes one), and the words straight after
+// "<tool> with" or "<tool> of" that are not one of its arguments (articles aside).
 func misnamed(text string, tools map[string][]string) []string {
 	var wrong []string
 	tool := ""
 	for _, name := range snakeName.FindAllString(text, -1) {
 		if _, ok := tools[name]; ok {
 			tool = name
-		} else if !slices.Contains(tools[tool], name) {
+		} else if !slices.Contains(tools[tool], name) && (!slices.Contains(tools[tool], "status") || !slices.Contains([]string{"needs_owner", "in_review"}, name)) {
 			wrong = append(wrong, fmt.Sprintf("%s is neither a tool nor an argument of %q", name, tool))
 		}
 	}

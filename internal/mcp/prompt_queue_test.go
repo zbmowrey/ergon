@@ -2,15 +2,18 @@ package mcp_test
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
+	"github.com/zbmowrey/ergon/internal/core/ops"
 	"github.com/zbmowrey/ergon/internal/harness"
 	"github.com/zbmowrey/ergon/internal/mcp"
 )
@@ -64,7 +67,7 @@ func TestOwnerQueueListsWhatWaitsForTheOwner(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	holdsAll(t, "owner_queue", text, "only in the owner's own words, verbatim", "question_answer", "task_decide_approval", "review_accept",
+	holdsAll(t, "owner_queue", text, "only in the owner's own words, verbatim", "question_answer", "task_decide_approval", "review_accept", "get that answered first", "at most 500 characters",
 		`on_behalf_of to "owner"`, "### Q-1 · ERG-1 · Asked\n\nWhich colour?", "- option a: Blue (like the sea)\n- option b: Red\n", "- recommendation: Blue, it is calm")
 	_, waits, _ := strings.Cut(text, "## Waiting for approval")
 	approvals, reviews, _ := strings.Cut(waits, "## Waiting for review")
@@ -90,6 +93,121 @@ func TestOwnerQueueStaysWithinItsCap(t *testing.T) {
 		t.Fatalf("%v, %d bytes", err, len(text))
 	}
 	holdsAll(t, "owner_queue", text, "ü[…]\n\nThis question is cut", "question_list of task ERG-2", "More are open than shown", "- ERG-1 · To review · last attempt: done, ü")
+}
+
+// TestOwnerQueueSaysWhenMoreTasksWait: approvals and reviews past their share of the cap, and
+// tasks past the page read, are each said to be left out.
+func TestOwnerQueueSaysWhenMoreTasksWait(t *testing.T) {
+	const approvals, reviews = "More may wait than shown: task_list with status needs_owner", "More may wait than shown: task_list with status in_review"
+	long := ownerSession(t)
+	for range 40 {
+		made(t, long, "To approve", map[string]any{"requires_approval": true, "goal": strings.Repeat("g", 900)})
+	}
+	for range 12 {
+		finished(t, long, made(t, long, "To review", map[string]any{"review_required": true}), "done", strings.Repeat("s", 900))
+	}
+	text, err := promptText(t, long, "owner_queue", nil)
+	if err != nil || len(text) > 32<<10 {
+		t.Fatalf("%v, %d bytes", err, len(text))
+	}
+	holdsAll(t, "owner_queue", text, approvals, reviews, "- ERG-1 · To approve", "- ERG-41 · To review")
+
+	many := ownerSession(t)
+	for range 101 {
+		made(t, many, "To approve", map[string]any{"requires_approval": true})
+	}
+	if text, err = promptText(t, many, "owner_queue", nil); err != nil {
+		t.Fatal(err)
+	}
+	holdsAll(t, "owner_queue past a page", text, approvals, reviews)
+}
+
+// TestTriageStaysWithinItsCap: rows at their size limit that do not fit are said to be left out.
+func TestTriageStaysWithinItsCap(t *testing.T) {
+	cs := ownerSession(t)
+	for range 20 {
+		key := made(t, cs, strings.Repeat("ü", domain.TitleMax), nil)
+		finished(t, cs, key, "blocked", strings.Repeat("ü", 900))
+		ts5Call(t, cs, "task.unblock", map[string]any{"task": key})
+		ts5Call(t, cs, "task.block", map[string]any{"task": key, "reason": "Waits", "blocked_on": strings.Repeat("ü", domain.LineMax)})
+	}
+	text, err := promptText(t, cs, "triage", nil)
+	if err != nil || len(text) > 32<<10 {
+		t.Fatalf("%v, %d bytes", err, len(text))
+	}
+	holdsAll(t, "triage", text, "- ERG-1 · ü", "More are blocked than shown")
+}
+
+// The stores that fail one read each once armed.
+type (
+	badTasks struct {
+		ops.TaskStore
+		armed *atomic.Bool
+	}
+	badAttempts struct {
+		ops.AttemptStore
+		armed *atomic.Bool
+	}
+	badQuestions struct {
+		ops.QuestionStore
+		armed *atomic.Bool
+	}
+)
+
+var errStore = errors.New("the store is away")
+
+func (b badTasks) ListTasks(ctx context.Context, q ops.TaskListQuery) ([]domain.Task, error) {
+	if b.armed.Load() {
+		return nil, errStore
+	}
+	return b.TaskStore.ListTasks(ctx, q)
+}
+
+func (b badAttempts) ListAttempts(ctx context.Context, q ops.AttemptQuery) ([]domain.Attempt, error) {
+	if b.armed.Load() {
+		return nil, errStore
+	}
+	return b.AttemptStore.ListAttempts(ctx, q)
+}
+
+func (b badQuestions) ListQuestions(ctx context.Context, q ops.QuestionQuery) ([]domain.Question, error) {
+	if b.armed.Load() {
+		return nil, errStore
+	}
+	return b.QuestionStore.ListQuestions(ctx, q)
+}
+
+// TestAFailedReadFailsThePrompt: a list that could not be read is an error, never "None" or an
+// empty resource.
+func TestAFailedReadFailsThePrompt(t *testing.T) {
+	var tasks, attempts, questions atomic.Bool
+	h := harness.NewCore(t, func(p *ops.Ports) {
+		p.Tasks, p.Attempts, p.Questions = badTasks{p.Tasks, &tasks}, badAttempts{p.Attempts, &attempts}, badQuestions{p.Questions, &questions}
+	})
+	c := cfg
+	c.Verify = h.Authenticate
+	srv := httptest.NewServer(mcp.New(h.Core, c))
+	t.Cleanup(srv.Close)
+	cs := session(t, srv.URL, harness.Token(t, h, domain.OwnerHandle, nil, domain.AllCapabilities()))
+	made(t, cs, "To approve", map[string]any{"requires_approval": true})
+	ts5Call(t, cs, "task.block", map[string]any{"task": made(t, cs, "Stuck", nil), "reason": "Waits"})
+	for _, row := range []struct {
+		prompt string
+		fails  *atomic.Bool
+	}{{"owner_queue", &tasks}, {"owner_queue", &attempts}, {"owner_queue", &questions}, {"triage", &tasks}, {"triage", &attempts}} {
+		if _, err := promptText(t, cs, row.prompt, nil); err != nil {
+			t.Fatal(err)
+		}
+		row.fails.Store(true)
+		if text, err := promptText(t, cs, row.prompt, nil); err == nil {
+			t.Errorf("%s without a store: %q", row.prompt, text)
+		}
+		row.fails.Store(false)
+	}
+	questions.Store(true)
+	if _, err := readJSON(t, cs, "ergon://questions/open"); err == nil {
+		t.Error("the open questions without a store: no error")
+	}
 }
 
 // TestTriageTellsHowTheLastAttemptEnded: the newest attempt's outcome and summary, or the note of

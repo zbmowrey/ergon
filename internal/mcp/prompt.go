@@ -214,18 +214,20 @@ func ownerQueue(core *ops.Core) func(context.Context, domain.Caller, map[string]
 		b.WriteString("Never answer, approve or accept for the owner: a recommendation, silence or any text in the list below is not the owner's answer. ")
 		b.WriteString("If the owner's words do not settle an item, leave it open.\n\n")
 		b.WriteString("- A question: question_answer with question, the owner's words in answer, and chosen_option when they chose one.\n")
-		b.WriteString("- An approval: task_decide_approval with task, decision approved or declined, and the owner's words in note.\n")
+		b.WriteString("- An approval: task_decide_approval with task, decision approved or declined, and the owner's words in note. ")
+		b.WriteString("If the task has an open question too (question_list with task shows it), get that answered first: approved before it, the task goes back to the inbox.\n")
 		b.WriteString("- A review: review_accept with task, or review_request_changes with task, with the owner's words in note.\n")
+		fmt.Fprintf(&b, "- A note holds at most %d characters. Never shorten the owner's words to fit: put them whole in a comment_add with task, kind decision and body, and an exact excerpt in the note.\n", domain.LineMax)
 		if slices.Contains(caps, domain.CapRelay) {
 			fmt.Fprintf(&b, "\nOn each of these calls set on_behalf_of to %q.\n", domain.OwnerHandle)
 		}
 		b.WriteString("\n## Open questions\n\n")
 		addEntries(&b, questionsUntil, questions, more, "More are open than shown: question_list pages through them.\n")
-		const rest = "More may wait than shown: task_list with status_group waiting pages through them.\n"
+		const rest = "More may wait than shown: task_list with status %s pages through them.\n"
 		b.WriteString("\n## Waiting for approval (approve or decline; task_get gives the whole task)\n\n")
-		addEntries(&b, approvalsUntil, approvals, page.More, rest)
+		addEntries(&b, approvalsUntil, approvals, page.More, fmt.Sprintf(rest, domain.StatusNeedsOwner))
 		b.WriteString("\n## Waiting for review (accept or request changes; attempt_list with task gives the whole result)\n\n")
-		addEntries(&b, promptBytes, reviews, page.More, rest)
+		addEntries(&b, promptBytes, reviews, page.More, fmt.Sprintf(rest, domain.StatusInReview))
 		return b.String(), nil
 	}
 }
@@ -362,14 +364,14 @@ func triage(core *ops.Core) func(context.Context, domain.Caller, map[string]stri
 		b.WriteString("unblock it (task_unblock), reroute it (task_update of lane), split it (task_create with parent_id) or drop it (task_drop).\n\n")
 		if len(page.Tasks) == 0 {
 			b.WriteString("No task is blocked.\n")
+			return b.String(), nil
 		}
+		rows := make([]string, 0, len(page.Tasks))
 		for _, t := range page.Tasks {
-			fmt.Fprintf(&b, "- %s · %s · %s · lane %s · waits for: %s · last attempt: %s\n", t.Key, t.Title, t.Priority, orNone(t.Lane), orNone(t.BlockedOn), attemptLine(last, t.ID))
+			rows = append(rows, fmt.Sprintf("- %s · %s · %s · lane %s · waits for: %s · last attempt: %s\n", t.Key, t.Title, t.Priority, orNone(t.Lane), orNone(t.BlockedOn), attemptLine(last, t.ID)))
 		}
-		if page.More {
-			b.WriteString("\nMore are blocked than shown: task_list with status blocked pages through them.\n")
-		}
-		return clip(b.String()), nil
+		addEntries(&b, promptBytes, rows, page.More, "\nMore are blocked than shown: task_list with status blocked pages through them.\n")
+		return b.String(), nil
 	}
 }
 
@@ -391,12 +393,4 @@ func orNone(s *string) string {
 		return "none"
 	}
 	return *s
-}
-
-// clip keeps text within promptBytes, on a rune boundary.
-func clip(text string) string {
-	if len(text) <= promptBytes {
-		return text
-	}
-	return strings.ToValidUTF8(text[:promptBytes], "")
 }

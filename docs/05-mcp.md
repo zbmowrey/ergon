@@ -518,9 +518,9 @@ As built (W3-11a, W3-11b, ERG-2371): all five. A prompt is listed only to a call
 needs: `file_task` produce; `work_task` consume; `triage` and `brief` read; `owner_queue` read, and
 admin or relay, since only those record the owner's answer (Q-5). `work_task` takes a task or a lane,
 not both. `owner_queue` says that an answer is recorded only in the owner's own words. It shows up to
-20 questions, oldest first, each cut at 6 KB with a mark, and says when more wait than it shows.
-In both lists a last attempt is its outcome and its summary (the note it ended with, if it was never
-finished), on one line of at most 600 bytes.
+20 questions, oldest first, each cut at 6 KB with a mark. It and `triage` leave whole rows out at
+the cap, and say so. In both lists a last attempt is its outcome and its summary (the note it ended
+with, if it was never finished), on one line of at most 600 bytes.
 
 ## 13. Errors
 
