@@ -33,6 +33,26 @@ func TestEveryOperationOnRESTOrMCPHasAContract(t *testing.T) {
 	}
 }
 
+// A caller of OperationNamed may change what it gets; SharedOperation hands out the contract itself,
+// so it copies nothing (ERG-2373).
+func TestOnlyOperationNamedCopiesTheSchemas(t *testing.T) {
+	t.Parallel()
+	shared, ok := contract.SharedOperation(ops.OpTaskCreate)
+	again, _ := contract.SharedOperation(ops.OpTaskCreate)
+	if !ok || shared.Result != again.Result || shared.Tool != again.Tool {
+		t.Error("SharedOperation copied the schemas")
+	}
+	own, _ := contract.OperationNamed(ops.OpTaskCreate)
+	own.Result.Description = "changed"
+	own.Args(domain.SurfaceMCP).Properties["title"].Description = "changed"
+	if shared.Result.Description == "changed" || shared.Args(domain.SurfaceMCP).Properties["title"].Description == "changed" {
+		t.Error("a change to OperationNamed's answer reached the contract")
+	}
+	if _, ok := contract.SharedOperation("no.such"); ok {
+		t.Error("SharedOperation found an operation that is not there")
+	}
+}
+
 // An estimate stored before its upper bound is still shown, so only the arguments state the bound
 // (ERG-2321).
 func TestOnlyTheArgumentsBoundAnEstimate(t *testing.T) {

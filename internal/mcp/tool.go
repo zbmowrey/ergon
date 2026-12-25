@@ -23,7 +23,7 @@ type handler[In, Out any] func(ctx context.Context, req *sdk.CallToolRequest, in
 // argument is refused with the codes of 02#16.4 like any other (PL-5). TS-5 holds each answer to
 // the output schema.
 func addTool[In, Out any](s *sdk.Server, e ops.Entry, ann *sdk.ToolAnnotations, h handler[In, Out]) {
-	op, ok := contract.OperationNamed(e.Name)
+	op, ok := contract.SharedOperation(e.Name) // the SDK only reads a registered tool's schemas
 	if !ok {
 		panic("mcp: the contract does not state " + e.Name)
 	}
