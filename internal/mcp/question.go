@@ -38,16 +38,17 @@ type QuestionListInput struct {
 // questionTools are question_ask, question_answer, question_withdraw and question_list (05#7,
 // W4-06). Each answers what REST answers.
 func questionTools(core *ops.Core) map[string]func(*sdk.Server, ops.Entry) {
-	write := &sdk.ToolAnnotations{DestructiveHint: new(bool), OpenWorldHint: closedWorld}
+	ask := &sdk.ToolAnnotations{DestructiveHint: new(false), OpenWorldHint: closedWorld}
+	closes := &sdk.ToolAnnotations{DestructiveHint: new(true), OpenWorldHint: closedWorld}
 	return map[string]func(*sdk.Server, ops.Entry){
 		ops.OpQuestionAsk: func(s *sdk.Server, e ops.Entry) {
-			addTool(s, e, write, questionWrite("task", "the task's id or key", transport.DecodeQuestionAsk, core.AskQuestion))
+			addTool(s, e, ask, questionWrite("task", "the task's id or key", transport.DecodeQuestionAsk, core.AskQuestion))
 		},
 		ops.OpQuestionAnswer: func(s *sdk.Server, e ops.Entry) {
-			addTool(s, e, write, questionWrite("question", "the question's id or key", transport.DecodeQuestionAnswer, core.AnswerQuestion))
+			addTool(s, e, closes, questionWrite("question", "the question's id or key", transport.DecodeQuestionAnswer, core.AnswerQuestion))
 		},
 		ops.OpQuestionWithdraw: func(s *sdk.Server, e ops.Entry) {
-			addTool(s, e, write, questionWrite("question", "the question's id or key", transport.DecodeQuestionWithdraw, core.WithdrawQuestion))
+			addTool(s, e, closes, questionWrite("question", "the question's id or key", transport.DecodeQuestionWithdraw, core.WithdrawQuestion))
 		},
 		ops.OpQuestionList: func(s *sdk.Server, e ops.Entry) {
 			addTool(s, e, readOnly(), func(ctx context.Context, req *sdk.CallToolRequest, in QuestionListInput) (*sdk.CallToolResult, map[string]any, error) {
