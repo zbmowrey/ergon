@@ -21,6 +21,8 @@ The design is in [01-architecture.md](01-architecture.md), the interfaces in
 | A token doing more than its scopes | every route and tool checks a scope; scopes are tested per route; tokens are stored hashed and revocable | 04, 05 |
 | Taking, holding or finishing another worker's task | leases with fencing; a claim and every write check the holder; expiry returns the task | 02 |
 | Data reaching the realtime channel that should not | channels authorise per token; payloads carry ids, not task text | 06 |
+| A stored file from a worker running as a page in the owner's session | only safe types open inline, the rest download; a sandboxing content policy, no caching (ERG-2046) | 01, 04 |
+| Input built to crash or confuse a write | text the database cannot hold and out-of-range numbers and times are refused with the field named (ERG-1748 to ERG-1811) | 02, 04 |
 | Secrets or private details in the repository | gitleaks on commits and history, a private-detail check | 09#E3 |
 | Vulnerable or malicious dependencies | OSV and licence scans, Dependabot, pinned actions and image digests, SBOM per release | 09 |
 | Workflow injection and token abuse in CI | zizmor, least-privilege `permissions`, no `pull_request_target` | 09 |
@@ -39,3 +41,4 @@ The design is in [01-architecture.md](01-architecture.md), the interfaces in
 | Date | By | Outcome |
 |---|---|---|
 | 2026-12-15 | W7-07 (agent, for the maintainer) | first assessment; no open findings |
+| 2026-12-25 | W7-12 (agent, for the maintainer) | read again for 1.0.0 against the decisions since the first: two threats added (stored files opened from the task page, hostile input to writes); trust model unchanged; no open findings. A desk review, not a penetration test |

@@ -265,15 +265,19 @@ lane with a single consumer that dies does not alert; its task shows as stuck on
   is redacted. A restore to a point before a redaction brings the content back: after any
   restore, run again every redaction made after the restore point (the replaced instance's audit
   log lists them, if it is readable).
-- **Restore drill** (before v1, then quarterly, and after any Postgres or backup-tooling change):
+- **Restore drill:** the cluster's daily restore test (owner, ERG-2063). It recovers a scratch
+  Postgres from the newest backup and archived changes, compares task, comment and audit-event
+  counts with production, fails when one is outside its limit, and deletes the scratch cluster. The
+  drill behind a release is recorded in the deployment record: date, restore point, elapsed time
+  (RTO) and data gap (RPO). A drill that was not recorded did not happen.
+- **What the drill does not prove:** that the current image starts on the restored data, or a
+  restore to a chosen time.
+- **A restore by hand**, for a real loss or to prove those two:
   1. Recover a scratch Postgres from the backups to a chosen time (point-in-time).
   2. Dump the Ergon database from it and load it into a scratch database.
   3. Start the current image against the scratch database with a scratch `APP_URL`; run the deploy
      smoke (TS-15) read-only and compare task, comment and audit-event counts with production at
      that time.
-  4. Record the date, the restore point, the elapsed time (RTO) and the data gap (RPO) in the
-     deployment record; delete the scratch databases.
-  A drill that was not recorded did not happen.
 
 ## 9. After a deploy: stability window and rollback
 
@@ -311,9 +315,9 @@ database to the point before the deploy (section 8) and accept losing the change
 | Attachments near cap | Which tasks hold the most bytes? Raise the cap by setting, or redact what should not be there |
 | 400 on every request | Client used an address or another name; use `APP_URL`'s host |
 | Migrate failed | Read the init container log; fix forward or roll back the pin (section 9); never edit the schema by hand |
-| Restore needed | Section 8, steps 1 to 3 against production instead of scratch, with the owner's go-ahead |
+| Restore needed | Section 8, "A restore by hand", steps 1 to 3 against production instead of scratch, with the owner's go-ahead |
 
-Section 10.1 holds a full entry for every row above except "Restore needed", which is section 8 and is run by the restore drill (W7-05). Each entry ends with the date it was run, on a scratch instance with the failure induced (W7-06).
+Section 10.1 holds a full entry for every row above except "Restore needed", which is section 8: its recovery is run daily by the restore drill, its start of the image on restored data has not been run (ERG-2063). Each entry ends with the date it was run, on a scratch instance with the failure induced (W7-06).
 
 ### 10.1 First runbook entries (W1-16)
 

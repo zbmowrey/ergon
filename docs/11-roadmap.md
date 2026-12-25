@@ -859,10 +859,11 @@ record. No new story; S-18 (backups and a proven restore) moved here from phase 
   entry refused for a reason of crew's making; fewer than 1 in 50 attempts flagged late while
   its worker was alive; Conductor's turns per task no higher than before.
 - **E7.2 Measures M3 to M5** (section 8) are reported from that period; M3 and M4 pass.
-- **E7.3 Restore drill on record** (10#8, S-18; moved from E4.5 by W4-17d), run in the final UAT:
-  restored to a chosen time on scratch storage; the current image starts against it; task, comment
-  and event counts match; date, restore point, time taken and data gap are recorded, and they are
-  within the targets or the targets were changed by decision. No older than 90 days at `1.0.0`.
+- **E7.3 Restore drill on record** (10#8, S-18; moved from E4.5 by W4-17d). The cluster's daily
+  restore test is the drill (owner, ERG-2063): the newest backup is restored to scratch storage and
+  the task, comment and event counts match production; date, restore point, time taken and data gap
+  are recorded, and they are within the targets or the targets were changed by decision. No older
+  than 90 days at `1.0.0`. Not asked: a start of the image on the restored data, or a chosen time.
 - **E7.4 Runbook.** Every row of 10#10 is a full entry that has been run once.
 - **E7.5 Standards.** The OSPS Level 2 report is stored (less what Q5 = A rules out, said in the
   README); every Scorecard check is at or above its v1 target in 09#2.4.
@@ -883,9 +884,11 @@ Cut on 2026-12-15 (know task 20261215-98, Ergon ERG-1239) under FT-a to FT-n of 
 the dispatcher's repository (rule 8), as W4-14 did. E7.1 counts 50 tasks, with no waiting period
 on the calendar (E7.1a); every other row is built beside it (section 6).
 
-**Status (2026-12-23).** Done: W7-01, W7-02 (the report's miscounts are fixed; the dispatcher's
-late-heartbeat log line is not installed yet), W7-03, W7-06, W7-07, W7-08, W7-10 (2026-12-24, ERG-1973). Closed by decision: W7-11 (E7.7a). Left: W7-04,
-W7-05, W7-09, W7-12, W7-13.
+**Status (2026-12-25).** Done: W7-01, W7-02 (the report's miscounts are fixed; the dispatcher's
+late-heartbeat log line was installed on 2026-12-24), W7-03, W7-04 (50 tasks, ERG-1974), W7-05 (the
+daily restore test counts, ERG-2063), W7-06, W7-07, W7-08, W7-09 (but for E7.9, which waits for the
+owner), W7-10 (2026-12-24, ERG-1973). Closed by decision: W7-11 (E7.7a). Left: W7-12, the verdicts
+and the owner's yes (ERG-1975), then W7-13.
 
 W7-03 as run: every switch is in the dispatcher's configuration. 2026-12-20, stage `pull` with
 assisted claims, lane `sonnet` (09:22 -0500), then lane `opus` two hours later (11:17);
