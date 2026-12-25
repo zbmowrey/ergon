@@ -14,7 +14,7 @@ import (
 )
 
 const getComment = `-- name: GetComment :one
-SELECT id, task_id, author, on_behalf_of, kind, body, reply_to, created_at, version, edited_at FROM comments WHERE id = $1
+SELECT id, task_id, author, on_behalf_of, kind, body, reply_to, created_at, version, edited_at, attempt_id FROM comments WHERE id = $1
 `
 
 func (q *Queries) GetComment(ctx context.Context, id uuid.UUID) (Comment, error) {
@@ -31,13 +31,14 @@ func (q *Queries) GetComment(ctx context.Context, id uuid.UUID) (Comment, error)
 		&i.CreatedAt,
 		&i.Version,
 		&i.EditedAt,
+		&i.AttemptID,
 	)
 	return i, err
 }
 
 const insertComment = `-- name: InsertComment :exec
-INSERT INTO comments (id, task_id, author, on_behalf_of, kind, body, reply_to, created_at, version)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+INSERT INTO comments (id, task_id, author, on_behalf_of, kind, body, reply_to, created_at, version, attempt_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 `
 
 type InsertCommentParams struct {
@@ -50,6 +51,7 @@ type InsertCommentParams struct {
 	ReplyTo    uuid.NullUUID
 	CreatedAt  time.Time
 	Version    int64
+	AttemptID  uuid.NullUUID
 }
 
 func (q *Queries) InsertComment(ctx context.Context, arg InsertCommentParams) error {
@@ -63,12 +65,13 @@ func (q *Queries) InsertComment(ctx context.Context, arg InsertCommentParams) er
 		arg.ReplyTo,
 		arg.CreatedAt,
 		arg.Version,
+		arg.AttemptID,
 	)
 	return err
 }
 
 const lastTaskComments = `-- name: LastTaskComments :many
-SELECT id, task_id, author, on_behalf_of, kind, body, reply_to, created_at, version, edited_at FROM comments
+SELECT id, task_id, author, on_behalf_of, kind, body, reply_to, created_at, version, edited_at, attempt_id FROM comments
 WHERE id IN (
 SELECT c.id FROM comments c WHERE c.task_id = $1 ORDER BY c.created_at DESC, c.id DESC LIMIT $2
 )
@@ -101,6 +104,7 @@ func (q *Queries) LastTaskComments(ctx context.Context, arg LastTaskCommentsPara
 			&i.CreatedAt,
 			&i.Version,
 			&i.EditedAt,
+			&i.AttemptID,
 		); err != nil {
 			return nil, err
 		}
@@ -116,30 +120,33 @@ func (q *Queries) LastTaskComments(ctx context.Context, arg LastTaskCommentsPara
 }
 
 const listTaskComments = `-- name: ListTaskComments :many
-SELECT id, task_id, author, on_behalf_of, kind, body, reply_to, created_at, version, edited_at FROM comments
+SELECT id, task_id, author, on_behalf_of, kind, body, reply_to, created_at, version, edited_at, attempt_id FROM comments
 WHERE task_id = $1
 AND ($2::text IS NULL OR kind = ANY(string_to_array($2::text, ',')))
-AND ($3::timestamptz IS NULL OR created_at > $3::timestamptz)
-AND ($4::timestamptz IS NULL OR (created_at, id) > ($4::timestamptz, $5::uuid))
+AND ($3::uuid IS NULL OR attempt_id = $3::uuid)
+AND ($4::timestamptz IS NULL OR created_at > $4::timestamptz)
+AND ($5::timestamptz IS NULL OR (created_at, id) > ($5::timestamptz, $6::uuid))
 ORDER BY created_at, id
-LIMIT $6
+LIMIT $7
 `
 
 type ListTaskCommentsParams struct {
-	TaskID   uuid.UUID
-	Kinds    sql.NullString
-	Since    sql.NullTime
-	AfterAt  sql.NullTime
-	AfterID  uuid.NullUUID
-	RowLimit int32
+	TaskID    uuid.UUID
+	Kinds     sql.NullString
+	AttemptID uuid.NullUUID
+	Since     sql.NullTime
+	AfterAt   sql.NullTime
+	AfterID   uuid.NullUUID
+	RowLimit  int32
 }
 
 // A page of one task's comments, oldest first: of the kinds named (comma separated; every kind
-// when null), added later than since, after the position (created_at, id), each when it is set.
+// when null), written in the attempt, added later than since, after the position (created_at, id), each when it is set.
 func (q *Queries) ListTaskComments(ctx context.Context, arg ListTaskCommentsParams) ([]Comment, error) {
 	rows, err := q.db.QueryContext(ctx, listTaskComments,
 		arg.TaskID,
 		arg.Kinds,
+		arg.AttemptID,
 		arg.Since,
 		arg.AfterAt,
 		arg.AfterID,
@@ -163,6 +170,7 @@ func (q *Queries) ListTaskComments(ctx context.Context, arg ListTaskCommentsPara
 			&i.CreatedAt,
 			&i.Version,
 			&i.EditedAt,
+			&i.AttemptID,
 		); err != nil {
 			return nil, err
 		}
@@ -178,22 +186,24 @@ func (q *Queries) ListTaskComments(ctx context.Context, arg ListTaskCommentsPara
 }
 
 const listTaskCommentsNewest = `-- name: ListTaskCommentsNewest :many
-SELECT id, task_id, author, on_behalf_of, kind, body, reply_to, created_at, version, edited_at FROM comments
+SELECT id, task_id, author, on_behalf_of, kind, body, reply_to, created_at, version, edited_at, attempt_id FROM comments
 WHERE task_id = $1
 AND ($2::text IS NULL OR kind = ANY(string_to_array($2::text, ',')))
-AND ($3::timestamptz IS NULL OR created_at > $3::timestamptz)
-AND ($4::timestamptz IS NULL OR (created_at, id) < ($4::timestamptz, $5::uuid))
+AND ($3::uuid IS NULL OR attempt_id = $3::uuid)
+AND ($4::timestamptz IS NULL OR created_at > $4::timestamptz)
+AND ($5::timestamptz IS NULL OR (created_at, id) < ($5::timestamptz, $6::uuid))
 ORDER BY created_at DESC, id DESC
-LIMIT $6
+LIMIT $7
 `
 
 type ListTaskCommentsNewestParams struct {
-	TaskID   uuid.UUID
-	Kinds    sql.NullString
-	Since    sql.NullTime
-	AfterAt  sql.NullTime
-	AfterID  uuid.NullUUID
-	RowLimit int32
+	TaskID    uuid.UUID
+	Kinds     sql.NullString
+	AttemptID uuid.NullUUID
+	Since     sql.NullTime
+	AfterAt   sql.NullTime
+	AfterID   uuid.NullUUID
+	RowLimit  int32
 }
 
 // ListTaskComments newest first: the same parameters, the position before the page's comments. A
@@ -202,6 +212,7 @@ func (q *Queries) ListTaskCommentsNewest(ctx context.Context, arg ListTaskCommen
 	rows, err := q.db.QueryContext(ctx, listTaskCommentsNewest,
 		arg.TaskID,
 		arg.Kinds,
+		arg.AttemptID,
 		arg.Since,
 		arg.AfterAt,
 		arg.AfterID,
@@ -225,6 +236,7 @@ func (q *Queries) ListTaskCommentsNewest(ctx context.Context, arg ListTaskCommen
 			&i.CreatedAt,
 			&i.Version,
 			&i.EditedAt,
+			&i.AttemptID,
 		); err != nil {
 			return nil, err
 		}

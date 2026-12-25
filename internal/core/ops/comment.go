@@ -57,13 +57,17 @@ func (c *Core) addComment(caller domain.Caller) func(context.Context, CommentAdd
 		if err != nil {
 			return nil, nil, err
 		}
+		attempt, err := c.authorsAttempt(ctx, caller, t)
+		if err != nil {
+			return nil, nil, err
+		}
 		var behalf *uuid.UUID
 		if caller.OnBehalfOf != "" { // step 2 let only the owner through (A-3)
 			owner := domain.OwnerActorID()
 			behalf = &owner
 		}
 		cm := domain.NewComment(domain.Comment{
-			ID: c.ports.IDs.New(), TaskID: t.ID, Author: caller.ActorID, OnBehalfOf: behalf, ReplyTo: reply, CreatedAt: now,
+			ID: c.ports.IDs.New(), TaskID: t.ID, AttemptID: attempt, Author: caller.ActorID, OnBehalfOf: behalf, ReplyTo: reply, CreatedAt: now,
 		}, in.Comment)
 		if err = c.ports.Comments.InsertComment(ctx, cm); err != nil {
 			return nil, nil, err
@@ -73,12 +77,25 @@ func (c *Core) addComment(caller domain.Caller) func(context.Context, CommentAdd
 			return nil, nil, err
 		}
 		e := &domain.Event{
-			Action: OpCommentAdd, Entity: domain.EntityComment, EntityID: cm.ID,
+			Action: OpCommentAdd, Entity: domain.EntityComment, EntityID: cm.ID, AttemptID: attempt,
 			Changes: domain.CommentChanges(cm), Reason: in.Reason,
 		}
 		out := &CommentAdded{Comment: cm, Task: t}
 		return out, []effect{{event: e, task: &out.Task}}, nil
 	}
+}
+
+// authorsAttempt is the task's open attempt when the caller holds or claimed it (02#8: the author
+// wrote the comment while working that attempt), else nil.
+func (c *Core) authorsAttempt(ctx context.Context, caller domain.Caller, t domain.Task) (*uuid.UUID, error) {
+	if t.CurrentAttemptID == nil {
+		return nil, nil
+	}
+	a, err := c.ports.Attempts.Attempt(ctx, *t.CurrentAttemptID)
+	if err != nil || !a.IsActor(caller.ActorID) {
+		return nil, err
+	}
+	return &a.ID, nil
 }
 
 // mayComment is C-08's row rule (criteria 2 and 4): a caller with produce comments on any task

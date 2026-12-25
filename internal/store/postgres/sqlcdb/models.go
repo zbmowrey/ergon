@@ -120,6 +120,7 @@ type Comment struct {
 	CreatedAt  time.Time
 	Version    int64
 	EditedAt   sql.NullTime
+	AttemptID  uuid.NullUUID
 }
 
 type Credential struct {

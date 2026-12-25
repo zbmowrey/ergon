@@ -268,7 +268,7 @@ Columns: **Tool**; **Who** (capability, or the role in the row, as in section 16
 | `task_move` | produce | D I | **`task`**; exactly one of `before` (task), `after` (task), `top` (priority), `bottom` (priority); **`expected_version`** | `task`, `priority` (OR-2 may change it) |
 | `link_add` | produce | A | **`from`**, **`to`** (tasks), **`kind`**, `note` | `link` (Link), `task` (the `from` task) |
 | `link_remove` | produce | D | **`link`** | `task` |
-| `comment_add` | produce, consume; relay with `on_behalf_of` | A | **`task`**, **`body`**, `kind` (default `note`), `reply_to`, `on_behalf_of` (`attempt` is not taken yet, W2-31a) | `comment`, `task` |
+| `comment_add` | produce, consume; relay with `on_behalf_of` | A | **`task`**, **`body`**, `kind` (default `note`), `reply_to`, `on_behalf_of` (Ergon finds the attempt itself) | `comment`, `task` |
 | `comment_edit` | the author | D I | **`comment`**, **`body`**, **`expected_version`** (the comment's), `on_behalf_of` | `comment`, `task` |
 | `attachment_add` | produce, consume | A | **`task`**, **`kind`** (any but `file`), the fields that kind needs (domain model section 9: `url`, `repo`, `ref`, `path`, `external_system`, `external_id`), `role`, `title`, `description`, `locator` | `attachment`, `task` |
 | `attachment_upload` | produce, consume | A I | **`task`**, **`file_name`**, exactly one of **`text`** or **`content_base64`** (section 10), `role`, `title`, `description` | `attachment`, `task`, `deduplicated` (AT-2) |
@@ -342,7 +342,7 @@ All need `read`; all carry `readOnlyHint: true`. Default and maximum sizes are i
 | `attempt_get` | **`attempt`** | AttemptView, `task` (TaskRef) |
 | `attempt_list` | `task`, `holder`, `claimed_by` (FX-25), `lane`, `state`, `outcome`, `lease_state`; `order` (default `last_heartbeat_at` oldest first); `limit`; `cursor` | Page of AttemptView; result fields cut to `summary` unless one `task` is named |
 | `question_list` | `state` (default `open`), `task`, `asked_by`, `limit`, `cursor` | Page of Question; open ones oldest first, the rest newest first |
-| `comment_list` | **`task`**, `kinds`, `after` (a time: added later than it), `order` (`oldest`, the default, or `newest` first), `limit`, `cursor` | Page of Comment |
+| `comment_list` | **`task`**, `kinds`, `attempt` (written in it), `after` (a time: added later than it), `order` (`oldest`, the default, or `newest` first), `limit`, `cursor` | Page of Comment |
 | `attachment_list` | **`task`**, `role`, `kind`, `include_removed`, `limit`, `cursor` | Page of Attachment |
 | `attachment_get` | **`attachment`** | Attachment |
 | `attachment_download` | **`attachment`**; `offset` and `length` (bytes, for text) | Section 10.2 |

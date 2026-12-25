@@ -62,7 +62,7 @@ func (s *Store) TaskComments(_ context.Context, q ops.CommentQuery) ([]domain.Co
 	out := []domain.Comment{}
 	for _, c := range s.rows.comments {
 		if c.TaskID == q.Task && (len(q.Kinds) == 0 || slices.Contains(q.Kinds, c.Kind)) &&
-			(q.Since == nil || c.CreatedAt.After(*q.Since)) && (q.After == nil || order(*q.After, c) < 0) {
+			(q.Attempt == nil || (c.AttemptID != nil && *c.AttemptID == *q.Attempt)) && (q.Since == nil || c.CreatedAt.After(*q.Since)) && (q.After == nil || order(*q.After, c) < 0) {
 			out = append(out, c)
 		}
 	}

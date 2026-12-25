@@ -21,12 +21,13 @@ type CommentAdded struct {
 
 // CommentListInput is comment_list's arguments (05#7).
 type CommentListInput struct {
-	Task   string   `json:"task"`
-	Kinds  []string `json:"kinds,omitempty"`
-	After  string   `json:"after,omitempty"`
-	Order  string   `json:"order,omitempty"`
-	Limit  int      `json:"limit,omitempty"`
-	Cursor string   `json:"cursor,omitempty"`
+	Task    string   `json:"task"`
+	Kinds   []string `json:"kinds,omitempty"`
+	Attempt string   `json:"attempt,omitempty"`
+	After   string   `json:"after,omitempty"`
+	Order   string   `json:"order,omitempty"`
+	Limit   int      `json:"limit,omitempty"`
+	Cursor  string   `json:"cursor,omitempty"`
 }
 
 // CommentPage is comment_list's answer: the comments in the order asked for, next_cursor when more follow,
@@ -58,7 +59,7 @@ func commentTools(core *ops.Core) map[string]func(*sdk.Server, ops.Entry) {
 				if p := (*transport.ParamError)(nil); errors.As(err, &p) {
 					return toolError(ctx, c, invalid(p.Name, p.Code, p.Problem)), CommentPage{}, nil
 				}
-				page, err := core.ListComments(ctx, c, ops.CommentList{Task: in.Task, Kinds: in.Kinds, After: after, Order: in.Order, Cursor: in.Cursor, Limit: in.Limit})
+				page, err := core.ListComments(ctx, c, ops.CommentList{Task: in.Task, Kinds: in.Kinds, Attempt: in.Attempt, After: after, Order: in.Order, Cursor: in.Cursor, Limit: in.Limit})
 				if err != nil {
 					return toolError(ctx, c, err), CommentPage{}, nil
 				}

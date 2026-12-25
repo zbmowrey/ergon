@@ -71,11 +71,9 @@ type AttemptQuery struct {
 // GetAttempt is attempt.get (O-05): one attempt by its id, with its lease state at the clock.
 func (c *Core) GetAttempt(ctx context.Context, caller domain.Caller, ref string) (AttemptGot, error) {
 	return read(ctx, c, caller, OpAttemptGet, func(ctx context.Context) (AttemptGot, error) {
-		id, err := uuid.Parse(ref)
+		id, err := attemptID(ref, "the call is not valid")
 		if err != nil {
-			return AttemptGot{}, &domain.RefusalError{Code: domain.CodeValidationFailed, Detail: "the call is not valid", Fields: []domain.FieldProblem{
-				{Field: "attempt", Code: domain.FieldMalformed, Problem: "must be an attempt's id"},
-			}}
+			return AttemptGot{}, err
 		}
 		a, err := c.ports.Attempts.Attempt(ctx, id)
 		if err != nil {
@@ -94,6 +92,17 @@ func (c *Core) GetAttempt(ctx context.Context, caller domain.Caller, ref string)
 		}
 		return AttemptGot{Attempt: c.attemptView(ctx, a, c.now(), terms), Task: t}, nil
 	})
+}
+
+// attemptID is ref as an attempt's id, or the refusal that says detail and names the argument.
+func attemptID(ref, detail string) (uuid.UUID, error) {
+	id, err := uuid.Parse(ref)
+	if err != nil {
+		return id, &domain.RefusalError{Code: domain.CodeValidationFailed, Detail: detail, Fields: []domain.FieldProblem{
+			{Field: fieldAttemptArg, Code: domain.FieldMalformed, Problem: "must be an attempt's id"},
+		}}
+	}
+	return id, nil
 }
 
 func notFoundAttempt(err error, ref string) error {

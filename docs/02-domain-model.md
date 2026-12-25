@@ -409,7 +409,7 @@ request are comments of kind `note`.
 |---|---|---|---|---|---|
 | `id` | uuid | req | S | P C O | |
 | `task_id` | ref(task) | req | S | P C O | |
-| `attempt_id` | ref(attempt) | null | S | P C O | Set when the author wrote it while working that attempt |
+| `attempt_id` | ref(attempt) | null | S | P C O | Set when the author held or claimed the task's open attempt as they wrote it. Null for a comment stored before Ergon kept it (migration 0028) |
 | `author` | ref(actor) | req | S | P C O | |
 | `on_behalf_of` | ref(actor) | null | P | P C O | Set to the owner when the body is the owner's own words, recorded by an agent (rule A-3) |
 | `kind` | enum(comment_kind) | req | P C O | P C O | Default `note`. The kinds mirror a work log: what was decided, tried, what failed, what worked, what was learned, what comes next |
@@ -990,7 +990,7 @@ dashboard each offer them under their own shapes and names, and add nothing of t
 | `task.reopen` | produce | `ready` | T-24 | A M U |
 | `link.add` | produce | The two tasks, `kind`, `note` | Section 7 | A M U |
 | `link.remove` | produce | The link | LK-4 | A M U |
-| `comment.add` | produce, consume; relay for `on_behalf_of` | Task; `body`; `kind`; `reply_to`; the attempt, if written during one | Section 8 | A M U |
+| `comment.add` | produce, consume; relay for `on_behalf_of` | Task; `body`; `kind`; `reply_to` (Ergon records the attempt, if written during one) | Section 8 | A M U |
 | `comment.edit` | the author | `body`; `expected_version` | CM-2 | A M U |
 | `attachment.add` | produce, consume | Task; a kind other than `file` with its fields; `role`; comment; attempt | Section 9 | A M U |
 | `attachment.upload` | produce, consume | Task; the bytes; `file_name`; `role`; `title`; `description`; `reason` | AT-1, AT-2. How bytes travel on each surface is for `04-api.md` and `05-mcp.md` | A M U |

@@ -2,6 +2,7 @@ package ops_test
 
 import (
 	"context"
+	"reflect"
 	"strings"
 
 	"github.com/google/uuid"
@@ -48,12 +49,30 @@ func (m *model) commentAdd(rt *rapid.T) {
 		rt.Fatalf("comment.add answered %+v for %+v", cm, in.Comment)
 	}
 	was := m.tasks[i]
+	m.namesAttempt(rt, got.Comment, was, c)
 	m.attached(rt, before, i, ops.AttachmentAdded{Task: got.Task, Attachment: domain.Attachment{TaskID: got.Comment.TaskID}})
 	if got.Task.Status != was.Status {
 		rt.Fatalf("comment.add moved the task from %s to %s", was.Status, got.Task.Status)
 	}
 	m.events[len(m.events)-1] = modelEvent{task: was.ID, action: ops.OpCommentAdd, entity: domain.EntityComment}
 	m.comments = append(m.comments, got.Comment)
+}
+
+// namesAttempt wants cm to name the open attempt of t when c holds or claimed it, else none.
+func (m *model) namesAttempt(rt *rapid.T, cm domain.Comment, t domain.Task, c domain.Caller) {
+	want := t.CurrentAttemptID
+	if want != nil {
+		a, err := m.h.Store.Attempt(context.Background(), *want)
+		if err != nil {
+			rt.Fatalf("attempt %s: %v", want, err)
+		}
+		if !a.IsActor(c.ActorID) {
+			want = nil
+		}
+	}
+	if !reflect.DeepEqual(cm.AttemptID, want) {
+		rt.Fatalf("comment.add names attempt %v; the model has %v", cm.AttemptID, want)
+	}
 }
 
 // drawReply sometimes makes in reply to a comment: one of task i's, which is accepted, or one of

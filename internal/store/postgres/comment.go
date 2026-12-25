@@ -20,7 +20,7 @@ var _ ops.CommentStore = (*Store)(nil)
 func (s *Store) InsertComment(ctx context.Context, c domain.Comment) error {
 	return s.q(ctx).InsertComment(ctx, sqlcdb.InsertCommentParams{
 		ID: c.ID, TaskID: c.TaskID, Author: c.Author, OnBehalfOf: nuuid(c.OnBehalfOf), Kind: c.Kind, Body: c.Body,
-		ReplyTo: nuuid(c.ReplyTo), CreatedAt: c.CreatedAt, Version: c.Version,
+		ReplyTo: nuuid(c.ReplyTo), CreatedAt: c.CreatedAt, Version: c.Version, AttemptID: nuuid(c.AttemptID),
 	})
 }
 
@@ -43,7 +43,10 @@ func (s *Store) Comment(ctx context.Context, id uuid.UUID) (domain.Comment, erro
 
 // TaskComments reads a page of one task's comments, oldest or newest first, in one statement.
 func (s *Store) TaskComments(ctx context.Context, q ops.CommentQuery) ([]domain.Comment, error) {
-	p := sqlcdb.ListTaskCommentsParams{TaskID: q.Task, RowLimit: int32(min(q.Limit, domain.PageMax+1))} //nolint:gosec // at most PageMax and the one that tells of more
+	p := sqlcdb.ListTaskCommentsParams{
+		TaskID: q.Task, AttemptID: nuuid(q.Attempt),
+		RowLimit: int32(min(q.Limit, domain.PageMax+1)), //nolint:gosec // at most PageMax and the one that tells of more
+	}
 	if len(q.Kinds) > 0 {
 		p.Kinds = sql.NullString{String: strings.Join(q.Kinds, ","), Valid: true}
 	}
@@ -86,7 +89,7 @@ func (s *Store) LastComments(ctx context.Context, task uuid.UUID, n int) ([]doma
 
 func commentOf(r sqlcdb.Comment) domain.Comment {
 	return domain.Comment{
-		ID: r.ID, TaskID: r.TaskID, Author: r.Author, OnBehalfOf: puuid(r.OnBehalfOf), Kind: r.Kind, Body: r.Body,
+		ID: r.ID, TaskID: r.TaskID, AttemptID: puuid(r.AttemptID), Author: r.Author, OnBehalfOf: puuid(r.OnBehalfOf), Kind: r.Kind, Body: r.Body,
 		ReplyTo: puuid(r.ReplyTo), CreatedAt: r.CreatedAt.UTC(), EditedAt: editedAt(r.EditedAt), Version: r.Version,
 	}
 }

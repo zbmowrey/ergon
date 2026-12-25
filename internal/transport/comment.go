@@ -8,10 +8,10 @@ import (
 	"github.com/zbmowrey/ergon/internal/core/ops"
 )
 
-// CommentJSON is c as the fields of 02#8; attempt_id and edited_at are null until they exist.
+// CommentJSON is c as the fields of 02#8; attempt_id is null outside an attempt, edited_at until an edit.
 func CommentJSON(c domain.Comment) map[string]any {
 	return map[string]any{
-		"id": c.ID.String(), fieldTaskID: c.TaskID.String(), fieldAttemptID: nil, fieldAuthor: c.Author.String(),
+		"id": c.ID.String(), fieldTaskID: c.TaskID.String(), fieldAttemptID: orNil(c.AttemptID), fieldAuthor: c.Author.String(),
 		fieldOnBehalfOf: orNil(c.OnBehalfOf), fieldKind: c.Kind, fieldBody: c.Body, "reply_to": orNil(c.ReplyTo),
 		fieldCreatedAt: wire(c.CreatedAt), "edited_at": orNil(c.EditedAt), "version": c.Version,
 	}
@@ -31,18 +31,15 @@ func DecodeCommentEdit(comment string, raw map[string]json.RawMessage) (ops.Comm
 	dest := map[string]any{
 		fieldBody: &in.Body, domain.FieldExpectedVersion: &in.ExpectedVersion, fieldReason: &in.Reason, fieldOnBehalfOf: &behalf,
 	}
-	err := decodeNamed(raw, dest, named{ergon: commentSetByErgon, later: commentLater, op: "comment.edit", row: "a comment", what: commentWhat})
+	err := decodeNamed(raw, dest, named{ergon: commentSetByErgon, op: "comment.edit", row: "a comment", what: commentWhat})
 	if err != nil || behalf == nil {
 		return in, "", err
 	}
 	return in, *behalf, nil
 }
 
-// commentSetByErgon are fields a caller never writes (OP-6); commentLater waits for attempts.
-var (
-	commentSetByErgon = []string{"id", fieldTaskID, fieldAttemptID, "author", fieldCreatedAt, "edited_at", "version"} //nolint:gochecknoglobals // a read-only list of names
-	commentLater      = []string{"attempt"}                                                                           //nolint:gochecknoglobals // a read-only list of names
-)
+// commentSetByErgon are fields a caller never writes (OP-6), and attempt: Ergon finds the author's own.
+var commentSetByErgon = []string{"id", fieldTaskID, fieldAttemptID, "attempt", "author", fieldCreatedAt, "edited_at", "version"} //nolint:gochecknoglobals // a read-only list of names
 
 // CommentAfter reads comment.list's after, the same on REST and MCP: an RFC 3339 time, nil when
 // it is left out; a *ParamError when it is not one.
@@ -66,7 +63,7 @@ func DecodeCommentAdd(task string, raw map[string]json.RawMessage) (ops.CommentA
 	dest := map[string]any{
 		fieldKind: &in.Comment.Kind, fieldBody: &in.Comment.Body, "reply_to": &in.Comment.ReplyTo, fieldReason: &in.Reason, fieldOnBehalfOf: &behalf,
 	}
-	err := decodeNamed(raw, dest, named{ergon: commentSetByErgon, later: commentLater, op: "comment.add", row: "a comment", what: commentWhat})
+	err := decodeNamed(raw, dest, named{ergon: commentSetByErgon, op: "comment.add", row: "a comment", what: commentWhat})
 	if err != nil || behalf == nil {
 		return in, "", err
 	}

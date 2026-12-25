@@ -18,7 +18,7 @@ func TestDecodeCommentAddReadsTheMembersAndNamesTheOthers(t *testing.T) {
 		t.Fatalf("DecodeCommentAdd: %+v %q %v", in, behalf, err)
 	}
 	for member, want := range map[string]domain.Code{
-		"author": domain.CodeFieldNotWritable, "attempt": domain.CodeValidationFailed, "nope": domain.CodeValidationFailed, "body": domain.CodeValidationFailed,
+		"author": domain.CodeFieldNotWritable, "attempt": domain.CodeFieldNotWritable, "nope": domain.CodeValidationFailed, "body": domain.CodeValidationFailed,
 	} {
 		_, _, err := transport.DecodeCommentAdd("ERG-1", map[string]json.RawMessage{member: json.RawMessage(`1`)})
 		if r, ok := domain.RefusalOf(err); !ok || r.Code != want || r.Fields[0].Field != member {
