@@ -558,6 +558,10 @@ malformed request, an unsupported protocol version, a header that does not match
 (-32020). HTTP answers come before MCP: 401 (no valid token), 403 (cross-origin), 405 (`GET`,
 `DELETE`), 413 (body over 4 MiB).
 
+A bug that panics inside a request costs that request only (ERG-2225): a tool answers `internal`,
+a resource, a prompt or a list the JSON-RPC internal error (-32603), and the server goes on. The
+log line has the method, the tool and the stack, never the arguments.
+
 ## 14. Parity with the API
 
 Every operation of section 16 is on both surfaces unless 16.2 says otherwise (D-03). The REST
