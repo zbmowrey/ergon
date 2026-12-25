@@ -56,6 +56,7 @@ func newLimited(core *ops.Core, cfg transport.Config, limit transport.Limit) htt
 	if cfg.Rates != nil {
 		server.AddReceivingMiddleware(rateTools(cfg.Rates))
 	}
+	server.AddReceivingMiddleware(recoverCalls()) // around all but the observer, which counts a panic as an error
 	if cfg.OnTool != nil {
 		server.AddReceivingMiddleware(observeTools(cfg.OnTool))
 	}
