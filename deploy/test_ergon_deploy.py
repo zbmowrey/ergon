@@ -424,6 +424,20 @@ class RollBackTest(Base):
         self.assertEqual(d.read_pin(self.store.path.read_text(), IMAGE), NEW)
         self.assertEqual(self.state.load().get("refused", []), [])
 
+    def test_a_pod_that_finishes_after_the_pin_rolls_back(self) -> None:
+        """An evicted pod of the new release fails it, though its replacement is healthy: seen after
+        the rollout (look 3) or only after the window (look 9; it began and ended between looks)."""
+        for since in (3, 9):
+            with self.subTest(since=since):
+                self.setUp()
+                dep = self.deployer()
+                look = dep.cluster.pods
+                dep.cluster.pods = lambda look=look, dep=dep, since=since: [
+                    *look(), *([finished(NEW.digest, "Failed")] if dep.cluster.looks >= since else [])]
+                self.assertEqual(dep.apply(), 1)
+                self.assertEqual(d.read_pin(self.store.path.read_text(), IMAGE), OLD)
+                self.assertIn("ergon-left: finished during the deploy", self.reports[-1])
+
     def test_a_failed_smoke_puts_the_previous_pin_back(self) -> None:
         self.assertEqual(self.deployer({"/mcp": 401}).apply(), 1)
         self.assertEqual(d.read_pin(self.store.path.read_text(), IMAGE), OLD)
