@@ -50,6 +50,23 @@ type secretContext struct{ context.Context }
 
 func (secretContext) Value(any) any { panic("made-up-secret-7f3a") }
 
+// A crash while publishing fails the job with the type of the value, so neither the log nor the
+// failed job holds its text (ERG-2425).
+func TestACrashWhilePublishingKeepsNoTextOfIt(t *testing.T) {
+	sink := capturedLog(t)
+
+	err := realtime.Publish{}.Handle(secretContext{context.Background()})
+
+	lines := sink.All(t)
+	if err == nil || len(lines) != 1 {
+		t.Fatalf("want a failed job and one log line, got %v and %v", err, lines)
+	}
+	kept := err.Error() + fmt.Sprint(lines)
+	if lines[0]["panic"] != "a string, not shown" || !strings.Contains(err.Error(), "a string, not shown") || strings.Contains(kept, "made-up-secret") {
+		t.Errorf("kept %s; want the type of the value and no text of it", kept)
+	}
+}
+
 // A crash while queueing logs how many signals were lost and the type of the value, not its text,
 // which may quote a task or a token (ERG-2425).
 func TestACrashWhileQueueingLogsNoTextOfIt(t *testing.T) {

@@ -3,8 +3,6 @@ package mcp
 import (
 	"context"
 	"fmt"
-	"runtime"
-	"strings"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -29,7 +27,7 @@ func recoverCalls() sdk.Middleware {
 				if isTool && classes[call.Params.Name] != "" {
 					what += " " + call.Params.Name
 				}
-				failure := fmt.Errorf("%s panicked: %w\n%s", what, panics.Cause(p), callStack())
+				failure := fmt.Errorf("%s panicked: %w\n%s", what, panics.Cause(p), panics.Stack())
 				if isTool {
 					res, err = toolError(ctx, caller(call), failure), nil
 					return
@@ -37,21 +35,6 @@ func recoverCalls() sdk.Middleware {
 				res, err = nil, rpcError(ctx, callerOf(req.GetExtra()), "", failure)
 			}()
 			return next(ctx, method, req)
-		}
-	}
-}
-
-// callStack is the panicking goroutine's calls, a function and its line each. debug.Stack would
-// add the words each call was passed, and a number among a tool's arguments would show there.
-func callStack() string {
-	pcs := make([]uintptr, 64)
-	frames := runtime.CallersFrames(pcs[:runtime.Callers(3, pcs)]) // from the panic on: not Callers, callStack or the deferred function
-	var b strings.Builder
-	for {
-		f, more := frames.Next()
-		fmt.Fprintf(&b, "%s\n\t%s:%d\n", f.Function, f.File, f.Line)
-		if !more {
-			return b.String()
 		}
 	}
 }

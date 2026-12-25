@@ -78,7 +78,7 @@ func (Adapter) Committed(ctx context.Context, signals []ops.Signal) {
 	}
 	defer func() {
 		if p := recover(); p != nil {
-			slog.ErrorContext(ctx, "signals not queued", "count", len(signals), "panic", panics.Cause(p))
+			slog.ErrorContext(ctx, "signals not queued", "count", len(signals), "panic", panics.Cause(p), "stack", panics.Stack())
 		}
 	}()
 	queuedAt := date.Now(ctx)
@@ -115,8 +115,17 @@ func (Publish) JobOptions() queue.Options {
 	return queue.Options{Tries: 1, Timeout: 10 * time.Second}
 }
 
-// Handle drops a signal older than MaxAge and publishes any other once (R4).
-func (j Publish) Handle(ctx context.Context) error {
+// Handle drops a signal older than MaxAge and publishes any other once (R4). A panic fails the
+// job here: the worker would log its value and store it with the failed job.
+func (j Publish) Handle(ctx context.Context) (err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			metrics.SignalPublishFailures.Inc()
+			cause := panics.Cause(p)
+			slog.ErrorContext(ctx, "signal not published", "action", j.Envelope.Action, "panic", cause, "stack", panics.Stack())
+			err = queue.Fail(cause)
+		}
+	}()
 	age := date.Now(ctx).Sub(j.QueuedAt)
 	metrics.SignalPickupAge.Observe(age.Seconds())
 	if age > MaxAge {
