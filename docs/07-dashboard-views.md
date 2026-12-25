@@ -246,6 +246,8 @@ day's, so it has 23 or 25 hours when the clocks change; a day that has not begun
   `ended_at` falls in the day, latest end first, 50 listed and all counted by their end. A run is not
   a task and is in none of the page's totals (RU-1). Each shows job, title, model, state and outcome.
   An open run with no report for 30 minutes, two missed under SR-6, is counted as "silent", not as running.
+  One that waits for somebody stays counted as such, and the count says how many of those are also
+  silent: "2 needs somebody (1 also silent)". No run is counted twice (ERG-2347).
   The section gives the age of the last report, judged at the time the page was read: "no scheduler
   has ever reported", or that the feed may be disconnected when a run is open and nothing came for 30
   minutes. With no run open an old report proves nothing, and the page says that.
