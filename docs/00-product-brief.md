@@ -220,10 +220,11 @@ owner-only actions (delete, redact, settings) are deliberately not available as 
 
 One program in one container image, run as four processes (database migration, web, background
 worker, live-update server) on a Kubernetes cluster on your private network, with PostgreSQL
-beside it. In v1 only devices on that network can reach it. Backups are continuous; a restore is
-rehearsed before Ergon carries real work, with targets of at most 5 minutes of data lost and
-1 hour to restore (provisional until measured). Only a signed release reaches the cluster, and a
-new release is rolled back if it is not stable (`10-hosting-and-deploy.md`).
+beside it. In v1 only devices on that network can reach it. Backups are continuous; every
+day the cluster restores the newest one to scratch storage and compares its counts with
+production, with provisional targets of at most 5 minutes of data lost and 1 hour to restore.
+Only a signed release reaches the cluster, and a new release is rolled back if it is not stable
+(`10-hosting-and-deploy.md`).
 
 If Ergon is down, work does not stop: Conductor falls back to its files, keeps a journal, and
 replays it when Ergon returns (`08-conductor-integration.md` section 11).
@@ -250,10 +251,10 @@ replays it when Ergon returns (`08-conductor-integration.md` section 11).
 | 1 | Foundations | Public repository with every guard rail proven, automated releases, a skeleton running on the cluster, the framework risk check passed | Create the repository and its release credentials; run the secrets script once; allow the deploy step to update one file. A failed risk check comes back to you |
 | 2 | Task core | The task record, its history, statuses, identities and tokens, over REST and MCP together | |
 | 3 | Filing | Search, batches, files, the bundle. Conductor files real tasks in Ergon; files still dispatch them | |
-| 4 | Queue and dispatch | Claim, lease, heartbeat, results, questions, review; outage journal; a restore rehearsed; alerts live. Then Ergon starts handing out real work, one lane first | You are told the day of the switch |
+| 4 | Queue and dispatch | Claim, lease, heartbeat, results, questions, review; outage journal; alerts live. Then Ergon starts handing out real work, one lane first | You are told the day of the switch |
 | 5 | Dashboard | List, Board, detail pane, Waiting on me, live updates, break-glass edits | |
 | 6 | Flow | Stuck and slow markers, Workers, Flow numbers, saved views, thresholds | |
-| 7 | v1 | The new way of working has held for 50 tasks; version 1.0.0 | **The yes for 1.0.0** |
+| 7 | v1 | The new way of working has held for 50 tasks; the daily restore test on record; version 1.0.0 | **The yes for 1.0.0** |
 
 Each phase has an exit test that is fixed now and cannot be softened later without a recorded
 decision (`11-roadmap.md` sections 3 to 6). Every phase ends in a release that runs on the

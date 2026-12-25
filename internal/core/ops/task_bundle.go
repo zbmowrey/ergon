@@ -194,7 +194,9 @@ func (c *Core) bundleEarlier(ctx context.Context, b *domain.Bundle) error {
 func (c *Core) bundleQuestions(ctx context.Context, b *domain.Bundle) error {
 	views, err := c.taskQuestions(ctx, &b.Task)
 	for _, v := range views {
-		b.Questions = append(b.Questions, domain.BundleQuestion{Question: v.Question, AskedBy: v.AskedBy, AnsweredBy: v.AnsweredBy})
+		b.Questions = append(b.Questions, domain.BundleQuestion{
+			Question: v.Question, AskedBy: v.AskedBy, AnsweredBy: v.AnsweredBy, AnsweredOnBehalfOf: v.AnsweredOnBehalfOf,
+		})
 	}
 	return err
 }

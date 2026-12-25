@@ -86,7 +86,7 @@ from the server ("no heartbeat for 14 min", O-08 criterion 3).
 
 **Filters** (all combinable, ANDed; O-02 criterion 1): status (default: every open status), status
 group, priority, type, tag, project, repo, lane, holder, parent (`none` = top level), flag,
-attention, waiting on me, eligible, due before, created after, closed after (closed tasks appear
+attention, waiting on me, due before, created after, closed after (closed tasks appear
 only when a closed status or "closed after" is chosen). Text search covers key, title and
 description in the List; the full `task.search` (comments, contract, questions) is "search
 everything" in the search box's menu.
@@ -157,7 +157,8 @@ with a note, for a question that no longer needs an answer; RF-02), and opening 
 **answer form** for a question (`question.answer` with `chosen_option` and the owner's words)
 ships in v1: the owner may answer here or in the detail pane, as well as through Conductor (owner,
 Q-CI-2 = B, 2026-12-11). The answer reaches the worker by the same path either way
-(`08-conductor-integration.md` 8.1).
+(`08-conductor-integration.md` 8.1). When a question was closed elsewhere before the form was sent,
+the refusal stays above the list, with the question's key, after its form is gone.
 
 **Live:** an answer, approval or review decision made anywhere removes the item live (O-10
 criterion 3). **Empty:** "Nothing is waiting on you." with the count 0.

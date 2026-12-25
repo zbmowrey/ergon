@@ -69,7 +69,7 @@ func (s *Store) TaskAttachments(_ context.Context, task uuid.UUID) ([]domain.Att
 // ListAttachments returns a page of one task's attachments, oldest first.
 func (s *Store) ListAttachments(_ context.Context, q ops.AttachmentQuery) ([]domain.Attachment, error) {
 	out := s.attachmentsWhere(q)
-	return out[:min(len(out), max(q.Limit, 0), domain.PageMax)], nil
+	return out[:min(len(out), max(q.Limit, 0), domain.PageMax+1)], nil // the one past PageMax tells of more
 }
 
 // attachmentsWhere is every attachment q matches, oldest first; q.Limit is not applied.

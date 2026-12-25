@@ -14,6 +14,7 @@ import (
 	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
 	"github.com/zbmowrey/ergon/internal/harness"
+	"github.com/zbmowrey/ergon/internal/transport"
 )
 
 // The questions' acceptance criteria (C-10, C-11, P-19 and rule Q-7; W4-06) on REST and on MCP,
@@ -348,7 +349,7 @@ func TestP19_AC1_ARelayedAnswerIsKeptVerbatimOnTheOwnersBehalf(t *testing.T) {
 		}
 		got := c.questions(key, "answered")
 		if at(got, 0, "answer") != verbatim || at(got, 0, "answered_by") != "conductor" || at(got, 0, "answered_on_behalf_of") != domain.OwnerHandle ||
-			at(got, 0, "answered_at") != c.s.h.Clock.Now().UTC().Format(time.RFC3339) {
+			at(got, 0, "answered_at") != c.s.h.Clock.Now().UTC().Format(transport.TimeFormat) {
 			t.Errorf("the relayed answer: %v", got)
 		}
 	})

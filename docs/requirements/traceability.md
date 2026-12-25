@@ -289,7 +289,7 @@ a story in work or done with no test; CT-2 a test that names a criterion that do
 | 1 | done |
 | 2 | done |
 | 3 | done |
-| 4 | open |
+| 4 | done |
 | 5 | done |
 | 6 | done |
 | 7 | open |

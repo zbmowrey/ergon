@@ -427,9 +427,7 @@ naming them: a filter that is silently ignored returns the wrong tasks
 | `deleted` | `exclude` (default): soft-deleted tasks are left out; `include`: live and deleted; `only`: deleted ones. `include` and `only` need `admin` (403 `forbidden` otherwise) |
 | `created_by` | Actor handle |
 | `flag`, `attention` | Has any of the flags, by code (`02-domain-model.md` section 15); attention `slow` or `stuck` (derived, `02-domain-model.md` section 15) |
-| `eligible` | true or false (CL-1 without the caller's part) |
 | `waiting_on_owner` | `true`: waits on the owner (`02-domain-model.md` section 15); `false`: does not; left out: both |
-| `linked_to`, `link_kind` | Tasks with a link of that kind to that task, either direction |
 | `external_ref` | Exact |
 | `created_after`, `created_before`, `updated_after`, `closed_after`, `due_before` | Times |
 | `view` | `summary` (default) or `full` (7.3) |

@@ -50,7 +50,7 @@ func (s *Store) TaskAttachments(ctx context.Context, task uuid.UUID) ([]domain.A
 func (s *Store) ListAttachments(ctx context.Context, q ops.AttachmentQuery) ([]domain.Attachment, error) {
 	p := sqlcdb.PageTaskAttachmentsParams{
 		TaskID: q.Task, Kind: nstr(q.Kind), Role: nstr(q.Role), WithRemoved: q.Removed,
-		RowLimit: int32(min(q.Limit, domain.PageMax)), //nolint:gosec // at most PageMax
+		RowLimit: int32(min(q.Limit, domain.PageMax+1)), //nolint:gosec // at most PageMax and the one that tells of more
 	}
 	if q.After != nil {
 		p.AfterAt = sql.NullTime{Time: q.After.CreatedAt, Valid: true}
