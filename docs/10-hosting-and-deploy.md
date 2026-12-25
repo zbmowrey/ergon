@@ -257,8 +257,8 @@ lane with a single consumer that dies does not alert; its task shows as stuck on
 ## 8. Backup and restore
 
 - **What:** Postgres only (D-36). Continuous WAL archiving plus a daily base backup gives
-  the means for point-in-time recovery; target RPO 5 minutes, RTO 1 hour (provisional; the daily
-  drill measures both for the newest backup, not for a chosen time).
+  the means for point-in-time recovery; target RPO 5 minutes, RTO 1 hour (provisional; measured
+  once, on 2026-12-24, by a drill started by hand, for the newest backup and not a chosen time).
 - **Retention: 30 days** (provisional, FX-33), and it bounds how long erased content survives.
   Redaction (E-7) deletes an attachment's bytes, and overwrites a field, in the live database at
   once; copies stay in the WAL archive and base backups until retention runs out, then are gone.
@@ -302,7 +302,8 @@ window fails on any error line, since no earlier window has recorded the error k
 the rollout, the smoke or the window fails, and refuses that version from then on. This is safe when the release notes
 say the previous image runs against the migrated schema (migrations are additive by default,
 `03-definition-of-done.md`). When a release says it cannot, roll forward with a fix, or restore the
-database to the point before the deploy (section 8) and accept losing the changes made since.
+database to the point before the deploy (section 8, "A restore by hand": not yet proven) and accept
+losing the changes made since.
 
 ## 10. Runbook outline
 

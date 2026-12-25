@@ -25,7 +25,7 @@ each, the phase of every story, and the task cut of phase 1. It moves into the p
 | 1 | Foundations | A public repo with every guard rail proven to bite, automated releases, a signed image running on a cluster, and a walking skeleton that has passed the framework risk check | 5 | |
 | 2 | Task core on both surfaces | The task record with its audit events, state machine, identities and tokens, reachable over REST and MCP in step | 24 | |
 | 3 | Filing | Everything the Producer needs: search, batches, files, the context bundle and the brief. The dispatcher files real tasks in Ergon | 10 | **G1**: cut-over stage 1 (register) |
-| 4 | Queue and dispatch | Claim, lease, heartbeat, results, questions, review; the dispatcher's pull loop, outage journal and reconcile; backups drilled and alerts live | 29 | **G2**: cut-over stage 2 (pull), one lane first |
+| 4 | Queue and dispatch | Claim, lease, heartbeat, results, questions, review; the dispatcher's pull loop, outage journal and reconcile; continuous backups and alerts live | 29 | **G2**: cut-over stage 2 (pull), one lane first |
 | 5 | Dashboard | List, board, detail pane, waiting-on-me, live updates, break-glass edits, accessible | 16 | |
 | 6 | Flow observability | Stuck and slow markers, workers view, flow numbers, saved views, thresholds | 9 | |
 | 7 | v1 | Stage 2 has held under real work; hardening is on record; `1.0.0` is tagged | none | Stage 3 (direct) by its own measurement, after v1 |
@@ -861,7 +861,7 @@ record. No new story; S-18 (backups and a proven restore) moved here from phase 
 - **E7.2 Measures M3 to M5** (section 8) are reported from that period; M3 and M4 pass.
 - **E7.3 Restore drill on record** (10#8, S-18; moved from E4.5 by W4-17d). The cluster's daily
   restore test is the drill (owner, ERG-2063): the newest backup is restored to scratch storage and
-  the task, comment and event counts match production; date, restore point, time taken and data gap
+  the task, comment and event counts match production within its limits; date, restore point, time taken and data gap
   are recorded, and they are within the targets or the targets were changed by decision. No older
   than 90 days at `1.0.0`. Not asked: a start of the image on the restored data, or a chosen time.
 - **E7.4 Runbook.** Every row of 10#10 is a full entry that has been run once.
@@ -907,7 +907,7 @@ assisted claims, lane `sonnet` (09:22 -0500), then lane `opus` two hours later (
 | **W7-09** | sonnet/medium | W7-07, W7-08 | E7.5, E7.9; 09#2.4; ERG-1039 | Scorecard at v1: the OSPS report (already stored by `scheduled.yml`) run at Level 2; `scorecard-floor.json` raised to every v1 target of 09#2.4 (Branch-Protection back to 4, E7.9; CII-Best-Practices 5 once the owner has registered the badge, an outward act; Maintained under P7-b) | `just scorecard-floor` green at the v1 targets; the stored report shows Level 2 less what Q5 = A rules out |
 | **W7-10** | sonnet/medium | a Laravel Go release after the pinned one | E7.6; B8; S-29 criterion 2; PH-09 | The upgrade drill: bump the framework pin by the documented steps (D-26); no file under `internal/` changes and the suites pass. If no release exists by W7-12, PH-09 applies and the verdict says so | B8 passed and recorded, S-29 done, or PH-09 recorded in W7-12's verdict |
 | **W7-11** | opus/medium | W7-03 | E7.7; 08#12 stage 3 entry | *(know)* The stage 3 measurement: the tokens the Ergon tools add to a worker's context, prompt-cache sharing across workers started at different times, and a 10-task trial in which every result arrives as the worker's own call or through the fallback | The result recorded as go or stay, with the token number the owner is asked to accept |
-| **W7-12** | opus/medium | W7-04 to W7-11 | E7.1 to E7.9; DOD-P-1 to DOD-P-9; FT-c, FT-j | Phase 7's exit as the final UAT: the newest recorded run of the daily restore test cited (E7.3, no older than 90 days at `1.0.0`), one green `property-long` on the exit commit, `decisions.md` swept (FT-d), S-18 and phase 7 `done` in traceability, evidence and review | A verdict per E7 line; the owner's yes for `1.0.0` asked (section 11) |
+| **W7-12** | opus/medium | W7-04 to W7-11 | E7.1 to E7.9; DOD-P-1 to DOD-P-9; FT-c, FT-j | Phase 7's exit as the final UAT: the newest recorded run of the daily restore test cited (E7.3, no older than 90 days at `1.0.0`), one green `property-long` on the exit commit, `decisions.md` swept (FT-d), S-18 and phase 7 `done` in traceability (S-18 first needs a way to count proof from outside this repository, ERG-2224), evidence and review | A verdict per E7 line; the owner's yes for `1.0.0` asked (section 11) |
 | **W7-13** | sonnet/low | W7-12 and the owner's yes | E7.8; PH-11 | Release `1.0.0` (release-please `Release-As`), outside a pin-poller window (FT-k); the deploy's stability window passes | `v1.0.0` tagged, signed and running on the cluster |
 
 **Decisions of this cut** (worker defaults the owner may overrule):
@@ -999,7 +999,7 @@ someone's judgement. It is kept because the item's hypothesis names it.
 | Commit to fresh props, 2 s (06#7) | W1-17 (R1), confirmed at E5.3 |
 | MCP and bundle budgets (05#9, 05#10, 04#8) | E3.2 |
 | Attachment limit 25 MB with flat memory (AT-1; the owner accepted 25 MB) | W1-08 (B3), confirmed at E3.5 |
-| Restore targets: 5 minutes lost, 1 hour to restore (10#8) | E7.3, for the newest backup; not measured for a chosen time |
+| Restore targets: 5 minutes lost, 1 hour to restore (10#8) | E7.3, for the newest backup only |
 | Late heartbeat, 10 minutes (DV-01), and the dispatcher's own tab rule | E7.1 ("fewer than 1 in 50") |
 | List speed with 1,000 tasks (07#12) | E5.3 |
 | Test-strength floors (03#6) | Hold from the first commit; raised by ratchet at each exit (DOD-P-4) |
