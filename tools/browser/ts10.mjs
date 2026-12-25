@@ -166,6 +166,32 @@ async function main() {
             pass('withdraws a question by keyboard' + (narrow ? ', 360 px wide' : ''), asked.key + ' from ' + back);
         }
         await page.setViewportSize({ width: 1280, height: 720 });
+        // ERG-2324: a question closed elsewhere while its form is open: the refusal stays on the page
+        // when the form goes, on Waiting on me and on the task page.
+        const refuseRefresh = (r) =>
+            r.request().method() === 'GET' && r.request().headers()['x-inertia'] ? r.abort() : r.continue();
+        for (const back of ['waiting', 't/' + moot.key]) {
+            for (const [verb, box] of [['Answer', '#answer-'], ['Withdraw', '#withdraw-note-']]) {
+                const asked = await api('POST', '/tasks/' + moot.key + '/questions', { body: verb + ' too late?' });
+                // No live refresh before the submit, so the form is still there to be refused.
+                await page.route(base + '/' + back + '*', refuseRefresh);
+                await page.goto(base + '/' + back);
+                if (verb === 'Withdraw') await page.getByText('Withdraw ' + asked.key + '…').click();
+                await page.fill(box + asked.key, 'Too late.');
+                await api('POST', '/questions/' + asked.key + '/withdraw', { note: 'Closed elsewhere.' });
+                await page.getByRole('button', { name: verb + ' ' + asked.key, exact: true }).click();
+                await page.locator(box + asked.key).waitFor({ state: 'detached' });
+                const kept = page.getByRole('alert').filter({ hasText: asked.key + ':' });
+                await kept.waitFor();
+                await page.unroute(base + '/' + back + '*', refuseRefresh);
+                const refetched = page.waitForResponse((r) => r.url().startsWith(base + '/' + back) && r.request().method() === 'GET');
+                await api('POST', '/tasks/' + moot.key + '/comments', { body: 'A change that refreshes the page.' });
+                await (await refetched).finished();
+                await kept.waitFor();
+                pass('keeps the refusal of a closed question', verb.toLowerCase() + ' ' + asked.key + ' on ' + back);
+            }
+        }
+        await audit(page, 'a refusal kept');
         await page.goto(base + '/settings');
         await audit(page, 'Settings');
         await keyboardWalk(page, 'Settings');

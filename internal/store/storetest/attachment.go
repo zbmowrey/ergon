@@ -23,6 +23,7 @@ var attachmentCases = []struct { //nolint:gochecknoglobals // a read-only table 
 	{"AFileKeepsItsFieldsAndIsFoundByChecksum", fileFields},
 	{"AnAttachmentUpdateWritesRoleTitleDescriptionAndRemoval", attachmentUpdate},
 	{"AttachmentPagesFilterByKindRoleAndRemoval", attachmentPages},
+	{"AFullAttachmentPageTellsOfTheNext", attachmentFullPage},
 	{"BlobRoundTripsEverySize", blobRoundTrip},
 	{"BlobNeverStoredReadsEmpty", blobMissing},
 	{"BlobRollsBackWithItsUnit", blobRollsBack},
@@ -171,6 +172,24 @@ func attachmentPages(t *testing.T, s Subject) {
 		if got := ids(c.q); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
 		}
+	}
+}
+
+// attachmentFullPage: a task with one attachment more than the largest page gives that one too when
+// the core asks for a page and one more, which is how attachment.list knows that more follow.
+func attachmentFullPage(t *testing.T, s Subject) {
+	tk := newTask(t, 1, domain.Input{})
+	all := make([]domain.Attachment, domain.PageMax+1)
+	for i := range all {
+		all[i] = domain.Attachment{
+			ID: uuid.Must(uuid.NewV7()), TaskID: tk.ID, Kind: domain.AttachmentLink, Role: domain.RoleContext,
+			URL: new("https://example.com/spec"), AddedBy: domain.OwnerActorID(), CreatedAt: at,
+		}
+	}
+	attach(t, s, []domain.Task{tk}, all...)
+	got, err := s.Attachments.ListAttachments(context.Background(), ops.AttachmentQuery{Task: tk.ID, Limit: domain.PageMax + 1})
+	if err != nil || !reflect.DeepEqual(got, all) {
+		t.Errorf("ListAttachments: %d %v, want all %d in order", len(got), err, len(all))
 	}
 }
 

@@ -57,11 +57,13 @@ type BundleComment struct {
 	Author  string
 }
 
-// BundleQuestion is a question and its asker's and answerer's handles.
+// BundleQuestion is a question and the handles of its asker, its answerer and whom a relayed answer
+// was given for.
 type BundleQuestion struct {
-	Question   Question
-	AskedBy    string
-	AnsweredBy *string
+	Question           Question
+	AskedBy            string
+	AnsweredBy         *string
+	AnsweredOnBehalfOf *string
 }
 
 // BundleAttachment is an attachment and, for a text file of at most BundleTextMax bytes, its text.
