@@ -2,6 +2,7 @@ package contract
 
 import (
 	"net/http"
+	"slices"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
@@ -30,7 +31,9 @@ func Bundle() *Schema {
 	attachment := Attachment()
 	attachment.Properties["text"] = described(str(), "A text file's text, at most 32 KB, unless cut.")
 	attachment.PropertyOrder = append(attachment.PropertyOrder, "text")
-	return bundleOf(task, comment, attachment)
+	question := Question() // a question with no options leaves them out (04#8)
+	question.Required = slices.DeleteFunc(question.Required, func(name string) bool { return name == "options" })
+	return bundleOf(task, comment, attachment, question)
 }
 
 // earlierAttempt is an ended attempt as the bundle shows it (04#8): how it ended and its result.
@@ -53,12 +56,13 @@ func BundleTool() *Schema {
 		opt("earlier_attempts", rows("number, outcome, ended_at, ended_by, end_note and the result; newest first.")),
 		opt("comments", rows("comment_list's row and author_handle; oldest first.")),
 		opt("attachments", rows("Role context; text of a small text file.")),
+		opt("questions", rows("key, body, state, options, answer; open first.")),
 		opt("available_operations", listOf(str())),
 		opt("truncated", rows("section, omitted, fetch: in cut order.")),
 		opt("key", str()), opt("brief", described(str(), "The Markdown, also the text block.")))
 }
 
-func bundleOf(task, comment, attachment *Schema) *Schema {
+func bundleOf(task, comment, attachment, question *Schema) *Schema {
 	related := func(more ...member) *Schema {
 		return object("", append([]member{req("key", str()), req("title", str()), req("status", enumOf("status"))}, more...)...)
 	}
@@ -73,6 +77,7 @@ func bundleOf(task, comment, attachment *Schema) *Schema {
 		opt("earlier_attempts", described(listOf(earlierAttempt()), "Ended attempts with their results, newest first.")),
 		opt("comments", described(listOf(comment), "Oldest first.")),
 		opt("attachments", described(listOf(attachment), "Role context, not removed.")),
+		opt("questions", described(listOf(question), "With their answers, open ones first.")),
 		opt("available_operations", described(listOf(str()), "Operations on a task the caller may call.")),
 		opt("truncated", described(listOf(cut), "What was cut to keep within max_bytes, in cut order.")))
 }

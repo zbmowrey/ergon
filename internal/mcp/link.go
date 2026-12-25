@@ -50,7 +50,7 @@ func linkTools(core *ops.Core) map[string]func(*sdk.Server, ops.Entry) {
 			addTool(s, e, &sdk.ToolAnnotations{DestructiveHint: new(bool), OpenWorldHint: closedWorld}, linkAdd(core))
 		},
 		ops.OpLinkRemove: func(s *sdk.Server, e ops.Entry) {
-			addTool(s, e, &sdk.ToolAnnotations{OpenWorldHint: closedWorld},
+			addTool(s, e, &sdk.ToolAnnotations{DestructiveHint: new(true), OpenWorldHint: closedWorld},
 				func(ctx context.Context, req *sdk.CallToolRequest, in LinkRemoveInput) (*sdk.CallToolResult, LinkRemoved, error) {
 					c := caller(req)
 					c.IdempotencyKey = in.IdempotencyKey

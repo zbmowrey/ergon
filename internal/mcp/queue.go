@@ -15,6 +15,7 @@ import (
 // answers.
 func queueTools(core *ops.Core) map[string]func(*sdk.Server, ops.Entry) {
 	write := &sdk.ToolAnnotations{DestructiveHint: new(true), OpenWorldHint: closedWorld}
+	adds := &sdk.ToolAnnotations{DestructiveHint: new(false), OpenWorldHint: closedWorld}
 	return map[string]func(*sdk.Server, ops.Entry){
 		ops.OpQueueClaim: func(s *sdk.Server, e ops.Entry) {
 			addTool(s, e, write, func(ctx context.Context, req *sdk.CallToolRequest, args map[string]any) (*sdk.CallToolResult, map[string]any, error) {
@@ -63,13 +64,13 @@ func queueTools(core *ops.Core) map[string]func(*sdk.Server, ops.Entry) {
 			addTool(s, e, write, attemptHandler(transport.DecodeAttemptRelease, core.ReleaseAttempt))
 		},
 		ops.OpAttemptNudge: func(s *sdk.Server, e ops.Entry) {
-			addTool(s, e, write, attemptHandler(transport.DecodeAttemptNudge, core.NudgeAttempt))
+			addTool(s, e, adds, attemptHandler(transport.DecodeAttemptNudge, core.NudgeAttempt))
 		},
 		ops.OpAttemptFinish: func(s *sdk.Server, e ops.Entry) {
 			addTool(s, e, write, attemptHandler(transport.DecodeAttemptFinish, core.FinishAttempt))
 		},
 		ops.OpAttemptRecordUsage: func(s *sdk.Server, e ops.Entry) {
-			addTool(s, e, &sdk.ToolAnnotations{DestructiveHint: new(false), OpenWorldHint: closedWorld}, attemptHandler(transport.DecodeAttemptRecordUsage, core.RecordUsage))
+			addTool(s, e, adds, attemptHandler(transport.DecodeAttemptRecordUsage, core.RecordUsage))
 		},
 	}
 }
