@@ -443,7 +443,7 @@ naming them: a filter that is silently ignored returns the wrong tasks
   `lease_state`, `attention`, `flags`, `open_questions`, `due_at`, `created_at`,
   `status_changed_at`, `age_in_status_seconds`, `version`, `last_event_seq`, `deleted_at` (null
   on a live task, so a list with `deleted=include` shows which rows are deleted; FX-27). `view=full`
-  returns the whole task, as `task.get` does without `include`.
+  returns the whole task, as `task.get` does without `include`, but no `available_operations`.
 
 ### 7.4 Includes on `task.get`
 

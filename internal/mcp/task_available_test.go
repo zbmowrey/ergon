@@ -3,6 +3,7 @@ package mcp_test
 import (
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -24,5 +25,10 @@ func TestTaskGetNamesTheToolsTheBundleNames(t *testing.T) {
 	}
 	if list, _ := got["comments"].([]any); len(list) != 1 || got["comments_next_cursor"] != nil {
 		t.Errorf("comments: %v, cursor %v", got["comments"], got["comments_next_cursor"])
+	}
+	call(t, cs, "comment_add", map[string]any{"task": "ERG-1", "body": strings.Repeat("x", 40<<10)})
+	remarshal(t, call(t, cs, "task_get", map[string]any{"task": "ERG-1", "include": []string{"comments"}}).StructuredContent, &got)
+	if list, _ := got["comments"].([]any); len(list) != 1 || got["comments_next_cursor"] == nil {
+		t.Errorf("a comment past 32 KB: %d comments, cursor %v; want the first and a cursor", len(list), got["comments_next_cursor"])
 	}
 }

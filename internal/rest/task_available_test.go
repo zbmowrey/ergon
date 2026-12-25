@@ -9,9 +9,8 @@ import (
 	"github.com/zbmowrey/ergon/internal/core/ops"
 )
 
-// TestTaskGetCarriesTheBundlesOperationsAndComments: task.get names the operations task.bundle names
-// to the same caller, and include=comments adds the first 50, with comment.list's cursor only when
-// more follow.
+// TestTaskGetCarriesTheBundlesOperationsAndComments: task.get names task.bundle's operations, and
+// include=comments adds the first 50, with comment.list's cursor only when more follow.
 func TestTaskGetCarriesTheBundlesOperationsAndComments(t *testing.T) {
 	a := newAPI(t)
 	a.create(`{"title":"one"}`)

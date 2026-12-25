@@ -193,7 +193,7 @@ each new intent and reuses it only to retry that intent. A 5xx-style failure (`i
 - **`available_operations`** (section 15 of the domain model) is given as **tool names** on MCP:
   what this caller may call on this task now, by its capabilities and the task's state. An agent
   does not need the state machine to know its next step. What the state does not tell (the ready
-  rule, who holds the task) is still refused by the call (ERG-2348).
+  rule, who holds the task, open children) is still refused by the call (ERG-2348).
 - **`notices`** (CL-6): what others did to the task since the holder was last told, at most 50, as
   Notice shapes. Returned by every attempt tool and by `queue_claim` (empty on a new claim);
   `task_bundle` and `task_get` carry none.
@@ -237,7 +237,7 @@ section is what they must say.
 | **TaskRef** | `id`, `key`, `status`, `version`, `last_event_seq` |
 | **TaskRow** | TaskRef + `title`, `type`, `priority`, `lane`, `attention`, `age_in_status`, `holder` (handle, if claimed), `parent` (key), `due_at`, `open_questions`. About 250 bytes |
 | **TaskSummary** | TaskRow + `status_reason`, `status_note`, `blocked_on`, the last 3 comments (each `kind`, `author`, `created_at`, the first 200 characters of `body`), `url` (the detail pane). At most 1,500 characters (P-20). As built in phase 2: W2-37a |
-| **TaskFull** | Every field of the domain model's section 4 that is set; `flags` and `attention` of its section 15; from `task_get` on a parent, `child_counts` (W3-08a) and `closable`; and the lists asked for with `include` (as built: `comments`, with `comments_next_cursor` when more than 50, `attachments`, `links`, `questions`, `children`); and from `task_get`, `available_operations` (ERG-2348). The section's other derived values are not built here (ERG-2356) |
+| **TaskFull** | Every field of the domain model's section 4 that is set; `flags` and `attention` of its section 15; from `task_get` on a parent, `child_counts` (W3-08a) and `closable`; and the lists asked for with `include` (as built: `comments`, with `comments_next_cursor` when more follow, `attachments`, `links`, `questions`, `children`); and from `task_get`, `available_operations` (ERG-2348). The section's other derived values are not built here (ERG-2356) |
 | **AttemptAnswer** | `attempt` (AttemptView), `task` (TaskRef and `status_reason`), `lease` (`{expires_at, heartbeat_seconds, late_after_seconds}`, null once the attempt has none), `notices` (Notices, `[]` when there are none), `revived` (bool: the call revived an expired attempt, CL-10) |
 | **AttemptView** | `id`, `number`, `state`, `outcome`, `holder`, `claimed_by`, `lane`, `worker_label`, `session_ref`, `model`, `claimed_at`, `started_at`, `lease_expires_at`, `lease_state`, `heartbeat_seconds`, `last_heartbeat_at`, `progress_note`, `nudge_count`; once ended: `ended_at`, `ended_by`, `end_note`, the result fields (domain model 10.2) and usage (10.3) |
 | **Comment** | The fields of the domain model's section 8 |
@@ -335,7 +335,7 @@ All need `read`; all carry `readOnlyHint: true`. Default and maximum sizes are i
 
 | Tool | Input | Returns |
 |---|---|---|
-| `task_get` | **`task`**; `view` (`summary`, or `full`, the default: W2-37a); `include` (with `full`; as built: any of `comments`, `attachments`, `links`, `questions`, `children`, the first 50 of each. The tool's input schema does not name `questions`; the server takes it) | TaskSummary, or TaskFull. Unknown key: `not_found` with up to 3 close keys (P-20) |
+| `task_get` | **`task`**; `view` (`summary`, or `full`, the default: W2-37a); `include` (with `full`; as built: any of `comments`, `attachments`, `links`, `questions`, `children`, the first 50 of each, comments within 32 KB as in `comment_list`. The tool's input schema does not name `questions`; the server takes it) | TaskSummary, or TaskFull. Unknown key: `not_found` with up to 3 close keys (P-20) |
 | `task_list` | Filters, all optional and combined with AND: `status` (list), `status_group` (`backlog`, `queued`, `active`, `waiting`, `closed` or `open`; default `open`), `lane`, `tags` (all of), `project`, `repo`, `area`, `type`, `priority`, `reasoning_effort`, `agent_kind` (W2-34b), `holder`, `parent`, `flag`, `attention`, `waiting_on_owner`, `created_after`, `created_before`, `updated_after`, `due_before`; `order` (default the one list of 13.5; or `updated_at`, `created_at`, `age_in_status`, `due_at`, each with `direction`); `fields` (extra fields on each row); `limit`; `cursor` | Page of TaskRow. Soft-deleted tasks (PQ-2) are left out; there is no `deleted` argument (FX-26) |
 | `task_search` | **`q`**; `status`; `status_group` (default `open`); `lane`; `project`; `tags`; `created_after`; `limit` (W3-06c) | `{items, truncated}`: rows of `{key, title, status, project, lane, updated_at, score, matched_field, snippet}`, best first; `snippet` at most 200 characters; under 4,000 characters unless `limit` is named. Soft-deleted tasks are left out |
 | `task_bundle` | **`task`**; `max_bytes`; `format` (`json`, default, or `brief`) | Bundle (section 9.3), or with `brief` the same bundle as one Markdown document (9.3, FX-23) |

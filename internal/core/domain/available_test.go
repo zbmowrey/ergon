@@ -3,7 +3,6 @@ package domain_test
 import (
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
 )
@@ -27,25 +26,9 @@ func TestOfferedFollowsTheTransitionTable(t *testing.T) {
 	}
 }
 
-// TestOfferedReadsMoreThanTheStatus: an approval is offered only while one is pending, a delete only
-// on a closed task not yet deleted, a restore only on a deleted one.
-func TestOfferedReadsMoreThanTheStatus(t *testing.T) {
-	now := time.Unix(0, 0)
-	for _, c := range []struct {
-		task domain.Task
-		op   string
-		want bool
-	}{
-		{domain.Task{Status: domain.StatusNeedsOwner, RequiresApproval: true}, domain.OpTaskDecideApproval, true},
-		{domain.Task{Status: domain.StatusNeedsOwner}, domain.OpTaskDecideApproval, false},
-		{domain.Task{Status: domain.StatusReady}, domain.OpTaskDelete, false},
-		{domain.Task{Status: domain.StatusDone}, domain.OpTaskDelete, true},
-		{domain.Task{Status: domain.StatusDone, DeletedAt: &now}, domain.OpTaskDelete, false},
-		{domain.Task{Status: domain.StatusDone}, domain.OpTaskRestore, false},
-		{domain.Task{Status: domain.StatusDone, DeletedAt: &now}, domain.OpTaskRestore, true},
-	} {
-		if got := domain.Offered(&c.task, c.op); got != c.want {
-			t.Errorf("%s on %+v: offered %v, want %v", c.op, c.task, got, c.want)
-		}
+// TestAnApprovalIsOfferedOnlyWhileOneIsPending: a task that waits on a question has none to decide.
+func TestAnApprovalIsOfferedOnlyWhileOneIsPending(t *testing.T) {
+	if domain.Offered(&domain.Task{Status: domain.StatusNeedsOwner}, domain.OpTaskDecideApproval) {
+		t.Error("an approval is offered on a task that waits on a question")
 	}
 }

@@ -110,7 +110,7 @@ func addComments(out map[string]any, got ops.TaskWith) {
 	}
 	out[ops.IncludeComments] = list
 	if got.MoreComments {
-		out[keyCommentsNext] = got.Comments[len(got.Comments)-1].ID.String()
+		out[KeyCommentsNext] = got.Comments[len(got.Comments)-1].ID.String()
 	}
 }
 
@@ -121,11 +121,11 @@ const (
 	keyClosable    = "closable"
 )
 
-// available_operations (02#15), and the cursor comment.list goes on from when include=comments left
-// some out (04#7.4).
+// KeyCommentsNext is the cursor comment.list goes on from when include=comments left some out
+// (04#7.4); keyAvailable is 02#15's list.
 const (
+	KeyCommentsNext = "comments_next_cursor"
 	keyAvailable    = "available_operations"
-	keyCommentsNext = "comments_next_cursor"
 )
 
 // ToolName is the MCP tool's name for a catalogue operation: task.create is task_create (05#5.1).

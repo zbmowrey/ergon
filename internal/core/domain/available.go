@@ -6,7 +6,7 @@ import "slices"
 // decision ERG-2348): a move only from a status the transition table has it from, an approval only
 // while one is pending, a delete only on a closed task not yet deleted, a restore only on a deleted
 // one. An operation with no such rule is offered in every state. What the state does not tell (the
-// ready rule, who holds the task, who wrote a comment) is left to the call's own refusal.
+// ready rule, the holder, open children, a comment's author) is left to the call's own refusal.
 func Offered(t *Task, op string) bool {
 	switch op {
 	case OpTaskUpdate: // its row (T-25) is a side effect of a change, not where it may be called
