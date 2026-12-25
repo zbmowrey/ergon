@@ -281,6 +281,36 @@ func TestAStoredLeaseOverTheBoundCountsAsTheBound(t *testing.T) {
 	}
 }
 
+// The heartbeat interval and the number of expired attempts stored before their upper bounds count
+// as the bounds: the sweep waits an hour after a start, not for years, and one expired attempt
+// does not block its task (ERG-2321).
+func TestStoredSweepSettingsOverTheirBoundsCountAsTheBounds(t *testing.T) {
+	r := newQueueRig(t)
+	for _, key := range []string{"lease.heartbeat_seconds", "lease.max_expired_attempts"} {
+		if err := r.h.Store.PutSetting(r.ctx, key, json.RawMessage("9223372036854775807"), r.started); err != nil {
+			t.Fatal(err)
+		}
+	}
+	lane := "opus"
+	tk := r.ready("work", lane, domain.PriorityNormal)
+	if a := r.claim(r.one, ops.QueueClaim{Lane: &lane}); !a.Claimed || a.Lease.HeartbeatSeconds != 3600 {
+		t.Fatalf("the lease: %+v", a.Lease)
+	}
+	r.started = r.h.Clock.Now()
+	r.h.Clock.Advance(59 * time.Minute)
+	if n := r.sweep(); n != 0 {
+		t.Errorf("%d attempts ended within the hour after a start", n)
+	}
+	r.h.Clock.Advance(time.Minute)
+	if n := r.sweep(); n != 1 {
+		t.Errorf("%d attempts ended an hour after a start, want 1", n)
+	}
+	got, err := r.h.GetTask(r.ctx, ownerOnUI, tk.Key)
+	if err != nil || got.Status != domain.StatusReady {
+		t.Errorf("after one expired attempt: %s %v, want ready", got.Status, err)
+	}
+}
+
 // F-1: a Producer takes a task back from its holder with force (outcome cancelled); a token
 // without produce cannot.
 func TestAttemptReleaseWithForce(t *testing.T) {

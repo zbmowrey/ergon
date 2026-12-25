@@ -89,7 +89,8 @@ func TestP08_AC2_AValueOutsideItsScaleIsRefusedAndTheErrorGivesTheScale(t *testi
 		{"effort", 6, []string{"from 1 to 5", "should be split"}},
 		{"impact", 6, []string{"from 1 to 5", "changes how the owner works"}},
 		{"confidence", 0, []string{"from 1 to 5", "sure"}},
-		{"expected_minutes", 0, []string{"at least 1", "minutes"}},
+		{"expected_minutes", 0, []string{"from 1 to 525600", "minutes"}},
+		{"expected_minutes", 525601, []string{"from 1 to 525600", "minutes"}},
 		{"risk", "extreme", []string{"low", "medium", "high"}},
 	}
 	for _, s := range []string{"rest", "mcp"} {

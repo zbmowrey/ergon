@@ -59,6 +59,9 @@ const (
 	CustomMax   = 16 << 10
 	TagsMax     = 30
 	TagMax      = 50
+	// ExpectedMinutesMax is 365 days, as for a setting that is a time: times the largest
+	// flow.over_expected_factor it is still a duration (decision ERG-2321).
+	ExpectedMinutesMax = daysMax * 24 * 60
 )
 
 // Field is one row of the task's field table (decision P2-j): what the field is, its null rule,

@@ -48,7 +48,7 @@ func leaseBounds(t *testing.T, put func(key, body string) *reply) {
 	if res := put("fable", `{"name":"Fable 5","guarded":true,"lease_seconds":86400}`); res.StatusCode != http.StatusOK || decode(t, res)["lease_seconds"] != 86400.0 {
 		t.Errorf("a lease of a day: %d %s", res.StatusCode, res.Body)
 	}
-	for _, long := range []string{"86401", "9223372036854775807"} {
+	for _, long := range []string{"86401", "9223372036854775807", "99999999999999999999", "-99999999999999999999"} {
 		p := wantProblem(t, put("fable", `{"name":"Fable 5","guarded":true,"lease_seconds":`+long+`}`), http.StatusUnprocessableEntity, "validation_failed")
 		errs, _ := p["errors"].([]any)
 		if len(errs) != 1 {

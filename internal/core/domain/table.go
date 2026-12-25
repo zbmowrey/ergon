@@ -74,7 +74,7 @@ func estimateFields() []Field {
 			fld("confidence", KindInt, NullOK, wP, func(t *Task) slot { return opt(&t.Confidence) }).oneTo(5).scaled("1 a guess, 5 sure"),
 			fld("risk", KindEnum, NullOK, wP, func(t *Task) slot { return enumOpt(&t.Risk) }).of("risk"),
 			fld("reversible", KindBool, NullOK, wP, func(t *Task) slot { return opt(&t.Reversible) }),
-			fld("expected_minutes", KindInt, NullOK, wP, func(t *Task) slot { return opt(&t.ExpectedMinutes) }).positive().scaled("whole minutes for one attempt"),
+			fld("expected_minutes", KindInt, NullOK, wP, func(t *Task) slot { return opt(&t.ExpectedMinutes) }).oneTo(ExpectedMinutesMax).scaled("whole minutes for one attempt"),
 		),
 		section("4.6",
 			fld("lane", KindRef, NullRule, wP, func(t *Task) slot { return opt(&t.Lane) }).of("lane").max(LineMax),

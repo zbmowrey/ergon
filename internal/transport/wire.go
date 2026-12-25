@@ -6,6 +6,7 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -138,6 +139,9 @@ func decodeValue(f domain.Field, raw json.RawMessage) (any, error) {
 	}
 	switch {
 	case f.Kind == domain.KindInt:
+		if most, past := PastInt64(raw); past {
+			return most, nil // over any field's bound, so the core refuses it as it does the next one down
+		}
 		return decodeAs[int64](raw)
 	case f.Kind == domain.KindBool:
 		return decodeAs[bool](raw)
@@ -162,6 +166,12 @@ func decodeValue(f domain.Field, raw json.RawMessage) (any, error) {
 		return json.RawMessage(bytes.Clone(raw)), nil
 	}
 	return decodeAs[string](raw)
+}
+
+// PastInt64 says whether raw is a whole number that int64 cannot hold, and gives the nearest it can.
+func PastInt64(raw json.RawMessage) (int64, bool) {
+	n, err := strconv.ParseInt(string(bytes.TrimSpace(raw)), 10, 64)
+	return n, errors.Is(err, strconv.ErrRange)
 }
 
 func decodeAs[T any](raw json.RawMessage) (T, error) {

@@ -1,6 +1,7 @@
 package domain_test
 
 import (
+	"math"
 	"slices"
 	"testing"
 	"time"
@@ -74,6 +75,8 @@ func TestEachFlagIsOnOffAndClearedByTheData(t *testing.T) {
 		{"started in time", domain.FlagFacts{Task: task(domain.StatusClaimed)}, 4 * time.Minute, domain.FlagNotStarted, false, ""},
 		{"over expected", domain.FlagFacts{Task: task(domain.StatusInProgress, func(t *domain.Task) { t.ExpectedMinutes = new(int64(60)) }), Attempts: []domain.Attempt{attempt(94 * time.Minute)}}, 95 * time.Minute, domain.FlagOverExpected, true, "running 95 min, expected 60 min"},
 		{"within expected", domain.FlagFacts{Task: task(domain.StatusInProgress, func(t *domain.Task) { t.ExpectedMinutes = new(int64(60)) }), Attempts: []domain.Attempt{attempt(80 * time.Minute)}}, 85 * time.Minute, domain.FlagOverExpected, false, ""},
+		{"within an estimate stored before its bound (ERG-2321)", domain.FlagFacts{Task: task(domain.StatusInProgress, func(t *domain.Task) { t.ExpectedMinutes = new(int64(math.MaxInt64)) }), Attempts: []domain.Attempt{attempt(80 * time.Minute)}}, 85 * time.Minute, domain.FlagOverExpected, false, ""},
+		{"over an estimate stored before its bound (ERG-2321)", domain.FlagFacts{Task: task(domain.StatusInProgress, func(t *domain.Task) { t.ExpectedMinutes = new(int64(math.MaxInt64)) }), Attempts: []domain.Attempt{attempt(0)}}, 548 * 24 * time.Hour, domain.FlagOverExpected, true, "running 548 d, expected 9223372036854775807 min"},
 		{"no estimate", domain.FlagFacts{Task: task(domain.StatusInProgress), Attempts: []domain.Attempt{attempt(94 * time.Minute)}}, 95 * time.Minute, domain.FlagOverExpected, false, ""},
 		{"retried", domain.FlagFacts{Task: task(domain.StatusReady, func(t *domain.Task) { t.AttemptCount = 2 })}, time.Minute, domain.FlagRetried, true, "2 attempts so far"},
 		{"tried once", domain.FlagFacts{Task: task(domain.StatusReady, func(t *domain.Task) { t.AttemptCount = 1 })}, time.Minute, domain.FlagRetried, false, ""},

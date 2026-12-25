@@ -3,7 +3,10 @@ package rest
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"maps"
 	"net/http"
+	"slices"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
@@ -33,13 +36,8 @@ func putRow[S any](w http.ResponseWriter, r *http.Request, save func(in S, reaso
 		return
 	}
 	delete(body, "reason")
-	var in S
-	b, err := json.Marshal(body)
-	if err == nil {
-		err = json.Unmarshal(b, &in)
-	}
-	if err != nil {
-		badParameter(w, r, "", domain.FieldWrongType, "The body's fields do not have the types the row takes.")
+	in, ok := rowFields[S](w, r, body)
+	if !ok {
 		return
 	}
 	row, created, err := save(in, reason)
@@ -52,6 +50,42 @@ func putRow[S any](w http.ResponseWriter, r *http.Request, save func(in S, reaso
 		status = http.StatusCreated
 	}
 	writeJSON(w, status, row)
+}
+
+// rowFields reads body into a row's fields, or refuses the first member, by name, that does not fit
+// its field, and reports false: a whole number too long for the field is out_of_range, as one over
+// the field's own bound is; anything else is wrong_type.
+func rowFields[S any](w http.ResponseWriter, r *http.Request, body map[string]json.RawMessage) (S, bool) {
+	var in S
+	for _, name := range slices.Sorted(maps.Keys(body)) {
+		one, err := json.Marshal(map[string]json.RawMessage{name: body[name]})
+		if err == nil {
+			err = json.Unmarshal(one, &in)
+		}
+		if err == nil {
+			continue
+		}
+		if tooLong(err, body[name]) {
+			fail(w, r, &domain.RefusalError{
+				Code: domain.CodeValidationFailed, Detail: "a number is out of range",
+				Fields: []domain.FieldProblem{{Field: name, Code: domain.FieldOutOfRange, Problem: "is a number past what the field can hold"}},
+			})
+		} else {
+			badParameter(w, r, name, domain.FieldWrongType, name+" does not have the type the row takes.")
+		}
+		return in, false
+	}
+	return in, true
+}
+
+// tooLong says whether err is that of a whole number past int64 in a whole-number field.
+func tooLong(err error, value json.RawMessage) bool {
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) || typeErr.Type.String() != "int64" {
+		return false
+	}
+	_, past := transport.PastInt64(value)
+	return past
 }
 
 // actorDisable is POST /actors/{actor}/disable; the body, if any, carries the reason.
