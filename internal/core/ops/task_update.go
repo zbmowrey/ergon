@@ -35,7 +35,8 @@ type TaskUpdated struct {
 func (c *Core) UpdateTask(ctx context.Context, caller domain.Caller, in TaskUpdate) (TaskUpdated, error) {
 	out, err := write(ctx, c, caller, writeOp[TaskUpdate, *TaskUpdated]{
 		op: OpTaskUpdate, in: in, validate: checkTaskUpdate,
-		body: underGraph(c, func(in TaskUpdate) bool { return namesParent(in.Fields) }, c.updateTask(caller)),
+		body: underGraph(c, func(in TaskUpdate) bool { return namesParent(in.Fields) },
+			underOrder(c, func(in TaskUpdate) bool { _, ok := in.Fields["priority"]; return ok }, c.updateTask(caller))),
 	})
 	if err != nil {
 		return TaskUpdated{}, err
@@ -232,7 +233,7 @@ func (c *Core) guardedMove(ctx context.Context, caller domain.Caller, l domain.L
 func (c *Core) taskToUpdate(ctx context.Context, in TaskUpdate) (domain.Task, error) {
 	if _, ok := in.Fields[fieldExternalRef]; ok {
 		t, err := c.task(ctx, in.Task)
-		if err == nil {
+		if err == nil && !c.loops(ctx, t.ID, in.Fields) {
 			err = c.ports.Tasks.LockTaskKey(ctx, t.ID)
 		}
 		if err != nil {
@@ -240,6 +241,21 @@ func (c *Core) taskToUpdate(ctx context.Context, in TaskUpdate) (domain.Task, er
 		}
 	}
 	return c.taskForUpdate(ctx, in.Task)
+}
+
+// loops says the fields put task t under a task below it, which reparent refuses (PC-1). It never
+// writes external_ref, and with the lock for that it would wait for a child that waits for it.
+func (c *Core) loops(ctx context.Context, t uuid.UUID, fields domain.Input) bool {
+	id, ok := fields[fieldParentID].(uuid.UUID)
+	if !ok {
+		return false
+	}
+	parent, err := c.ports.Tasks.Task(ctx, id)
+	if err != nil {
+		return false // reparent answers it
+	}
+	r, refused := domain.RefusalOf(c.placeUnder(ctx, t, parent, 0))
+	return refused && r.Code == domain.CodeCycle
 }
 
 // taskForUpdate reads the task ref names under its row lock, with its key.

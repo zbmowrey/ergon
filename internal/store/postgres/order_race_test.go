@@ -1,0 +1,87 @@
+package postgres_test
+
+import (
+	"context"
+	"testing"
+
+	"github.com/zbmowrey/ergon/internal/core/domain"
+	"github.com/zbmowrey/ergon/internal/core/ops"
+)
+
+// TestWritesThatShareTagsAndPlacesNeverDeadlock is TS-4 for 01#7.3 (ERG-2525): the order's lock, then
+// rows, then tags. Each pair takes two of them, and took them the other way round before.
+func TestWritesThatShareTagsAndPlacesNeverDeadlock(t *testing.T) {
+	core, ctx := newCore(t, scratchSchema(t)), context.Background()
+	c := domain.Caller{ActorID: actor, Surface: domain.SurfaceAPI}
+	batch := func(items ...domain.BatchItem) func() error {
+		return func() error {
+			_, err := core.CreateTaskBatch(ctx, c, ops.TaskBatch{Items: items})
+			return err
+		}
+	}
+	item := func(name string, tags ...string) domain.BatchItem {
+		return domain.BatchItem{LocalName: name, Fields: domain.Input{"title": name, "tags": tags}}
+	}
+	under := func(it domain.BatchItem, parent string) domain.BatchItem {
+		it.Parent = &parent
+		return it
+	}
+	update := func(task domain.Task, fields domain.Input) func() error {
+		return func() error {
+			_, err := core.UpdateTask(ctx, c, ops.TaskUpdate{Task: task.Key, Fields: fields, ExpectedVersion: &task.Version})
+			return err
+		}
+	}
+	for name, run := range map[string]func(p, child domain.Task, tag string) (a, b func() error){
+		"batch, create": func(_, _ domain.Task, tag string) (a, b func() error) {
+			return batch(item("a"), item("b", tag)), func() error {
+				_, err := core.CreateTask(ctx, c, ops.TaskInput{Fields: domain.Input{"title": "x", "tags": []string{tag}}})
+				return err
+			}
+		},
+		"batch, tag two": func(p, _ domain.Task, tag string) (a, b func() error) {
+			return batch(item("a", tag+"z"), item("b", tag+"a")), func() error {
+				_, err := core.TagTask(ctx, c, ops.TaskTagInput{Task: p.Key, Names: []string{tag + "a", tag + "z"}})
+				return err
+			}
+		},
+		"batch under a task, change its external_ref and priority": func(p, _ domain.Task, tag string) (a, b func() error) {
+			return batch(item("a"), under(item("b"), p.Key)), update(p, domain.Input{"external_ref": tag, "priority": string(domain.PriorityHigh)})
+		},
+		"batch under a task, change its external_ref and tags": func(p, _ domain.Task, tag string) (a, b func() error) {
+			return batch(item("a", tag), under(item("b"), p.Key)), update(p, domain.Input{"external_ref": tag, "tags": []string{tag}})
+		},
+		"tag a child, change the parent's external_ref and tags": func(p, child domain.Task, tag string) (a, b func() error) {
+			return func() error {
+				_, err := core.TagTask(ctx, c, ops.TaskTagInput{Task: child.Key, Names: []string{tag}})
+				return err
+			}, update(p, domain.Input{"external_ref": tag, "tags": []string{tag}})
+		},
+		"put a task under its child, change the child's external_ref": func(p, child domain.Task, tag string) (a, b func() error) {
+			return update(p, domain.Input{"external_ref": tag + "p", "parent_id": child.ID}), update(child, domain.Input{"external_ref": tag})
+		},
+		"batch linked to a task, move it": func(p, _ domain.Task, _ string) (a, b func() error) {
+			linked := item("b")
+			linked.Links = []domain.BatchLink{{To: p.Key, Kind: domain.LinkRelatedTo}}
+			top := domain.PriorityHigh
+			return batch(item("a"), linked), func() error {
+				_, err := core.MoveTask(ctx, c, ops.TaskMove{Task: p.Key, Move: domain.MoveInput{Top: &top}, ExpectedVersion: &p.Version})
+				return err
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			races(64, func(int) (a, b func() error) {
+				p, child := family(t, core, c)
+				return run(p, child, "t"+randomSuffix())
+			}, func(pass int, a, b error) {
+				for _, err := range []error{a, b} {
+					// The batch may touch the task first; a task under its own child is refused.
+					if err != nil && !codeIs(err, domain.CodeVersionConflict) && !codeIs(err, domain.CodeCycle) {
+						t.Fatalf("pass %d: %v; %v", pass, a, b)
+					}
+				}
+			})
+		})
+	}
+}

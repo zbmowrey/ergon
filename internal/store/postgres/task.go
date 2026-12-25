@@ -67,9 +67,13 @@ func (s *Store) Task(ctx context.Context, id uuid.UUID) (domain.Task, error) {
 	return t, nil
 }
 
-// TaskForUpdate takes the task's row lock (FOR NO KEY UPDATE) and then reads it.
+// TaskForUpdate takes the task's row lock (FOR NO KEY UPDATE) and its parent's key share, so that no
+// write waits for the parent once it has added a tag, and then reads the task.
 func (s *Store) TaskForUpdate(ctx context.Context, id uuid.UUID) (domain.Task, error) {
 	if _, err := found(s.q(ctx).LockTask(ctx, id)); err != nil {
+		return domain.Task{}, err
+	}
+	if err := s.q(ctx).LockParent(ctx, id); err != nil {
 		return domain.Task{}, err
 	}
 	return s.Task(ctx, id)
