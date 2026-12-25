@@ -65,7 +65,7 @@ func (f *batchFiler) file(ctx context.Context) ([]BatchCreated, []effect, error)
 	if err != nil {
 		return nil, nil, err
 	}
-	if err = f.lockParents(ctx); err != nil {
+	if err = f.lockNamed(ctx); err != nil {
 		return nil, nil, err
 	}
 	var effects []effect
@@ -90,15 +90,20 @@ func (f *batchFiler) file(ctx context.Context) ([]BatchCreated, []effect, error)
 	return out, effects, nil
 }
 
-// lockParents locks the tasks that items name as parent, in id order (01#7.3). An "@name" is not
-// filed yet, and a name that is no task is refused where its item is filed.
-func (f *batchFiler) lockParents(ctx context.Context) error {
+// lockNamed locks the tasks that items name as parent or link to, in id order (01#7.3). An "@name"
+// is not filed yet, and a name that is no task is refused where it is used.
+func (f *batchFiler) lockNamed(ctx context.Context) error {
 	var ids []uuid.UUID
 	for _, it := range f.in.Items {
 		if id, ok := it.Fields[fieldParentID].(uuid.UUID); ok {
 			ids = append(ids, id)
-		} else if it.Parent != nil {
-			if t, err := f.c.task(ctx, *it.Parent); err == nil {
+		}
+		refs := []string{deref(it.Parent)}
+		for _, l := range it.Links {
+			refs = append(refs, l.To)
+		}
+		for _, ref := range refs {
+			if t, err := f.c.task(ctx, ref); err == nil {
 				ids = append(ids, t.ID)
 			}
 		}

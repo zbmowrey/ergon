@@ -68,7 +68,7 @@ func TestNoOpenTaskGoesUnderAClosedParent(t *testing.T) {
 	}
 }
 
-// 01#7.3: a move locks the task and its new parent, and a batch its items' parents, in id order.
+// 01#7.3: a move locks the task and its new parent, and a batch the tasks it names, in id order.
 func TestParentsAreLockedInIDOrder(t *testing.T) {
 	var locked []uuid.UUID
 	h := harness.NewCore(t, func(p *ops.Ports) {
@@ -76,14 +76,15 @@ func TestParentsAreLockedInIDOrder(t *testing.T) {
 		p.Tasks = lateChild{Store: store, child: &domain.Task{}, locked: &locked}
 	})
 	low, high := filed(t, h, filer, domain.Input{"title": "low"}), filed(t, h, filer, domain.Input{"title": "high"})
+	last := filed(t, h, filer, domain.Input{"title": "last"})
 	_, err := update(h, filer, high.Key, high.Version, domain.Input{"parent_id": low.ID})
 	moved := locked
 	locked = nil
 	_, batchErr := h.CreateTaskBatch(context.Background(), filer, ops.TaskBatch{Items: []domain.BatchItem{
-		{LocalName: "a", Fields: domain.Input{"title": "a"}, Parent: &high.Key}, {LocalName: "b", Fields: domain.Input{"title": "b", "parent_id": low.ID}},
+		{LocalName: "a", Fields: domain.Input{"title": "a"}, Parent: &last.Key, Links: []domain.BatchLink{{Kind: domain.LinkRelatedTo, To: high.Key}}}, {LocalName: "b", Fields: domain.Input{"title": "b", "parent_id": low.ID}},
 	}})
 	want := []uuid.UUID{low.ID, high.ID}
-	if err != nil || batchErr != nil || !slices.Equal(moved[:2], want) || !slices.Equal(locked[:2], want) {
+	if err != nil || batchErr != nil || !slices.Equal(moved[:2], want) || !slices.Equal(locked[:3], append(want, last.ID)) {
 		t.Errorf("a move locked %v (%v), a batch %v (%v); want %v first", moved, err, locked, batchErr, want)
 	}
 }

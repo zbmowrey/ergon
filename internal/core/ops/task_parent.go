@@ -146,7 +146,7 @@ func (c *Core) levelsBelow(ctx context.Context, t uuid.UUID) (int, error) {
 	return n, nil
 }
 
-// reparent is PC-1, PC-3 and PC-7 for task.update when parent_id changed to a task.
+// reparent is PC-1 and PC-3 for task.update when parent_id changed to a task.
 func (c *Core) reparent(ctx context.Context, before, after domain.Task) error {
 	if after.ParentID == nil || (before.ParentID != nil && *before.ParentID == *after.ParentID) {
 		return nil

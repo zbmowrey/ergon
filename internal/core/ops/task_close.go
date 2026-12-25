@@ -59,7 +59,6 @@ func (c *Core) CloseTask(ctx context.Context, caller domain.Caller, in TaskClose
 
 // ReopenTask moves a done or dropped task to inbox, or to ready when the call asks and the ready
 // rule holds (T-24). It clears resolution, closed_at and result_attempt_id; attempts and history stay.
-// A child of a closed or deleted parent is refused (PC-7).
 func (c *Core) ReopenTask(ctx context.Context, caller domain.Caller, in TaskReopen) (domain.Task, error) {
 	return transit(ctx, c, caller, mover[TaskReopen]{
 		op: OpTaskReopen, in: in, task: in.Task, reason: in.Reason,
