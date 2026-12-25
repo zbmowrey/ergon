@@ -81,21 +81,30 @@ func Operations() []Operation {
 	return out
 }
 
-// OperationNamed is one operation's contract.
+// OperationNamed is one operation's contract with its schemas copied, so that the caller may set
+// their fields; a list such as Required is still the contract's own.
 func OperationNamed(name string) (Operation, bool) {
+	o, ok := SharedOperation(name)
+	return o.clone(), ok
+}
+
+// SharedOperation is one operation's contract without the copy, for a caller that only reads it:
+// its schemas are the process's own, shared by every caller, and must never be changed. Each start
+// registers every MCP tool, and copying their schemas was about half of that work (ERG-2373).
+func SharedOperation(name string) (Operation, bool) {
 	rows := built()
 	i := slices.IndexFunc(rows, func(o Operation) bool { return o.Name == name })
 	if i < 0 {
 		return Operation{}, false
 	}
-	return rows[i].clone(), true
+	return rows[i], true
 }
 
 // built is every operation's contract, built once per process. Building it costs about 1.5 ms
 // (tens of ms under -race), and each REST route and MCP tool looks one up, so every rest.New
 // and mcp.New used to build it about a hundred times; the test suites start hundreds of
 // servers, which pushed tests/feature and internal/harness past go test's 5 minutes on CI.
-var built = sync.OnceValue(operations) //nolint:gochecknoglobals // built once per process and only read; callers get clones
+var built = sync.OnceValue(operations) //nolint:gochecknoglobals // built once per process and only read; callers get clones or promise only to read
 
 // clone is a copy whose schemas the caller may change without touching built's.
 func (o Operation) clone() Operation {
