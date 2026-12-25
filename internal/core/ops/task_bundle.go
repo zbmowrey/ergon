@@ -59,7 +59,7 @@ func (c *Core) ReadBundle(ctx context.Context, caller domain.Caller, in TaskBund
 				return BundleRead{}, ferr
 			}
 		}
-		if b.Operations, err = c.taskOperations(ctx, caller); err == nil {
+		if b.Operations, err = c.taskOperations(ctx, caller, &t); err == nil {
 			b.Flags, err = c.flagOf(ctx, t)
 		}
 		return BundleRead{Bundle: b, Budget: budget}, err
@@ -218,21 +218,24 @@ func (c *Core) shortText(ctx context.Context, a domain.Attachment) (*string, err
 	return new(string(b)), nil
 }
 
-// taskOperations are the operations on one task, offered on REST or MCP, that the caller's
-// capabilities allow (available_operations; decision W3-04c). Filing, listing and searching are
-// not about one task, so they are not among them.
-func (c *Core) taskOperations(ctx context.Context, caller domain.Caller) ([]string, error) {
+// taskOperations are the operations on one task that the caller's capabilities and the task's state
+// allow now (available_operations; decision ERG-2348): those MCP offers for a caller there, else
+// REST's. Filing, listing and searching are not about one task, so they are not among them.
+func (c *Core) taskOperations(ctx context.Context, caller domain.Caller, t *domain.Task) ([]string, error) {
 	caps, err := c.Capabilities(ctx, caller)
 	if err != nil {
 		return nil, err
+	}
+	surface := domain.SurfaceAPI
+	if caller.Surface == domain.SurfaceMCP {
+		surface = domain.SurfaceMCP
 	}
 	notOne := []string{OpTaskCreate, OpTaskCreateBatch, OpTaskList, OpTaskSearch, OpTaskCount}
 	out := []string{}
 	for _, e := range Catalogue() {
 		about := strings.HasPrefix(e.Name, "task.") || strings.HasPrefix(e.Name, "comment.") ||
 			strings.HasPrefix(e.Name, "attachment.") || strings.HasPrefix(e.Name, "link.")
-		offered := slices.Contains(e.Surfaces, domain.SurfaceAPI) || slices.Contains(e.Surfaces, domain.SurfaceMCP)
-		if about && offered && !slices.Contains(notOne, e.Name) && e.Allows(caps) {
+		if about && slices.Contains(e.Surfaces, surface) && !slices.Contains(notOne, e.Name) && e.Allows(caps) && domain.Offered(t, e.Name) {
 			out = append(out, e.Name)
 		}
 	}

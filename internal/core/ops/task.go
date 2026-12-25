@@ -226,6 +226,7 @@ func (c *Core) GetTask(ctx context.Context, caller domain.Caller, ref string) (d
 // rest is for the list route).
 const (
 	IncludeAttachments = "attachments"
+	IncludeComments    = "comments"
 	IncludeQuestions   = "questions"
 	IncludeLinks       = "links"
 	IncludeMax         = 50
@@ -234,7 +235,8 @@ const (
 // TaskWith is task.get's answer: the task and, for each list asked for, its first IncludeMax rows
 // (nil for a list not asked for). Links are the task's from either end, each with both its tasks.
 // Children are a parent's derived counts (nil for a task that is no parent); ChildList is
-// include=children's list.
+// include=children's list. Comments are the oldest ones, and MoreComments says some were left out.
+// Operations are those the caller may call on the task now (available_operations).
 type TaskWith struct {
 	Task        domain.Task
 	Attachments []domain.Attachment
@@ -243,6 +245,10 @@ type TaskWith struct {
 	ChildList   []domain.Task
 	Questions   []QuestionView
 	Flags       domain.FlagSet
+	Operations  []string
+
+	Comments     []domain.Comment
+	MoreComments bool
 }
 
 // GetTaskWith is GetTask with the lists named in include (04#7.4).
@@ -251,7 +257,10 @@ func (c *Core) GetTaskWith(ctx context.Context, caller domain.Caller, ref string
 		t, err := c.taskOrClosest(ctx, ref)
 		out := TaskWith{Task: t}
 		if err == nil {
-			out.Flags, err = c.flagOf(ctx, t)
+			err = c.withDerived(ctx, caller, &out)
+		}
+		if err == nil {
+			err = c.withComments(ctx, &out, include)
 		}
 		if err == nil && slices.Contains(include, IncludeAttachments) {
 			out.Attachments, err = c.ports.Attachments.ListAttachments(ctx, AttachmentQuery{Task: t.ID, Limit: IncludeMax}) // removed ones hidden (02#9)
@@ -268,6 +277,29 @@ func (c *Core) GetTaskWith(ctx context.Context, caller domain.Caller, ref string
 		}
 		return out, err
 	})
+}
+
+// withDerived adds the task's flags at the clock and the operations open to the caller (02#15).
+func (c *Core) withDerived(ctx context.Context, caller domain.Caller, out *TaskWith) error {
+	var err error
+	if out.Flags, err = c.flagOf(ctx, out.Task); err == nil {
+		out.Operations, err = c.taskOperations(ctx, caller, &out.Task)
+	}
+	return err
+}
+
+// withComments adds, with include=comments, the task's first IncludeMax comments, oldest first,
+// and whether more follow.
+func (c *Core) withComments(ctx context.Context, out *TaskWith, include []string) error {
+	if !slices.Contains(include, IncludeComments) {
+		return nil
+	}
+	rows, err := c.ports.Comments.TaskComments(ctx, CommentQuery{Task: out.Task.ID, Limit: IncludeMax + 1})
+	if err != nil {
+		return err
+	}
+	out.Comments, out.MoreComments = append([]domain.Comment{}, rows[:min(len(rows), IncludeMax)]...), len(rows) > IncludeMax
+	return nil
 }
 
 // taskLinks reads a task's first IncludeMax links from either end, each with its other task.

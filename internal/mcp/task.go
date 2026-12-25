@@ -108,7 +108,7 @@ func taskGet(core *ops.Core, appURL string) handler[TaskGetInput, map[string]any
 		if err != nil {
 			return toolError(ctx, c, err), nil, nil
 		}
-		return nil, transport.Compact(transport.TaskWithJSON(got)), nil
+		return nil, transport.Compact(transport.TaskWithJSON(got, domain.SurfaceMCP)), nil
 	}
 }
 

@@ -146,7 +146,7 @@ func TestTheBundleBudgetIsTheSurfaces(t *testing.T) {
 	}
 }
 
-// TestTheBundleNamesTheTaskOperationsTheCallerMayCall: available_operations (decision W3-04c) are
+// TestTheBundleNamesTheTaskOperationsTheCallerMayCall: available_operations (decision ERG-2348) are
 // the operations on one task the caller's capabilities allow: a read token reads, a producer writes.
 func TestTheBundleNamesTheTaskOperationsTheCallerMayCall(t *testing.T) {
 	h := harness.NewCore(t)

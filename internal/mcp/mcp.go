@@ -10,7 +10,6 @@ import (
 	"maps"
 	"net/http"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -172,7 +171,7 @@ func NewServer(core *ops.Core, appURL string) *sdk.Server {
 
 // ToolName is the tool's name for a catalogue operation: task.create is task_create (05#5.1).
 func ToolName(op string) string {
-	return strings.ReplaceAll(op, ".", "_")
+	return transport.ToolName(op)
 }
 
 func onMCP(e ops.Entry) bool {

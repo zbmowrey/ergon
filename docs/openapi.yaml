@@ -2190,7 +2190,7 @@ paths:
           required: false
           schema:
             type: string
-            description: 'Lists to add to the task, comma separated: attachments, links, children (the first 50 of each).'
+            description: 'Lists to add to the task, comma separated: comments, attachments, links, children (the first 50 of each).'
         - name: view
           in: query
           required: false
@@ -5195,7 +5195,7 @@ components:
           type: array
           items:
             type: string
-          description: Operations on a task the caller may call.
+          description: What the caller may call on the task now, by its state.
         truncated:
           type: array
           items:
@@ -8371,6 +8371,53 @@ components:
           type: string
           description: stuck if any flag is, else slow if any is, else none.
           enum: [none, slow, stuck]
+        available_operations:
+          type: array
+          items:
+            type: string
+          description: 'What the caller may call on the task now, by its state: not with view=summary.'
+        comments:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              task_id:
+                type: string
+                format: uuid
+              attempt_id:
+                type: [string, "null"]
+                format: uuid
+              author:
+                type: string
+                format: uuid
+              on_behalf_of:
+                type: [string, "null"]
+                format: uuid
+              kind:
+                type: string
+                enum: [note, decision, tried, failed, worked, learned, next]
+              body:
+                type: string
+              reply_to:
+                type: [string, "null"]
+                format: uuid
+              created_at:
+                type: string
+                format: date-time
+              edited_at:
+                type: [string, "null"]
+                format: date-time
+              version:
+                type: integer
+            description: A comment (domain model section 8).
+            required: [id, task_id, author, kind, body, created_at, version]
+          description: 'The task''s comments, oldest first, first 50: only with include=comments.'
+        comments_next_cursor:
+          type: string
+          description: 'More comments follow: comment.list''s cursor.'
         attachments:
           type: array
           items:

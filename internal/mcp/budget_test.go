@@ -91,7 +91,7 @@ func TestRecipe_MCPBudgetsOver1000Tasks(t *testing.T) {
 	}
 	measure("task_list", "limit 100, every field", map[string]any{"limit": 100, "fields": []string{"description", "goal", "known_context", "tags"}}, true)
 	measure("task_list", "default (20 rows)", map[string]any{})
-	measure("task_get", "view full, include every part", map[string]any{"task": heavy, "view": "full", "include": []string{"links", "attachments"}}, true)
+	measure("task_get", "view full, include every part", map[string]any{"task": heavy, "view": "full", "include": []string{"links", "attachments", "comments"}}, true)
 	measure("task_get", "view summary", map[string]any{"task": heavy, "view": "summary"})
 	measure("task_history", "limit 200", map[string]any{"task": heavy, "limit": 200}, true)
 	measure("comment_list", "limit 100", map[string]any{"task": heavy, "limit": 100}, true)

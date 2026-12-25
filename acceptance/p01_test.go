@@ -110,7 +110,7 @@ var set = map[string]bool{
 	"ordinal": true, "version": true, "attempt_count": true, "last_event_seq": true, "created_at": true, "updated_at": true,
 	"last_activity_at": true, "status_changed_at": true, "type": true, "priority": true, "tags": true,
 	"requires_approval": true, "review_required": true, "custom": true,
-	"flags": true, "attention": true, // derived at read, never stored (02#15, W6-01)
+	"flags": true, "attention": true, "available_operations": true, // derived at read, never stored (02#15, W6-01, ERG-2348)
 }
 
 func TestP01_AC5_EveryOtherFieldIsNullNeverAMadeUpDefault(t *testing.T) {
