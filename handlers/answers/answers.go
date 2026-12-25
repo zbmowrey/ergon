@@ -1,8 +1,9 @@
 // Package answers is the owner's answers from the dashboard (roadmap row W5-09; O-10, E5.5): the
 // workers' questions with an answer form, on Waiting on me and in the task page (question.list,
-// question.answer), and accept or request changes on a task in review (review.accept,
-// review.request_changes). Every call is the catalogue operation's core function (V-1). A refusal
-// comes back in words under the key of the form that sent it, so the page shows it beside that form.
+// question.answer) and a way to take one back (question.withdraw), and accept or request changes on
+// a task in review (review.accept, review.request_changes). Every call is the catalogue operation's
+// core function (V-1). A refusal comes back in words under the key of the form that sent it, so the
+// page shows it beside that form.
 package answers
 
 import (
@@ -107,6 +108,38 @@ func Answer(r *web.Request) *web.Response {
 		return refused("answer_"+strings.ToUpper(ref), err)
 	}
 	inertia.Flash(r, "done", got.Question.Question.Key+" answered.")
+	return back(form.Back, got.Task.Key)
+}
+
+// WithdrawForm is the withdraw form under one open question: the note that says why it no longer
+// needs an answer, and where to go back to.
+type WithdrawForm struct {
+	Note string `json:"note"`
+	Back string `json:"back"`
+}
+
+// Rules requires a known place to go back to; the core requires the note (Q-7).
+func (f *WithdrawForm) Rules() validation.Rules {
+	return validation.For(f, rule.Field(&f.Back, rule.Required, rule.In(BackWaiting, BackTask)))
+}
+
+// Withdraw takes one open question back with the note (question.withdraw) and goes back to the page
+// that sent it. A refusal is the form's error, under the key withdraw_<question key>.
+func Withdraw(r *web.Request) *web.Response {
+	form, err := r.Validate[WithdrawForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	ref := r.PathValue("question")
+	in := ops.QuestionWithdraw{Question: ref}
+	if strings.TrimSpace(form.Note) != "" {
+		in.Note = &form.Note
+	}
+	got, err := services.From(r).Core.WithdrawQuestion(r.Context(), frame.Caller(r), in)
+	if err != nil {
+		return refused("withdraw_"+strings.ToUpper(ref), err)
+	}
+	inertia.Flash(r, "done", got.Question.Question.Key+" withdrawn.")
 	return back(form.Back, got.Task.Key)
 }
 

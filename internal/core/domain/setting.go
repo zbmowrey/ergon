@@ -26,11 +26,22 @@ type SettingDef struct {
 	Key     string      `json:"key"`
 	Kind    SettingKind `json:"kind"`
 	Default any         `json:"default"`
-	// Min bounds a number; Values lists a string's allowed values (none: the setting's own rule).
+	// Min and Max bound a number (Max 0: no upper bound); Values lists a string's allowed values
+	// (none: the setting's own rule).
 	Min    float64  `json:"min"`
+	Max    float64  `json:"max,omitempty"`
 	Values []string `json:"values,omitempty"`
 	Doc    string   `json:"doc"`
 }
+
+// The most a setting that becomes a duration may be, so none overflows one: a lease, a day; any
+// other time, a year; a factor of a time, 100 (decision ERG-2287).
+const (
+	LeaseSecondsMax = 86400
+	daysMax         = 365
+	secondsMax      = daysMax * 86400
+	factorMax       = 100
+)
 
 // agingDefaults are the statuses with a clock in 07#7.3, each with its slow and stuck defaults in
 // seconds.
@@ -56,28 +67,29 @@ func Settings() []SettingDef {
 	n := func(key string, def int64, minimum float64, doc string) SettingDef {
 		return SettingDef{Key: key, Kind: SettingInteger, Default: def, Min: minimum, Doc: doc}
 	}
+	upTo := func(s SettingDef, maximum float64) SettingDef { s.Max = maximum; return s }
 	out := []SettingDef{
 		{Key: SettingKeyPrefix, Kind: SettingText, Default: DefaultKeyPrefix, Doc: "Task keys (02#4.1): 1 to 10 capital letters"},
-		n("lease.seconds", 1800, 1, "CL-4; a lane may override it"),
-		n("lease.heartbeat_seconds", 300, 1, "CL-4"),
-		n("lease.late_after_seconds", 600, 1, "lease_state late, flag heartbeat_late"),
-		n("lease.sweep_seconds", 30, 1, "CL-8"),
+		upTo(n("lease.seconds", 1800, 1, "CL-4; a lane may override it"), LeaseSecondsMax),
+		upTo(n("lease.heartbeat_seconds", 300, 1, "CL-4"), secondsMax),
+		upTo(n("lease.late_after_seconds", 600, 1, "lease_state late, flag heartbeat_late"), secondsMax),
+		upTo(n("lease.sweep_seconds", 30, 1, "CL-8"), secondsMax),
 		n("lease.max_expired_attempts", 3, 1, "CL-8"),
 		n("attachments.max_total_bytes", 5368709120, 0, "AT-1, AR-09"),
-		n("flow.start_after_seconds", 300, 0, "flag not_started"),
-		{Key: "flow.over_expected_factor", Kind: SettingNumber, Default: 1.5, Min: 1, Doc: "flag over_expected"},
+		upTo(n("flow.start_after_seconds", 300, 0, "flag not_started"), secondsMax),
+		{Key: "flow.over_expected_factor", Kind: SettingNumber, Default: 1.5, Min: 1, Max: factorMax, Doc: "flag over_expected"},
 		n("flow.retried_after_attempts", 2, 1, "flag retried"),
 	}
 	for _, a := range agingDefaults() {
 		out = append(out,
-			n("flow.aging."+string(a.status)+".slow_seconds", a.slow, 0, "flag aging, 07#7.3; 0 means off"),
-			n("flow.aging."+string(a.status)+".stuck_seconds", a.stuck, 0, "flag aging, 07#7.3; 0 means off"))
+			upTo(n("flow.aging."+string(a.status)+".slow_seconds", a.slow, 0, "flag aging, 07#7.3; 0 means off"), secondsMax),
+			upTo(n("flow.aging."+string(a.status)+".stuck_seconds", a.stuck, 0, "flag aging, 07#7.3; 0 means off"), secondsMax))
 	}
 	return append(out,
 		SettingDef{Key: "flow.aging.mode", Kind: SettingText, Default: "adaptive", Values: []string{"adaptive", "fixed"}, Doc: "07#7.4"},
-		SettingDef{Key: "flow.aging.adaptive_factor", Kind: SettingNumber, Default: 2.0, Min: 1, Doc: "07#7.4"},
+		SettingDef{Key: "flow.aging.adaptive_factor", Kind: SettingNumber, Default: 2.0, Min: 1, Max: factorMax, Doc: "07#7.4"},
 		n("flow.aging.min_samples", 20, 1, "07#7.4"),
-		n("flow.aging.window_days", 30, 1, "07#7.4"),
+		upTo(n("flow.aging.window_days", 30, 1, "07#7.4"), daysMax),
 		n("flow.min_samples", 5, 1, "07#10"),
 		SettingDef{Key: "instance.time_zone", Kind: SettingText, Default: "UTC", Doc: "07#10: an IANA time zone"},
 		n("dashboard.closed_window_days", 7, 1, "07#3.2"),
@@ -124,6 +136,13 @@ func (s SettingDef) checkNumber(value json.RawMessage) issue {
 	if json.Unmarshal(value, &f) != nil {
 		return bad(FieldWrongType, "must be a "+string(s.Kind))
 	}
+	if s.Capped(f) != f { // before the whole-number check, which a number past int64 fails
+		most := fmt.Sprintf("must be at most %.0f", s.Max)
+		if s.Max >= LeaseSecondsMax { // only seconds go this high; the Settings page takes minutes
+			most += fmt.Sprintf(" seconds (%.0f hours)", s.Max/3600)
+		}
+		return bad(FieldOutOfRange, most)
+	}
 	if s.Kind == SettingInteger {
 		var n int64
 		if json.Unmarshal(value, &n) != nil {
@@ -137,6 +156,15 @@ func (s SettingDef) checkNumber(value json.RawMessage) issue {
 		return bad(FieldOutOfRange, fmt.Sprintf("must be at least %g", s.Min))
 	}
 	return issue{}
+}
+
+// Capped is v, or the setting's upper bound when v is over it: a value stored before the bound was
+// set is still shown as it is, and counts as the bound.
+func (s SettingDef) Capped(v float64) float64 {
+	if s.Max == 0 {
+		return v
+	}
+	return min(v, s.Max)
 }
 
 func (s SettingDef) checkText(value json.RawMessage) issue {

@@ -161,6 +161,7 @@ func TestO13_AC2_AValueNotAllowedIsRefusedAndTheOldValueStays(t *testing.T) {
 		{"lease.late_after_seconds", "7.5", "why", "whole number of minutes"},
 		{"lease.late_after_seconds", "-3", "why", "must not be negative"},
 		{"lease.late_after_seconds", "0", "why", "only an ageing threshold may be 0"},
+		{"lease.late_after_seconds", "525601", "why", "at most 31536000 seconds (8760 hours)"},
 		{"flow.over_expected_factor", "0.5", "why", "at least 1"},
 		{"flow.over_expected_factor", "lots", "why", "must be a number"},
 		{"flow.retried_after_attempts", "two", "why", "whole number of attempts"},

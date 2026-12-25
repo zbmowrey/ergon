@@ -9,8 +9,9 @@ Written by T16 (2026-12-11). Every story in `producer.md`, `consumer.md`, `obser
 **Phase 4 is done (2026-12-20).** See [the W4-17 review](../11-roadmap.md#53-phase-4-queue-and-dispatch)
 for lease recovery (C-04, S-11), result hand-in (C-09) and the stage 1 exit test.
 S-18 remains in phase 7: its drill is the cluster's daily restore test (ERG-2063), first recorded on
-2026-12-24. Its status stays empty because `in work` and `done` need a test named for each criterion
-(section 8), and the backups, the drill and the alert live outside this repository.
+2026-12-24 (started by hand) and passed on schedule on 2026-12-25. Its status stays empty because
+`in work` and `done` need a test named for each criterion (section 8), and the backups, the drill
+and the alert live outside this repository.
 Production has run in `pull` since 2026-12-20 (`11-roadmap.md` 5.6.1).
 
 93 stories: 22 Producer, 19 Consumer, 20 Observer, 32 system. "Pending owner" gives the day the

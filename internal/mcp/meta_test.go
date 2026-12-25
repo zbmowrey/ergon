@@ -51,3 +51,25 @@ func TestS08_AC4_MetaDescribeOverMCP(t *testing.T) {
 		t.Errorf("an unknown part: %q", code)
 	}
 }
+
+// ERG-2287: the settings part gives each setting's upper bound, and leaves it out where there is none.
+func TestMetaDescribeGivesTheUpperBoundsOverMCP(t *testing.T) {
+	cs, _, err := connect(t, "t")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var set struct {
+		Settings []struct {
+			Key string   `json:"key"`
+			Max *float64 `json:"max"`
+		} `json:"settings"`
+	}
+	remarshal(t, call(t, cs, "meta_describe", map[string]any{"part": "settings"}).StructuredContent, &set)
+	bounds := map[string]*float64{}
+	for _, s := range set.Settings {
+		bounds[s.Key] = s.Max
+	}
+	if most := bounds["lease.seconds"]; most == nil || *most != 86400 || bounds["lease.max_expired_attempts"] != nil {
+		t.Errorf("the settings' upper bounds: %+v", set.Settings)
+	}
+}

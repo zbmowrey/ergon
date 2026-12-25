@@ -14,7 +14,7 @@ import (
 )
 
 const listLanes = `-- name: ListLanes :many
-SELECT id, key, name, description, accepts_from, guarded, lease_seconds, position, archived_at FROM lanes ORDER BY position, key
+SELECT id, key, name, description, accepts_from, guarded, lease_seconds, position, archived_at FROM lanes ORDER BY position, key COLLATE "C"
 `
 
 func (q *Queries) ListLanes(ctx context.Context) ([]Lane, error) {

@@ -266,7 +266,7 @@ func operations() []Operation {
 		{Name: ops.OpActorMe, Result: Me(), Status: ok},
 		{Name: ops.OpLaneSave, args: []member{
 			req("lane", described(str(), "The lane's key.")), req("name", str()), opt("description", nullable(str())),
-			opt("accepts_from", listOf(str())), opt("guarded", boolean()), opt("lease_seconds", nullable(integer())),
+			opt("accepts_from", listOf(str())), opt("guarded", boolean()), opt("lease_seconds", nullable(leaseSeconds())),
 			opt("position", nullable(integer())), reason(),
 		}, Result: Lane(), Status: ok, Upsert: true},
 		{Name: ops.OpLaneArchive, args: []member{req("lane", described(str(), "The lane's key.")), reason()}, Result: Lane(), Status: ok},

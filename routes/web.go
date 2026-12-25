@@ -56,6 +56,7 @@ func Web(route *routing.Router, _ *config.Config) {
 		route.Get("/frame/since", frame.Since)
 		route.Post("/waiting/{key}/decide", waiting.Decide)
 		route.Post("/questions/{question}/answer", answers.Answer)
+		route.Post("/questions/{question}/withdraw", answers.Withdraw)
 		route.Post("/t/{key}/review", answers.Review)
 		route.Get("/views/{slug}", views.Open)
 		route.Post("/views", views.Save)
