@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.37.0](https://github.com/zbmowrey/ergon/compare/v0.36.0...v0.37.0) (2026-12-25)
+
+
+### Features
+
+* **api:** drop a parent with its open children (ERG-2372) ([#525](https://github.com/zbmowrey/ergon/issues/525)) ([5631e67](https://github.com/zbmowrey/ergon/commit/5631e67bce8cc90c9f46fa936365912a8ca85f7e))
+* **mcp:** open questions resource and two prompts (ERG-2371) ([#524](https://github.com/zbmowrey/ergon/issues/524)) ([dbf907d](https://github.com/zbmowrey/ergon/commit/dbf907dbdc7537f04136cfdb7f497ca106031f76))
+* **ui:** edit type, repo, area, estimates, dates (ERG-2370) ([#522](https://github.com/zbmowrey/ergon/issues/522)) ([b4743fc](https://github.com/zbmowrey/ergon/commit/b4743fc26955cb9df3a659be4ec9438312482c49))
+
+
+### Bug Fixes
+
+* **ui:** count a silent waiting run as waiting (ERG-2347) ([#520](https://github.com/zbmowrey/ergon/issues/520)) ([bdfdc8f](https://github.com/zbmowrey/ergon/commit/bdfdc8ffa5196a3dee13a4a016d6961b9b1fcb22))
+
+
+### Performance Improvements
+
+* **mcp:** register tools without copying the contract (ERG-2373) ([#526](https://github.com/zbmowrey/ergon/issues/526)) ([a164539](https://github.com/zbmowrey/ergon/commit/a164539e8de4c2e5e4a0f04ac1025d583b1649ca))
+
 ## [0.36.0](https://github.com/zbmowrey/ergon/compare/v0.35.0...v0.36.0) (2026-12-25)
 
 
