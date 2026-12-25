@@ -368,7 +368,7 @@ All need `read` (section 3.2). None writes an event (E-5). Safe to retry; no ide
 | `attempt.get` | `GET /attempts/{attempt}` | One attempt with result, usage, derived `lease_state` and `wall_seconds` |
 | `attempt.list` | `GET /attempts` | A page of attempts; filters `task`, `holder`, `claimed_by`, `state`, `outcome`, `lease_state`, `lane` (FX-25) |
 | `question.list` | `GET /questions` | A page; default: open questions, oldest first; filters `state`, `task`, `blocking` |
-| `comment.list` | `GET /tasks/{task}/comments` | A page, oldest first; filters `kind`, `attempt` |
+| `comment.list` | `GET /tasks/{task}/comments` | A page, oldest first or with `order=newest` newest first; filters `kind`, `after` (added later than this time), `attempt` (not taken yet) |
 | `attachment.list` | `GET /tasks/{task}/attachments` | A page; filters `role`, `kind`, `removed` |
 | `attachment.get` | `GET /attachments/{attachment}` | One attachment's fields |
 | `attachment.download` | `GET /attachments/{attachment}/content` | The bytes (section 9) |
@@ -403,7 +403,9 @@ Every list is paged by an opaque cursor (API-11), from day one
   on task, event or attempt lists: counts come from `flow.summary` and `queue.peek`.
 - A cursor is keyset (the sort key of the last item plus its `id`), base64url, and valid only
   with the same filters and sort it was made with; reused with others it is 400
-  `invalid_parameter`. It does not expire.
+  `invalid_parameter`. It does not expire. Where the cursor is the last row's `id` alone
+  (`comment.list`, `attachment.list`, `run.list`), other filters or another order are not noticed:
+  the page goes on from that row.
 - Lists ordered by the one order (`02-domain-model.md` 13.5) can shift while a client pages, if a
   task is moved or reprioritised meanwhile: an item can be seen twice or missed. A client that
   needs a consistent picture reads `event.list` from the `seq` it started at.
