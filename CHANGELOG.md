@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.35.0](https://github.com/zbmowrey/ergon/compare/v0.34.1...v0.35.0) (2026-12-25)
+
+
+### ⚠ BREAKING CHANGES
+
+* **api:** PUT /lanes/{lane} and PUT /settings/{key} refuse a lease over 86400 seconds, and any other duration setting over 365 days, and a time factor over 100. A client that sends a longer one must send at most the setting's max, which GET /meta lists. Signed-off-by: zbmowrey <14931610+zbmowrey@users.noreply.github.com>
+
+### Features
+
+* **api:** filter comment.list by attempt (ERG-2291) ([#515](https://github.com/zbmowrey/ergon/issues/515)) ([444b491](https://github.com/zbmowrey/ergon/commit/444b491e6d32523fa158104fe336a3dace9a5c09))
+* **api:** filter comment.list by time, newest first (ERG-2291) ([#512](https://github.com/zbmowrey/ergon/issues/512)) ([1f71a23](https://github.com/zbmowrey/ergon/commit/1f71a235982f569ad3abf0f158e0432e5dc70587))
+* filter task.list by holder, flag and waiting (ERG-2290) ([#514](https://github.com/zbmowrey/ergon/issues/514)) ([e6b9051](https://github.com/zbmowrey/ergon/commit/e6b90513b45da651d2e81a48319ee265a4d44f7a))
+* **ui:** withdraw an open question (ERG-2289) ([#513](https://github.com/zbmowrey/ergon/issues/513)) ([0b33da7](https://github.com/zbmowrey/ergon/commit/0b33da75da85acaaae3542c9d3cfc263eef0fd98))
+
+
+### Bug Fixes
+
+* **api:** cap lease lengths, sort lanes by bytes (ERG-2287) ([#510](https://github.com/zbmowrey/ergon/issues/510)) ([83caecf](https://github.com/zbmowrey/ergon/commit/83caecf8cc63ca2f2c5de4e9d2ae4b00e02bfdc1))
+* **mcp:** keep serving when one call panics (ERG-2225) ([#507](https://github.com/zbmowrey/ergon/issues/507)) ([d3aa11c](https://github.com/zbmowrey/ergon/commit/d3aa11c615ff89d16fb8a5fac7c312cafb28dc19))
+* **mcp:** match tool hints to the docs, name bundle questions ([#511](https://github.com/zbmowrey/ergon/issues/511)) ([19e3da0](https://github.com/zbmowrey/ergon/commit/19e3da08c82dd34429ad17cb135335f584bb3a3e))
+
 ## [0.34.1](https://github.com/zbmowrey/ergon/compare/v0.34.0...v0.34.1) (2026-12-24)
 
 
