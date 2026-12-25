@@ -257,7 +257,8 @@ lane with a single consumer that dies does not alert; its task shows as stuck on
 ## 8. Backup and restore
 
 - **What:** Postgres only (D-36). Continuous WAL archiving plus a daily base backup gives
-  point-in-time recovery; target RPO 5 minutes, RTO 1 hour (provisional, the drill measures it).
+  the means for point-in-time recovery; target RPO 5 minutes, RTO 1 hour (provisional; the daily
+  drill measures both for the newest backup, not for a chosen time).
 - **Retention: 30 days** (provisional, FX-33), and it bounds how long erased content survives.
   Redaction (E-7) deletes an attachment's bytes, and overwrites a field, in the live database at
   once; copies stay in the WAL archive and base backups until retention runs out, then are gone.
@@ -317,7 +318,7 @@ database to the point before the deploy (section 8) and accept losing the change
 | Migrate failed | Read the init container log; fix forward or roll back the pin (section 9); never edit the schema by hand |
 | Restore needed | Section 8, "A restore by hand", steps 1 to 3 against production instead of scratch, with the owner's go-ahead |
 
-Section 10.1 holds a full entry for every row above except "Restore needed", which is section 8: its recovery is run daily by the restore drill, its start of the image on restored data has not been run (ERG-2063). Each entry ends with the date it was run, on a scratch instance with the failure induced (W7-06).
+Section 10.1 holds a full entry for every row above except "Restore needed", which is section 8: the restore drill recovers the newest backup daily; a restore to a chosen time and a start of the image on restored data have not been run (ERG-2063). Each entry ends with the date it was run, on a scratch instance with the failure induced (W7-06).
 
 ### 10.1 First runbook entries (W1-16)
 
