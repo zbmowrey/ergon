@@ -351,12 +351,20 @@ def _repository(ref: str) -> str:
     return head if head and "/" not in tail else ref
 
 
+def live_pods(pods: list[dict]) -> list[dict]:
+    """The pods that run or are about to: not being deleted and not finished. A node that shuts down
+    or evicts leaves its pods listed as Succeeded or Failed, beside their replacements, until
+    something deletes them; no container of theirs runs again."""
+    return [p for p in pods if not p.get("metadata", {}).get("deletionTimestamp")
+            and p.get("status", {}).get("phase") not in {"Succeeded", "Failed"}]
+
+
 def running_image_problems(pods: list[dict], image: str, digest: str) -> list[str]:
-    """Empty when the app's pods (those not being deleted) run digest in every container of the
+    """Empty when the app's live pods (at least one) run digest in every container of the
     app's image, init containers included, and every container is ready. Read from the pod
     status's imageID, which is what the node pulled, not what a deploy tool says it asked for.
     Containers of other images (the TLS proxy) are checked for readiness only."""
-    live = [p for p in pods if not p.get("metadata", {}).get("deletionTimestamp")]
+    live = live_pods(pods)
     if not live:
         return ["no pod is running"]
     problems = []
@@ -384,9 +392,7 @@ def running_image_problems(pods: list[dict], image: str, digest: str) -> list[st
 def restarts(pods: list[dict]) -> dict[str, int]:
     """Restart count per live pod uid, all containers summed."""
     out = {}
-    for p in pods:
-        if p.get("metadata", {}).get("deletionTimestamp"):
-            continue
+    for p in live_pods(pods):
         uid = p.get("metadata", {}).get("uid", p.get("metadata", {}).get("name", "?"))
         out[uid] = sum(int(c.get("restartCount", 0)) for c in p.get("status", {}).get("containerStatuses", []))
     return out
@@ -442,9 +448,9 @@ def metrics_texts(cluster: Cluster, get: Callable[..., Response] = http) -> list
     """/metrics of every container port named metrics on the app's pods, by pod IP (the poller runs
     in the app's namespace, which the network policy admits). DeployError when one cannot be read."""
     texts = []
-    for p in cluster.pods():
+    for p in live_pods(cluster.pods()):
         ip = p.get("status", {}).get("podIP")
-        if not ip or p.get("metadata", {}).get("deletionTimestamp"):
+        if not ip:
             continue
         for c in p.get("spec", {}).get("containers", []):
             for port in c.get("ports", []):
