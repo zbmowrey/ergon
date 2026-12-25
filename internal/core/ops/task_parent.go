@@ -18,11 +18,14 @@ import (
 // fieldParentID is the parent's field and the one its refusals name.
 const fieldParentID = "parent_id"
 
+// fieldExternalRef is the one task field with a unique key, which its row lock must cover.
+const fieldExternalRef = "external_ref"
+
 // parentOf reads the task a write names as parent of child, under the graph lock. One that is not there is
 // refused naming parent_id; one with an open attempt cannot be given a child (PC-3, task_held), and
 // a closed or deleted one takes no open child (PC-7).
 func (c *Core) parentOf(ctx context.Context, id uuid.UUID, child domain.Status) (domain.Task, error) {
-	p, err := c.ports.Tasks.Task(ctx, id)
+	p, err := c.ports.Tasks.ParentTask(ctx, id)
 	if errors.Is(err, ErrNotFound) {
 		return p, parentProblem(domain.FieldNoSuchRow, "names no task")
 	}

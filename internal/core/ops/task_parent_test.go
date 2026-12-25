@@ -65,6 +65,20 @@ func TestSplitRefusesACycleAndAChainTooDeep(t *testing.T) {
 	}
 }
 
+// A change of external_ref takes the task's full row lock first (01#7.3); when it cannot, nothing changes.
+func TestAnExternalRefChangeLocksTheKey(t *testing.T) {
+	fail := ""
+	h, agent := closing(t, &fail)
+	task := filed(t, h, agent, domain.Input{"title": "task"})
+	fail = "LockTaskKey"
+	if _, err := update(h, agent, task.Key, task.Version, domain.Input{"external_ref": "r"}); !errors.Is(err, errBroken) {
+		t.Errorf("a change of external_ref: %v", err)
+	}
+	if _, err := update(h, agent, task.Key, task.Version, domain.Input{"title": "other"}); err != nil {
+		t.Errorf("a change of the title: %v", err)
+	}
+}
+
 // A store failure while a parent or the levels below a task are read is the write's error; a parent
 // with an open attempt takes no child (PC-3).
 func TestSplitStoreFailuresAndAHeldParent(t *testing.T) {

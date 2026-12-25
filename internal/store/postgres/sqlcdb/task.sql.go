@@ -357,7 +357,7 @@ SELECT id FROM tasks WHERE id = (SELECT c.parent_id FROM tasks c WHERE c.id = $1
 `
 
 // The key share that the foreign key to the parent takes when last_event_seq is set, taken before
-// event_counter: only a change of the parent's external_ref, a unique key, makes it wait.
+// event_counter: it waits for a claim of the parent and for a change of its external_ref.
 func (q *Queries) LockParent(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.ExecContext(ctx, lockParent, id)
 	return err
@@ -375,6 +375,16 @@ func (q *Queries) LockTask(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	var id_2 uuid.UUID
 	err := row.Scan(&id_2)
 	return id_2, err
+}
+
+const lockTaskKey = `-- name: LockTaskKey :exec
+SELECT id FROM tasks WHERE id = $1 FOR UPDATE
+`
+
+// external_ref is unique, so changing it needs the full row lock; it is taken at once and not grown into.
+func (q *Queries) LockTaskKey(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, lockTaskKey, id)
+	return err
 }
 
 const nearestTaskNumbers = `-- name: NearestTaskNumbers :many
@@ -465,6 +475,17 @@ func (q *Queries) OrdinalBelow(ctx context.Context, arg OrdinalBelowParams) (str
 	var column_1 string
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const shareTaskKey = `-- name: ShareTaskKey :exec
+SELECT id FROM tasks WHERE id = $1 FOR KEY SHARE
+`
+
+// What filing a child takes on the parent before it reads it: a claim holds FOR UPDATE, and skips a
+// task that is shared, so the claim is seen or does not happen (PC-3).
+func (q *Queries) ShareTaskKey(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, shareTaskKey, id)
+	return err
 }
 
 const taskIDByExternalRef = `-- name: TaskIDByExternalRef :one

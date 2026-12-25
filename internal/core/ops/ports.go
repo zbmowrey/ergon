@@ -100,9 +100,7 @@ type TaskStore interface {
 	InsertTask(ctx context.Context, t domain.Task) error
 	// Task reads one task with its tags, or returns ErrNotFound. Key is left empty.
 	Task(ctx context.Context, id uuid.UUID) (domain.Task, error)
-	// TaskForUpdate is Task with the task's row lock, held until the unit ends, so two writes of
-	// one task run one after the other.
-	TaskForUpdate(ctx context.Context, id uuid.UUID) (domain.Task, error)
+	TaskLocker
 	// UpdateTask writes t, its tags included, over the stored task with its id (ErrNotFound when
 	// there is none). The core never changes a task's number, filer or creation time.
 	UpdateTask(ctx context.Context, t domain.Task) error
@@ -115,6 +113,19 @@ type TaskStore interface {
 	// SearchTasks reads at most q.Limit tasks that q.Filter keeps and whose words hold q.Phrase,
 	// best first, then in the one order, each with its tags; the key is left empty (04#7.6).
 	SearchTasks(ctx context.Context, q TaskSearchQuery) ([]domain.SearchHit, error)
+}
+
+// TaskLocker reads tasks under a lock of their row, held until the unit ends (01#7.3).
+type TaskLocker interface {
+	// TaskForUpdate is Task with the task's row lock, held until the unit ends, so two writes of
+	// one task run one after the other.
+	TaskForUpdate(ctx context.Context, id uuid.UUID) (domain.Task, error)
+	// LockTaskKey takes the stronger row lock that a change of the task's external_ref needs. It
+	// comes before any other lock of a row, so no write asks for more than it holds (01#7.3).
+	LockTaskKey(ctx context.Context, id uuid.UUID) error
+	// ParentTask is Task for a task about to get a child, read once a claim of it or a change of its
+	// external_ref has ended; none begins until the unit ends.
+	ParentTask(ctx context.Context, id uuid.UUID) (domain.Task, error)
 }
 
 // TaskCounter counts task rows.

@@ -435,15 +435,18 @@ the constraints make a bug there a refused write and not a corrupt row.
 - **Graph edits** (`depends_on` links, parents) take one advisory lock for the instance before
   they check for a cycle, so that two edits made at the same moment cannot each pass the check and
   together close a loop (I-13).
-- **The graph lock comes first** in every write that decides by a task's parent or children:
-  filing, moving and reopening a child, a batch, `task.close`, `task.drop` and a claim by name.
-  They take it before any row, so a write that waits for it holds nothing (PC-3, PC-4, PC-7;
-  ERG-2433, ERG-2525). `link.add` takes it before it writes.
+- **The graph lock comes first** in these writes: filing, moving and reopening a child, a batch,
+  `task.close`, `task.drop` and a claim by name. They take it before any row, so a write that
+  waits for it holds nothing (PC-3, PC-4, PC-7; ERG-2433, ERG-2525). `link.add` takes it before it
+  writes. A pull does not take it: filing a child takes the parent's key share before it reads
+  the parent, which waits for a claim of it, and a pull skips a task that is shared.
 - **The row lock lets foreign keys through.** It is `FOR NO KEY UPDATE`: a write to a child ends
   with a foreign key check on its parent while it holds the event counter (7.4), and with
   `FOR UPDATE` that check waited for whoever wrote the parent, who waited for the counter.
-  A write also takes the key share on its task's parent before the counter, for the one change that
-  still blocks it, that of the parent's `external_ref` (ERG-2525).
+  Two writes still block it, a claim and a change of the parent's `external_ref` (a unique key), so
+  a write takes the key share on its task's parent before the counter. A change of `external_ref`
+  takes the full row lock from the start: one that grew into it deadlocked with `link.add`
+  (ERG-2525).
 
 ### 7.4 Event order
 

@@ -72,8 +72,17 @@ SELECT id FROM tasks WHERE id = $1 FOR NO KEY UPDATE;
 
 -- name: LockParent :exec
 -- The key share that the foreign key to the parent takes when last_event_seq is set, taken before
--- event_counter: only a change of the parent's external_ref, a unique key, makes it wait.
+-- event_counter: it waits for a claim of the parent and for a change of its external_ref.
 SELECT id FROM tasks WHERE id = (SELECT c.parent_id FROM tasks c WHERE c.id = $1) FOR KEY SHARE;
+
+-- name: LockTaskKey :exec
+-- external_ref is unique, so changing it needs the full row lock; it is taken at once and not grown into.
+SELECT id FROM tasks WHERE id = $1 FOR UPDATE;
+
+-- name: ShareTaskKey :exec
+-- What filing a child takes on the parent before it reads it: a claim holds FOR UPDATE, and skips a
+-- task that is shared, so the claim is seen or does not happen (PC-3).
+SELECT id FROM tasks WHERE id = $1 FOR KEY SHARE;
 
 -- name: DeleteTaskTags :exec
 DELETE FROM task_tags WHERE task_id = $1;

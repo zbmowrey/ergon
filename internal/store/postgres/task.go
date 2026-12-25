@@ -75,6 +75,19 @@ func (s *Store) TaskForUpdate(ctx context.Context, id uuid.UUID) (domain.Task, e
 	return s.Task(ctx, id)
 }
 
+// LockTaskKey takes the task's full row lock (FOR UPDATE), which a change of external_ref needs.
+func (s *Store) LockTaskKey(ctx context.Context, id uuid.UUID) error {
+	return s.q(ctx).LockTaskKey(ctx, id)
+}
+
+// ParentTask takes the task's key share (FOR KEY SHARE) and then reads it.
+func (s *Store) ParentTask(ctx context.Context, id uuid.UUID) (domain.Task, error) {
+	if err := s.q(ctx).ShareTaskKey(ctx, id); err != nil {
+		return domain.Task{}, err
+	}
+	return s.Task(ctx, id)
+}
+
 // UpdateTask writes the task row and replaces its task_tags rows.
 func (s *Store) UpdateTask(ctx context.Context, t domain.Task) error {
 	q := s.q(ctx)

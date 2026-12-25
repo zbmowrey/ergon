@@ -2,7 +2,6 @@ package postgres_test
 
 import (
 	"context"
-	"fmt"
 	"sync"
 	"testing"
 	"time"
@@ -11,71 +10,106 @@ import (
 	"github.com/zbmowrey/ergon/internal/core/ops"
 )
 
-// TestWritesToAParentAndItsChildNeverDeadlock is TS-4 for 01#7.3 (ERG-2525): a write to a child ends
-// with a foreign key check on its parent while it holds event_counter, so a write that holds the
-// parent and waits for the counter, or for the child, must not block that check. The store's plain
-// unit does not retry, so a deadlock is an error here.
-func TestWritesToAParentAndItsChildNeverDeadlock(t *testing.T) {
+// races runs two writes at the same moment for some passes, each a little later than the other in
+// turn, and gives check their errors. The store's plain unit does not retry, so a deadlock is one.
+func races(passes int, pair func(pass int) (a, b func() error), check func(pass int, a, b error)) {
+	for pass := range passes {
+		a, b := pair(pass)
+		var errA, errB error
+		var wg sync.WaitGroup
+		wg.Go(func() {
+			time.Sleep(time.Duration(pass%16) * 150 * time.Microsecond)
+			errA = a()
+		})
+		wg.Go(func() {
+			time.Sleep(time.Duration(pass/16%4) * 150 * time.Microsecond)
+			errB = b()
+		})
+		wg.Wait()
+		check(pass, errA, errB)
+	}
+}
+
+// TestWritesThatMeetAtAParentNeverDeadlock is TS-4 for 01#7.3 (ERG-2525): a write to a child ends
+// with a foreign key check on its parent while it holds event_counter, and a link's insert checks
+// both ends before it locks one, so a write that holds the row must not wait for either.
+func TestWritesThatMeetAtAParentNeverDeadlock(t *testing.T) {
 	core, ctx := newCore(t, scratchSchema(t)), context.Background()
 	c := domain.Caller{ActorID: actor, Surface: domain.SurfaceAPI}
-	for name, write := range map[string]func(parent domain.Task) error{
-		"cascade drop": func(p domain.Task) error {
-			_, err := core.DropTask(ctx, c, ops.TaskDrop{Task: p.Key, Drop: domain.DropInput{Resolution: domain.ResolutionObsolete}, Reason: new("not needed"), Cascade: true})
-			return err
+	tag := func(task domain.Task) error {
+		_, err := core.TagTask(ctx, c, ops.TaskTagInput{Task: task.Key, Names: []string{"t"}})
+		return err
+	}
+	link := func(p, child domain.Task) error {
+		_, err := core.AddLink(ctx, c, ops.LinkAdd{Link: domain.LinkInput{From: p.Key, To: child.Key, Kind: domain.LinkRelatedTo}})
+		return err
+	}
+	drop := func(p domain.Task) error {
+		_, err := core.DropTask(ctx, c, ops.TaskDrop{Task: p.Key, Drop: domain.DropInput{Resolution: domain.ResolutionObsolete}, Reason: new("not needed"), Cascade: true})
+		return err
+	}
+	ref := func(p domain.Task) error {
+		_, err := core.UpdateTask(ctx, c, ops.TaskUpdate{Task: p.Key, Fields: domain.Input{"external_ref": "ref " + p.Key}, ExpectedVersion: &p.Version})
+		return err
+	}
+	for name, run := range map[string]func(p, child domain.Task) (a, b func() error){
+		"cascade drop, tag a child": func(p, child domain.Task) (a, b func() error) {
+			return func() error { return drop(p) }, func() error { return tag(child) }
 		},
-		"tag": func(p domain.Task) error {
-			_, err := core.TagTask(ctx, c, ops.TaskTagInput{Task: p.Key, Names: []string{"parent"}})
-			return err
+		"tag, tag a child": func(p, child domain.Task) (a, b func() error) {
+			return func() error { return tag(p) }, func() error { return tag(child) }
 		},
-		"external_ref": func(p domain.Task) error {
-			_, err := core.UpdateTask(ctx, c, ops.TaskUpdate{Task: p.Key, Fields: domain.Input{"external_ref": "ref " + p.Key}, ExpectedVersion: &p.Version})
-			return err
+		"external_ref, tag a child": func(p, child domain.Task) (a, b func() error) {
+			return func() error { return ref(p) }, func() error { return tag(child) }
+		},
+		"external_ref, link": func(p, child domain.Task) (a, b func() error) {
+			return func() error { return ref(p) }, func() error { return link(p, child) }
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			for pass := range 60 {
-				p, child := family(t, core, c)
-				var tagErr error
-				var wg sync.WaitGroup
-				wg.Go(func() {
-					time.Sleep(time.Duration(pass%12) * 250 * time.Microsecond)
-					_, tagErr = core.TagTask(ctx, c, ops.TaskTagInput{Task: child.Key, Names: []string{"child"}})
-				})
-				err := write(p)
-				wg.Wait()
-				if err != nil || tagErr != nil {
-					t.Fatalf("pass %d: the parent: %v; the child's tag: %v", pass, err, tagErr)
+			races(64, func(int) (a, b func() error) { return run(family(t, core, c)) }, func(pass int, a, b error) {
+				if a != nil || b != nil {
+					t.Fatalf("pass %d: the parent: %v; the other: %v", pass, a, b)
 				}
-			}
+			})
 		})
 	}
 }
 
-// TestANamedClaimNeverTakesATaskThatGetsAChild is TS-4 for PC-3: at the same moment a task is claimed
-// by name and given a child; one of the two is refused.
-func TestANamedClaimNeverTakesATaskThatGetsAChild(t *testing.T) {
+// TestAClaimNeverTakesATaskThatGetsAChild is TS-4 for PC-3: at the same moment a task is claimed, by
+// name or by a pull, and given a child; one of the two finds the other.
+func TestAClaimNeverTakesATaskThatGetsAChild(t *testing.T) {
 	core, ctx := newCore(t, scratchSchema(t)), context.Background()
 	c := domain.Caller{ActorID: actor, Surface: domain.SurfaceAPI}
 	if _, err := core.SaveLane(ctx, c, ops.LaneSaveInput{Lane: domain.LaneSave{Key: "race", Name: "race"}}); err != nil {
 		t.Fatal(err)
 	}
-	for pass, key := range fileReady(t, core, 60, "race") {
-		p, err := core.GetTask(ctx, c, key)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var childErr error
-		var wg sync.WaitGroup
-		wg.Go(func() {
-			time.Sleep(time.Duration(pass%12) * 250 * time.Microsecond)
-			_, childErr = core.CreateTask(ctx, c, ops.TaskInput{Fields: domain.Input{"title": "child", "parent_id": p.ID}})
+	for name, claim := range map[string]func(key string) ops.QueueClaim{
+		"by name": func(key string) ops.QueueClaim { return ops.QueueClaim{Task: &key} },
+		"a pull":  func(string) ops.QueueClaim { return ops.QueueClaim{Lane: new("race")} },
+	} {
+		t.Run(name, func(t *testing.T) {
+			var got ops.ClaimAnswer
+			races(64, func(int) (a, b func() error) {
+				key := fileReady(t, core, 1, "race")[0]
+				p, err := core.GetTask(ctx, c, key)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return func() error {
+						_, err := core.CreateTask(ctx, c, ops.TaskInput{Fields: domain.Input{"title": "child", "parent_id": p.ID}})
+						return err
+					}, func() (err error) {
+						got, err = core.ClaimTask(ctx, c, claim(key))
+						return err
+					}
+			}, func(pass int, child, claimed error) {
+				none := codeIs(claimed, domain.CodeNotEligible) || claimed == nil && !got.Claimed
+				if held := codeIs(child, domain.CodeTaskHeld) && claimed == nil && got.Claimed; held == (child == nil && none) {
+					t.Fatalf("pass %d: the child: %v; the claim: %v, claimed %v; want one of them refused", pass, child, claimed, got.Claimed)
+				}
+			})
 		})
-		_, claimErr := core.ClaimTask(ctx, c, ops.QueueClaim{Task: &key})
-		wg.Wait()
-		claimed := claimErr == nil && codeIs(childErr, domain.CodeTaskHeld)
-		if filed := childErr == nil && codeIs(claimErr, domain.CodeNotEligible); claimed == filed {
-			t.Fatalf("pass %d: the claim: %v; the child: %v; want one of them refused", pass, claimErr, childErr)
-		}
 	}
 }
 
@@ -84,7 +118,7 @@ func family(t *testing.T, core *ops.Core, c domain.Caller) (parent, child domain
 	t.Helper()
 	parent, err := core.CreateTask(context.Background(), c, ops.TaskInput{Fields: domain.Input{"title": "parent"}})
 	if err == nil {
-		child, err = core.CreateTask(context.Background(), c, ops.TaskInput{Fields: domain.Input{"title": fmt.Sprintf("child of %s", parent.Key), "parent_id": parent.ID}})
+		child, err = core.CreateTask(context.Background(), c, ops.TaskInput{Fields: domain.Input{"title": "child", "parent_id": parent.ID}})
 	}
 	if err != nil {
 		t.Fatal(err)
