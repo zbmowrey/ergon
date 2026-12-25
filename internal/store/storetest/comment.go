@@ -81,28 +81,30 @@ func commentsOfOneTime(t *testing.T, s Subject) {
 		}
 	}
 	insertComments(t, s, []domain.Task{one}, all)
-	for _, newest := range []bool{false, true} {
-		for _, limit := range []int{domain.PageMax + 1, 100} {
-			got := []domain.Comment{}
-			q := ops.CommentQuery{Task: one.ID, Newest: newest, Limit: limit}
-			for {
-				page, err := s.Comments.TaskComments(context.Background(), q)
-				if err != nil {
-					t.Fatal(err)
-				}
-				got = append(got, page...)
-				if len(page) < limit || len(got) > len(all) {
-					break
-				}
-				q.After = &page[len(page)-1]
-			}
-			if newest {
-				slices.Reverse(got)
-			}
-			if !reflect.DeepEqual(got, all) {
-				t.Errorf("newest %v, limit %d: %d comments, want the %d added, each once and in order", newest, limit, len(got), len(all))
-			}
+	for _, limit := range []int{domain.PageMax + 1, 100} {
+		oldest := everyPage(t, s, ops.CommentQuery{Task: one.ID, Limit: limit}, len(all))
+		newest := everyPage(t, s, ops.CommentQuery{Task: one.ID, Newest: true, Limit: limit}, len(all))
+		slices.Reverse(newest)
+		if !reflect.DeepEqual(oldest, all) || !reflect.DeepEqual(newest, all) {
+			t.Errorf("limit %d: %d oldest first and %d newest first, want the %d added, each once and in order", limit, len(oldest), len(newest), len(all))
 		}
+	}
+}
+
+// everyPage reads q's pages one after the other, until one is not full or more than most came back.
+func everyPage(t *testing.T, s Subject, q ops.CommentQuery, most int) []domain.Comment {
+	t.Helper()
+	got := []domain.Comment{}
+	for {
+		page, err := s.Comments.TaskComments(context.Background(), q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, page...)
+		if len(page) < q.Limit || len(got) > most {
+			return got
+		}
+		q.After = &page[len(page)-1]
 	}
 }
 
