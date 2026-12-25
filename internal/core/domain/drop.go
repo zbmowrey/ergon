@@ -72,3 +72,10 @@ func CheckDropOther(dropped, other uuid.UUID) error {
 	p := problems{bad(FieldNotAllowed, "names the task being dropped: a task cannot duplicate or supersede itself (LK-1)").of(fieldOtherTask)}
 	return p.refusal("drop")
 }
+
+// DropOtherCascaded refuses a cascade whose other task is one it would drop too: the work the drop
+// points at would be gone with it.
+func DropOtherCascaded() error {
+	p := problems{bad(FieldNotAllowed, "names an open task below the one being dropped, which cascade drops too").of(fieldOtherTask)}
+	return p.refusal("drop")
+}

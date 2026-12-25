@@ -210,6 +210,16 @@ func viewSaveOp() Operation {
 
 func taskArg() member { return req("task", described(str(), "The task's id or key, such as ERG-12.")) }
 
+func dropOp() Operation {
+	return Operation{Name: ops.OpTaskDrop, args: []member{
+		taskArg(), req("resolution", described(oneOfWords("wont_do", "duplicate", "superseded", "obsolete"), "How the task ends without being done.")),
+		opt("other_task", described(str(), "Required for duplicate and superseded: the other task's id or key, which the drop links.")),
+		req("reason", described(str(), "Why the task will not be worked.")), forceArg(),
+		opt("cascade", described(boolean(), "Drop every open task below it too, all or none; refused task_held while one is held, force or not.")),
+	}, Result: DropResult(), Tool: object("The task as dropped.", req("task", TaskRef()),
+		opt("dropped_children", described(listOf(TaskRef()), "The tasks below it dropped with it, deepest first: only with cascade."))), Status: http.StatusOK}
+}
+
 func operations() []Operation {
 	ok, created := http.StatusOK, http.StatusCreated
 	return append([]Operation{
@@ -229,11 +239,7 @@ func operations() []Operation {
 		}, Result: Task(), Tool: object("The task as reopened.", req("task", TaskRef())), Status: ok},
 		{Name: ops.OpTaskMove, args: taskMoveMembers(), Result: Task(), Tool: object("The task as placed.", req("task", TaskRef()),
 			req("priority", described(enumOf("priority"), "The task's priority, which a move next to a task of another priority changes (OR-2)."))), Status: ok},
-		{Name: ops.OpTaskDrop, args: []member{
-			taskArg(), req("resolution", described(oneOfWords("wont_do", "duplicate", "superseded", "obsolete"), "How the task ends without being done.")),
-			opt("other_task", described(str(), "Required for duplicate and superseded: the other task's id or key, which the drop links.")),
-			req("reason", described(str(), "Why the task will not be worked.")), forceArg(),
-		}, Result: Task(), Tool: object("The task as dropped.", req("task", TaskRef())), Status: ok},
+		dropOp(),
 		{Name: ops.OpTaskGet, args: []member{
 			taskArg(),
 			{name: "include", only: domain.SurfaceAPI, schema: described(str(), "Lists to add to the task, comma separated: attachments, links, children (the first 50 of each).")},

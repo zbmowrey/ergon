@@ -10,10 +10,11 @@ import (
 	"github.com/zbmowrey/ergon/internal/transport"
 )
 
-// TaskDropped is task_drop's result (05#7.2): the task. dropped_children, withdrawn_questions and
-// cancelled_attempt come with cascade, questions and claims (decision W2-36a).
+// TaskDropped is task_drop's result (05#7.2): the task and, to a cascade, the tasks below it dropped
+// with it. withdrawn_questions and cancelled_attempt are not reported yet (decision W2-36a).
 type TaskDropped struct {
-	Task TaskRef `json:"task"`
+	Task            TaskRef   `json:"task"`
+	DroppedChildren []TaskRef `json:"dropped_children,omitzero"`
 }
 
 func dropTools(core *ops.Core) map[string]func(*sdk.Server, ops.Entry) {
@@ -24,7 +25,7 @@ func dropTools(core *ops.Core) map[string]func(*sdk.Server, ops.Entry) {
 	}
 }
 
-// taskDrop is task_drop's handler: the task, then resolution, other_task and reason as REST reads them.
+// taskDrop is task_drop's handler: the task, then the rest as REST reads them.
 func taskDrop(core *ops.Core) handler[map[string]any, TaskDropped] {
 	return func(ctx context.Context, req *sdk.CallToolRequest, args map[string]any) (*sdk.CallToolResult, TaskDropped, error) {
 		c := caller(req)
@@ -41,11 +42,22 @@ func taskDrop(core *ops.Core) handler[map[string]any, TaskDropped] {
 			in, err = transport.DecodeTaskDrop(task, args)
 		}
 		if err == nil {
-			var got domain.Task
+			var got ops.Dropped
 			if got, err = core.DropTask(ctx, c, in); err == nil {
-				return nil, TaskDropped{Task: refOf(got)}, nil
+				return nil, droppedOf(got, in.Cascade), nil
 			}
 		}
 		return toolError(ctx, c, err), TaskDropped{}, nil
 	}
+}
+
+func droppedOf(got ops.Dropped, cascade bool) TaskDropped {
+	out := TaskDropped{Task: refOf(got.Task)}
+	if cascade {
+		out.DroppedChildren = make([]TaskRef, 0, len(got.Cascaded))
+	}
+	for _, t := range got.Cascaded {
+		out.DroppedChildren = append(out.DroppedChildren, refOf(*t))
+	}
+	return out
 }

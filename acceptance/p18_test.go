@@ -155,6 +155,42 @@ func TestP18_AC3_AClosedTaskIsFoundWithItsWordsNotesAndHistory(t *testing.T) {
 	}
 }
 
+// PC-4 (ERG-2372): on PostgreSQL too, a cascade drops the open tasks below the parent, deepest
+// first. The tree is filed in one write: the producer's rate is all but spent.
+func TestCascadeDropsTheOpenTreeOverBothSurfaces(t *testing.T) {
+	as := dropperFor(t)
+	for surface, member := range map[string]string{"rest": "cascaded", "mcp": "dropped_children"} {
+		tag := slug("cascade")
+		item := func(name string, more map[string]any) map[string]any {
+			more["local_name"], more["title"], more["tags"] = name, unique("cascade "+name), []string{tag}
+			return more
+		}
+		code, filed := apiAs(t, as, http.MethodPost, "/tasks/create_batch", map[string]any{"items": []any{
+			item("parent", map[string]any{}), item("kid", map[string]any{"parent": "@parent"}), item("grandkid", map[string]any{"parent": "@kid"}),
+		}})
+		rows, _ := filed["items"].([]any)
+		if code != http.StatusCreated || len(rows) != 3 {
+			t.Fatalf("task.create_batch: %d %v", code, filed)
+		}
+		refused, out := dropOver(t, as, surface, keyIn(rows[0]), map[string]any{"resolution": "obsolete", "reason": "not needed", "cascade": true})
+		below, _ := out[member].([]any)
+		if refused != "" || len(below) != 2 || keyIn(below[0]) != keyIn(rows[2]) || keyIn(below[1]) != keyIn(rows[1]) {
+			t.Errorf("%s: refused %q, dropped %v of %v", surface, refused, below, rows)
+		}
+		if open := tagListed(t, as, tag, false); len(open) != 0 {
+			t.Errorf("%s: still open: %v", surface, open)
+		}
+	}
+}
+
+// keyIn is a task's key in a list: the key itself, or a row that holds it.
+func keyIn(v any) string {
+	if row, ok := v.(map[string]any); ok {
+		v = row["key"]
+	}
+	return str(v)
+}
+
 // namesField says a refusal names the field: REST's problem in errors, MCP's tool error in details.
 func namesField(out map[string]any, field string) bool {
 	if details, ok := out["details"].(map[string]any); ok {

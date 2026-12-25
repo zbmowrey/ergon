@@ -69,7 +69,7 @@ func TestTS5_EveryRouteAnswersAsTheContractSays(t *testing.T) {
 		{ops.OpTaskCreate, http.MethodPost, "/tasks", `{"title":"TS-5 dependency"}`},
 		{ops.OpLinkAdd, http.MethodPost, "/links", `{"from":"{first}","to":"{task}","kind":"depends_on","note":"walk","reason":"walk"}`},
 		{ops.OpLinkRemove, http.MethodDelete, "/links/{link}?reason=walk", ""},
-		{ops.OpTaskDrop, http.MethodPost, "/tasks/{first}/drop", `{"resolution":"duplicate","other_task":"{task}","reason":"walk"}`},
+		{ops.OpTaskDrop, http.MethodPost, "/tasks/{first}/drop", `{"resolution":"duplicate","other_task":"{task}","reason":"walk","cascade":true}`},
 		{ops.OpTaskClose, http.MethodPost, "/tasks/{task}/close", `{"reason":"walk"}`},
 		{ops.OpTaskDelete, http.MethodPost, "/tasks/{task}/delete", `{"reason":"walk"}`},
 		{ops.OpTaskRestore, http.MethodPost, "/tasks/{task}/restore", `{"reason":"walk back"}`},
