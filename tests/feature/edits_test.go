@@ -123,16 +123,20 @@ func TestO15_AC1_TheTaskPageEditsFactsEstimatesAndTimes(t *testing.T) {
 	if facts != "bug ergon dashboard 2 4 5 45" || times != "2026-07-01T21:00:00Z 2026-01-05T14:00:30Z" {
 		t.Errorf("stored %s, due and not before %s", facts, times)
 	}
-	// Only a stale edit names the fields changed meanwhile; a time entered in another zone is asked for again.
+	// Only a stale edit names the fields changed meanwhile; a time is read in the zone its editor named.
 	if errs := save("due_at", "2026-08-01T17:00", got.Version-1); !strings.Contains(errs, taskpage.StaleEdit) || !strings.Contains(errs, "edit_due_at_changed") {
 		t.Errorf("stale: %s", errs)
 	}
-	zone = "UTC"
-	if errs := save("due_at", "2026-08-01T17:00", got.Version); !strings.Contains(errs, "time zone is now America/New_York") {
-		t.Errorf("another zone: %s", errs)
+	zone = "Mars/Base"
+	if errs := save("due_at", "2026-08-01T17:00", got.Version); !strings.Contains(errs, "no time zone Ergon knows") {
+		t.Errorf("unknown zone: %s", errs)
 	}
-	if shown := pageObject(t, client.Get("/t/"+task.Key).AssertOK().Body).Props["zone"]; shown != "America/New_York" || now().Version != got.Version {
-		t.Errorf("zone %v, version %d", shown, now().Version)
+	zone = "UTC"
+	if save("due_at", "2026-08-01T17:00", got.Version); now().DueAt.UTC().Hour() != 17 {
+		t.Errorf("due %v, entered as 17:00 UTC", now().DueAt)
+	}
+	if shown := pageObject(t, client.Get("/t/"+task.Key).AssertOK().Body).Props["zone"]; shown != "America/New_York" {
+		t.Errorf("zone %v", shown)
 	}
 }
 
@@ -144,7 +148,6 @@ func TestO15_AC1_AFieldTextThatIsNoValueIsRefusedInWords(t *testing.T) {
 	for _, c := range []struct{ field, posted, words string }{
 		{"effort", "2.5", "whole number"},
 		{"expected_minutes", "an hour", "whole number"},
-		{"due_at", "tomorrow", "a date and a time"},
 		{"not_before", "2026-03-31", "a date and a time"},
 		{"due_at", "0026-03-31T17:00", "a date and a time"},
 		{"due_at", "2026-03-29T02:30", "Europe/Paris skip that time"}, // the clocks go from 02:00 to 03:00

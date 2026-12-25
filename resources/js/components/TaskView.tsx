@@ -225,13 +225,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
     );
 }
 
-function Fields(p: {
-    title: string;
-    task: TaskFields;
-    fields: [string, string][];
-    multiline?: boolean;
-    zone?: string;
-}) {
+function Fields(p: { title: string; task: TaskFields; fields: typeof FACTS; multiline?: boolean; zone?: string }) {
     const shown = p.fields.filter(([f]) => present(p.task[f]));
     if (shown.length === 0) return null;
     return (

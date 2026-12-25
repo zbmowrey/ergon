@@ -94,7 +94,7 @@ type FieldForm struct {
 	Value   string `json:"value"`
 	Version string `json:"version"`
 	Reason  string `json:"reason"`
-	Zone    string `json:"zone"` // the zone a time was entered in, as the page showed it
+	Zone    string `json:"zone"` // the zone the editor named beside the time; empty: the instance's
 }
 
 // Rules requires a field the page edits and a version.
@@ -121,8 +121,10 @@ func Edit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if form.Zone != "" && form.Zone != loc.String() {
-		return say(errKey, "The time zone is now "+loc.String()+". Check the time and save again.")
+	if form.Zone != "" { // the setting may have changed since the editor opened
+		if loc, err = time.LoadLocation(form.Zone); err != nil {
+			return say(errKey, "The page sent no time zone Ergon knows. Reload and try again.")
+		}
 	}
 	value, problem := FieldValue(form.Field, form.Value, loc)
 	if problem != "" {

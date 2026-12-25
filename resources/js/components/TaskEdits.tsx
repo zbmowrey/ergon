@@ -93,9 +93,10 @@ export function FieldEditor(p: {
     const [value, setValue] = useState(p.current);
     const [opened, setOpened] = useState('');
     const [openedText, setOpenedText] = useState('');
+    const [openedZone, setOpenedZone] = useState('');
     const label = LABELS[p.field.name] ?? p.field.name;
     const zone = p.zone ?? 'UTC';
-    const read = (text: string) => (p.field.kind === 'time' ? timeWords(text, zone) : text);
+    const read = (text: string, at = openedZone) => (p.field.kind === 'time' ? timeWords(text, at) : text);
     const id = 'edit-' + p.field.name;
     const errKey = 'edit_' + p.field.name;
     // Only a stale edit has it: any other refusal keeps the version the editor opened on.
@@ -106,7 +107,7 @@ export function FieldEditor(p: {
                 <dt className="min-w-32 text-muted">{label}</dt>
                 <dd className="flex flex-1 flex-wrap items-baseline gap-2">
                     <span className="flex-1 whitespace-pre-wrap">
-                        {read(p.current) || <span className="text-muted">none</span>}
+                        {read(p.current, zone) || <span className="text-muted">none</span>}
                     </span>
                     <button
                         type="button"
@@ -115,6 +116,7 @@ export function FieldEditor(p: {
                         onClick={() => {
                             setValue(p.current);
                             setOpenedText(p.current);
+                            setOpenedZone(zone);
                             setOpened(p.version);
                             setOpen(true);
                         }}
@@ -130,7 +132,7 @@ export function FieldEditor(p: {
         <div className="flex flex-col gap-1">
             <dt>
                 <label htmlFor={id} className="font-medium">
-                    {p.field.kind === 'time' ? label + ' (' + zone + ')' : label}
+                    {p.field.kind === 'time' ? label + ' (' + openedZone + ')' : label}
                 </label>
             </dt>
             <dd>
@@ -149,7 +151,7 @@ export function FieldEditor(p: {
                                 name="version"
                                 value={sentVersion(opened, p.version, Boolean(errors[staleKey] ?? errors.version))}
                             />
-                            {p.field.kind === 'time' && <input type="hidden" name="zone" value={zone} />}
+                            {p.field.kind === 'time' && <input type="hidden" name="zone" value={openedZone} />}
                             <Input
                                 id={id}
                                 field={p.field}
@@ -164,7 +166,7 @@ export function FieldEditor(p: {
                                     field={p.field.name}
                                     changed={changedFields(errors[staleKey], p.field.name)}
                                     opened={read(openedText)}
-                                    now={read(p.current)}
+                                    now={read(p.current, zone)}
                                     mine={read(value)}
                                     nowOf={p.nowOf ?? (() => '')}
                                 />
@@ -172,7 +174,9 @@ export function FieldEditor(p: {
                             <div className="flex gap-2">
                                 <button
                                     type="submit"
-                                    disabled={processing || (!errors[staleKey] && value === openedText)}
+                                    disabled={
+                                        processing || (!errors[staleKey] && value === openedText && value === p.current)
+                                    }
                                     className={button}
                                 >
                                     {processing ? 'Saving…' : errors[staleKey] ? 'Apply mine on top' : 'Save'}
