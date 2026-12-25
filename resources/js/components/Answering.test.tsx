@@ -45,6 +45,8 @@ describe('QuestionList', () => {
         expect(html).toContain('href="/t/ERG-9"');
         expect(html).toContain('name="back" value="waiting"');
         expect(html).toContain('Answer Q-3');
+        expect(html).toContain('action="/questions/Q-3/withdraw"');
+        expect(html).toContain('<label for="withdraw-note-Q-3"');
         expect(html).toContain('More wait than this page shows.');
     });
 
@@ -60,7 +62,20 @@ describe('QuestionList', () => {
         );
         expect(html).toContain('Answer (a) by owner: Go left.');
         expect(html).not.toContain('/answer"');
+        expect(html).not.toContain('/withdraw"');
         expect(html).not.toContain('href="/t/ERG-9"');
+    });
+
+    it('shows a withdrawn question with its note and no form', () => {
+        const html = renderToStaticMarkup(
+            <QuestionList
+                questions={list([question({ state: 'withdrawn', withdrawn_note: 'Settled in the plan.' })])}
+                back="task"
+                showTask={false}
+            />,
+        );
+        expect(html).toContain('Withdrawn: Settled in the plan.');
+        expect(html).not.toContain('<form');
     });
 
     it('says when nothing waits, and shows a refusal instead of rows', () => {

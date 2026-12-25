@@ -143,6 +143,29 @@ async function main() {
         pass('a deleted view is the "No saved view" page');
         await page.goto(base + '/waiting');
         await audit(page, 'Waiting on me');
+        // ERG-2289: withdraw a question by keyboard on Waiting on me, and one on the task page in a
+        // narrow window; each shows its note on the task page.
+        const moot = await api('POST', '/tasks', { title: 'TS-10 asks twice', project });
+        for (const [back, note] of [['waiting', 'Settled in the plan.'], ['t/' + moot.key, 'Asked twice.']]) {
+            const asked = await api('POST', '/tasks/' + moot.key + '/questions', { body: 'Which way, for ' + back + '?' });
+            const narrow = back !== 'waiting';
+            if (narrow) await page.setViewportSize({ width: 360, height: 740 });
+            await page.goto(base + '/' + back);
+            await page.getByText('Withdraw ' + asked.key + '…').focus();
+            await page.keyboard.press('Enter');
+            await page.keyboard.press('Tab');
+            await page.keyboard.type(note);
+            await audit(page, 'withdraw form on ' + back);
+            const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+            if (narrow && over > 0) fail('withdraw form, narrow', 'the page scrolls sideways by ' + over + ' px');
+            await page.keyboard.press('Tab');
+            await page.keyboard.press('Enter');
+            await page.getByText('Withdraw ' + asked.key + '…').waitFor({ state: 'detached' });
+            await page.goto(base + '/t/' + moot.key);
+            await page.getByText('Withdrawn: ' + note).waitFor();
+            pass('withdraws a question by keyboard' + (narrow ? ', 360 px wide' : ''), asked.key + ' from ' + back);
+        }
+        await page.setViewportSize({ width: 1280, height: 720 });
         await page.goto(base + '/settings');
         await audit(page, 'Settings');
         await keyboardWalk(page, 'Settings');
