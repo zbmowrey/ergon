@@ -18,8 +18,19 @@ func TaskListQuery(values url.Values) (ops.TaskList, error) {
 		return ops.TaskList{}, err
 	}
 	return ops.TaskList{
-		Query: args.Query, Attention: args.Attention, Parent: args.Parent, CreatedBy: args.CreatedBy, After: args.After, Limit: args.Limit, QueryID: args.QueryID,
+		Query: args.Query, Attention: args.Attention, FlagCodes: args.FlagCodes, Parent: args.Parent, CreatedBy: args.CreatedBy, After: args.After, Limit: args.Limit, QueryID: args.QueryID,
 	}, nil
+}
+
+// RefuseFilters is the error that names the first of these task.list filters the address sends, for a
+// page that cannot apply them: a filter silently ignored shows the wrong tasks (04#7.2).
+func RefuseFilters(values url.Values, names ...string) error {
+	for _, n := range names {
+		if values.Has(n) {
+			return &transport.ParamError{Name: n, Code: domain.FieldUnknown, Problem: "cannot be used here"}
+		}
+	}
+	return nil
 }
 
 // Unstorable reports whether s is text no store can hold: a NUL character, or bytes that are not

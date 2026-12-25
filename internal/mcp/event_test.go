@@ -34,6 +34,21 @@ func TestEventListAndTaskHistoryOverMCP(t *testing.T) {
 	}
 }
 
+// TestTaskListByFlag: task_list keeps the tasks with the flag (04#7.2).
+func TestTaskListByFlag(t *testing.T) {
+	cs, _, err := connect(t, "t")
+	if err != nil {
+		t.Fatal(err)
+	}
+	call(t, cs, "task_create", map[string]any{"title": "late", "due_at": "2020-01-01T00:00:00Z"})
+	call(t, cs, "task_create", map[string]any{"title": "in time"})
+	var got mcp.TaskListPage
+	remarshal(t, call(t, cs, "task_list", map[string]any{"flag": []string{"overdue"}}).StructuredContent, &got)
+	if len(got.Items) != 1 || got.Items[0]["title"] != "late" {
+		t.Errorf("flag overdue listed %v; want the late task only", got.Items)
+	}
+}
+
 func TestEventToolsRefuseBadPages(t *testing.T) {
 	cs, _, err := connect(t, "t")
 	if err != nil {

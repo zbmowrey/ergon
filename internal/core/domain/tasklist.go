@@ -53,12 +53,27 @@ type TaskFilter struct {
 	ClosedAfter   *time.Time `json:"closed_after,omitempty"`
 	DueBefore     *time.Time `json:"due_before,omitempty"`
 	Deleted       Deleted    `json:"deleted,omitempty"`
+	// Holders are the handles of the open attempt's holder; WaitingOnOwner keeps the tasks that wait
+	// on the owner, or those that do not. Both read what stands beside the task (RelationsMatch).
+	Holders        []string `json:"holders,omitempty"`
+	WaitingOnOwner *bool    `json:"waiting_on_owner,omitempty"`
 }
 
-// Matches reports whether t passes every filter.
+// Matches reports whether t passes every filter on the task itself; RelationsMatch has the rest.
 func (f TaskFilter) Matches(t Task) bool {
 	return f.statusMatches(t.Status) && f.deletedMatches(t.DeletedAt) && f.valuesMatch(t) && f.tagsMatch(t.Tags) &&
 		f.parentMatches(t.ParentID) && f.timesMatch(t)
+}
+
+// RelationsMatch reports whether a task in status s passes the filters on what stands beside it: the
+// handle of its open attempt's holder ("" for none) and whether a question on it is open.
+func (f TaskFilter) RelationsMatch(s Status, holder string, openQuestion bool) bool {
+	return anyOf(f.Holders, holder) && (f.WaitingOnOwner == nil || *f.WaitingOnOwner == WaitingOnOwner(s, openQuestion))
+}
+
+// WaitingOnOwner is 02#15's waiting_on_owner: the status says so, or a question is open.
+func WaitingOnOwner(s Status, openQuestion bool) bool {
+	return s == StatusNeedsOwner || s == StatusInReview || openQuestion
 }
 
 func (f TaskFilter) valuesMatch(t Task) bool {
