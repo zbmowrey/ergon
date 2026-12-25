@@ -160,7 +160,7 @@ the owner only if the fallback also fails or would put framework code under `int
 | Check | For | What it does | Canary (4.5: W1-10, W1-01) |
 |---|---|---|---|
 | Story-id traceability | DOR-3, DOD-P-1 | Reads the four story files and the traceability table: every story id appears once with a phase; no dependency in a later phase except the listed exception; a phase is "done" only when each of its stories is marked done | A story removed from the table; a story with no phase |
-| Criterion-to-test match | DOD-S-7 | Lists the numbered criteria of every story marked done or in work, and fails when a criterion has no test named with its story id and number (`C04_AC2`) | A done story with one criterion untested |
+| Criterion-to-test match | DOD-S-7 | Lists the numbered criteria of every story marked done or in work, and fails when a criterion has neither a test named with its story id and number (`C04_AC2`) nor a row in the table of outside proofs (ERG-1975b) | A done story with one criterion untested |
 | Private-string scan | DOD-S-22, S-21, D-19 | Scans the change (and, on schedule, the tree and history) for entries of a private list that is kept outside the repo and supplied at run time; a finding names file and line, never the value; "could not read the list" is a failure, not a pass | A planted private hostname |
 
 Two more scripts come with the deploy route, in W1-15: "the running image is the released one,
@@ -873,7 +873,7 @@ record. No new story; S-18 (backups and a proven restore) moved here from phase 
   (2026-12-23): stay; the measurement was not run.**
 - **E7.8 `1.0.0`** is tagged after E7.1 to E7.7 and E7.9, as a deliberate release, with the owner's yes
   (PH-11).
-- **E7.9 Branch-Protection floor restored.** `.github/scorecard-floor.json` holds Branch-Protection at
+- **E7.9 Branch-Protection floor restored** (closed by decision ERG-1975c, 2026-12-25: it stays 3). `.github/scorecard-floor.json` holds Branch-Protection at
   its v1 target of 09#2.4 again (4), lowered to 3 until v1 by ERG-1039, and the published score meets it.
 
 ### 5.6.1 Phase 7 cut into tasks
@@ -886,9 +886,9 @@ on the calendar (E7.1a); every other row is built beside it (section 6).
 
 **Status (2026-12-25).** Done: W7-01, W7-02 (the report's miscounts are fixed; the dispatcher's
 late-heartbeat log line was installed on 2026-12-24), W7-03, W7-04 (50 tasks, ERG-1974), W7-05 (the
-daily restore test counts, ERG-2063), W7-06, W7-07, W7-08, W7-09 (but for E7.9, which waits for the
-owner), W7-10 (2026-12-24, ERG-1973). Closed by decision: W7-11 (E7.7a). Left: W7-12, the verdicts
-and the owner's yes (ERG-1975), then W7-13.
+daily restore test counts, ERG-2063), W7-06, W7-07, W7-08, W7-09, W7-10 (2026-12-24, ERG-1973), W7-12
+(the verdicts, and the owner's yes on 2026-12-25; ERG-1975). Closed by decision: W7-11 (E7.7a), E7.9
+(ERG-1975c). Left: W7-13, the release of `1.0.0`.
 
 W7-03 as run: every switch is in the dispatcher's configuration. 2026-12-20, stage `pull` with
 assisted claims, lane `sonnet` (09:22 -0500), then lane `opus` two hours later (11:17);
@@ -904,10 +904,10 @@ assisted claims, lane `sonnet` (09:22 -0500), then lane `opus` two hours later (
 | **W7-06** | sonnet/medium | | E7.4; 10#10 | **Start now.** Each row of 10#10 not yet a full entry in 10.1 (Agents report 401, Board does not update live, Leases expiring, Signals late, 400 on every request, Migrate failed) becomes one, and is run once on a scratch instance by inducing it (a revoked token, Reverb stopped, a late lease, a wrong host, a failing migration). "Restore needed" is 10#8: the daily drill recovers the newest backup only; a chosen time and a start of the image have not been run (ERG-2063) | Every row of 10#10 is a full entry with the date it was run |
 | **W7-07** | sonnet/medium | | E7.5; OSPS L2 GV-01.01/02, GV-03.02, SA-03.01, VM-01.01, VM-03.01, VM-04.01 | **Start now.** The Level 2 documents of 09#2.4 checked against the stored OSPS report and completed: `MAINTAINERS.md` (on main) and `SECURITY.md` (on main) re-read for GV-01 and VM-01/03; the contributor guide gains its acceptance rules; a security assessment (SA-03.01, none yet); how advisories are published | Each control met in the OSPS report or named in the README as ruled out by Q5 = A |
 | **W7-08** | sonnet/medium | | E7.5; OSPS L2 LE-01.01 (DCO, CO-b; 09#7) | **Start now.** A sign-off on every commit: the DCO check as a required status, the agents' commit path signing off, and history before the cut-in date named in the README. A workflow change: one independent subagent security review first (FT-n) | A pull request without sign-off is refused; LE-01.01 met in the report |
-| **W7-09** | sonnet/medium | W7-07, W7-08 | E7.5, E7.9; 09#2.4; ERG-1039 | Scorecard at v1: the OSPS report (already stored by `scheduled.yml`) run at Level 2; `scorecard-floor.json` raised to every v1 target of 09#2.4 (Branch-Protection back to 4, E7.9; CII-Best-Practices 5 once the owner has registered the badge, an outward act; Maintained under P7-b) | `just scorecard-floor` green at the v1 targets; the stored report shows Level 2 less what Q5 = A rules out |
+| **W7-09** | sonnet/medium | W7-07, W7-08 | E7.5, E7.9; 09#2.4; ERG-1039 | Scorecard at v1: the OSPS report (already stored by `scheduled.yml`) run at Level 2; `scorecard-floor.json` raised to every v1 target of 09#2.4 (Branch-Protection back to 4, E7.9; CII-Best-Practices 5 once the owner has registered the badge, an outward act; both dropped by ERG-1975c; Maintained under P7-b) | `just scorecard-floor` green at the v1 targets; the stored report shows Level 2 less what Q5 = A rules out |
 | **W7-10** | sonnet/medium | a Laravel Go release after the pinned one | E7.6; B8; S-29 criterion 2; PH-09 | The upgrade drill: bump the framework pin by the documented steps (D-26); no file under `internal/` changes and the suites pass. If no release exists by W7-12, PH-09 applies and the verdict says so | B8 passed and recorded, S-29 done, or PH-09 recorded in W7-12's verdict |
 | **W7-11** | opus/medium | W7-03 | E7.7; 08#12 stage 3 entry | *(know)* The stage 3 measurement: the tokens the Ergon tools add to a worker's context, prompt-cache sharing across workers started at different times, and a 10-task trial in which every result arrives as the worker's own call or through the fallback | The result recorded as go or stay, with the token number the owner is asked to accept |
-| **W7-12** | opus/medium | W7-04 to W7-11 | E7.1 to E7.9; DOD-P-1 to DOD-P-9; FT-c, FT-j | Phase 7's exit as the final UAT: the newest recorded run of the daily restore test cited (E7.3, no older than 90 days at `1.0.0`), one green `property-long` on the exit commit, `decisions.md` swept (FT-d), S-18 and phase 7 `done` in traceability (S-18 first needs a way to count proof from outside this repository, ERG-2224), evidence and review | A verdict per E7 line; the owner's yes for `1.0.0` asked (section 11) |
+| **W7-12** | opus/medium | W7-04 to W7-11 | E7.1 to E7.9; DOD-P-1 to DOD-P-9; FT-c, FT-j | Phase 7's exit as the final UAT: the newest recorded run of the daily restore test cited (E7.3, no older than 90 days at `1.0.0`), one green `property-long` on the exit commit, `decisions.md` swept (FT-d), S-18 and phase 7 `done` in traceability (its proof counts from outside this repository, ERG-1975b), evidence and review | A verdict per E7 line; the owner's yes for `1.0.0` asked (section 11) |
 | **W7-13** | sonnet/low | W7-12 and the owner's yes | E7.8; PH-11 | Release `1.0.0` (release-please `Release-As`), outside a pin-poller window (FT-k); the deploy's stability window passes | `v1.0.0` tagged, signed and running on the cluster |
 
 **Decisions of this cut** (worker defaults the owner may overrule):
@@ -1026,8 +1026,8 @@ phase relies on each, so that the phase's first task re-reads those sections bef
 | Start of phase 1 | The outward acts of W1-00. During phase 1: run the secrets script from a terminal (W1-14) and allow the poller's credential to change the one pin file (W1-15) |
 | During phase 1, only on failure | A failed Part A check, or a B or R check whose fallback fails (4.3) |
 | G2 | Nothing to decide: the gate is a test. The owner is told the day of the switch (08#12) |
-| Near v1 | Registering for the best-practices badge (09#2.4: an outward act) |
-| End of phase 7 | The yes for `1.0.0` (E7.8). Stage 3 is closed as stay (E7.7a) |
+| Near v1 | Registering for the best-practices badge (09#2.4: an outward act). Dropped (ERG-1975c) |
+| End of phase 7 | The yes for `1.0.0` (E7.8), given 2026-12-25. Stage 3 is closed as stay (E7.7a) |
 
 Already decided on 2026-12-11 and used here: Q5 = A (agents merge on green), Q-CI-1 = B, Q-CI-2
 = B, PQ-1 = A, soft delete only, 25 MB per attachment, the owner may edit their own comments,
