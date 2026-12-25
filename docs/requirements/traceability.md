@@ -8,10 +8,13 @@ Written by T16 (2026-12-11). Every story in `producer.md`, `consumer.md`, `obser
 
 **Phase 4 is done (2026-12-20).** See [the W4-17 review](../11-roadmap.md#53-phase-4-queue-and-dispatch)
 for lease recovery (C-04, S-11), result hand-in (C-09) and the stage 1 exit test.
-S-18 remains in phase 7. Production has run in `pull` since 2026-12-20 (`11-roadmap.md` 5.6.1).
+S-18 remains in phase 7: its drill is the cluster's daily restore test (ERG-2063), first recorded on
+2026-12-24. Its status stays empty because `in work` and `done` need a test named for each criterion
+(section 8), and the backups, the drill and the alert live outside this repository.
+Production has run in `pull` since 2026-12-20 (`11-roadmap.md` 5.6.1).
 
-93 stories: 22 Producer, 19 Consumer, 20 Observer, 32 system. "Pending owner" means written with the
-worker default while an owner question is open (section 5). "Phase" is the build phase in
+93 stories: 22 Producer, 19 Consumer, 20 Observer, 32 system. "Pending owner" gives the day the
+owner answered the question a story waited on (section 5); none is open. "Phase" is the build phase in
 which the story is done (`11-roadmap.md`, T17); "(from N)" means a part of it lands in phase N
 (`11-roadmap.md` section 7).
 
@@ -176,7 +179,8 @@ An operation with no story is kept by its rule alone; T17 decides whether it shi
 | `actor.me` | S-03 |
 | `meta.describe` | S-08 |
 | `system.health` | S-19, S-22 |
-| `view.*` (02#16, 07#8) | O-12, O-19 |
+| `view.save` / `view.delete` / `view.set_default` / `view.move` | O-12, O-19 |
+| `view.list` | O-12, O-19 |
 
 ## 3. INVEST and format check (T16, 2026-12-11)
 
