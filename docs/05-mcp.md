@@ -445,8 +445,8 @@ A cut never happens inside `owner_words` or a question's answer: both sit in nev
 ### 9.5 Paging
 Cursors are opaque, follow the list's order (keyset, so a page is stable while tasks change), and
 are valid with the same filters only; a cursor used with other filters is refused
-(`validation_failed` on `cursor`), except by `comment_list`, which goes on from the comment the
-cursor names.
+(`validation_failed` on `cursor`), except where the cursor is the last row's id alone
+(`comment_list`, `attachment_list`): those go on from the row it names.
 
 ## 10. Files over MCP
 

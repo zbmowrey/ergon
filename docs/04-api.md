@@ -403,8 +403,9 @@ Every list is paged by an opaque cursor (API-11), from day one
   on task, event or attempt lists: counts come from `flow.summary` and `queue.peek`.
 - A cursor is keyset (the sort key of the last item plus its `id`), base64url, and valid only
   with the same filters and sort it was made with; reused with others it is 400
-  `invalid_parameter`. It does not expire. `comment.list`'s cursor is the last comment's `id` alone,
-  so other filters or another order are not noticed: the page goes on from that comment.
+  `invalid_parameter`. It does not expire. Where the cursor is the last row's `id` alone
+  (`comment.list`, `attachment.list`, `run.list`), other filters or another order are not noticed:
+  the page goes on from that row.
 - Lists ordered by the one order (`02-domain-model.md` 13.5) can shift while a client pages, if a
   task is moved or reprioritised meanwhile: an item can be seen twice or missed. A client that
   needs a consistent picture reads `event.list` from the `seq` it started at.
