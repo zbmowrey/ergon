@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/zbmowrey/ergon/database/factories"
 	"github.com/zbmowrey/ergon/handlers/taskpage"
@@ -62,6 +63,98 @@ func TestO06_AC5_O15_AC3_StaleEditSaysSo(t *testing.T) {
 	}
 	if lane := taskpage.EditableFields([]string{"any"})[3]; lane.Name != "lane" || !slices.Equal(lane.Options, []string{"any"}) {
 		t.Errorf("lane editor %v", lane)
+	}
+}
+
+// ERG-2370: type, repo, area, estimates, due and not before are edited too: the text becomes the
+// field's type, a time is read in the instance's zone, and a text that is neither is refused in words.
+func TestO15_AC1_TheTaskPageEditsFactsEstimatesAndTimes(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	client = client.ActingAs(&user)
+	ctx := client.Context()
+	core := services.From(ctx).Core
+	if _, err := core.SetSetting(ctx, ownerCaller, ops.SettingSetInput{Key: "instance.time_zone", Value: []byte(`"America/New_York"`)}); err != nil {
+		t.Fatal(err)
+	}
+	task, err := core.CreateTask(ctx, ownerCaller, ops.TaskInput{Fields: domain.Input{"title": "correct my facts"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	post, zone := client.WithoutRedirects(), "America/New_York"
+	now := func() domain.Task {
+		got, _ := core.GetTask(ctx, ownerCaller, task.Key)
+		return got
+	}
+	save := func(field, value string, version int64) string {
+		t.Helper()
+		post.Post("/t/"+task.Key+"/fields", url.Values{"field": {field}, "value": {value}, "version": {strconv.FormatInt(version, 10)}, "zone": {zone}}).AssertStatus(302)
+		return fmt.Sprint(pageObject(t, client.Get("/t/"+task.Key).AssertOK().Body).Props["errors"])
+	}
+	for _, f := range [][3]string{ // field, value, and the words of its refusal; none: it is stored
+		{"type", "bug", ""},
+		{"type", "", "may not be null"},
+		{"repo", "ergon", ""},
+		{"area", "dashboard", ""},
+		{"effort", "3", ""},
+		{"effort", "", ""},
+		{"effort", "2", ""},
+		{"effort", "much", "whole number"},
+		{"effort", "6", "from 1 to 5"},
+		{"impact", "4", ""},
+		{"confidence", "5", ""},
+		{"expected_minutes", "45", ""},
+		{"not_before", "2026-01-05T09:00:30", ""},
+		{"due_at", "2026-01-01T00:00", "before not_before"},
+		{"due_at", "2026-08-01T17:00", ""},
+		{"due_at", "", ""},
+		{"due_at", "2026-07-01T17:00", ""},
+		{"due_at", "soon", "a date and a time"},
+	} {
+		before := now().Version
+		errs := save(f[0], f[1], before)
+		if stored := now().Version == before+1; stored != (f[2] == "") || !strings.Contains(errs, f[2]) || strings.Contains(errs, "_changed") {
+			t.Errorf("%s = %q: stored %t, errors %s", f[0], f[1], stored, errs)
+		}
+	}
+	got := now()
+	facts := fmt.Sprintf("%s %s %s %d %d %d %d", got.Type, *got.Repo, *got.Area, *got.Effort, *got.Impact, *got.Confidence, *got.ExpectedMinutes)
+	times := got.DueAt.UTC().Format(time.RFC3339) + " " + got.NotBefore.UTC().Format(time.RFC3339)
+	if facts != "bug ergon dashboard 2 4 5 45" || times != "2026-07-01T21:00:00Z 2026-01-05T14:00:30Z" {
+		t.Errorf("stored %s, due and not before %s", facts, times)
+	}
+	// Only a stale edit names the fields changed meanwhile; a time is read in the zone its editor named.
+	if errs := save("due_at", "2026-08-01T17:00", got.Version-1); !strings.Contains(errs, taskpage.StaleEdit) || !strings.Contains(errs, "edit_due_at_changed") {
+		t.Errorf("stale: %s", errs)
+	}
+	zone = "Mars/Base"
+	if errs := save("due_at", "2026-08-01T17:00", got.Version); !strings.Contains(errs, "no time zone Ergon knows") {
+		t.Errorf("unknown zone: %s", errs)
+	}
+	zone = "UTC"
+	if save("due_at", "2026-08-01T17:00", got.Version); now().DueAt.UTC().Hour() != 17 {
+		t.Errorf("due %v, entered as 17:00 UTC", now().DueAt)
+	}
+	if shown := pageObject(t, client.Get("/t/"+task.Key).AssertOK().Body).Props["zone"]; shown != "America/New_York" {
+		t.Errorf("zone %v", shown)
+	}
+}
+
+func TestO15_AC1_AFieldTextThatIsNoValueIsRefusedInWords(t *testing.T) {
+	paris, err := time.LoadLocation("Europe/Paris")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ field, posted, words string }{
+		{"effort", "2.5", "whole number"},
+		{"expected_minutes", "an hour", "whole number"},
+		{"not_before", "2026-03-31", "a date and a time"},
+		{"due_at", "0026-03-31T17:00", "a date and a time"},
+		{"due_at", "2026-03-29T02:30", "Europe/Paris skip that time"}, // the clocks go from 02:00 to 03:00
+	} {
+		if v, problem := taskpage.FieldValue(c.field, c.posted, paris); v != nil || !strings.Contains(problem, c.words) {
+			t.Errorf("%s %q: %v, %q", c.field, c.posted, v, problem)
+		}
 	}
 }
 

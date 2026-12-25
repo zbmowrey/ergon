@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vite-plus/test';
 
 import TaskEdits, { ReasonBox, changedFields, Conflict, FieldEditor, fieldText, sentVersion } from './TaskEdits';
+import { fieldWords, localTime, timeWords } from '../lib/task';
 
 // FT-h: the editors with data, with no tags or links (empty); refusals use TaskActions' Refusal.
 
@@ -57,6 +58,37 @@ describe('TaskEdits', () => {
         const html = renderToStaticMarkup(<FieldEditor taskKey="ERG-7" field={editable[0]} current="x" version="4" />);
         expect(html).not.toContain('action="/t/ERG-7/fields"');
         expect(html).toContain('Edit');
+    });
+});
+
+describe('times and estimates (ERG-2370)', () => {
+    const zone = 'America/New_York';
+    const due = { name: 'due_at', kind: 'time' as const };
+
+    it('shows a time in the instance zone and gives the input its local time', () => {
+        expect(localTime('2026-07-01T21:00:00Z', zone)).toBe('2026-07-01T17:00');
+        expect(localTime('2026-01-05T14:00:30Z', zone)).toBe('2026-01-05T09:00:30');
+        expect(localTime('2026-01-05T05:00:00Z', zone)).toBe('2026-01-05T00:00');
+        expect(localTime('0026-07-01T21:00:00Z', 'UTC')).toBe('0026-07-01T21:00');
+        expect(localTime('no time', zone)).toBe('no time');
+        expect(timeWords('', zone)).toBe('');
+        expect(fieldWords('not_before', '2026-07-01T21:00:00Z', zone)).toBe('2026-07-01 17:00 (America/New_York)');
+        expect(fieldWords('expected_minutes', 45, zone)).toBe('45');
+    });
+
+    it('lists them readably, named as in the facts', () => {
+        const html = renderToStaticMarkup(
+            <TaskEdits
+                task={{ ...task, due_at: '2026-07-01T21:00:00Z', expected_minutes: 45 }}
+                editable={[due, { name: 'expected_minutes', kind: 'number' }]}
+                linkKinds={[]}
+                links={[]}
+                zone={zone}
+            />,
+        );
+        expect(html).toContain('2026-07-01 17:00 (America/New_York)');
+        expect(html).toContain('aria-label="Edit Due"');
+        expect(html).toContain('aria-label="Edit Expected minutes"');
     });
 });
 

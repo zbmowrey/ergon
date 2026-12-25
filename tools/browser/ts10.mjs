@@ -260,6 +260,41 @@ async function main() {
             pass('saving again applies the kept text');
         } else fail('save again', 'stored ' + JSON.stringify({ title: got.title, description: got.description }));
 
+        // ERG-2370: a choice, an estimate cleared again and a time in the instance's zone (Kolkata, +05:30).
+        await api('PUT', '/settings/instance.time_zone', { value: 'Asia/Kolkata', reason: 'TS-10 reads times in a zone' });
+        await page.reload();
+        const save = async (label, set) => {
+            await page.getByRole('button', { name: 'Edit ' + label, exact: true }).click();
+            await set();
+            await page.getByRole('button', { name: 'Save' }).click();
+            await page.getByRole('button', { name: 'Edit ' + label, exact: true }).waitFor();
+        };
+        await save('Type', () => page.selectOption('#edit-type', 'bug'));
+        await save('Effort', () => page.selectOption('#edit-effort', '3'));
+        await save('Effort', () => page.selectOption('#edit-effort', ''));
+        await save('Expected minutes', () => page.fill('#edit-expected_minutes', '45'));
+        await save('Due', () => page.fill('#edit-due_at', '2031-03-31T17:00'));
+        got = await api('GET', '/tasks/' + key);
+        const stored = [got.type, got.effort ?? null, got.expected_minutes, new Date(got.due_at).toISOString()].join(' ');
+        if (stored === 'bug  45 2031-03-31T11:30:00.000Z') pass('type, estimates and due date edited', stored);
+        else fail('fact edits', stored);
+        await page.getByRole('button', { name: 'Edit Due', exact: true }).click();
+        if (await page.getByRole('button', { name: 'Save' }).isEnabled()) fail('unchanged due date', 'Save is offered');
+        // The zone changes under the open editor: it keeps the one it opened in.
+        await api('PUT', '/settings/instance.time_zone', { value: 'UTC', reason: 'TS-10 puts it back' });
+        await page.fill('#edit-due_at', '2031-04-30T09:15');
+        await audit(page, 'task page, due date editor');
+        await api('PATCH', '/tasks/' + key, { due_at: '2031-06-01T00:00:00Z', expected_version: got.version });
+        await page.getByRole('button', { name: 'Save' }).click();
+        await page.locator('#edit-due_at-refused').waitFor();
+        const times = await page.getByTestId('conflict').innerText();
+        const wanted = ['2031-03-31 17:00 (Asia/Kolkata)', '2031-06-01 00:00 (UTC)', '2031-04-30 09:15 (Asia/Kolkata)'];
+        if (wanted.every((at) => times.includes(at))) pass('stale due date refused, the times readable');
+        else fail('stale due date', JSON.stringify(times));
+        got = await api('GET', '/tasks/' + key);
+        if (!got.due_at.startsWith('2031-06-01T00:00')) fail('stale due date', 'it overwrote the task: ' + got.due_at);
+        await page.getByRole('button', { name: 'Discard mine' }).click();
+
         // W6-07 (O-08 criteria 4 to 6, S-17): a claimed task whose heartbeat goes late is marked stuck on
         // the open List with no event, counted in the frame, and unmarked after one heartbeat, no reload.
         await api('PUT', '/settings/lease.late_after_seconds', { value: 20, reason: 'TS-10 plants a late heartbeat' });

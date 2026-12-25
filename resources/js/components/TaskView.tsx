@@ -11,7 +11,7 @@ import TaskEdits from './TaskEdits';
 import TopBar from './TopBar';
 
 import type { Attachment, Attempt, Entry, LinkRow, Related, Relations, TaskFields, TaskPageProps } from '../lib/task';
-import { CONTRACT, FACTS, changeWords, present, size, words } from '../lib/task';
+import { CONTRACT, FACTS, changeWords, fieldWords, present, size, words } from '../lib/task';
 import { isLong, statusStays, textChange } from '../lib/history';
 import { holdWords } from '../lib/lease';
 
@@ -186,7 +186,7 @@ function Details(props: TaskPageProps & { task: TaskFields }) {
                 )}
             </Section>
             <Fields title="Work contract" task={task} fields={CONTRACT} multiline />
-            <Fields title="Facts" task={task} fields={FACTS} />
+            <Fields title="Facts" task={task} fields={FACTS} zone={props.zone} />
             {present(task.custom) && task.custom !== '{}' && (
                 <Section title="Custom fields">
                     <pre className="whitespace-pre-wrap text-sm">{JSON.stringify(task.custom, null, 2)}</pre>
@@ -200,6 +200,7 @@ function Details(props: TaskPageProps & { task: TaskFields }) {
                     editable={props.editable}
                     linkKinds={props.link_kinds ?? []}
                     links={props.relations?.links ?? []}
+                    zone={props.zone}
                 />
             )}
             <CommentBox taskKey={task.key} />
@@ -224,7 +225,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
     );
 }
 
-function Fields(p: { title: string; task: TaskFields; fields: [string, string][]; multiline?: boolean }) {
+function Fields(p: { title: string; task: TaskFields; fields: typeof FACTS; multiline?: boolean; zone?: string }) {
     const shown = p.fields.filter(([f]) => present(p.task[f]));
     if (shown.length === 0) return null;
     return (
@@ -233,7 +234,9 @@ function Fields(p: { title: string; task: TaskFields; fields: [string, string][]
                 {shown.map(([f, label]) => (
                     <div key={f} className="contents">
                         <dt className="text-muted">{label}</dt>
-                        <dd className={p.multiline ? 'whitespace-pre-wrap' : ''}>{words(p.task[f])}</dd>
+                        <dd className={p.multiline ? 'whitespace-pre-wrap' : ''}>
+                            {fieldWords(f, p.task[f], p.zone ?? 'UTC')}
+                        </dd>
                     </div>
                 ))}
             </dl>

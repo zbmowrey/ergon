@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Refusal } from './TaskActions';
 
 import type { Editable, LinkRow, TaskFields } from '../lib/task';
-import { CONTRACT, present, words } from '../lib/task';
+import { CONTRACT, FACTS, fieldWords, localTime, present, timeWords, words } from '../lib/task';
 
 /** Field edits in the task page (W5-07): one field at a time with the version the page showed,
  * tags, and links. A stale edit says so; the page reloads and the editor keeps the text, so
@@ -13,9 +13,7 @@ import { CONTRACT, present, words } from '../lib/task';
 const LABELS: Record<string, string> = {
     title: 'Title',
     description: 'Description',
-    priority: 'Priority',
-    lane: 'Lane',
-    project: 'Project',
+    ...Object.fromEntries(FACTS),
     ...Object.fromEntries(CONTRACT),
 };
 
@@ -47,12 +45,19 @@ export function fieldText(v: unknown): string {
     return present(v) ? words(v) : '';
 }
 
+/** A field's value as its input takes it: a time as local time in the zone, any other as words. */
+function editText(field: Editable, v: unknown, zone: string): string {
+    return field.kind === 'time' && typeof v === 'string' ? localTime(v, zone) : fieldText(v);
+}
+
 export default function TaskEdits(p: {
     task: TaskFields;
     editable: Editable[];
     linkKinds: string[];
     links: LinkRow[];
+    zone?: string;
 }) {
+    const zone = p.zone ?? 'UTC';
     const version = typeof p.task.version === 'number' ? String(p.task.version) : '';
     return (
         <section aria-label="Edit" className="panel flex flex-col gap-3 p-4">
@@ -63,9 +68,10 @@ export default function TaskEdits(p: {
                         key={f.name}
                         taskKey={p.task.key}
                         field={f}
-                        current={fieldText(p.task[f.name])}
+                        current={editText(f, p.task[f.name], zone)}
                         version={version}
-                        nowOf={(name) => fieldText(p.task[name])}
+                        zone={zone}
+                        nowOf={(name) => (present(p.task[name]) ? fieldWords(name, p.task[name], zone) : '')}
                     />
                 ))}
             </dl>
@@ -80,22 +86,28 @@ export function FieldEditor(p: {
     field: Editable;
     current: string;
     version: string;
+    zone?: string;
     nowOf?: (name: string) => string;
 }) {
     const [open, setOpen] = useState(false);
     const [value, setValue] = useState(p.current);
     const [opened, setOpened] = useState('');
     const [openedText, setOpenedText] = useState('');
+    const [openedZone, setOpenedZone] = useState('');
     const label = LABELS[p.field.name] ?? p.field.name;
+    const zone = p.zone ?? 'UTC';
+    const read = (text: string, at = openedZone) => (p.field.kind === 'time' ? timeWords(text, at) : text);
     const id = 'edit-' + p.field.name;
     const errKey = 'edit_' + p.field.name;
+    // Only a stale edit has it: any other refusal keeps the version the editor opened on.
+    const staleKey = errKey + '_changed';
     if (!open) {
         return (
             <div className="flex flex-wrap items-baseline gap-2">
                 <dt className="min-w-32 text-muted">{label}</dt>
                 <dd className="flex flex-1 flex-wrap items-baseline gap-2">
                     <span className="flex-1 whitespace-pre-wrap">
-                        {p.current || <span className="text-muted">none</span>}
+                        {read(p.current, zone) || <span className="text-muted">none</span>}
                     </span>
                     <button
                         type="button"
@@ -104,6 +116,7 @@ export function FieldEditor(p: {
                         onClick={() => {
                             setValue(p.current);
                             setOpenedText(p.current);
+                            setOpenedZone(zone);
                             setOpened(p.version);
                             setOpen(true);
                         }}
@@ -119,7 +132,7 @@ export function FieldEditor(p: {
         <div className="flex flex-col gap-1">
             <dt>
                 <label htmlFor={id} className="font-medium">
-                    {label}
+                    {p.field.kind === 'time' ? label + ' (' + openedZone + ')' : label}
                 </label>
             </dt>
             <dd>
@@ -136,8 +149,9 @@ export function FieldEditor(p: {
                             <input
                                 type="hidden"
                                 name="version"
-                                value={sentVersion(opened, p.version, Boolean(errors[errKey] ?? errors.version))}
+                                value={sentVersion(opened, p.version, Boolean(errors[staleKey] ?? errors.version))}
                             />
+                            {p.field.kind === 'time' && <input type="hidden" name="zone" value={openedZone} />}
                             <Input
                                 id={id}
                                 field={p.field}
@@ -147,19 +161,25 @@ export function FieldEditor(p: {
                             />
                             <ReasonBox id={id + '-reason'} />
                             <Refusal id={id + '-refused'} text={errors[errKey] ?? errors.field ?? errors.version} />
-                            {errors[errKey] && (
+                            {errors[staleKey] && (
                                 <Conflict
                                     field={p.field.name}
-                                    changed={changedFields(errors[errKey + '_changed'], p.field.name)}
-                                    opened={openedText}
-                                    now={p.current}
-                                    mine={value}
+                                    changed={changedFields(errors[staleKey], p.field.name)}
+                                    opened={read(openedText)}
+                                    now={read(p.current, zone)}
+                                    mine={read(value)}
                                     nowOf={p.nowOf ?? (() => '')}
                                 />
                             )}
                             <div className="flex gap-2">
-                                <button type="submit" disabled={processing} className={button}>
-                                    {processing ? 'Saving…' : errors[errKey] ? 'Apply mine on top' : 'Save'}
+                                <button
+                                    type="submit"
+                                    disabled={
+                                        processing || (!errors[staleKey] && value === openedText && value === p.current)
+                                    }
+                                    className={button}
+                                >
+                                    {processing ? 'Saving…' : errors[staleKey] ? 'Apply mine on top' : 'Save'}
                                 </button>
                                 <button
                                     type="button"
@@ -169,7 +189,7 @@ export function FieldEditor(p: {
                                         setOpen(false);
                                     }}
                                 >
-                                    {errors[errKey] ? 'Discard mine' : 'Cancel'}
+                                    {errors[staleKey] ? 'Discard mine' : 'Cancel'}
                                 </button>
                             </div>
                         </>
@@ -228,7 +248,10 @@ function Input(p: { id: string; field: Editable; value: string; onChange: (v: st
         const options = p.field.options ?? [];
         return (
             <select {...common} onChange={(e) => p.onChange(e.target.value)}>
-                {!options.includes(p.value) && <option value={p.value}>{p.value || 'none'}</option>}
+                {p.field.optional && <option value="">none</option>}
+                {!options.includes(p.value) && !(p.field.optional && p.value === '') && (
+                    <option value={p.value}>{p.value || 'none'}</option>
+                )}
                 {options.map((o) => (
                     <option key={o} value={o}>
                         {o}
@@ -237,7 +260,10 @@ function Input(p: { id: string; field: Editable; value: string; onChange: (v: st
             </select>
         );
     }
-    return <input {...common} onChange={(e) => p.onChange(e.target.value)} />;
+    const type = { number: 'number', time: 'datetime-local' }[p.field.kind as string] ?? 'text';
+    // A stored time may have seconds; without a step of one the browser refuses to send them.
+    const step = p.field.kind === 'time' && p.value.length > '2026-03-31T17:00'.length ? 1 : undefined;
+    return <input {...common} type={type} step={step} onChange={(e) => p.onChange(e.target.value)} />;
 }
 
 export function TagsEditor({ taskKey, tags }: { taskKey: string; tags: string[] }) {
