@@ -136,7 +136,7 @@ func (c *Core) redactTask(t *domain.Task, field string, now time.Time, x *redact
 	}
 	if t.CurrentAttemptID != nil || t.Status == domain.StatusInReview {
 		return &domain.RefusalError{
-			Code: domain.CodeTaskHeld, Detail: "someone works on this text with the owner's approval: take the task back first (attempt.release with force, or review.request_changes), then redact",
+			Code: domain.CodeTaskHeld, Detail: "someone works on this text with the owner's approval: take the task back first (task.unready with force; in review, review.request_changes and then task.unready), then redact",
 		}
 	}
 	before := *t

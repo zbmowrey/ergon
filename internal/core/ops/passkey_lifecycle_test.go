@@ -278,24 +278,50 @@ func TestAHeldTasksBriefStandsAgainstARedaction(t *testing.T) {
 	h, device := enrolled(t)
 	ctx := context.Background()
 	admin := domain.Caller{ActorID: domain.OwnerActorID(), Surface: domain.SurfaceAPI, Scopes: domain.AllCapabilities()}
-	task := signedTask(t, h, device)
+	task := filed(t, h, producer, domain.Input{"title": "x", "goal": "approve me", "lane": domain.LaneAny, "requires_approval": true, "review_required": true})
+	task, err := h.ReadyTask(ctx, producer, ops.TaskReady{Task: task.Key})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = h.DecideApproval(ctx, signed(t, h, device, approveOf(task.Key), task.Version), approveOf(task.Key)); err != nil {
+		t.Fatal(err)
+	}
+	redact := ops.RedactInput{Entity: domain.EntityTask, ID: task.Key, Field: "goal", Reason: new("private")}
+	stands := func(when string) {
+		t.Helper()
+		if _, err := h.Redact(ctx, admin, redact); codeOf(err) != domain.CodeTaskHeld {
+			t.Errorf("a redaction %s: %v; want task_held", when, err)
+		}
+		if _, refused := edited(t, h, task.Key, domain.Input{"goal": "evil"}); refused != "goal" {
+			t.Errorf("a new goal %s: refused on %q", when, refused)
+		}
+	}
 	claim, err := h.ClaimTask(ctx, producer, ops.QueueClaim{Task: &task.Key})
 	if err != nil {
 		t.Fatal(err)
 	}
-	redact := ops.RedactInput{Entity: domain.EntityTask, ID: task.Key, Field: "goal", Reason: new("private")}
-	if _, err = h.Redact(ctx, admin, redact); codeOf(err) != domain.CodeTaskHeld {
-		t.Errorf("a redaction under a claim: %v; want task_held", err)
-	}
-	if _, refused := edited(t, h, task.Key, domain.Input{"goal": "evil"}); refused != "goal" {
-		t.Errorf("a new goal after it: refused on %q", refused)
-	}
 	attempt := claim.Attempt.Attempt.ID.String()
-	if _, err = h.ReleaseAttempt(ctx, admin, ops.AttemptRelease{Attempt: attempt, Reason: new("to redact"), Force: true}); err != nil {
+	stands("under a claim")
+	q, err := h.AskQuestion(ctx, producer, ops.QuestionAsk{Task: task.Key, Attempt: &attempt, Question: domain.QuestionInput{Body: new("Which colour?")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stands("while its worker waits")
+	if _, err = h.AnswerQuestion(ctx, browser, ops.QuestionAnswer{Question: q.Question.Question.ID.String(), Answer: new("blue")}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = h.FinishAttempt(ctx, producer, ops.AttemptFinish{Attempt: attempt, Outcome: new("done"), Summary: new("done")}); err != nil {
+		t.Fatal(err)
+	}
+	stands("in review")
+	if _, err = h.RequestChanges(ctx, browser, ops.ReviewNote{Task: task.Key, Note: new("to redact")}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = h.UnreadyTask(ctx, producer, ops.TaskUnready{Task: task.Key, Force: true}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = h.Redact(ctx, admin, redact); err != nil {
-		t.Errorf("a redaction after the release: %v", err)
+		t.Errorf("a redaction of the task taken back: %v", err)
 	}
 	notWorkedOn(t, h, task.Key)
 }

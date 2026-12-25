@@ -100,6 +100,10 @@ On:
    on a second device, so that a lost one locks nobody out.
 4. `ergon passkey:list` must show those keys and no other. If it shows another, `ergon passkey:remove <id>`.
 5. Set `ERGON_APPROVAL_PASSKEY=on` on every Ergon container and roll out.
+   Before that, list the open tasks with `requires_approval` and no `approved_at` that are ready, claimed, in
+   progress, waiting or in review, and take each back with `task.unready` (from review, after
+   `review.request_changes`). Left alone, one held by a worker who waits on an answer goes on without an
+   approval, and one that comes back to ready is claimed by nobody and not shown as waiting for approval.
 6. Approvals given before this stay valid. Go through the `task.decide_approval` events of the
    tasks still open, and close or change every task whose approval the owner does not remember.
 7. Check: approve a harmless task in Waiting on me (the device asks), and send the same call with a
