@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/zbmowrey/ergon/database/factories"
 	"github.com/zbmowrey/ergon/handlers/taskpage"
@@ -62,6 +63,92 @@ func TestO06_AC5_O15_AC3_StaleEditSaysSo(t *testing.T) {
 	}
 	if lane := taskpage.EditableFields([]string{"any"})[3]; lane.Name != "lane" || !slices.Equal(lane.Options, []string{"any"}) {
 		t.Errorf("lane editor %v", lane)
+	}
+}
+
+// ERG-2370: type, repo, area, estimates, due and not before are edited too: the text becomes the
+// field's type, a time is read in the instance's zone, and a text that is neither is refused in words.
+func TestO15_AC1_TheTaskPageEditsFactsEstimatesAndTimes(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	client = client.ActingAs(&user)
+	ctx := client.Context()
+	core := services.From(ctx).Core
+	if _, err := core.SetSetting(ctx, ownerCaller, ops.SettingSetInput{Key: "instance.time_zone", Value: []byte(`"America/New_York"`)}); err != nil {
+		t.Fatal(err)
+	}
+	task, err := core.CreateTask(ctx, ownerCaller, ops.TaskInput{Fields: domain.Input{"title": "correct my facts"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	post := client.WithoutRedirects()
+	now := func() domain.Task {
+		got, _ := core.GetTask(ctx, ownerCaller, task.Key)
+		return got
+	}
+	save := func(field, value string, version int64) {
+		t.Helper()
+		post.Post("/t/"+task.Key+"/fields", url.Values{"field": {field}, "value": {value}, "version": {strconv.FormatInt(version, 10)}}).AssertStatus(302)
+	}
+	for _, f := range [][2]string{
+		{"type", "bug"},
+		{"repo", "ergon"},
+		{"area", "dashboard"},
+		{"effort", "2"},
+		{"impact", "4"},
+		{"confidence", "5"},
+		{"expected_minutes", "45"},
+		{"due_at", "2026-07-01T17:00"},
+		{"not_before", "2026-01-05T09:00:30"},
+	} {
+		before := now().Version
+		if save(f[0], f[1], before); now().Version != before+1 {
+			t.Errorf("%s = %s was not stored", f[0], f[1])
+		}
+	}
+	got := now()
+	facts := fmt.Sprintf("%s %s %s %d %d %d %d", got.Type, *got.Repo, *got.Area, *got.Effort, *got.Impact, *got.Confidence, *got.ExpectedMinutes)
+	if facts != "bug ergon dashboard 2 4 5 45" {
+		t.Errorf("facts and estimates %s", facts)
+	}
+	due, start := time.Date(2026, 7, 1, 21, 0, 0, 0, time.UTC), time.Date(2026, 1, 5, 14, 0, 30, 0, time.UTC)
+	if !got.DueAt.Equal(due) || !got.NotBefore.Equal(start) {
+		t.Errorf("due %v, not before %v", got.DueAt, got.NotBefore)
+	}
+	if zone := pageObject(t, client.Get("/t/"+task.Key).AssertOK().Body).Props["zone"]; zone != "America/New_York" {
+		t.Errorf("zone %v", zone)
+	}
+
+	// Refused, nothing written: a stale version, no number, no time, out of range, due before not before.
+	save("due_at", "2026-08-01T17:00", got.Version-1)
+	for _, f := range [][2]string{{"effort", "much"}, {"due_at", "soon"}, {"effort", "6"}, {"type", ""}, {"due_at", "2026-01-01T00:00"}} {
+		save(f[0], f[1], got.Version)
+	}
+	if after := now(); after.Version != got.Version {
+		t.Errorf("a refused edit wrote: %+v", after)
+	}
+	save("due_at", "", got.Version)
+	save("effort", "", got.Version+1)
+	if after := now(); after.DueAt != nil || after.Effort != nil {
+		t.Errorf("not cleared: due %v effort %v", after.DueAt, after.Effort)
+	}
+}
+
+func TestO15_AC1_AFieldTextThatIsNoValueIsRefusedInWords(t *testing.T) {
+	paris, err := time.LoadLocation("Europe/Paris")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ field, posted, words string }{
+		{"effort", "2.5", "whole number"},
+		{"expected_minutes", "an hour", "whole number"},
+		{"due_at", "tomorrow", "a date and a time"},
+		{"not_before", "2026-03-31", "a date and a time"},
+		{"due_at", "2026-03-29T02:30", "Europe/Paris skip that time"}, // the clocks go from 02:00 to 03:00
+	} {
+		if v, problem := taskpage.FieldValue(c.field, c.posted, paris); v != nil || !strings.Contains(problem, c.words) {
+			t.Errorf("%s %q: %v, %q", c.field, c.posted, v, problem)
+		}
 	}
 }
 

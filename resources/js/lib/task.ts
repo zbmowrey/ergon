@@ -94,6 +94,8 @@ export interface TaskPageProps {
     /** The fields the page edits (W5-07) and the link kinds it offers. */
     editable?: Editable[];
     link_kinds?: string[];
+    /** The instance's time zone, in which the page shows and takes times. */
+    zone?: string;
     /** The task's questions, open, answered and withdrawn, and whether it waits in review (W5-09). */
     questions?: Questions;
     review?: boolean;
@@ -148,11 +150,12 @@ export interface Attempt {
     contract_snapshot?: unknown;
 }
 
-/** A field the page edits: text, markdown or a choice of options. */
+/** A field the page edits: a choice is one of its options, or none when it is optional. */
 export interface Editable {
     name: string;
-    kind: 'text' | 'markdown' | 'choice';
+    kind: 'text' | 'markdown' | 'choice' | 'number' | 'time';
     options?: string[];
+    optional?: boolean;
 }
 
 /** The work contract's fields, in 02#4.7's order, with their labels. */
@@ -211,6 +214,26 @@ export function words(v: unknown): string {
     if (typeof v === 'object' && v !== null) return JSON.stringify(v);
     if (typeof v === 'boolean') return v ? 'yes' : 'no';
     return String(v);
+}
+
+/** A stored time as a date and time input takes it, in a zone: 2026-03-31T17:00, with the seconds
+ * only when they are not zero. */
+export function localTime(iso: string, zone: string): string {
+    const at = new Date(iso);
+    if (Number.isNaN(at.getTime())) return iso;
+    const local = at.toLocaleString('sv-SE', { timeZone: zone, dateStyle: 'short', timeStyle: 'medium' });
+    return local.replace(' ', 'T').replace(/(T..:..):00$/, '$1');
+}
+
+/** An input's local time for reading: 2026-03-31 17:00 (Europe/Paris). */
+export function timeWords(local: string, zone: string): string {
+    return local === '' ? '' : local.replace('T', ' ') + ' (' + zone + ')';
+}
+
+/** A task field's value in words, a time in the zone. */
+export function fieldWords(name: string, v: unknown, zone: string): string {
+    const time = name === 'not_before' || name.endsWith('_at');
+    return time && typeof v === 'string' ? timeWords(localTime(v, zone), zone) : words(v);
 }
 
 /** A change's value in short words: null as "none", long text cut to 120 characters. */

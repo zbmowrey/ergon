@@ -62,7 +62,8 @@ func Show(r *web.Request) *web.Response {
 	attachments, aerr := rd.attachments()
 	questions, qerr := answers.List(r.Context(), core, caller, []string{got.Task.Key}, questionStates())
 	attempts, perr := services.TaskAttempts(r.Context(), core, caller, got.Task.Key)
-	if err = errors.Join(err, terr, aerr, qerr, perr); err != nil {
+	loc, zerr := zone(r.Context(), core, caller)
+	if err = errors.Join(err, terr, aerr, qerr, perr, zerr); err != nil {
 		return web.Abort(http.StatusInternalServerError) // task.get passed, so a later read failing is not a refusal
 	}
 	props["task"] = services.WithFlags(taskJSON(got.Task, got.Children), got.Flags)
@@ -74,6 +75,7 @@ func Show(r *web.Request) *web.Response {
 	props["version"] = live(got.Task)
 	props["menu"] = MenuFor(got.Task.Status, got.Task.DeletedAt != nil)
 	props["editable"] = EditableFields(rd.laneKeys())
+	props["zone"] = loc.String()
 	props["link_kinds"] = LinkKinds()
 	props["questions"] = questions
 	props["review"] = got.Task.Status == domain.StatusInReview

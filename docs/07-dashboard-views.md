@@ -455,6 +455,9 @@ the same way (glossary: break-glass). The history labels them (section 5 point 8
 
 ### 9.1 What each control calls
 
+Due and not before are shown and entered in `instance.time_zone`, which the page names beside them. A
+text that is not the field's kind (a whole number, a time) is refused in words, and nothing is written.
+
 | Control in the detail pane | Operation |
 |---|---|
 | Title, description, priority, lane, type, project, repo, area, estimates, due, not before, work contract, requires approval, review required, custom | `task.update` with `expected_version` |
