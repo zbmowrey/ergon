@@ -23,16 +23,19 @@ func parse(t *testing.T, query string) (transport.TaskListArgs, error) {
 func TestParseTaskListReadsEachArgument(t *testing.T) {
 	a, err := parse(t, "status_group=queued&status=inbox,done&priority=urgent&priority=low&tag=A&tag=b&any_tag=c"+
 		"&parent=none&created_by=agent-1&due_before=2026-12-13T10:00:00%2B01:00&deleted=include&sort=-due_at&limit=3&view=full"+
-		"&reasoning_effort=high,max&agent_kind=claude-code&attention=stuck,slow")
+		"&reasoning_effort=high,max&agent_kind=claude-code&attention=stuck,slow"+
+		"&holder=agent-1,agent-2&flag=aging&flag=overdue&waiting_on_owner=false")
 	due := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
 	want := transport.TaskListArgs{
 		Query: domain.TaskQuery{Filter: domain.TaskFilter{
 			Statuses: []domain.Status{"inbox", "done", "ready"}, Priorities: []domain.Priority{"urgent", "low"},
 			Tags: []string{"a", "b"}, AnyTags: []string{"c"}, TopLevel: true, DueBefore: &due, Deleted: domain.DeletedInclude,
 			Efforts: []domain.ReasoningEffort{"high", "max"}, AgentKinds: []string{"claude-code"},
+			Holders: []string{"agent-1", "agent-2"}, WaitingOnOwner: new(false),
 		}, Sort: domain.TaskSort{Key: domain.SortDueAt, Desc: true}},
 		CreatedBy: new("agent-1"), Limit: 3, Full: true, QueryID: a.QueryID,
 		Attention: []domain.Attention{domain.AttentionStuck, domain.AttentionSlow},
+		FlagCodes: []domain.FlagCode{domain.FlagAging, domain.FlagOverdue},
 	}
 	if err != nil || !reflect.DeepEqual(a, want) {
 		t.Fatalf("parsed %+v, %v; want %+v", a, err, want)
@@ -44,7 +47,7 @@ func TestParseTaskListReadsEachArgument(t *testing.T) {
 
 func TestParseTaskListRefusesWhatItDoesNotTake(t *testing.T) {
 	for query, name := range map[string]string{
-		"holder=agent-1": "holder", "status=open": "status", "status_group=later": "status_group", "tag=a,,b": "tag",
+		"holder=": "holder", "flag=late": "flag", "waiting_on_owner=maybe": "waiting_on_owner", "eligible=true": "eligible", "status=open": "status", "status_group=later": "status_group", "tag=a,,b": "tag",
 		"include_closed=yes": "include_closed", "created_after=today": "created_after", "sort=title": "sort",
 		"limit=ten": "limit", "parent=a&parent=b": "parent", "cursor=x": "cursor", "deleted=all": "deleted",
 		"reasoning_effort=huge": "reasoning_effort", "attention=none": "attention", "attention=late": "attention",

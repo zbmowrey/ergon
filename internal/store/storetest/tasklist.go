@@ -21,6 +21,7 @@ var taskListCases = []struct { //nolint:gochecknoglobals // a read-only table of
 }{
 	{"TaskListAgreesWithTheDomainOnGeneratedTasks", taskListAgrees},
 	{"TaskListRoundTripsEveryField", taskListRoundTrip},
+	{"TaskListAndSearchFilterOnTheHolderAndWaitingOnOwner", taskListBeside},
 }
 
 // pick is one of the values, or nil.
@@ -166,6 +167,62 @@ func numbersOf(tasks []domain.Task) []int64 {
 		out = append(out, t.Number)
 	}
 	return out
+}
+
+// taskListBeside: holder reads the open attempt only, waiting_on_owner the status or an open
+// question; alone, together and with a filter on the task, in a list's pages and in a search (04#7.2).
+func taskListBeside(t *testing.T, s Subject) {
+	ctx := context.Background()
+	var tasks []domain.Task
+	for i, status := range []domain.Status{
+		domain.StatusInProgress, domain.StatusInProgress, domain.StatusNeedsOwner, domain.StatusReady, domain.StatusReady, domain.StatusInReview,
+	} {
+		task := newTask(t, int64(i+1), domain.Input{fTitle: "cobalt"})
+		task.Status = status
+		tasks = append(tasks, task)
+	}
+	tasks[0].Lane = new(laneOpus)
+	other := worker("holder-two")
+	if err := putActor(t, s, other); err != nil {
+		t.Fatalf("PutActor: %v", err)
+	}
+	attempts := []domain.Attempt{newAttempt(tasks[0], 1, laneOpus), newAttempt(tasks[1], 1, laneOpus), newAttempt(tasks[2], 1, laneOpus), newAttempt(tasks[3], 1, laneOpus)}
+	attempts[1].Holder = other.ID
+	attempts[3].End(domain.OutcomeReleased, domain.OwnerActorID(), nil, at) // ended: held by nobody
+	if err := insertAttempts(t, s, tasks, attempts...); err != nil {
+		t.Fatalf("insert: %v", err)
+	}
+	open, closed := newQuestion(t, s, tasks[0], false), newQuestion(t, s, tasks[4], true)
+	closed.State, closed.WithdrawnNote, closed.ClosedAt = domain.QuestionWithdrawn, new("not needed"), &at
+	if err := insertQuestions(t, s, nil, open, closed); err != nil {
+		t.Fatalf("insert questions: %v", err)
+	}
+	owner, two := domain.OwnerHandle, other.Handle
+	for name, c := range map[string]struct {
+		f    domain.TaskFilter
+		want []int64
+	}{
+		"held by the owner":          {domain.TaskFilter{Holders: []string{owner}}, []int64{1, 3}},
+		"held by either":             {domain.TaskFilter{Holders: []string{owner, two}}, []int64{1, 2, 3}},
+		"held by nobody known":       {domain.TaskFilter{Holders: []string{"nobody"}}, []int64{}},
+		"waiting":                    {domain.TaskFilter{WaitingOnOwner: new(true)}, []int64{1, 3, 6}},
+		"not waiting":                {domain.TaskFilter{WaitingOnOwner: new(false)}, []int64{2, 4, 5}},
+		"held and waiting":           {domain.TaskFilter{Holders: []string{owner, two}, WaitingOnOwner: new(true)}, []int64{1, 3}},
+		"held, not waiting":          {domain.TaskFilter{Holders: []string{owner, two}, WaitingOnOwner: new(false)}, []int64{2}},
+		"held and waiting in a lane": {domain.TaskFilter{Holders: []string{owner}, WaitingOnOwner: new(true), Lanes: []string{laneOpus}}, []int64{1}},
+	} {
+		if got := numbersOf(listAll(t, s, domain.TaskQuery{Filter: c.f, Sort: domain.TaskSort{Key: domain.SortNumber}}, 2, len(tasks))); !slices.Equal(got, c.want) {
+			t.Errorf("%s: listed %v; want %v", name, got, c.want)
+		}
+		hits, err := s.Tasks.SearchTasks(ctx, ops.TaskSearchQuery{Phrase: "cobalt", Filter: c.f, Limit: 10})
+		found := []int64{}
+		for _, h := range hits {
+			found = append(found, h.Task.Number)
+		}
+		if slices.Sort(found); err != nil || !slices.Equal(found, c.want) {
+			t.Errorf("%s: found %v, %v; want %v", name, found, err, c.want)
+		}
+	}
 }
 
 // taskListRoundTrip: a listed task holds every field as Task reads it.

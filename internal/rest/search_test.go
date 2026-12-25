@@ -6,6 +6,17 @@ import (
 	"testing"
 )
 
+// GET /tasks?flag= keeps the tasks with the flag (04#7.2).
+func TestTaskListByFlag(t *testing.T) {
+	a := newAPI(t)
+	a.create(`{"title":"late","due_at":"2020-01-01T00:00:00Z"}`)
+	a.create(`{"title":"in time"}`)
+	res := a.do(http.MethodGet, "/api/v1/tasks?flag=overdue", "", nil)
+	if items, _ := decode(t, res)["items"].([]any); len(items) != 1 || !strings.Contains(string(res.Body), `"late"`) {
+		t.Errorf("flag=overdue: %d %s; want the late task only", res.StatusCode, res.Body)
+	}
+}
+
 // GET /tasks/search (W3-06): a hit as one row, a miss as an empty list, a named limit past the
 // 4,000-character budget, and refusals naming the argument.
 func TestTaskSearchRoute(t *testing.T) {
@@ -29,7 +40,7 @@ func TestTaskSearchRoute(t *testing.T) {
 	if res = get("q=zirconium"); res.StatusCode != http.StatusOK || !strings.Contains(string(res.Body), `"items":[]`) {
 		t.Errorf("miss: %d %s", res.StatusCode, res.Body)
 	}
-	for query, field := range map[string]string{"": "q", "q=x": "q", "q=cobalt&limit=26": "limit", "q=cobalt&deleted=include": "deleted", "q=cobalt&attention=stuck": "attention", "q=cobalt&status=nope": "status", "q=cobalt&created_after=monday": "created_after"} {
+	for query, field := range map[string]string{"": "q", "q=x": "q", "q=cobalt&limit=26": "limit", "q=cobalt&deleted=include": "deleted", "q=cobalt&attention=stuck": "attention", "q=cobalt&flag=aging": "flag", "q=cobalt&status=nope": "status", "q=cobalt&created_after=monday": "created_after"} {
 		if res := get(query); res.StatusCode < 400 || !strings.Contains(string(res.Body), `"`+field+`"`) {
 			t.Errorf("%q: %d %s, want a refusal naming %s", query, res.StatusCode, res.Body, field)
 		}

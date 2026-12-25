@@ -15,11 +15,12 @@ const OpTaskList = "task.list"
 
 // TaskList is what task.list takes once the adapter has read its arguments: the query, the parent
 // (an id or a key) and the filer (a handle) it names, the position the page starts after, how many
-// tasks (0 for PageDefault), QueryID, the name a cursor of the query carries, and Attention, the
-// attention levels to keep (none: every task; 04#7.2).
+// tasks (0 for PageDefault), QueryID, the name a cursor of the query carries, and Attention and
+// FlagCodes, the attention levels and the flags to keep, any of each (none: every task; 04#7.2).
 type TaskList struct {
 	Query             domain.TaskQuery
 	Attention         []domain.Attention
+	FlagCodes         []domain.FlagCode
 	Parent, CreatedBy *string
 	After             *domain.Position
 	Limit             int
@@ -76,16 +77,22 @@ func (c *Core) ListTasks(ctx context.Context, caller domain.Caller, in TaskList)
 	})
 }
 
-// listPage reads up to n tasks of the query in its order, with keys and flags. Attention is derived
-// at the clock (02#15), so with an attention filter it reads the store's pages in order and keeps
-// the tasks whose attention was asked for, until it has n or the list ends.
+// keeps reports whether a task with the flags s passes the filters on what is derived at the clock.
+func (in TaskList) keeps(s domain.FlagSet) bool {
+	return (len(in.Attention) == 0 || slices.Contains(in.Attention, s.Attention)) &&
+		(len(in.FlagCodes) == 0 || slices.ContainsFunc(s.Flags, func(f domain.Flag) bool { return slices.Contains(in.FlagCodes, f.Code) }))
+}
+
+// listPage reads up to n tasks of the query in its order, with keys and flags. Flags and attention
+// are derived at the clock (02#15), so with a filter on either it reads the store's pages in order
+// and keeps the tasks that pass, until it has n or the list ends.
 func (c *Core) listPage(ctx context.Context, in TaskList, n int) ([]domain.Task, []domain.FlagSet, error) {
 	prefix, err := c.keyPrefix(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
 	step := n
-	if len(in.Attention) > 0 {
+	if len(in.Attention)+len(in.FlagCodes) > 0 {
 		step = max(n, PageMax)
 	}
 	tasks, flags := make([]domain.Task, 0, n), make([]domain.FlagSet, 0, n)
@@ -95,7 +102,7 @@ func (c *Core) listPage(ctx context.Context, in TaskList, n int) ([]domain.Task,
 			return nil, nil, err
 		}
 		for i, t := range batch {
-			if len(in.Attention) == 0 || slices.Contains(in.Attention, sets[i].Attention) {
+			if in.keeps(sets[i]) {
 				tasks, flags = append(tasks, t), append(flags, sets[i])
 			}
 		}

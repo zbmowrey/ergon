@@ -127,7 +127,7 @@ func (c *Core) countFlow(ctx context.Context, tasks []domain.Task, sets []domain
 		}
 		s.Stuck += b2i(sets[i].Attention == domain.AttentionStuck)
 		s.Slow += b2i(sets[i].Attention == domain.AttentionSlow)
-		if t.Status == domain.StatusNeedsOwner || t.Status == domain.StatusInReview || waiting[t.ID] {
+		if domain.WaitingOnOwner(t.Status, waiting[t.ID]) {
 			s.WaitingOnOwner++
 		}
 		if sets[i].Attention != domain.AttentionNone {

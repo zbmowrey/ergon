@@ -34,6 +34,14 @@ const (
 	FlagOverdue           FlagCode = "overdue"
 )
 
+// FlagCodes are the flag codes, in 02#15's order.
+func FlagCodes() []FlagCode {
+	return []FlagCode{
+		FlagLeaseExpired, FlagHeartbeatLate, FlagAttemptsExhausted, FlagDependencyDropped, FlagStaleCalls,
+		FlagAging, FlagNotStarted, FlagOverExpected, FlagRetried, FlagOverdue,
+	}
+}
+
 // Flag is a fact about a task the owner should see without opening it (02#15): its code, level,
 // since when it holds, and the reason in words, computed from recorded data (O-08 criterion 3).
 type Flag struct {

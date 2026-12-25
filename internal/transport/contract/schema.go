@@ -178,20 +178,22 @@ func LinkTool() *Schema {
 
 // withFlags is s with the derived flags and attention of a task read (02#15, P6-a).
 func withFlags(s *Schema) *Schema {
-	codes := make([]string, 0, 10)
-	for _, c := range []domain.FlagCode{
-		domain.FlagLeaseExpired, domain.FlagHeartbeatLate, domain.FlagAttemptsExhausted, domain.FlagDependencyDropped,
-		domain.FlagStaleCalls, domain.FlagAging, domain.FlagNotStarted, domain.FlagOverExpected, domain.FlagRetried, domain.FlagOverdue,
-	} {
-		codes = append(codes, string(c))
-	}
-	flag := object("A problem flag (02#15), computed at read from recorded data.", req("code", oneOfWords(codes...)),
+	flag := object("A problem flag (02#15), computed at read from recorded data.", req("code", flagCode()),
 		req("level", oneOfWords("slow", "stuck")), req("since", described(when(), "When it began to hold.")),
 		req("message", described(str(), "The reason in words, such as \"no heartbeat for 14 min\".")))
 	s.Properties["flags"] = described(listOf(flag), "The task's flags at the clock, stuck ones first.")
 	s.Properties["attention"] = described(Attention(), "stuck if any flag is, else slow if any is, else none.")
 	s.PropertyOrder = append(s.PropertyOrder, "flags", "attention")
 	return s
+}
+
+// flagCode is the code of a problem flag (02#15).
+func flagCode() *Schema {
+	var codes []string
+	for _, c := range domain.FlagCodes() {
+		codes = append(codes, string(c))
+	}
+	return oneOfWords(codes...)
 }
 
 // Attention is a task's attention (02#15).

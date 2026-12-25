@@ -423,12 +423,12 @@ naming them: a filter that is silently ignored returns the wrong tasks
 | `type`, `priority`, `lane`, `project`, `repo`, `area`, `risk`, `resolution`, `reasoning_effort`, `agent_kind` | Any of the values (`reasoning_effort` and `agent_kind`: W2-34b) |
 | `tag` | Has every tag named (`tag=a&tag=b`); `any_tag` has at least one |
 | `parent` | Children of that task; `parent=none` for top-level tasks |
-| `holder` | The open attempt's holder (actor handle) |
+| `holder` | The open attempt's holder is any of these actors (handles); a handle nobody has matches nothing |
 | `deleted` | `exclude` (default): soft-deleted tasks are left out; `include`: live and deleted; `only`: deleted ones. `include` and `only` need `admin` (403 `forbidden` otherwise) |
 | `created_by` | Actor handle |
-| `flag`, `attention` | Has any of the flags; attention `slow` or `stuck` (derived, `02-domain-model.md` section 15) |
+| `flag`, `attention` | Has any of the flags, by code (`02-domain-model.md` section 15); attention `slow` or `stuck` (derived, `02-domain-model.md` section 15) |
 | `eligible` | true or false (CL-1 without the caller's part) |
-| `waiting_on_owner` | true or false |
+| `waiting_on_owner` | `true`: waits on the owner (`02-domain-model.md` section 15); `false`: does not; left out: both |
 | `linked_to`, `link_kind` | Tasks with a link of that kind to that task, either direction |
 | `external_ref` | Exact |
 | `created_after`, `created_before`, `updated_after`, `closed_after`, `due_before` | Times |
@@ -475,7 +475,7 @@ this route, so a gap here would lose a change for good.
 ### 7.6 Search
 
 `task.search` takes `q` (required, 2 to 200 characters) and the filters of 7.2 except `deleted`,
-`sort`, `view` and `cursor`: search always leaves soft-deleted tasks out (FX-26). It matches
+`sort`, `view`, `cursor`, `flag` and `attention`: search always leaves soft-deleted tasks out (FX-26). It matches
 words in title, description, owner's words, the work contract and comments (questions join in
 phase 4); every word must be in the task's fields together or in one comment. The order is
 relevance, then the one order. The answer is `{items, truncated}`: one row a hit (`key`, `title`,

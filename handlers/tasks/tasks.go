@@ -74,6 +74,9 @@ func read(ctx context.Context, core *ops.Core, caller domain.Caller, query url.V
 		}
 	}
 	list, err := services.TaskListQuery(rest)
+	if err == nil && phrase != "" {
+		err = services.RefuseFilters(rest, "flag") // a search does not take it
+	}
 	var out Page
 	holds := services.ReadHolds(ctx, core, caller)
 	switch {

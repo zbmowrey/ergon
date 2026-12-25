@@ -1836,6 +1836,35 @@ paths:
             type: string
             description: 'With this attention as the read finds it (02#15). Any of: repeat it or separate values with commas.'
             enum: [slow, stuck]
+        - name: flag
+          in: query
+          required: false
+          schema:
+            type: string
+            description: 'With these problem flags as the read finds them (02#15). Any of: repeat it or separate values with commas.'
+            enum:
+              - lease_expired
+              - heartbeat_late
+              - attempts_exhausted
+              - dependency_dropped
+              - stale_calls
+              - aging
+              - not_started
+              - over_expected
+              - retried
+              - overdue
+        - name: holder
+          in: query
+          required: false
+          schema:
+            type: string
+            description: 'Whose open attempt these actors hold, by handle. Any of: repeat it or separate values with commas.'
+        - name: waiting_on_owner
+          in: query
+          required: false
+          schema:
+            type: boolean
+            description: 'true: needs_owner, in_review or with an open question; false: the rest.'
         - name: view
           in: query
           required: false
@@ -2072,6 +2101,18 @@ paths:
             type: string
             description: Due earlier than this.
             format: date-time
+        - name: holder
+          in: query
+          required: false
+          schema:
+            type: string
+            description: 'Whose open attempt these actors hold, by handle. Any of: repeat it or separate values with commas.'
+        - name: waiting_on_owner
+          in: query
+          required: false
+          schema:
+            type: boolean
+            description: 'true: needs_owner, in_review or with an open question; false: the rest.'
         - name: limit
           in: query
           required: false

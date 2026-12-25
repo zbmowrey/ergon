@@ -29,6 +29,14 @@ func numbers(tasks []domain.Task) []int64 {
 	return out
 }
 
+func TestTaskFilterRelationsMatch(t *testing.T) {
+	f := domain.TaskFilter{Holders: []string{"a"}, WaitingOnOwner: new(true)}
+	if !f.RelationsMatch(domain.StatusNeedsOwner, "a", false) || !f.RelationsMatch(domain.StatusReady, "a", true) ||
+		f.RelationsMatch(domain.StatusNeedsOwner, "b", false) || f.RelationsMatch(domain.StatusReady, "a", false) {
+		t.Error("want the tasks a holds that wait on the owner, by status or by an open question, and no other")
+	}
+}
+
 func TestTaskFilterMatchesEachFilter(t *testing.T) {
 	parent, other := uuid.New(), uuid.New()
 	lane, due := "build", listAt.Add(time.Hour)

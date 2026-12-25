@@ -132,6 +132,7 @@ func (b *listSQL) filter(f domain.TaskFilter) {
 	anyOf(b, "reasoning_effort", f.Efforts)
 	anyOf(b, "agent_kind", f.AgentKinds)
 	b.relations(f)
+	b.beside(f)
 	b.time("created_at", ">", f.CreatedAfter)
 	b.time("created_at", "<", f.CreatedBefore)
 	b.time("updated_at", ">", f.UpdatedAfter)
@@ -159,6 +160,18 @@ func (b *listSQL) relations(f domain.TaskFilter) {
 	}
 	if f.ExternalRef != nil {
 		b.cond("external_ref = " + b.arg(*f.ExternalRef))
+	}
+}
+
+// beside are the filters on the open attempt's holder and on waiting_on_owner (TaskFilter.RelationsMatch).
+func (b *listSQL) beside(f domain.TaskFilter) {
+	if len(f.Holders) > 0 {
+		b.cond("EXISTS (SELECT 1 FROM attempts AS o JOIN actors AS w ON w.id = o.holder " +
+			"WHERE o.task_id = tasks.id AND o.state <> 'ended' AND w.handle = ANY(" + b.arg(pgarray.Text(f.Holders)) + "::text[]))")
+	}
+	if f.WaitingOnOwner != nil {
+		b.cond("(status IN ('needs_owner', 'in_review') OR EXISTS (SELECT 1 FROM questions AS k " +
+			"WHERE k.task_id = tasks.id AND k.state = 'open')) = " + b.arg(*f.WaitingOnOwner) + "::boolean")
 	}
 }
 

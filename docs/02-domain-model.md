@@ -1036,7 +1036,7 @@ this table says what must be answerable.
 | Operation | Answers |
 |---|---|
 | `task.get` | One task with its fields and derived values, and on request its comments, attachments, links, attempts, questions and children |
-| `task.list` | Tasks filtered by any stored field of section 4, by tag, link, parent, holder, flag and `attention`; in the order of 13.5 unless another is asked for. Closed tasks are left out unless asked for; deleted tasks are left out unless an admin asks for them (DL-2) |
+| `task.list` | Tasks filtered by any stored field of section 4, by tag, link, parent, holder, flag, `attention` and `waiting_on_owner`; in the order of 13.5 unless another is asked for. Closed tasks are left out unless asked for; deleted tasks are left out unless an admin asks for them (DL-2) |
 | `task.search` | Tasks whose title, description, owner's words, contract, comments or questions hold the words given. Used by a Producer before it files, to avoid a duplicate |
 | `task.bundle` | The context bundle (below), as data or, with `format` `brief`, as one Markdown document in the shape of `08-conductor-integration.md` section 6. The brief is a representation of the bundle, not another operation: same content, same budget and cut order (F-01) |
 | `task.history` | One task's events in order |

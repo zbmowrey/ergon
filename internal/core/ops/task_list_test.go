@@ -2,7 +2,9 @@ package ops_test
 
 import (
 	"context"
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
@@ -37,6 +39,68 @@ func TestListTasksResolvesItsReferences(t *testing.T) {
 	page, _ := h.ListTasks(context.Background(), filer, ops.TaskList{Limit: 1, QueryID: "q"})
 	if p, err := page.Sort.ParseCursor(page.NextCursor(), "q"); err != nil || p.Number != page.Tasks[0].Number {
 		t.Errorf("the first page's cursor is %+v, %v", p, err)
+	}
+}
+
+// listed are the keys of every task of the list, read page by page.
+func (r *queueRig) listed(in ops.TaskList) []string {
+	r.t.Helper()
+	var got []string
+	for {
+		page, err := r.h.ListTasks(r.ctx, r.one, in)
+		if err != nil {
+			r.t.Fatalf("list %+v: %v", in, err)
+		}
+		for _, tk := range page.Tasks {
+			got = append(got, tk.Key)
+			in.After = new(page.Sort.PositionOf(tk))
+		}
+		if !page.More {
+			return got
+		}
+	}
+}
+
+// TestListTasksByHolderFlagAndWaitingOnOwner (04#7.2): each filter alone and combined, over a stalled
+// claim with a question open, a claim that beats and a task nobody holds.
+func TestListTasksByHolderFlagAndWaitingOnOwner(t *testing.T) {
+	r := newQueueRig(t)
+	quiet := r.ready("quiet", "opus", domain.PriorityHigh)
+	busy := r.ready("busy", "sonnet", domain.PriorityNormal)
+	idle := r.ready("idle", "sonnet", domain.PriorityLow)
+	a := r.claim(r.one, ops.QueueClaim{Lane: new("opus")})
+	b := r.claim(r.two, ops.QueueClaim{Lane: new("sonnet")})
+	if _, err := r.h.AskQuestion(r.ctx, r.one, ops.QuestionAsk{Task: quiet.Key, Attempt: new(a.Attempt.Attempt.ID.String()), Question: domain.QuestionInput{Body: new("Which way?"), Blocking: new(false)}}); err != nil {
+		t.Fatal(err)
+	}
+	r.h.Clock.Advance(14 * time.Minute)
+	if _, err := r.beat(r.two, *b.Attempt); err != nil {
+		t.Fatal(err)
+	}
+	one, two := harness.Agent(1).Handle, harness.Agent(2).Handle
+	late, unstarted := domain.FlagHeartbeatLate, domain.FlagNotStarted
+	for name, c := range map[string]struct {
+		f     domain.TaskFilter
+		flags []domain.FlagCode
+		want  []string
+	}{
+		"holder":                {domain.TaskFilter{Holders: []string{two}}, nil, []string{busy.Key}},
+		"waiting":               {domain.TaskFilter{WaitingOnOwner: new(true)}, nil, []string{quiet.Key}},
+		"not waiting":           {domain.TaskFilter{WaitingOnOwner: new(false)}, nil, []string{busy.Key, idle.Key}},
+		"flag":                  {domain.TaskFilter{}, []domain.FlagCode{late}, []string{quiet.Key}},
+		"any of the flags":      {domain.TaskFilter{}, []domain.FlagCode{late, unstarted}, []string{quiet.Key, busy.Key}},
+		"a flag nothing raises": {domain.TaskFilter{}, []domain.FlagCode{domain.FlagOverdue}, nil},
+		"all three":             {domain.TaskFilter{Holders: []string{one, two}, WaitingOnOwner: new(true)}, []domain.FlagCode{late, unstarted}, []string{quiet.Key}},
+		"all three, none":       {domain.TaskFilter{Holders: []string{two}, WaitingOnOwner: new(true)}, []domain.FlagCode{unstarted}, nil},
+	} {
+		in := ops.TaskList{Query: domain.TaskQuery{Filter: c.f}, FlagCodes: c.flags, Limit: 1}
+		if got := r.listed(in); !slices.Equal(got, c.want) {
+			t.Errorf("%s: %v; want %v", name, got, c.want)
+		}
+	}
+	in := ops.TaskList{FlagCodes: []domain.FlagCode{late}, Attention: []domain.Attention{domain.AttentionSlow}}
+	if page, err := r.h.ListTasks(r.ctx, r.one, in); err != nil || len(page.Tasks) != 0 {
+		t.Errorf("a stuck task's flag with attention slow: %d tasks, %v; want none", len(page.Tasks), err)
 	}
 }
 

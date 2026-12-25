@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -13,6 +14,7 @@ func TestTaskListArgumentsAreRefusedByTheirOwnNames(t *testing.T) {
 	for name, in := range map[string]TaskListInput{
 		"limit": {Limit: 101}, "fields": {Fields: []string{"nope"}}, "direction": {Direction: "up"},
 		"order": {Order: "title"}, "tags": {Tags: []string{"a,,b"}}, "status": {Status: []string{"open"}},
+		"flag": {Flag: []string{"late"}}, "holder": {Holder: []string{""}},
 	} {
 		_, err := listArgs(in)
 		if r, ok := domain.RefusalOf(err); !ok || len(r.Fields) != 1 || r.Fields[0].Field != name {
@@ -22,6 +24,10 @@ func TestTaskListArgumentsAreRefusedByTheirOwnNames(t *testing.T) {
 	a, err := listArgs(TaskListInput{Order: "age_in_status", Direction: "desc"})
 	if err != nil || a.Query.Sort != (domain.TaskSort{Key: domain.SortStatusChangedAt}) || a.Limit != listDefault {
 		t.Errorf("age_in_status, desc: %+v, %v; want status_changed_at ascending, 20 rows", a, err)
+	}
+	a, err = listArgs(TaskListInput{Holder: []string{"agent-1"}, Flag: []string{"aging"}, Waiting: new(false)})
+	if f := a.Query.Filter; err != nil || !slices.Equal(f.Holders, []string{"agent-1"}) || !slices.Equal(a.FlagCodes, []domain.FlagCode{domain.FlagAging}) || f.WaitingOnOwner == nil || *f.WaitingOnOwner {
+		t.Errorf("holder, flag, waiting_on_owner false: %+v, %v", a, err)
 	}
 }
 

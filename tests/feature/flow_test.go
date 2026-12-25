@@ -168,6 +168,11 @@ func TestFlowCountsOpenTasksByFlagWithTheirKeys(t *testing.T) {
 		strings.Join(stringsOf(t, p.at(t, "flags", 0, "keys")), ",") != late.Key {
 		t.Errorf("flags %v; want one overdue task, %s", p.at(t, "flags"), late.Key)
 	}
+	for flag, want := range map[string]int{"overdue": 1, "retried": 0} {
+		if n := count(t, listPage(t, client, url.Values{"project": {"w608-flags"}, "flag": {flag}})["items"]); n != want {
+			t.Errorf("the List with flag=%s: %d tasks; want %d", flag, n, want)
+		}
+	}
 }
 
 func TestFlowSaysInWordsWhenThePeriodCannotBeRead(t *testing.T) {
@@ -180,6 +185,9 @@ func TestFlowSaysInWordsWhenThePeriodCannotBeRead(t *testing.T) {
 		{"from": {"2026-12-10"}, "to": {"2026-12-01"}},
 		{"from": {"2024-01-01"}, "to": {"2026-12-01"}},
 		{"status": {"nonsense"}},
+		{"flag": {"overdue"}},
+		{"holder": {"agent-1"}},
+		{"waiting_on_owner": {"true"}},
 	} {
 		p := flowProp(t, client, q)
 		if got, _ := p.at(t, "problem").(string); got == "" {

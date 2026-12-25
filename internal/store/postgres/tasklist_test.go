@@ -39,14 +39,14 @@ func (c *counting) QueryRowContext(ctx context.Context, q string, args ...any) *
 	return c.db.QueryRowContext(ctx, q, args...)
 }
 
-// TestTaskListReadsAPageInOneStatement: a page of one task and a page of fifty, tags and all, take
-// one statement each, never one per task (W2-23, 01#7.5).
+// TestTaskListReadsAPageInOneStatement: a page of one task and a page of 200, tags and all, take
+// one statement each, never one per task, filtered on the holder and waiting_on_owner too (W2-23, 01#7.5).
 func TestTaskListReadsAPageInOneStatement(t *testing.T) {
 	handle := &counting{db: scratchSchema(t)}
 	store := postgres.New(func(context.Context) postgres.DBTX { return handle })
 	ctx := context.Background()
 	at := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
-	for n := range int64(60) {
+	for n := range int64(210) {
 		task, err := domain.NewTask(domain.Filing{ID: uuid.New(), Number: n + 1, By: uuid.New()},
 			domain.Input{"title": "Counted", "tags": []string{"a", "b"}}, domain.WriterProducer, at)
 		if err != nil {
@@ -58,7 +58,15 @@ func TestTaskListReadsAPageInOneStatement(t *testing.T) {
 		}
 	}
 	q := domain.TaskQuery{Filter: domain.TaskFilter{Tags: []string{"a"}}, Sort: domain.TaskSort{Key: domain.SortOrder}}
-	for _, limit := range []int{1, 50} {
+	waiting := q
+	waiting.Filter.WaitingOnOwner = new(false)
+	held := waiting
+	held.Filter.Holders = []string{"nobody"}
+	handle.n = 0
+	if page, err := store.ListTasks(ctx, ops.TaskListQuery{Query: held, Limit: 200}); err != nil || len(page) != 0 || handle.n != 1 {
+		t.Errorf("held by nobody: %d tasks, %v, in %d statements; want none in 1", len(page), err, handle.n)
+	}
+	for limit, q := range map[int]domain.TaskQuery{1: q, 50: q, 200: waiting} {
 		handle.n = 0
 		page, err := store.ListTasks(ctx, ops.TaskListQuery{Query: q, After: &domain.Position{Rank: 2, Ordinal: "a", Number: 1}, Limit: limit})
 		if err != nil || len(page) != limit || len(page[0].Tags) != 2 {

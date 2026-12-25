@@ -365,6 +365,9 @@ func taskListMembers() []member {
 		opt("due_before", at("Due earlier than this.")),
 	)
 	members = append(members, both("attention", oneOfWords("slow", "stuck"), "With this attention as the read finds it (02#15).")...)
+	members = append(members, both("flag", flagCode(), "With these problem flags as the read finds them (02#15).")...)
+	members = append(members, both("holder", str(), "Whose open attempt these actors hold, by handle.")...)
+	members = append(members, opt("waiting_on_owner", described(boolean(), "true: needs_owner, in_review or with an open question; false: the rest.")))
 	members = append(members,
 		rest(opt("view", described(oneOfWords("summary", "full"), "summary (the default) or full: every field, as task.get."))),
 		rest(opt("sort", described(str(), "order (the default), created_at, updated_at, status_changed_at, due_at or number; - for descending; ties by number."))),
@@ -424,7 +427,7 @@ func commentListOp() Operation {
 		opt("truncated", described(boolean(), "The page ended early to stay within 32 KB.")))}
 }
 
-// taskSearchOp is task.search's contract (04#7.6, P-04): q and task.list's filters but deleted, no
+// taskSearchOp is task.search's contract (04#7.6, P-04): q and task.list's filters but deleted, attention and flag, no
 // order or page; hits as one-line rows (decision W3-06c).
 func taskSearchOp() Operation {
 	args := []member{req("q", described(&Schema{Type: typeString, MinLength: new(domain.SearchPhraseMin), MaxLength: new(domain.SearchPhraseMax)},
@@ -432,7 +435,7 @@ func taskSearchOp() Operation {
 	tool := []string{"status", "status_group", fieldLane, "project", keyTags, "created_after"} // P-04 criterion 3; the tool list stays small
 	for _, m := range taskListMembers() {
 		switch {
-		case slices.Contains([]string{"deleted", "view", "sort", "order", "direction", "fields", "cursor", "limit", "attention"}, m.name):
+		case slices.Contains([]string{"deleted", "view", "sort", "order", "direction", "fields", "cursor", "limit", "attention", "flag"}, m.name):
 		case m.only != domain.SurfaceAPI && slices.Contains(tool, m.name):
 			args = append(args, m)
 		case m.only != domain.SurfaceMCP:
