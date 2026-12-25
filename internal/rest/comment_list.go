@@ -1,6 +1,7 @@
 package rest
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -10,12 +11,12 @@ import (
 	"github.com/zbmowrey/ergon/internal/transport"
 )
 
-// commentList is GET /tasks/{task}/comments?kind=&cursor=&limit= (04#7): a page of the task's
-// comments, oldest first, as {items, next_cursor}. kind is any of, repeated or separated by
-// commas; the cursor is the id of the page's last comment, null on the last page.
+// commentList is GET /tasks/{task}/comments?kind=&after=&order=&cursor=&limit= (04#7): a page of
+// the task's comments, oldest first unless order is newest, as {items, next_cursor}. kind is any
+// of, repeated or separated by commas; after keeps the comments added later than that time; the cursor is the id of the page's last comment, null on the last page.
 func (a *api) commentList(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	in := ops.CommentList{Task: r.PathValue("task"), Cursor: q.Get("cursor")}
+	in := ops.CommentList{Task: r.PathValue("task"), Order: q.Get("order"), Cursor: q.Get("cursor")}
 	for _, v := range q["kind"] {
 		in.Kinds = append(in.Kinds, strings.Split(v, ",")...)
 	}
@@ -27,6 +28,12 @@ func (a *api) commentList(w http.ResponseWriter, r *http.Request) {
 		}
 		in.Limit = n
 	}
+	after, err := transport.CommentAfter(q.Get("after"))
+	if p := (*transport.ParamError)(nil); errors.As(err, &p) {
+		badParameter(w, r, p.Name, p.Code, p.Name+" "+p.Problem+".")
+		return
+	}
+	in.After = after
 	page, err := a.core.ListComments(r.Context(), transport.Caller(r, domain.SurfaceAPI), in)
 	if err != nil {
 		fail(w, r, err)

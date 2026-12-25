@@ -12,8 +12,9 @@ import (
 )
 
 // The model's comment.list (TS-2, W2-31): a page of a filed task's comments, or of one that is
-// not there, of a kind or of all, after a comment of the task or of another. It writes nothing, and
-// answers the model's comments of the task in the order they were added.
+// not there, of a kind or of all, later than a time or not, after a comment of the task or of
+// another. It writes nothing, and answers the model's comments of the task in the order they were
+// added, or the other way round.
 func (m *model) commentList(rt *rapid.T) {
 	c := caller(rt)
 	in := ops.CommentList{Task: "ERG-404", Limit: rapid.IntRange(0, 3).Draw(rt, "limit")}
@@ -30,6 +31,12 @@ func (m *model) commentList(rt *rapid.T) {
 		cm := rapid.SampledFrom(m.comments).Draw(rt, "cursor")
 		after, in.Cursor = &cm, cm.ID.String()
 	}
+	if sometimes(rt, 3, "newest first") {
+		in.Order = ops.CommentOrderNewest
+	}
+	if len(m.comments) > 0 && sometimes(rt, 3, "a time") {
+		in.After = new(rapid.SampledFrom(m.comments).Draw(rt, "after").CreatedAt)
+	}
 	code := m.commentListCode(rt, c, in, i, after)
 	before := m.written()
 	page, err := m.h.ListComments(context.Background(), c, in)
@@ -38,7 +45,7 @@ func (m *model) commentList(rt *rapid.T) {
 		refusedWith(rt, "comment.list", err, code)
 		return
 	}
-	want := m.commentsOf(m.tasks[i].ID, in.Kinds, after)
+	want := m.commentsOf(m.tasks[i].ID, in, after)
 	limit := max(in.Limit, 1)
 	if in.Limit == 0 {
 		limit = ops.PageDefault
@@ -48,12 +55,16 @@ func (m *model) commentList(rt *rapid.T) {
 	}
 }
 
-// commentsOf are the model's comments on task, of kinds (all when none), after the comment after.
-func (m *model) commentsOf(task [16]byte, kinds []string, after *domain.Comment) []domain.Comment {
+// commentsOf are the model's comments on task as in asks for them, past the cursor's comment.
+func (m *model) commentsOf(task [16]byte, in ops.CommentList, after *domain.Comment) []domain.Comment {
 	out := []domain.Comment{}
 	past := after == nil
-	for _, cm := range m.comments {
-		if cm.TaskID == task && past && (kinds == nil || slices.Contains(kinds, cm.Kind)) {
+	all := slices.Clone(m.comments)
+	if in.Order == ops.CommentOrderNewest {
+		slices.Reverse(all)
+	}
+	for _, cm := range all {
+		if cm.TaskID == task && past && (in.Kinds == nil || slices.Contains(in.Kinds, cm.Kind)) && (in.After == nil || cm.CreatedAt.After(*in.After)) {
 			out = append(out, cm)
 		}
 		if after != nil && cm.ID == after.ID {

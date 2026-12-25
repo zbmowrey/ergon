@@ -410,13 +410,15 @@ func commentEditOp() Operation {
 }
 
 // commentListOp is comment.list's contract: the task, the kinds (REST's kind, any of; MCP's kinds,
-// a list) and a page.
+// a list), after, the order and a page.
 func commentListOp() Operation {
 	return Operation{Name: ops.OpCommentList, args: append([]member{
 		taskArg(),
 		{name: "kind", only: domain.SurfaceAPI, schema: described(str(), "Only comments of these kinds: any of note, decision, tried, failed, worked, learned, next; repeat it or separate values with commas.")},
 		{name: "kinds", only: domain.SurfaceMCP, schema: described(listOf(enumOf("comment_kind")), "Only comments of these kinds.")},
-	}, page()...), Result: Items(Comment()), Status: http.StatusOK, Tool: object("A page of comments, oldest first.",
+		opt("after", described(when(), "Added later than this.")),
+		opt("order", described(oneOfWords(ops.CommentOrderOldest, ops.CommentOrderNewest), "oldest first (the default) or newest first, by the time added.")),
+	}, page()...), Result: Items(Comment()), Status: http.StatusOK, Tool: object("A page of comments, in the order asked for.",
 		req("items", listOf(Comment())), opt("next_cursor", described(str(), "Present when more follow: pass it as cursor.")),
 		opt("truncated", described(boolean(), "The page ended early to stay within 32 KB.")))}
 }
