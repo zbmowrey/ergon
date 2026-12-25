@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -17,6 +19,7 @@ var commentCases = []struct { //nolint:gochecknoglobals // a read-only table of 
 	fn   func(t *testing.T, s Subject)
 }{
 	{"CommentsAreKeptByTaskOldestFirstInPages", commentsByTask},
+	{"CommentsOfOneTimePageBothWaysPastAFullPage", commentsOfOneTime},
 	{"AnEditedCommentKeepsItsBodyEditTimeAndVersion", commentEdited},
 }
 
@@ -63,6 +66,43 @@ func commentsByTask(t *testing.T, s Subject) {
 	}
 	if _, err := s.Comments.Comment(ctx, uuid.Must(uuid.NewV7())); !errors.Is(err, ops.ErrNotFound) {
 		t.Errorf("Comment of an unknown id: %v", err)
+	}
+}
+
+// commentsOfOneTime: more comments than a page holds, three to each time, come back whole and once
+// each in pages that end inside a time, in both orders; a full page still tells of the one after it.
+func commentsOfOneTime(t *testing.T, s Subject) {
+	one := newTask(t, 1, domain.Input{})
+	all := make([]domain.Comment, domain.PageMax+1)
+	for i := range all {
+		all[i] = domain.Comment{
+			ID: uuid.Must(uuid.NewV7()), TaskID: one.ID, Author: domain.OwnerActorID(), Kind: domain.CommentNote,
+			Body: "x", CreatedAt: at.Add(time.Duration(i/3) * time.Second), Version: 1,
+		}
+	}
+	insertComments(t, s, []domain.Task{one}, all)
+	for _, newest := range []bool{false, true} {
+		for _, limit := range []int{domain.PageMax + 1, 100} {
+			got := []domain.Comment{}
+			q := ops.CommentQuery{Task: one.ID, Newest: newest, Limit: limit}
+			for {
+				page, err := s.Comments.TaskComments(context.Background(), q)
+				if err != nil {
+					t.Fatal(err)
+				}
+				got = append(got, page...)
+				if len(page) < limit || len(got) > len(all) {
+					break
+				}
+				q.After = &page[len(page)-1]
+			}
+			if newest {
+				slices.Reverse(got)
+			}
+			if !reflect.DeepEqual(got, all) {
+				t.Errorf("newest %v, limit %d: %d comments, want the %d added, each once and in order", newest, limit, len(got), len(all))
+			}
+		}
 	}
 }
 

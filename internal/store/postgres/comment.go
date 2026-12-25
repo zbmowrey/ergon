@@ -43,7 +43,7 @@ func (s *Store) Comment(ctx context.Context, id uuid.UUID) (domain.Comment, erro
 
 // TaskComments reads a page of one task's comments, oldest or newest first, in one statement.
 func (s *Store) TaskComments(ctx context.Context, q ops.CommentQuery) ([]domain.Comment, error) {
-	p := sqlcdb.ListTaskCommentsParams{TaskID: q.Task, RowLimit: int32(min(q.Limit, domain.PageMax))} //nolint:gosec // at most PageMax
+	p := sqlcdb.ListTaskCommentsParams{TaskID: q.Task, RowLimit: int32(min(q.Limit, domain.PageMax+1))} //nolint:gosec // at most PageMax and the one that tells of more
 	if len(q.Kinds) > 0 {
 		p.Kinds = sql.NullString{String: strings.Join(q.Kinds, ","), Valid: true}
 	}

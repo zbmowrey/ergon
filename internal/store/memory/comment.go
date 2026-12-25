@@ -67,7 +67,7 @@ func (s *Store) TaskComments(_ context.Context, q ops.CommentQuery) ([]domain.Co
 		}
 	}
 	slices.SortFunc(out, order)
-	return out[:min(len(out), q.Limit, domain.PageMax)], nil
+	return out[:min(len(out), q.Limit, domain.PageMax+1)], nil // the one past PageMax tells of more
 }
 
 // LastComments returns one task's last n comments, oldest first.
