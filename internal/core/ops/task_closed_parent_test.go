@@ -60,6 +60,20 @@ func TestNoOpenTaskGoesUnderAClosedParent(t *testing.T) {
 	}
 }
 
+// PC-3 is about a new child: a parent whose attempt was revived over its child does not refuse the
+// child's reopen.
+func TestAReopenUnderAHeldParentIsAllowed(t *testing.T) {
+	fail := ""
+	h, agent := closing(t, &fail)
+	parent := filed(t, h, agent, domain.Input{"title": "parent"})
+	kid := filed(t, h, agent, domain.Input{"title": "kid", "parent_id": parent.ID})
+	_, closeErr := closeTask(h, agent, kid.Key)
+	fail = "Held"
+	if _, err := reopenTask(h, agent, kid.Key, false); closeErr != nil || err != nil {
+		t.Errorf("close %v; reopen under a held parent %v", closeErr, err)
+	}
+}
+
 // graphLock notes the graph lock as the zero id.
 type graphLock struct {
 	ops.LinkStore

@@ -36,7 +36,7 @@ func (c *Core) parentOf(ctx context.Context, id uuid.UUID, child domain.Status) 
 }
 
 // takes is PC-7 (decision ERG-2433): no open task is put under a closed or deleted parent, where
-// nobody would look for it. p is read under its lock, so a close or drop of it at the same moment
+// nobody would look for it. p is read under the graph lock, so a close or drop of it at the same moment
 // comes wholly before (and is seen here) or after (and sees the child).
 func (c *Core) takes(ctx context.Context, p domain.Task, child domain.Status) error {
 	state, way := string(p.Status), "reopen"
@@ -53,6 +53,19 @@ func (c *Core) takes(ctx context.Context, p domain.Task, child domain.Status) er
 	r, _ := domain.RefusalOf(parentProblem(domain.FieldNotAllowed, "is "+key+", which is "+state))
 	r.Detail = fmt.Sprintf("the parent %s is %s and takes no open child: %s %s first, or give the task another parent or none (PC-7)", key, state, way, key)
 	return r
+}
+
+// underOpen is PC-7 for a task that is reopened under the parent it has. PC-3 is about a new child,
+// so an open attempt on the parent does not refuse it.
+func (c *Core) underOpen(ctx context.Context, t *domain.Task) error {
+	if t.ParentID == nil {
+		return nil
+	}
+	p, err := c.ports.Tasks.Task(ctx, *t.ParentID)
+	if err != nil {
+		return err
+	}
+	return c.takes(ctx, p, domain.StatusInbox)
 }
 
 // underGraph takes the graph lock (01#7.3), when the call needs it, before body touches a row. Every
