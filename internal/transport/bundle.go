@@ -102,7 +102,10 @@ func bundleJSON(b domain.Bundle, surface domain.Surface) BundleJSON {
 		out.Attachments = append(out.Attachments, bundleAttachmentJSON(a))
 	}
 	for _, q := range b.Questions {
-		out.Questions = append(out.Questions, Compact(QuestionJSON(ops.QuestionView{Question: q.Question, AskedBy: q.AskedBy, AnsweredBy: q.AnsweredBy, LastEventSeq: b.Task.LastEventSeq})))
+		out.Questions = append(out.Questions, Compact(QuestionJSON(ops.QuestionView{
+			Question: q.Question, AskedBy: q.AskedBy, AnsweredBy: q.AnsweredBy, AnsweredOnBehalfOf: q.AnsweredOnBehalfOf,
+			LastEventSeq: b.Task.LastEventSeq,
+		})))
 	}
 	return out
 }

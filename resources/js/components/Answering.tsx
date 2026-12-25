@@ -1,5 +1,5 @@
-import { Form } from '@inertiajs/react';
-import type { MouseEvent } from 'react';
+import { Form, router } from '@inertiajs/react';
+import { type MouseEvent, useEffect, useState } from 'react';
 
 import type { Question, Questions } from '../lib/questions';
 import { Refusal } from './TaskActions';
@@ -17,8 +17,49 @@ const box = 'field';
 const button = 'btn btn-primary';
 const plain = 'btn';
 
-/** The questions, each with its answer form when open; the task each belongs to when showTask. */
-export function QuestionList({ questions, back, showTask }: { questions: Questions; back: Back; showTask: boolean }) {
+interface ListProps {
+    questions: Questions;
+    back: Back;
+    showTask: boolean;
+}
+
+/** The questions, each with its answer form when open; the task each belongs to when showTask. The
+ * list keeps the refusal of a form that went away because its question was closed elsewhere, until
+ * a form is sent again. */
+export function QuestionList(props: ListProps) {
+    const [lost, setLost] = useState('');
+    useEffect(() => {
+        const offError = router.on('error', ({ detail }) => {
+            const now = detail.page?.props.questions as Questions | undefined;
+            setLost(lostRefusal(detail.errors, now?.items ?? []));
+        });
+        const offStart = router.on('start', ({ detail }) => {
+            if (detail.visit.method !== 'get') setLost('');
+        });
+        return () => {
+            offError();
+            offStart();
+        };
+    }, []);
+    return (
+        <>
+            <Refusal id="question-refused" text={lost} />
+            <Rows {...props} />
+        </>
+    );
+}
+
+/** The words, with the question's key, of a refused answer or withdrawal whose question is not open
+ * in the page that came back with the refusal; '' when the form is still there to show them. */
+export function lostRefusal(errors: Record<string, unknown>, items: Question[]): string {
+    for (const [name, text] of Object.entries(errors)) {
+        const key = /^(?:answer|withdraw)_(.+)$/.exec(name)?.[1];
+        if (key && !items.some((q) => q.key === key && q.state === 'open')) return `${key}: ${String(text)}`;
+    }
+    return '';
+}
+
+function Rows({ questions, back, showTask }: ListProps) {
     if (questions.problem) {
         return (
             <p
@@ -49,9 +90,10 @@ export function QuestionList({ questions, back, showTask }: { questions: Questio
     );
 }
 
-export function QuestionCard({ question: q, back, showTask }: { question: Question; back: Back; showTask: boolean }) {
+function QuestionCard({ question: q, back, showTask }: { question: Question; back: Back; showTask: boolean }) {
     const options = q.options ?? [];
     const answerId = `answer-${q.key}`;
+    const errKey = `answer_${q.key}`;
     return (
         <li data-testid="question-row" className="panel p-3 text-sm">
             <p>
@@ -106,9 +148,16 @@ export function QuestionCard({ question: q, back, showTask }: { question: Questi
                             )}
                             <label htmlFor={answerId} className="flex flex-col">
                                 Your answer
-                                <textarea id={answerId} name="answer" rows={3} required className={box} />
+                                <textarea
+                                    id={answerId}
+                                    name="answer"
+                                    rows={3}
+                                    required
+                                    aria-describedby={(errors[errKey] ?? errors.back) ? `${answerId}-error` : undefined}
+                                    className={box}
+                                />
                             </label>
-                            <Refusal id={`${answerId}-error`} text={errors[`answer_${q.key}`] ?? errors.back} />
+                            <Refusal id={`${answerId}-error`} text={errors[errKey] ?? errors.back} />
                             <div>
                                 <button type="submit" disabled={processing} className={button}>
                                     Answer {q.key}
@@ -126,6 +175,7 @@ export function QuestionCard({ question: q, back, showTask }: { question: Questi
 /** Take an open question back with a note that says why, behind a disclosure under its answer form. */
 function WithdrawForm({ questionKey, back }: { questionKey: string; back: Back }) {
     const noteId = `withdraw-note-${questionKey}`;
+    const errKey = `withdraw_${questionKey}`;
     return (
         <details className="mt-2" data-testid="withdraw">
             <summary className="link inline-block cursor-pointer leading-6">Withdraw {questionKey}…</summary>
@@ -141,9 +191,16 @@ function WithdrawForm({ questionKey, back }: { questionKey: string; back: Back }
                         <input type="hidden" name="back" value={back} />
                         <label htmlFor={noteId} className="flex flex-col">
                             Why it no longer needs an answer (required)
-                            <textarea id={noteId} name="note" rows={2} required className={box} />
+                            <textarea
+                                id={noteId}
+                                name="note"
+                                rows={2}
+                                required
+                                aria-describedby={(errors[errKey] ?? errors.back) ? `${noteId}-error` : undefined}
+                                className={box}
+                            />
                         </label>
-                        <Refusal id={`${noteId}-error`} text={errors[`withdraw_${questionKey}`] ?? errors.back} />
+                        <Refusal id={`${noteId}-error`} text={errors[errKey] ?? errors.back} />
                         <div>
                             <button type="submit" disabled={processing} className={plain}>
                                 Withdraw {questionKey}

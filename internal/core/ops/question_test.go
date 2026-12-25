@@ -315,3 +315,29 @@ func TestAQuestionStoreFailureIsTheCallsError(t *testing.T) {
 
 // waiting is the question the last store-failure case asked.
 var waiting ops.QuestionResult
+
+// The bundle names whom a relayed answer was given for, as question.get does (04#8, A-3).
+func TestTheBundleNamesWhomARelayedAnswerIsFor(t *testing.T) {
+	h, _ := questionCore(t)
+	ctx := context.Background()
+	saved, err := h.SaveActor(ctx, ownerOnUI, ops.ActorSaveInput{Actor: domain.ActorSave{
+		Handle: "conductor", DisplayName: "Conductor", Kind: domain.ActorAgent, AgentKind: new("claude-code"),
+		Capabilities: []domain.Capability{domain.CapRead, domain.CapProduce, domain.CapRelay},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	asked, _ := ask(h, askers[0], nil, false)
+	conductor := domain.Caller{ActorID: saved.Actor.ID, Surface: domain.SurfaceMCP, OnBehalfOf: domain.OwnerHandle}
+	if _, err = h.AnswerQuestion(ctx, conductor, ops.QuestionAnswer{Question: asked.Question.Question.ID.String(), Answer: new("yes")}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := h.ReadBundle(ctx, owner, ops.TaskBundle{Task: "ERG-1"})
+	if err != nil || len(got.Bundle.Questions) != 1 {
+		t.Fatalf("bundle: %+v %v", got.Bundle.Questions, err)
+	}
+	q := got.Bundle.Questions[0]
+	if q.AnsweredBy == nil || *q.AnsweredBy != "conductor" || q.AnsweredOnBehalfOf == nil || *q.AnsweredOnBehalfOf != domain.OwnerHandle {
+		t.Errorf("answered by %v on behalf of %v, want conductor on behalf of the owner", q.AnsweredBy, q.AnsweredOnBehalfOf)
+	}
+}

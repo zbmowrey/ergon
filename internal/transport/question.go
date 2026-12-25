@@ -30,8 +30,8 @@ func QuestionJSON(v ops.QuestionView) map[string]any {
 		fieldAttemptID: orNil(q.AttemptID), "asked_by": v.AskedBy, fieldBody: q.Body, "options": opts,
 		"recommendation": orNil(q.Recommendation), fieldBlocking: q.Blocking, fieldState: string(q.State), "answer": orNil(q.Answer),
 		"chosen_option": orNil(q.ChosenOption), "answered_by": orNil(v.AnsweredBy), "answered_on_behalf_of": orNil(v.AnsweredOnBehalfOf),
-		"answered_at": wire(q.AnsweredAt), "answer_revision": q.AnswerRevision, "withdrawn_note": orNil(q.WithdrawnNote),
-		fieldCreatedAt: wire(q.CreatedAt), "closed_at": wire(q.ClosedAt), "last_event_seq": v.LastEventSeq,
+		"answered_at": orNil(q.AnsweredAt), "answer_revision": q.AnswerRevision, "withdrawn_note": orNil(q.WithdrawnNote),
+		fieldCreatedAt: wire(q.CreatedAt), "closed_at": orNil(q.ClosedAt), "last_event_seq": v.LastEventSeq,
 	}
 }
 
