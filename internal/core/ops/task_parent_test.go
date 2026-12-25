@@ -77,7 +77,7 @@ func TestSplitStoreFailuresAndAHeldParent(t *testing.T) {
 	if _, err := h.CreateTask(context.Background(), agent, newKid); codeOf(err) != domain.CodeTaskHeld {
 		t.Errorf("a held parent: %v", err)
 	}
-	fail = "TaskForUpdate"
+	fail = "Task"
 	if _, err := h.CreateTask(context.Background(), agent, newKid); !errors.Is(err, errBroken) {
 		t.Errorf("reading the parent: %v", err)
 	}

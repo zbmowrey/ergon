@@ -27,7 +27,8 @@ type TaskInput struct {
 // seq of its one event (OP-9).
 func (c *Core) CreateTask(ctx context.Context, caller domain.Caller, in TaskInput) (domain.Task, error) {
 	t, err := write(ctx, c, caller, writeOp[TaskInput, *domain.Task]{
-		op: OpTaskCreate, in: in, validate: checkTaskInput, body: c.createTask(caller.ActorID),
+		op: OpTaskCreate, in: in, validate: checkTaskInput,
+		body: underGraph(c, func(in TaskInput) bool { return namesParent(in.Fields) }, c.createTask(caller.ActorID)),
 	})
 	if err != nil {
 		return domain.Task{}, err

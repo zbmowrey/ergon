@@ -49,7 +49,7 @@ func (c *Core) CloseTask(ctx context.Context, caller domain.Caller, in TaskClose
 		move: func(_ context.Context, _ *domain.Task) (domain.Move, error) {
 			return domain.Move{Op: OpTaskClose, Note: in.Reason}, nil
 		},
-		check: c.childrenClosed, takes: true, force: in.Force,
+		check: c.childrenClosed, takes: true, force: in.Force, graph: true,
 		after: func(ctx context.Context, t *domain.Task, now time.Time) ([]effect, error) {
 			withdrawn, err := c.withdrawBlocking(ctx, OpTaskClose, t.ID, in.Reason, now) // Q-7
 			return eventEffects(t, withdrawn...), err
@@ -77,7 +77,7 @@ func (c *Core) ReopenTask(ctx context.Context, caller domain.Caller, in TaskReop
 			}
 			return m, err
 		},
-		withParent: true,
+		graph: true,
 	})
 }
 
@@ -99,15 +99,7 @@ type mover[In any] struct {
 	// itself, it ends the open attempt as cancelled (F-1, W4-08).
 	takes bool
 	force bool
-	// withParent locks the task's parent with it (PC-7).
-	withParent bool
-}
-
-func (mv mover[In]) locked(ctx context.Context, c *Core) (domain.Task, error) {
-	if mv.withParent {
-		return c.taskUnder(ctx, mv.task, nil)
-	}
-	return c.taskForUpdate(ctx, mv.task)
+	graph bool // under the graph lock: a close or a reopen (PC-7)
 }
 
 // transit runs a mover: the task locked, the move decided by domain.Transit, one event with the
@@ -115,8 +107,8 @@ func (mv mover[In]) locked(ctx context.Context, c *Core) (domain.Task, error) {
 func transit[In any](ctx context.Context, c *Core, caller domain.Caller, mv mover[In]) (domain.Task, error) {
 	out, err := write(ctx, c, caller, writeOp[In, *domain.Task]{
 		op: mv.op, in: mv.in, validate: mv.validate,
-		body: withAfter(mv.after, func(ctx context.Context, _ In, now time.Time) (*domain.Task, []effect, error) {
-			before, err := mv.locked(ctx, c)
+		body: underGraph(c, func(In) bool { return mv.graph }, withAfter(mv.after, func(ctx context.Context, _ In, now time.Time) (*domain.Task, []effect, error) {
+			before, err := c.taskForUpdate(ctx, mv.task)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -141,7 +133,7 @@ func transit[In any](ctx context.Context, c *Core, caller domain.Caller, mv move
 				return nil, nil, err
 			}
 			return &t, []effect{{event: e, task: &t}}, nil
-		}),
+		})),
 	})
 	if err != nil {
 		return domain.Task{}, err

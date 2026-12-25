@@ -2,7 +2,6 @@ package ops_test
 
 import (
 	"context"
-	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -41,8 +40,7 @@ func closedFamily(t *testing.T, h harness.Core, c domain.Caller, state string) d
 func TestNoOpenTaskGoesUnderAClosedParent(t *testing.T) {
 	ctx := context.Background()
 	for _, state := range []string{"done", "dropped", "deleted"} {
-		fail := ""
-		h, agent := closing(t, &fail)
+		h, agent := harness.NewCore(t), filer
 		parent := closedFamily(t, h, agent, state)
 		move := domain.Input{"parent_id": parent.ID}
 		_, file := h.CreateTask(ctx, agent, ops.TaskInput{Fields: domain.Input{"title": "late", "parent_id": parent.ID}})
@@ -56,9 +54,8 @@ func TestNoOpenTaskGoesUnderAClosedParent(t *testing.T) {
 		}
 		_, out := update(h, agent, "ERG-2", 2, domain.Input{"parent_id": nil}) // a way out; then back, closed
 		_, back := update(h, agent, "ERG-2", 3, move)
-		fail = "TaskForUpdate"
-		if _, err := reopenTask(h, agent, "ERG-2", false); out != nil || back != nil || !errors.Is(err, errBroken) {
-			t.Errorf("a closed task moved out %v and back %v; a store that fails: %v", out, back, err)
+		if out != nil || back != nil {
+			t.Errorf("a closed task moved out %v and back %v", out, back)
 		}
 	}
 }
@@ -74,25 +71,31 @@ func (g graphLock) LockGraph(ctx context.Context) error {
 	return g.LinkStore.LockGraph(ctx)
 }
 
-// 01#7.3: a move, a batch and a drop as a duplicate lock the graph first, then tasks in id order.
-func TestParentsAreLockedInIDOrder(t *testing.T) {
+// 01#7.3, PC-7: each write that brings a task under a parent, and each close and drop, takes the
+// graph lock before any row, so none of them waits for it while it holds one.
+func TestTheGraphLockComesFirst(t *testing.T) {
 	var locked []uuid.UUID
 	h := harness.NewCore(t, func(p *ops.Ports) {
 		store, _ := p.Tasks.(*memory.Store)
 		p.Links = graphLock{LinkStore: p.Links, locked: &locked}
 		p.Tasks = lateChild{Store: store, child: &domain.Task{}, locked: &locked}
 	})
-	a, b, z := filed(t, h, filer, domain.Input{"title": "a"}), filed(t, h, filer, domain.Input{"title": "b"}), filed(t, h, filer, domain.Input{"title": "z"})
-	_, moveErr := update(h, filer, b.Key, b.Version, domain.Input{"parent_id": a.ID})
-	moved := locked
-	locked = nil
-	_, batchErr := h.CreateTaskBatch(context.Background(), filer, ops.TaskBatch{Items: []domain.BatchItem{
-		{LocalName: "x", Fields: domain.Input{"title": "x", "parent_id": a.ID}, Links: []domain.BatchLink{{Kind: domain.LinkRelatedTo, To: z.Key}}}, {LocalName: "y", Fields: domain.Input{"title": "y"}, Parent: &b.Key},
-	}})
-	batch := locked
-	locked = nil
-	_, dropErr := drop(h, filer, z.Key, domain.ResolutionDuplicate, a.Key)
-	if err := errors.Join(moveErr, batchErr, dropErr); err != nil || !slices.Equal(moved[:2], []uuid.UUID{a.ID, b.ID}) || !slices.Equal(batch[:4], []uuid.UUID{uuid.Nil, a.ID, b.ID, z.ID}) || !slices.Equal(locked[:2], []uuid.UUID{uuid.Nil, z.ID}) {
-		t.Errorf("%v; a move locked %v, a batch %v, a drop %v", err, moved, batch, locked)
+	a, b := filed(t, h, filer, domain.Input{"title": "a"}), filed(t, h, filer, domain.Input{"title": "b"})
+	under := domain.Input{"title": "c", "parent_id": a.ID}
+	for i, op := range []func() error{
+		func() error { _, err := child(h, a, domain.Input{"title": "c"}); return err },
+		func() error {
+			_, err := h.CreateTaskBatch(context.Background(), filer, ops.TaskBatch{Items: []domain.BatchItem{{LocalName: "x", Fields: under, Links: []domain.BatchLink{{Kind: domain.LinkRelatedTo, To: b.Key}}}}})
+			return err
+		},
+		func() error { _, err := update(h, filer, b.Key, b.Version, under); return err },
+		func() error { _, err := closeTask(h, filer, b.Key); return err },
+		func() error { _, err := reopenTask(h, filer, b.Key, false); return err },
+		func() error { _, err := drop(h, filer, b.Key, domain.ResolutionDuplicate, a.Key); return err },
+	} {
+		locked = nil
+		if err := op(); err != nil || len(locked) == 0 || locked[0] != uuid.Nil || slices.Contains(locked[1:], uuid.Nil) {
+			t.Errorf("write %d: %v; it locked %v, want the graph once and first", i, err, locked)
+		}
 	}
 }

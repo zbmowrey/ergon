@@ -1,11 +1,10 @@
 package ops
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
-	"slices"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -19,11 +18,11 @@ import (
 // fieldParentID is the parent's field and the one its refusals name.
 const fieldParentID = "parent_id"
 
-// parentOf locks and reads the task a write names as parent of child. One that is not there is
+// parentOf reads the task a write names as parent of child, under the graph lock. One that is not there is
 // refused naming parent_id; one with an open attempt cannot be given a child (PC-3, task_held), and
 // a closed or deleted one takes no open child (PC-7).
 func (c *Core) parentOf(ctx context.Context, id uuid.UUID, child domain.Status) (domain.Task, error) {
-	p, err := c.ports.Tasks.TaskForUpdate(ctx, id)
+	p, err := c.ports.Tasks.Task(ctx, id)
 	if errors.Is(err, ErrNotFound) {
 		return p, parentProblem(domain.FieldNoSuchRow, "names no task")
 	}
@@ -56,32 +55,27 @@ func (c *Core) takes(ctx context.Context, p domain.Task, child domain.Status) er
 	return r
 }
 
-// lockTasks locks tasks in id order (01#7.3). One that is not there is left to the read that names it.
-func (c *Core) lockTasks(ctx context.Context, ids []uuid.UUID) error {
-	slices.SortFunc(ids, func(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) })
-	for _, id := range ids {
-		if _, err := c.ports.Tasks.TaskForUpdate(ctx, id); err != nil && !errors.Is(err, ErrNotFound) {
-			return err
+// underGraph takes the graph lock (01#7.3), when the call needs it, before body touches a row. Every
+// write that brings a task under a parent, and task.close and task.drop, is under it, so the two never
+// cross (PC-7); a call that waits for it holds nothing, so it cannot be part of a deadlock.
+func underGraph[In, Out any](c *Core, needs func(In) bool, body func(context.Context, In, time.Time) (Out, []effect, error)) func(context.Context, In, time.Time) (Out, []effect, error) {
+	return func(ctx context.Context, in In, now time.Time) (Out, []effect, error) {
+		if needs(in) {
+			if err := c.ports.Links.LockGraph(ctx); err != nil {
+				var none Out
+				return none, nil, err
+			}
 		}
+		return body(ctx, in, now)
 	}
-	return nil
 }
 
-// taskUnder is taskForUpdate with the parent locked too, in id order: to, or the parent it has.
-func (c *Core) taskUnder(ctx context.Context, ref string, to *uuid.UUID) (domain.Task, error) {
-	t, err := c.task(ctx, ref)
-	if err != nil {
-		return domain.Task{}, err
-	}
-	if to == nil {
-		to = t.ParentID
-	}
-	if to != nil {
-		if err = c.lockTasks(ctx, []uuid.UUID{t.ID, *to}); err != nil {
-			return domain.Task{}, err
-		}
-	}
-	return c.taskForUpdate(ctx, ref)
+// always is underGraph's needs for a write that always takes the lock.
+func always[In any](In) bool { return true }
+
+func namesParent(fields domain.Input) bool {
+	_, ok := fields[fieldParentID].(uuid.UUID)
+	return ok
 }
 
 func parentProblem(code domain.FieldCode, problem string) error {

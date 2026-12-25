@@ -34,7 +34,8 @@ type TaskUpdated struct {
 // (OP-6); the owner's words are write-once for agents (CheckOwnerWords).
 func (c *Core) UpdateTask(ctx context.Context, caller domain.Caller, in TaskUpdate) (TaskUpdated, error) {
 	out, err := write(ctx, c, caller, writeOp[TaskUpdate, *TaskUpdated]{
-		op: OpTaskUpdate, in: in, validate: checkTaskUpdate, body: c.updateTask(caller),
+		op: OpTaskUpdate, in: in, validate: checkTaskUpdate,
+		body: underGraph(c, func(in TaskUpdate) bool { return namesParent(in.Fields) }, c.updateTask(caller)),
 	})
 	if err != nil {
 		return TaskUpdated{}, err
@@ -55,7 +56,7 @@ func checkTaskUpdate(in TaskUpdate) error {
 // updateTask answers a pointer whose task the effect names, so it gets the event's seq (record).
 func (c *Core) updateTask(caller domain.Caller) func(context.Context, TaskUpdate, time.Time) (*TaskUpdated, []effect, error) {
 	return func(ctx context.Context, in TaskUpdate, now time.Time) (*TaskUpdated, []effect, error) {
-		before, err := c.taskToUpdate(ctx, in)
+		before, err := c.taskForUpdate(ctx, in.Task)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -82,14 +83,6 @@ func (c *Core) updateTask(caller domain.Caller) func(context.Context, TaskUpdate
 		out := &TaskUpdated{Task: t, Changed: changed, ApprovalCleared: cleared}
 		return out, []effect{{event: updateEvent(&before, &t, in.Reason), task: &out.Task}}, nil
 	}
-}
-
-// taskToUpdate locks the task, and the parent it is to go under (PC-7), and reads it.
-func (c *Core) taskToUpdate(ctx context.Context, in TaskUpdate) (domain.Task, error) {
-	if to, ok := in.Fields[fieldParentID].(uuid.UUID); ok {
-		return c.taskUnder(ctx, in.Task, &to)
-	}
-	return c.taskForUpdate(ctx, in.Task)
 }
 
 // updateEvent is task.update's one event: each changed field, and the status move when AP-3 made one.

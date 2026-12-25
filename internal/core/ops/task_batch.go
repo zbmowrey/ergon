@@ -37,7 +37,7 @@ func (c *Core) CreateTaskBatch(ctx context.Context, caller domain.Caller, in Tas
 		validate: func(in TaskBatch) error {
 			return errors.Join(domain.CheckBatch(in.Items, domain.WriterProducer), domain.CheckReason(in.Reason))
 		},
-		body: c.createBatch(caller.ActorID),
+		body: underGraph(c, always, c.createBatch(caller.ActorID)),
 	})
 }
 
@@ -65,9 +65,6 @@ func (f *batchFiler) file(ctx context.Context) ([]BatchCreated, []effect, error)
 	if err != nil {
 		return nil, nil, err
 	}
-	if err = f.lockNamed(ctx); err != nil {
-		return nil, nil, err
-	}
 	var effects []effect
 	for _, i := range order {
 		e, err := f.task(ctx, i)
@@ -88,30 +85,6 @@ func (f *batchFiler) file(ctx context.Context) ([]BatchCreated, []effect, error)
 		out[i] = BatchCreated{LocalName: it.LocalName, Task: f.tasks[i]}
 	}
 	return out, effects, nil
-}
-
-// lockNamed takes the graph lock, then, in id order, the tasks that items name as parent or link to
-// (01#7.3). An "@name" is not filed yet, and a name that is no task is refused where it is used.
-func (f *batchFiler) lockNamed(ctx context.Context) error {
-	if err := f.c.ports.Links.LockGraph(ctx); err != nil {
-		return err
-	}
-	var ids []uuid.UUID
-	for _, it := range f.in.Items {
-		if id, ok := it.Fields[fieldParentID].(uuid.UUID); ok {
-			ids = append(ids, id)
-		}
-		refs := []string{deref(it.Parent)}
-		for _, l := range it.Links {
-			refs = append(refs, l.To)
-		}
-		for _, ref := range refs {
-			if t, err := f.c.task(ctx, ref); err == nil {
-				ids = append(ids, t.ID)
-			}
-		}
-	}
-	return f.c.lockTasks(ctx, ids)
 }
 
 // task files item i as task.create would, its parent "@name" being that item's new task.

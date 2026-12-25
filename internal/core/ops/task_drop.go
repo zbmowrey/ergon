@@ -42,7 +42,7 @@ func (c *Core) DropTask(ctx context.Context, caller domain.Caller, in TaskDrop) 
 	d, err := write(ctx, c, caller, writeOp[TaskDrop, *Dropped]{
 		op: OpTaskDrop, in: in,
 		validate: func(in TaskDrop) error { return domain.CheckDrop(in.Drop, in.Reason) },
-		body:     c.dropTask(caller),
+		body:     underGraph(c, always, c.dropTask(caller)),
 	})
 	if err != nil {
 		return Dropped{}, err
@@ -65,11 +65,6 @@ type dropRun struct {
 }
 
 func (r dropRun) body(ctx context.Context) (*Dropped, []effect, error) {
-	if r.in.Drop.OtherTask != nil { // the graph lock comes before a task's (01#7.3)
-		if err := r.c.ports.Links.LockGraph(ctx); err != nil {
-			return nil, nil, err
-		}
-	}
 	d, m, err := r.decided(ctx)
 	if err != nil {
 		return nil, nil, err

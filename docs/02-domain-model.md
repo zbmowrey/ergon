@@ -812,9 +812,10 @@ the top of `ready` is what is pulled next.
   not reach the other.
 - **PC-7** An open task is never put under a closed (`done`, `dropped`) or deleted parent: filing,
   moving or reopening it there is refused with `validation_failed` (`parent_id`, `not_allowed`),
-  naming the parent and the way out. The parent's row is locked for the check, so a close or drop
-  at the same moment comes wholly before or after. A closed task may be moved there, and an open
-  one that was there before this rule stays, and can be edited and closed (ERG-2433).
+  naming the parent and the way out. These writes, `task.close` and `task.drop` take the graph
+  lock first (01#7.3), so two of them at the same moment run one after the other. A closed task may
+  be moved there, and an open one that was there before this rule stays, and can be edited and
+  closed (ERG-2433).
 
 ### 13.7 Deletion (owner, PQ-2)
 
