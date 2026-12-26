@@ -230,7 +230,8 @@ func (m *model) heartbeat(rt *rapid.T) {
 	c := caller(rt)
 	a, i := m.drawAttempt(rt)
 	in := ops.AttemptCall{Attempt: a.ID.String(), ProgressNote: rapid.SampledFrom([]*string{nil, new("half way")}).Draw(rt, "note")}
-	code := m.attemptCode(rt, c, a, i, true)
+	parent := m.tasks[i].Type == domain.TypeGroup || m.hasChild(a.TaskID, false)
+	code := m.attemptCode(rt, c, a, i, !parent) // a parent is worked through its children (PC-2)
 	before := m.written()
 	wasLate := a.Open() && a.LeaseStateAt(m.h.Clock.Now(), 10*time.Minute) == domain.LeaseLate // lease.late_after_seconds
 	got, err := m.h.Heartbeat(context.Background(), c, in)

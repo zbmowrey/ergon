@@ -17,7 +17,8 @@ AND id <> sqlc.arg(mover)::uuid;
 
 -- name: LockOrder :exec
 -- OR-1 to OR-3: writes that give a task an ordinal take this lock for their transaction, so two
--- of them never read the same neighbours and pick one place. The key is a constant of its own.
+-- of them never read the same neighbours and pick one place. So do writes that give a task a new
+-- external_ref (01#7.3). The key is a constant of its own.
 SELECT pg_advisory_xact_lock(7210469003);
 
 -- name: InsertTask :exec
