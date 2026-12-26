@@ -192,10 +192,11 @@ func TestARefusalOfAClosedQuestionSaysHowItWasClosed(t *testing.T) {
 			if msg := lateRefusal(t, client, c.verb, question, task); !c.want.MatchString(msg) {
 				t.Errorf("refusal %q; want it to match %s", msg, c.want)
 			}
-			// Without the task, or with one that is not there, the plain refusal still shows.
-			none, unknown := lateRefusal(t, client, c.verb, question, ""), lateRefusal(t, client, c.verb, question, "ERG-999999")
-			if none == "" || unknown != none || c.want.MatchString(none) {
-				t.Errorf("refusals %q and %q; want the plain one", none, unknown)
+			// Without the task, or with another one, the plain refusal still shows.
+			other, _ := askOn(t, client)
+			none, wrong := lateRefusal(t, client, c.verb, question, ""), lateRefusal(t, client, c.verb, question, other)
+			if none == "" || wrong != none || c.want.MatchString(none) {
+				t.Errorf("refusals %q and %q; want the plain one", none, wrong)
 			}
 		})
 	}

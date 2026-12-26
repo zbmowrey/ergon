@@ -25,7 +25,7 @@ interface ListProps {
 
 /** The questions, each with its answer form when open; the task each belongs to when showTask. The
  * list keeps the refusal of a form that went away because its question was closed elsewhere, and the
- * text typed in it, until a form is sent again. */
+ * text typed in it, until a question's form is sent again. */
 export function QuestionList(props: ListProps) {
     const [lost, setLost] = useState<Lost>(nothingLost);
     const sent = useRef('');
@@ -33,10 +33,10 @@ export function QuestionList(props: ListProps) {
         const offError = router.on('error', ({ detail }) => {
             const now = detail.page?.props.questions as Questions | undefined;
             const text = lostRefusal(detail.errors, now?.items ?? []);
-            setLost(text ? { text, typed: sent.current } : nothingLost);
+            if (text) setLost({ text, typed: sent.current });
         });
         const offStart = router.on('start', ({ detail }) => {
-            if (detail.visit.method === 'get') return;
+            if (detail.visit.method === 'get' || !detail.visit.url.pathname.startsWith('/questions/')) return;
             sent.current = typedIn(detail.visit.data);
             setLost(nothingLost);
         });
