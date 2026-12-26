@@ -17,7 +17,7 @@ export class Turns {
 
     /** Resolves when the request may be sent. */
     async take(id: string, write: boolean): Promise<void> {
-        // A visit sent on under its own id (a redirect Inertia follows itself) still has its turn.
+        // A visit sent on under its own id (a redirect Inertia follows itself) must not wait for itself.
         if (this.open.has(id)) return;
         const ahead = [...this.open.values()].filter((t) => write || t.write).map((t) => t.done);
         let end = () => {};

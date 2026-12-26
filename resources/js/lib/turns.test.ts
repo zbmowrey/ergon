@@ -72,7 +72,7 @@ describe('takeTurns', () => {
         await expect(turns.take('post', true)).resolves.toBeUndefined();
     });
 
-    it('keeps the turn of a visit that is sent on under its own id', async () => {
+    it('does not let a visit that is sent on under its own id wait for itself', async () => {
         const turns = new Turns();
         await turns.take('post', true);
         await expect(turns.take('post', false)).resolves.toBeUndefined();
