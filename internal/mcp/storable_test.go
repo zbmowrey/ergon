@@ -70,7 +70,7 @@ func TestMCPRefusesUnstorableText(t *testing.T) {
 // a pair, so the bodies are written by hand.
 func TestFileTaskKeepsTheWordsOrRefusesThem(t *testing.T) {
 	h := harness.NewCore(t)
-	srv := httptest.NewServer(mcp.New(h.Core, cfg))
+	srv := httptest.NewServer(mcp.New(h.Core, agentConfig(t, h)))
 	t.Cleanup(srv.Close)
 	bs, replacement := string(rune(92)), string(rune(0xfffd))
 	for _, c := range []struct{ words, want string }{
@@ -89,7 +89,7 @@ func TestFileTaskKeepsTheWordsOrRefusesThem(t *testing.T) {
 			t.Fatal(err)
 		}
 		for name, value := range map[string]string{
-			"Authorization": "Bearer t", "Content-Type": "application/json", "Accept": "application/json, text/event-stream",
+			"Authorization": "Bearer " + agentToken, "Content-Type": "application/json", "Accept": "application/json, text/event-stream",
 			"Mcp-Protocol-Version": "2025-11-25",
 		} {
 			req.Header.Set(name, value)

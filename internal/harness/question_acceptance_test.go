@@ -18,7 +18,7 @@ import (
 )
 
 // The questions' acceptance criteria (C-10, C-11, P-19 and rule Q-7; W4-06) on REST and on MCP,
-// with onBoth's fresh core per surface: the environment token's agent (agent-0) claims and asks,
+// with onBoth's fresh core per surface: agent-0 claims and asks,
 // the owner (or a relay on the owner's behalf) answers, and the test clock moves for leases.
 
 // asking is one surface with the owner's token beside the consumer's.

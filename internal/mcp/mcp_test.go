@@ -19,7 +19,16 @@ import (
 	"github.com/zbmowrey/ergon/internal/transport"
 )
 
-var cfg = transport.Config{Token: "t", Actor: harness.CountingID(900)}
+// agentToken is the token of agent-0, on a server with agentConfig.
+var agentToken = harness.TokenOf(harness.CountingID(900))
+
+// agentConfig is a config that takes agentToken, checked by by: the server's own core, or another
+// where the server's cannot read an actor.
+func agentConfig(t *testing.T, by harness.Core) transport.Config {
+	t.Helper()
+	harness.SignIn(t, by, harness.CountingID(900))
+	return transport.Config{Verify: by.Authenticate}
+}
 
 // bearer adds the token, and any extra headers, to every request the SDK client sends.
 type bearer struct {
@@ -46,7 +55,7 @@ func connect(t *testing.T, token string, change ...func(*ops.Ports)) (*sdk.Clien
 func connectWith(t *testing.T, rt bearer, change ...func(*ops.Ports)) (*sdk.ClientSession, harness.Core, error) {
 	t.Helper()
 	h := harness.NewCore(t, change...)
-	srv := httptest.NewServer(mcp.New(h.Core, cfg))
+	srv := httptest.NewServer(mcp.New(h.Core, agentConfig(t, h)))
 	t.Cleanup(srv.Close)
 	client := sdk.NewClient(&sdk.Implementation{Name: "mcp-test", Version: "1"}, nil)
 	cs, err := client.Connect(context.Background(), &sdk.StreamableClientTransport{
@@ -56,6 +65,17 @@ func connectWith(t *testing.T, rt bearer, change ...func(*ops.Ports)) (*sdk.Clie
 		t.Cleanup(func() { _ = cs.Close() })
 	}
 	return cs, h, err
+}
+
+// sessionPastTheGuard is agent-0's session on a fresh core, its token checked by another: where the
+// core cannot read the actor, or it was disabled, the call itself is refused, not the bearer.
+func sessionPastTheGuard(t *testing.T, change ...func(*ops.Ports)) (*sdk.ClientSession, harness.Core) {
+	t.Helper()
+	h := harness.NewCore(t, change...)
+	harness.SignIn(t, h, harness.CountingID(900))
+	srv := httptest.NewServer(mcp.New(h.Core, agentConfig(t, harness.NewCore(t))))
+	t.Cleanup(srv.Close)
+	return session(t, srv.URL, agentToken), h
 }
 
 func TestEveryCatalogueOperationOnMCPHasOneTool(t *testing.T) {
@@ -84,15 +104,14 @@ func TestEveryCatalogueOperationOnMCPHasOneTool(t *testing.T) {
 func ownerSession(t *testing.T) *sdk.ClientSession {
 	t.Helper()
 	h := harness.NewCore(t)
-	c := cfg
-	c.Verify = h.Authenticate
+	c := transport.Config{Verify: h.Authenticate}
 	srv := httptest.NewServer(mcp.New(h.Core, c))
 	t.Cleanup(srv.Close)
 	return session(t, srv.URL, harness.Token(t, h, domain.OwnerHandle, nil, domain.AllCapabilities()))
 }
 
 func TestRefusalsAreToolErrors(t *testing.T) {
-	cs, _, err := connect(t, "t")
+	cs, _, err := connect(t, agentToken)
 	if err != nil {
 		t.Fatal(err)
 	}

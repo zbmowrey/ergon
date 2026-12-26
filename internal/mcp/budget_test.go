@@ -135,8 +135,7 @@ func TestRecipe_MCPBudgetsOver1000Tasks(t *testing.T) {
 func unhurriedSession(t *testing.T) (*sdk.ClientSession, seeder) {
 	t.Helper()
 	h := harness.NewCore(t)
-	c := cfg
-	c.Verify = h.Authenticate
+	c := transport.Config{Verify: h.Authenticate}
 	limit := transport.LimitMCP
 	limit.Timeout = time.Hour
 	srv := httptest.NewServer(mcp.NewLimited(h.Core, c, limit))

@@ -9,7 +9,7 @@ import (
 // TestTaskGetSummaryViewOverMCP: view summary answers the summary view; a view it does not know,
 // or include beside it, is refused naming the argument; an unknown key names the closest (P-20).
 func TestTaskGetSummaryViewOverMCP(t *testing.T) {
-	cs, _, err := connect(t, "t")
+	cs, _, err := connect(t, agentToken)
 	if err != nil {
 		t.Fatal(err)
 	}

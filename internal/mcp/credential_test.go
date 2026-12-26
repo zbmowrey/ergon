@@ -12,6 +12,7 @@ import (
 	"github.com/zbmowrey/ergon/internal/core/ops"
 	"github.com/zbmowrey/ergon/internal/harness"
 	"github.com/zbmowrey/ergon/internal/mcp"
+	"github.com/zbmowrey/ergon/internal/transport"
 )
 
 // TestACredentialsScopesNarrowItsTools: a token issued with read only reads, and a write it lacks
@@ -25,8 +26,7 @@ func TestACredentialsScopesNarrowItsTools(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := cfg
-	c.Verify = h.Authenticate
+	c := transport.Config{Verify: h.Authenticate}
 	srv := httptest.NewServer(mcp.New(h.Core, c))
 	t.Cleanup(srv.Close)
 	cs, err := sdk.NewClient(&sdk.Implementation{Name: "mcp-test", Version: "1"}, nil).Connect(ctx, &sdk.StreamableClientTransport{

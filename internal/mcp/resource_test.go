@@ -15,6 +15,7 @@ import (
 	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/harness"
 	"github.com/zbmowrey/ergon/internal/mcp"
+	"github.com/zbmowrey/ergon/internal/transport"
 )
 
 // readJSON reads a resource and decodes its one JSON text.
@@ -38,7 +39,7 @@ func readJSON(t *testing.T, cs *sdk.ClientSession, uri string) (any, error) {
 // read tool answers with default arguments (MCP-15); a task that is not there is the protocol's
 // "Resource not found"; reading writes no event.
 func TestResourcesAnswerAsTheirTools(t *testing.T) {
-	cs, _, err := connect(t, "t")
+	cs, _, err := connect(t, agentToken)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,8 +97,7 @@ func mustJSON(t *testing.T, v any) string {
 // sees every prompt and the resources of 05#11; a token that only consumes sees work_task alone.
 func TestE3_3AWorkerTokenListsOnlyWhatAWorkerMayUse(t *testing.T) {
 	h := harness.NewCore(t)
-	c := cfg
-	c.Verify = h.Authenticate
+	c := transport.Config{Verify: h.Authenticate}
 	srv := httptest.NewServer(mcp.New(h.Core, c))
 	t.Cleanup(srv.Close)
 	worker := []domain.Capability{domain.CapRead, domain.CapConsume}

@@ -12,7 +12,7 @@ import (
 // S-07 criterion 2 over MCP: the tool error names each failing field with its code, and a field
 // over its limit with the limit.
 func TestS07_AC2_EachFailingFieldHasItsCodeOverMCP(t *testing.T) {
-	cs, _, err := connect(t, "t")
+	cs, _, err := connect(t, agentToken)
 	if err != nil {
 		t.Fatal(err)
 	}

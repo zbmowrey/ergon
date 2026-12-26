@@ -124,6 +124,9 @@ func TestC17_AC1_C17_AC2_EachLaneShowsItsCounts(t *testing.T) {
 		c.dependOn(c.ready("waits", "opus", nil), dep)
 		asks := c.ready("asks", "opus", nil)
 		c.ready("sonnet one", "sonnet", nil)
+		if task := c.ready("needs a yes", "opus", domain.Input{"requires_approval": true}); task.Status != domain.StatusNeedsOwner {
+			t.Fatalf("a readied task needing approval is %s, want needs_owner (T-03)", task.Status)
+		}
 		got := c.claimed(map[string]any{"task": asks.Key})
 		if at(got, "claimed") != true {
 			t.Fatalf("claiming the task that will wait on the owner: %v", got)
@@ -134,7 +137,7 @@ func TestC17_AC1_C17_AC2_EachLaneShowsItsCounts(t *testing.T) {
 		}
 		c.s.h.Clock.Advance(30 * time.Second)
 		all := c.peek(map[string]any{})
-		wantCounts(t, at(laneRow(t, all, "opus"), "counts"), []any{2.0, 1.0, 1.0, 0.0, 120.0})
+		wantCounts(t, at(laneRow(t, all, "opus"), "counts"), []any{2.0, 1.0, 1.0, 1.0, 120.0})
 		wantCounts(t, at(laneRow(t, all, "haiku"), "counts"), []any{0.0, 0.0, 0.0, 0.0, nil})
 	})
 }

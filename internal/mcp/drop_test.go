@@ -3,7 +3,7 @@ package mcp_test
 import "testing"
 
 func TestTaskDropTool(t *testing.T) {
-	cs, _, err := connect(t, "t")
+	cs, _, err := connect(t, agentToken)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -24,7 +24,7 @@ func TestTaskDropTool(t *testing.T) {
 }
 
 func TestTaskDropToolCascades(t *testing.T) {
-	cs, _, err := connect(t, "t")
+	cs, _, err := connect(t, agentToken)
 	if err != nil {
 		t.Fatal(err)
 	}
