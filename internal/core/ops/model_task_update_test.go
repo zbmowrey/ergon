@@ -64,6 +64,9 @@ func (m *model) updateInput(rt *rapid.T) (ops.TaskUpdate, int) {
 	if sometimes(rt, 4, "with an agent kind") {
 		in.Fields["agent_kind"] = rapid.SampledFrom([]string{"test", "claude-code", "codex", "nope"}).Draw(rt, "agent kind")
 	}
+	if sometimes(rt, 4, "with a type") {
+		in.Fields["type"] = rapid.SampledFrom([]string{"bug", "group"}).Draw(rt, "type")
+	}
 	laterFields(rt, in.Fields)
 	if i >= 0 && !m.hasChild(m.tasks[i].ID, false) {
 		m.withParent(rt, in.Fields)
@@ -103,7 +106,15 @@ func (m *model) expectUpdate(c domain.Caller, in ops.TaskUpdate, i int) domain.C
 	if code := timesRefusal(t, in.Fields); code != "" {
 		return code
 	}
-	return cmp.Or(m.expectParent(t, in.Fields), m.expectRouting(c, t, in.Fields))
+	return cmp.Or(m.expectParent(t, in.Fields), expectGroup(t, in.Fields), m.expectRouting(c, t, in.Fields))
+}
+
+// expectGroup is PC-3 for a changed type: a task with an open attempt is not made a group.
+func expectGroup(t domain.Task, in domain.Input) domain.Code {
+	if in["type"] == string(domain.TypeGroup) && t.Type != domain.TypeGroup && t.CurrentAttemptID != nil {
+		return domain.CodeTaskHeld
+	}
+	return ""
 }
 
 // expectRouting is what a changed agent_kind and lane must meet: an enabled agent has the kind

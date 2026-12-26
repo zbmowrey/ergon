@@ -163,3 +163,33 @@ func TestAHeartbeatDoesNotReviveAnAttemptOnAParent(t *testing.T) {
 		})
 	}
 }
+
+// TestAHeldTaskIsNotMadeAGroup is PC-3 for the other way to become a parent (ERG-2642): a task with an
+// open attempt is refused the type group, naming the holder; its other fields change as before, and
+// once the attempt is given back it may be a group.
+func TestAHeldTaskIsNotMadeAGroup(t *testing.T) {
+	r := newQueueRig(t)
+	task := r.ready("work", "opus", domain.PriorityNormal)
+	held := r.claim(r.one, ops.QueueClaim{Task: &task.Key})
+	set := func(kind domain.TaskType) error {
+		now, err := r.h.GetTask(r.ctx, ownerOnUI, task.Key)
+		if err == nil {
+			_, err = update(r.h, ownerOnUI, task.Key, now.Version, domain.Input{"type": string(kind)})
+		}
+		return err
+	}
+	err := set(domain.TypeGroup)
+	r.refused("a held task made a group", domain.CodeTaskHeld, err)
+	if rf, ok := domain.RefusalOf(err); !ok || rf.Holder != "agent-1" || rf.Attempt != held.Attempt.Attempt.ID.String() || rf.LeaseExpiresAt == nil {
+		t.Errorf("the refusal names %+v; want the holder, the attempt and its lease", rf)
+	}
+	if err = set(domain.TypeBug); err != nil {
+		t.Errorf("a held task made a bug: %v", err)
+	}
+	if _, err = r.h.ReleaseAttempt(r.ctx, r.one, ops.AttemptRelease{Attempt: held.Attempt.Attempt.ID.String(), Reason: new("to split it")}); err != nil {
+		t.Fatal(err)
+	}
+	if err = set(domain.TypeGroup); err != nil {
+		t.Errorf("a released task made a group: %v", err)
+	}
+}

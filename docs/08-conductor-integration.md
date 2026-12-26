@@ -550,7 +550,8 @@ with the title. Conductor tells the owner the task is written down and not yet f
 In this order, and before any pull:
 
 1. **Reconcile.** A heartbeat for each attempt crew holds. An expired attempt that nobody took
-   revives (CL-10) and nothing is lost. `attempt_ended` is handled as in section 10. Then crew
+   revives (CL-10) and nothing is lost, unless its task became a parent since: that is
+   refused `attempt_ended`, which is handled as in section 10. Then crew
    lists the open attempts claimed by `conductor` and releases any it has no tab for (J-4).
 2. **Replay** the journal (J-1 to J-3).
 3. **Report** one line to Conductor: how many entries were sent, which were refused and why.
@@ -558,7 +559,7 @@ In this order, and before any pull:
 
 The same four steps run after the dispatcher's machine wakes and after crew restarts. They are
 what makes a night's sleep cost nothing: every lease has expired by morning, every attempt
-revives, and no status history is left that says a worker failed.
+whose task was not taken or split since revives, and no status history is left that says a worker failed.
 
 Known limits: an entry replayed late is recorded at the time Ergon received it, so the flow
 numbers of a task that finished during an outage include the outage. And a machine asleep with
