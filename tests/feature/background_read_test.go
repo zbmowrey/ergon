@@ -93,7 +93,7 @@ func TestO15_AC3_ABackgroundReadOfAGuestKeepsItsPage(t *testing.T) {
 	client := tests.New(t, laraveltest.Env(map[string]string{"SESSION_DRIVER": "database"}))
 	client.Get("/login").AssertOK()
 	client.WithoutRedirects().WithHeader(services.BackgroundHeader, "1").Get("/t/ERG-1").AssertRedirect("/login")
-	kept, err := db.Table("sessions").Where("payload", "like", "%ERG-1%").Count(client.Context())
+	kept, err := db.Table("sessions").Where("payload", "like", `%"intended":"%/t/ERG-1"%`).Count(client.Context())
 	if err != nil || kept != 1 {
 		t.Errorf("%d sessions keep the page to return to, error %v; want 1", kept, err)
 	}

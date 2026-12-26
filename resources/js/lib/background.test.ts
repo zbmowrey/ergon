@@ -13,13 +13,9 @@ describe('reload', () => {
         reload({ only: ['page'], headers: { 'X-Other': 'kept' } });
         reloadView();
         expect(sent.mock.calls.map(([o]) => o)).toEqual([
-            { preserveErrors: true, headers: { 'X-Ergon-Background': '1' } },
-            {
-                preserveErrors: true,
-                only: ['page'],
-                headers: { 'X-Other': 'kept', 'X-Ergon-Background': '1' },
-            },
-            { preserveErrors: true, headers: { 'X-Ergon-Background': '1' } },
+            { headers: { 'X-Ergon-Background': '1' } },
+            { only: ['page'], headers: { 'X-Other': 'kept', 'X-Ergon-Background': '1' } },
+            { headers: { 'X-Ergon-Background': '1' } },
         ]);
     });
 });
