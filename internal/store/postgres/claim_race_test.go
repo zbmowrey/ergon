@@ -42,7 +42,7 @@ func TestNoTaskIsHandedOutTwice(t *testing.T) {
 	}
 }
 
-// firstOnly lists one task at most. In a claim only the answer "nothing is ready" lists tasks, to
+// firstOnly lists one task at most. In a pull only the answer "nothing is ready" lists tasks, to
 // say why each of them waits: for all 20 that took most of this test's time, and it is not in the
 // race, as the pull is over by then.
 type firstOnly struct{ ops.TaskStore }
@@ -66,10 +66,11 @@ func fileReady(t *testing.T, pool *sql.DB, core *ops.Core, n int, lanes ...strin
 		}
 		var copies string
 		if err == nil {
-			err = pool.QueryRowContext(ctx, `WITH made AS (INSERT INTO tasks SELECT (jsonb_populate_record(b, jsonb_build_object(
+			err = pool.QueryRowContext(ctx, `WITH made AS (INSERT INTO tasks SELECT r.* FROM tasks AS b, generate_series(2, $2::int) AS g,
+				jsonb_populate_record(b, jsonb_build_object(
 				'id', gen_random_uuid(), 'number', nextval('task_number'), 'title', 'task ' || g,
-				'ordinal', b.ordinal || lpad(g::text, 5, '0') || '1'))).*
-				FROM tasks AS b, generate_series(2, $2::int) AS g WHERE b.id = $1 RETURNING number)
+				'ordinal', b.ordinal || lpad(g::text, 5, '0') || '1')) AS r
+				WHERE b.id = $1 RETURNING number)
 				SELECT coalesce(string_agg(number::text, ','), '') FROM made`, task.ID, n/len(lanes)).Scan(&copies)
 		}
 		if err != nil {
