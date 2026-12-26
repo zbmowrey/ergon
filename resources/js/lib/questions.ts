@@ -18,8 +18,10 @@ export interface Question {
     answer: string | null;
     chosen_option: string | null;
     answered_by: string | null;
+    answered_at: string | null;
     withdrawn_note: string | null;
     created_at: string;
+    closed_at: string | null;
     task: { key: string; title: string; status: string };
 }
 

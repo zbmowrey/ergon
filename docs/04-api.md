@@ -334,7 +334,8 @@ Notes on the writes:
   `{claimed: true, attempt, lease: {expires_at, heartbeat_seconds, late_after_seconds}, bundle,
   notices}`; with `format: "brief"` the answer carries `brief`, the Markdown document of 8.1 as
   a string, in place of `bundle`, and stays JSON (FX-22). With nothing eligible it is 200 `{claimed: false, lane, eligible_count: 0}`: not an
-  error (CL-2), and stored for its key like any answer.
+  error (CL-2), and stored for its key like any answer. Its `waiting` counts, by reason, the first
+  200 ready tasks of the lane and of `any` only.
 - An **attempt answer** is `{attempt, task: {id, key, status, status_reason, version,
   last_event_seq}, lease, notices, revived}`. `lease` is null once the attempt is waiting or
   ended.

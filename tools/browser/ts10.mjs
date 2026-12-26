@@ -167,7 +167,8 @@ async function main() {
         }
         await page.setViewportSize({ width: 1280, height: 720 });
         // ERG-2324: a question closed elsewhere while its form is open: the refusal stays on the page
-        // when the form goes, on Waiting on me and on the task page.
+        // when the form goes, on Waiting on me and on the task page. ERG-2510: with the typed text and how
+        // the question was closed.
         const refuseRefresh = (r) =>
             r.request().method() === 'GET' && r.request().headers()['x-inertia'] ? r.abort() : r.continue();
         for (const back of ['waiting', 't/' + moot.key]) {
@@ -188,7 +189,11 @@ async function main() {
                 await api('POST', '/tasks/' + moot.key + '/comments', { body: 'A change that refreshes the page.' });
                 await (await refetched).finished();
                 await kept.waitFor();
-                pass('keeps the refusal of a closed question', verb.toLowerCase() + ' ' + asked.key + ' on ' + back);
+                const typed = await page.getByLabel('What you typed').inputValue();
+                const said = await kept.innerText();
+                if (typed !== 'Too late.') fail('keeps the typed text', JSON.stringify(typed));
+                else if (!/Withdrawn at .* UTC: Closed elsewhere\./.test(said)) fail('says how it was closed', said);
+                else pass('keeps the refusal of a closed question and the typed text', verb.toLowerCase() + ' ' + asked.key + ' on ' + back);
             }
         }
         await audit(page, 'a refusal kept');
