@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
 	"github.com/zbmowrey/ergon/internal/transport"
 )
@@ -30,8 +31,8 @@ func TestTaskGetDescribesEveryIncludeWord(t *testing.T) {
 		if m.name == "include" {
 			args++
 			same("the description of include", describedWords(t, m.schema))
-			if m.schema.Items != nil {
-				same("the enum of include", enumWords(m.schema.Items))
+			if m.only == domain.SurfaceMCP {
+				same("the enum of include", enumWords(m.schema))
 			}
 		}
 	}
@@ -51,9 +52,13 @@ func describedWords(t *testing.T, s *Schema) []string {
 	return strings.Split(found[1], ", ")
 }
 
+// enumWords are the words a list argument allows; none when it is not a list.
 func enumWords(s *Schema) []string {
 	var words []string
-	for _, v := range s.Enum {
+	if s.Items == nil {
+		return words
+	}
+	for _, v := range s.Items.Enum {
 		word, _ := v.(string)
 		words = append(words, word)
 	}
