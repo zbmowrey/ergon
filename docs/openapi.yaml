@@ -2190,7 +2190,7 @@ paths:
           required: false
           schema:
             type: string
-            description: 'Lists to add to the task, comma separated: comments, attachments, links, children (the first 50 of each).'
+            description: 'Lists to add to the task, comma separated: comments, attachments, links, children, questions (the first 50 of each).'
         - name: view
           in: query
           required: false
@@ -8518,6 +8518,87 @@ components:
             description: 'A link between two tasks (02#7): from depends on, duplicates, supersedes, follows up or relates to to.'
             required: [id, from_task, to_task, from_task_id, to_task_id, kind, note, created_by, created_at]
           description: 'The task''s links from either end, first 50: only with include=links.'
+        questions:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              number:
+                type: integer
+              key:
+                type: string
+                description: Q-<number>, accepted wherever a question id is.
+              task_id:
+                type: string
+                format: uuid
+              attempt_id:
+                type: [string, "null"]
+                format: uuid
+              asked_by:
+                type: string
+              body:
+                type: string
+              options:
+                type: [array, "null"]
+                items:
+                  type: object
+                  properties:
+                    key:
+                      type: string
+                    label:
+                      type: string
+                    detail:
+                      type: [string, "null"]
+                  description: A choice.
+                  required: [key, label]
+              recommendation:
+                type: [string, "null"]
+              blocking:
+                type: boolean
+              state:
+                type: string
+                enum: [open, answered, withdrawn]
+              answer:
+                type: [string, "null"]
+              chosen_option:
+                type: [string, "null"]
+              answered_by:
+                type: [string, "null"]
+              answered_on_behalf_of:
+                type: [string, "null"]
+              answered_at:
+                type: [string, "null"]
+                format: date-time
+              answer_revision:
+                type: integer
+              withdrawn_note:
+                type: [string, "null"]
+              created_at:
+                type: string
+                format: date-time
+              closed_at:
+                type: [string, "null"]
+                format: date-time
+              last_event_seq:
+                type: integer
+            description: A question for the owner (domain model section 11).
+            required:
+              - id
+              - number
+              - key
+              - task_id
+              - asked_by
+              - body
+              - options
+              - blocking
+              - state
+              - answer_revision
+              - created_at
+              - last_event_seq
+          description: 'The task''s questions with their answers, first 50: only with include=questions.'
         children:
           type: array
           items:

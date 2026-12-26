@@ -8,11 +8,13 @@ import (
 	"encoding/json"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/google/jsonschema-go/jsonschema"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
+	"github.com/zbmowrey/ergon/internal/transport"
 )
 
 // Schema is a JSON Schema (2020-12): the dialect OpenAPI 3.1 and MCP share.
@@ -212,6 +214,9 @@ func TaskRow() *Schema {
 	return row
 }
 
+// includeList names task.get's include words in a description.
+func includeList() string { return strings.Join(transport.IncludeWords(), ", ") }
+
 // TaskGot is task.get's answer: the task, and the lists asked for with include beside its fields.
 func TaskGot() *Schema {
 	s := withFlags(Task().CloneSchemas())
@@ -228,11 +233,20 @@ func TaskGot() *Schema {
 	s.Properties["attachments"] = described(listOf(Attachment()), "The task's attachments, first 50: only with include=attachments.")
 	s.Properties["links"] = described(listOf(Link()), "The task's links from either end, first 50: only with include=links.")
 	s.Properties["children"] = described(listOf(TaskRow()), "The task's children with their status, first 50: only with include=children.")
+	s.Properties["questions"] = described(listOf(Question()), "The task's questions with their answers, first 50: only with include=questions.")
 	counts := object("A parent's children by status group, derived (PC-5).",
 		req("total", integer()), req("open", integer()), req("done", integer()), req("dropped", integer()))
 	s.Properties["child_counts"] = described(counts, "Only on a parent: how many children are done out of how many.")
 	s.Properties["closable"] = described(boolean(), "Only on a parent: it has children and none is open.")
-	s.PropertyOrder = append(s.PropertyOrder, "available_operations", "comments", "comments_next_cursor", "attachments", "links", "children", "child_counts", "closable", "notes", "url", "truncated")
+	s.PropertyOrder = append(s.PropertyOrder, "available_operations", "comments", "comments_next_cursor", "attachments", "links", "questions", "children", "child_counts", "closable", "notes", "url", "truncated")
+	return s
+}
+
+// taskGotTool is task_get's output schema: TaskGot with each question an object question_list
+// describes, which keeps a read token's tools/list within its budget (05#9.1, as W3-04d).
+func taskGotTool() *Schema {
+	s := TaskGot()
+	s.Properties["questions"].Items = &Schema{Type: typeObject, Description: "As a row of question_list."}
 	return s
 }
 

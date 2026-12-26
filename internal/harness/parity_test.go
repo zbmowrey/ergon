@@ -42,6 +42,13 @@ type row struct {
 	before *call
 }
 
+// askedForGet is the question task.get's row lists with include=questions (ERG-2434).
+func askedForGet() *call {
+	c := questionRows()[ops.OpQuestionAsk].accepted
+	c.key = "parity-get-ask"
+	return &c
+}
+
 // moveRow is task.move's: ERG-2 just before ERG-1, then after a task that is not there.
 func moveRow() row {
 	return row{
@@ -103,7 +110,8 @@ func rows() map[string]row {
 			refused:  &call{method: http.MethodPost, path: "/tasks/ERG-1/drop", body: `{"resolution":"superseded","reason":"TS-6"}`, args: map[string]any{"task": "ERG-1", "resolution": "superseded", "reason": "TS-6"}, key: "parity-drop-2"},
 		},
 		ops.OpTaskGet: {
-			accepted: get("/tasks/ERG-1", map[string]any{"task": "ERG-1"}),
+			before:   askedForGet(),
+			accepted: get("/tasks/ERG-3?include=questions", map[string]any{"task": "ERG-3", "include": []any{"questions"}}),
 			refused:  new(get("/tasks/ERG-404", map[string]any{"task": "ERG-404"})),
 		},
 		ops.OpTaskList: {

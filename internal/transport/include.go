@@ -15,6 +15,9 @@ var (
 	built      = []string{ops.IncludeComments, ops.IncludeAttachments, ops.IncludeLinks, ops.IncludeChildren, ops.IncludeQuestions} //nolint:gochecknoglobals // a read-only list of names
 )
 
+// IncludeWords are the words task.get's include takes: the schema and descriptions come from them.
+func IncludeWords() []string { return slices.Clone(built) }
+
 // ParseInclude reads task.get's include: names, or on REST one value of names with commas. It
 // returns the lists to add and, when a name is not one of the six or not built yet, what is wrong
 // (a 400 invalid_parameter on REST, a refused argument on MCP).
