@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import FilterBar from '../components/FilterBar';
 import Frame from '../components/Frame';
 import TaskTable, { type TaskRow } from '../components/TaskTable';
+import { reload } from '../lib/background';
 import { useLive } from '../lib/live';
 import type { Counts } from '../lib/statuses';
 import { type Filters, filtersFrom, refetchData } from '../lib/task-query';
@@ -25,7 +26,7 @@ export default function Tasks({ views, counts, stuck, page, lanes, tags }: Props
     // A live refetch replaces the rows instead of appending them, keeping as many as are shown (W5-04).
     const live = useLive({
         refetch: (h) =>
-            router.reload({
+            reload({
                 only: ['page', 'counts', 'stuck'],
                 reset: ['page'],
                 data: refetchData(page.items.length),
@@ -46,7 +47,7 @@ export default function Tasks({ views, counts, stuck, page, lanes, tags }: Props
     const go = (next: Filters) =>
         router.get('/tasks', opened ? { ...next, v: opened } : next, { preserveState: true, preserveScroll: true });
     // Load more asks for the page alone with the next cursor; the items are appended and the address keeps the filters only.
-    const loadMore = () => router.reload({ only: ['page'], data: { cursor: page.next_cursor }, preserveUrl: true });
+    const loadMore = () => reload({ only: ['page'], data: { cursor: page.next_cursor }, preserveUrl: true });
 
     return (
         <>

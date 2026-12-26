@@ -41,6 +41,10 @@ describe('refetchHandlers', () => {
         expect(box.t?.kind).toBe('server');
         h.onSuccess();
         expect(box.t).toBeNull();
+        // A read that carries a form's refusal is a good read too.
+        h.onNetworkError();
+        h.onError();
+        expect(box.t).toBeNull();
     });
 });
 
