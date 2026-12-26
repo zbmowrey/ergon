@@ -32,7 +32,7 @@ func field[T any](t *testing.T, m map[string]any, key string) T {
 }
 
 // ownerTokens holds the owner's token of each test application, made once by the bootstrap
-// command: the environment's token only reads now (P2-h).
+// command.
 var ownerTokens sync.Map
 
 // authed is client with the owner's token.

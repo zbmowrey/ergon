@@ -7,16 +7,14 @@ import (
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/harness"
-	"github.com/zbmowrey/ergon/internal/rest"
-	"github.com/zbmowrey/ergon/internal/transport"
 )
 
 // TestAttachmentRemoveHidesAndKeepsTheBytesForAdmin (02#9, 04#9): a removed file leaves the default
 // list, a second removal changes nothing, and its bytes are the owner's (admin) to read only.
 func TestAttachmentRemoveHidesAndKeepsTheBytesForAdmin(t *testing.T) {
 	h := harness.NewCore(t)
-	agent := api{t: t, h: rest.New(h.Core, cfg)}
-	owner := api{t: t, h: rest.New(h.Core, transport.Config{Token: "t", Actor: domain.OwnerActorID()})}
+	agent := asAgent(t, h)
+	owner := as(t, h, h, domain.OwnerActorID())
 	agent.do(http.MethodPost, "/api/v1/tasks", "application/json", strings.NewReader(`{"title":"One"}`))
 	id := decode(t, agent.do(http.MethodPost, "/api/v1/tasks/ERG-1/attachments/upload?file_name=a.txt", "", strings.NewReader("hello")))["id"].(string) //nolint:forcetypeassert // the test reads its own answer
 	for range 2 {

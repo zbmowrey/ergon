@@ -9,6 +9,7 @@ import (
 
 	"github.com/zbmowrey/ergon/internal/harness"
 	"github.com/zbmowrey/ergon/internal/rest"
+	"github.com/zbmowrey/ergon/internal/transport"
 	"github.com/zbmowrey/ergon/internal/transport/contract"
 )
 
@@ -57,7 +58,7 @@ func TestTheContractNamesEveryRoute(t *testing.T) {
 func TestTheContractIsServedWithoutAToken(t *testing.T) {
 	t.Parallel()
 	rec := httptest.NewRecorder()
-	rest.New(harness.NewCore(t).Core, cfg).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, rest.ContractPath, nil))
+	rest.New(harness.NewCore(t).Core, transport.Config{}).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, rest.ContractPath, nil))
 	res := replyOf(t, rec)
 	want, err := rest.Contract()
 	if err != nil || res.StatusCode != http.StatusOK || res.Header.Get("Content-Type") != "application/yaml" || !bytes.Equal(res.Body, want) {

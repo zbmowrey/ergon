@@ -8,13 +8,12 @@ import (
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/harness"
-	"github.com/zbmowrey/ergon/internal/rest"
-	"github.com/zbmowrey/ergon/internal/transport"
 )
 
 // asOwner is the API with the token speaking as the owner, who holds admin.
 func asOwner(t *testing.T) api {
-	return api{t: t, h: rest.New(harness.NewCore(t).Core, transport.Config{Token: "t", Actor: domain.OwnerActorID()})}
+	h := harness.NewCore(t)
+	return as(t, h, h, domain.OwnerActorID())
 }
 
 const workerBody = `{"display_name":"Worker one","kind":"agent","agent_kind":"claude-code","capabilities":["read","consume"]}`

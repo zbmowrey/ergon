@@ -18,7 +18,23 @@ import (
 	"github.com/zbmowrey/ergon/internal/transport"
 )
 
-var cfg = transport.Config{Token: "the-token", Actor: uuid.MustParse("00000000-0000-7000-8000-0000000000aa")}
+var (
+	agent = uuid.MustParse("00000000-0000-7000-8000-0000000000aa")
+	cfg   = transport.Config{Verify: verify}
+)
+
+// verify is a verifier that knows two secrets, and fails on a third.
+func verify(_ context.Context, secret string) (domain.Identity, error) {
+	switch secret {
+	case "the-token":
+		return domain.Identity{Actor: agent}, nil
+	case "good":
+		return domain.Identity{Actor: agent, Credential: agent, Scopes: []domain.Capability{domain.CapRead}}, nil
+	case "broken":
+		return domain.Identity{}, errors.New("the store is down")
+	}
+	return domain.Identity{}, &domain.NotAuthenticatedError{Detail: "The bearer token was revoked."}
+}
 
 // caught records the caller record a guarded handler was given.
 type caught struct {
@@ -83,7 +99,7 @@ func TestGuardLetsTheTokenThroughAsTheActor(t *testing.T) {
 			t.Fatalf("%q: refused (%d)", header, rec.Code)
 		}
 		want := domain.Caller{
-			ActorID: cfg.Actor, Surface: domain.SurfaceAPI, RequestID: rec.Header().Get("X-Request-Id"), IdempotencyKey: "k-1",
+			ActorID: agent, Surface: domain.SurfaceAPI, RequestID: rec.Header().Get("X-Request-Id"), IdempotencyKey: "k-1",
 			SessionRef: "s-1", WorkerLabel: "alpha",
 		}
 		if !reflect.DeepEqual(next.caller, want) || want.RequestID == "" {
@@ -92,13 +108,13 @@ func TestGuardLetsTheTokenThroughAsTheActor(t *testing.T) {
 	}
 }
 
-func TestGuardWithNoTokenConfiguredRefusesEverything(t *testing.T) {
+func TestGuardWithNoVerifierRefusesEverything(t *testing.T) {
 	next := &caught{}
 	for _, header := range []string{"Bearer ", "Bearer x"} {
 		req := httptest.NewRequest(http.MethodGet, "/x", nil)
 		req.Header.Set("Authorization", header)
 		rec := httptest.NewRecorder()
-		transport.Guard(transport.Config{Actor: cfg.Actor})(next).ServeHTTP(rec, req)
+		transport.Guard(transport.Config{})(next).ServeHTTP(rec, req)
 		if rec.Code != http.StatusUnauthorized || next.called {
 			t.Errorf("%q: %d", header, rec.Code)
 		}
@@ -278,7 +294,7 @@ func TestS19_AC1TheGuardHandsTheActorToOnActor(t *testing.T) {
 		req.Header.Set("Authorization", auth)
 		h.ServeHTTP(httptest.NewRecorder(), req)
 	}
-	if len(got) != 1 || got[0] != cfg.Actor || seen != cfg.Actor.String() {
+	if len(got) != 1 || got[0] != agent || seen != agent.String() {
 		t.Errorf("OnActor saw %v and the handler %v; want the actor once", got, seen)
 	}
 }

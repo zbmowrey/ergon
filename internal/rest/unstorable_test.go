@@ -72,7 +72,6 @@ func (failing) Read([]byte) (int, error) { return 0, errors.New("broken") }
 func TestRESTRefusesAnUnstorableKeyAndAnUnreadableBody(t *testing.T) {
 	a := newAPI(t)
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/tasks", strings.NewReader(`{"title":"t"}`))
-	req.Header.Set("Authorization", "Bearer t")
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set(transport.IdempotencyKeyHeader, "k"+string([]byte{0xff}))
 	rec := httptest.NewRecorder()

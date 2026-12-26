@@ -107,9 +107,5 @@ func TestARunIsRedactedOverREST(t *testing.T) {
 // bearer is the API as a new actor that holds caps, by its own token.
 func bearer(t *testing.T, h harness.Core, srv http.Handler, handle string, caps ...domain.Capability) api {
 	t.Helper()
-	token := harness.Token(t, h, handle, caps, caps)
-	return api{t: t, h: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		r.Header.Set("Authorization", "Bearer "+token)
-		srv.ServeHTTP(w, r)
-	})}
+	return withToken(t, srv, harness.Token(t, h, handle, caps, caps))
 }

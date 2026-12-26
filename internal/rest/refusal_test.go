@@ -35,8 +35,7 @@ var param = regexp.MustCompile(`\{([a-z]+)\}`)
 // (S-03 criteria 1 and 2), and a body over the route's limit is 413. Nothing is written.
 func TestTS14_EveryRouteRefuses(t *testing.T) {
 	h := harness.NewCore(t)
-	c := cfg
-	c.Verify = h.Authenticate
+	c := transport.Config{Verify: h.Authenticate}
 	s := refusals{
 		t: t, srv: rest.New(h.Core, c), bad: harness.BadTokens(t, h), lacking: harness.Lacking(t, h),
 		owner: harness.Token(t, h, domain.OwnerHandle, nil, domain.AllCapabilities()),

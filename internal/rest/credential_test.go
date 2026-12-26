@@ -2,6 +2,7 @@ package rest_test
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -19,7 +20,11 @@ func TestCredentialRoutes(t *testing.T) {
 	}
 	id, _ := issued["id"].(string)
 	items, _ := decode(t, a.do(http.MethodGet, "/api/v1/credentials", "", nil))["items"].([]any)
-	if listed, _ := items[0].(map[string]any); len(items) != 1 || listed["id"] != id || listed["secret"] != nil || listed["secret_hash"] != nil {
+	at := slices.IndexFunc(items, func(i any) bool { c, _ := i.(map[string]any); return c["id"] == id })
+	if len(items) != 2 || at < 0 { // the owner's own sign-in is the other
+		t.Fatalf("credential.list answered %v", items)
+	}
+	if listed, _ := items[at].(map[string]any); listed["secret"] != nil || listed["secret_hash"] != nil {
 		t.Errorf("credential.list answered %v", items)
 	}
 	for i, c := range []struct {
