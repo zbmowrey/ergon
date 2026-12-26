@@ -17,7 +17,8 @@ import (
 // same moment the review of a parent is accepted and a child is filed under it, or one that was
 // reopened while deleted is restored.
 func TestAParentAcceptedWhileAChildComesNeverKeepsItOpen(t *testing.T) {
-	core, ctx := newCore(t, scratchSchema(t)), context.Background()
+	t.Parallel()
+	core, ctx := newCore(t, scratchDatabase(t)), context.Background()
 	c := domain.Caller{ActorID: actor, Surface: domain.SurfaceAPI}
 	if _, err := core.SaveLane(ctx, c, ops.LaneSaveInput{Lane: domain.LaneSave{Key: "race", Name: "race"}}); err != nil {
 		t.Fatal(err)
@@ -88,8 +89,9 @@ func inReview(t *testing.T, core *ops.Core, c domain.Caller, key string) uuid.UU
 // TestAnAttemptRevivedWhileAChildComesNeverHoldsAParent is TS-4 for PC-2 and PC-3 (ERG-2603): at the
 // same moment the holder of an expired attempt sends a heartbeat and a child is filed under its task.
 func TestAnAttemptRevivedWhileAChildComesNeverHoldsAParent(t *testing.T) {
+	t.Parallel()
 	clock := harness.NewClock(harness.Epoch)
-	core, ctx := newCore(t, scratchSchema(t), func(p *ops.Ports) { p.Clock = clock }), context.Background()
+	core, ctx := newCore(t, scratchDatabase(t), func(p *ops.Ports) { p.Clock = clock }), context.Background()
 	c := domain.Caller{ActorID: actor, Surface: domain.SurfaceAPI}
 	if _, err := core.SaveLane(ctx, c, ops.LaneSaveInput{Lane: domain.LaneSave{Key: "race", Name: "race"}}); err != nil {
 		t.Fatal(err)

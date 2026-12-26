@@ -63,14 +63,21 @@ func run(m *testing.M) int {
 		return 1
 	}
 	defer func() { _ = admin.Close() }()
-	name := "ergon_storetest_" + randomSuffix()
 	ctx := context.Background()
-	if _, err := admin.ExecContext(ctx, "CREATE DATABASE "+name); err != nil {
-		fmt.Fprintln(os.Stderr, "create the scratch database:", err)
-		return 1
+	for range 1 + cap(databases) {
+		name := "ergon_storetest_" + randomSuffix()
+		if _, err := admin.ExecContext(ctx, "CREATE DATABASE "+name); err != nil {
+			fmt.Fprintln(os.Stderr, "create a scratch database:", err)
+			return 1
+		}
+		defer func() { _, _ = admin.ExecContext(ctx, "DROP DATABASE "+name+" WITH (FORCE)") }()
+		db := withParam(withDatabase(base, name), "synchronous_commit", "off")
+		if scratchDB == "" {
+			scratchDB = db
+		} else {
+			databases <- db
+		}
 	}
-	defer func() { _, _ = admin.ExecContext(ctx, "DROP DATABASE "+name+" WITH (FORCE)") }()
-	scratchDB = withParam(withDatabase(base, name), "synchronous_commit", "off")
 	return m.Run()
 }
 
@@ -83,17 +90,24 @@ func scratchSchema(t *testing.T) *sql.DB {
 	if template := os.Getenv("ERGON_STORE_TEMPLATE"); template != "" {
 		return copyOfDatabase(t, template)
 	}
+	return schemaIn(t, scratchDB)
+}
+
+// schemaIn creates an empty schema in the database at dbURL, applies postgres.Schema() to it and
+// returns a pool whose connections use it.
+func schemaIn(t *testing.T, dbURL string) *sql.DB {
+	t.Helper()
 	ctx := context.Background()
 	schema := "case_" + randomSuffix()
-	admin, err := sql.Open("pgx", scratchDB)
+	admin, err := sql.Open("pgx", dbURL)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = admin.Close() })
+	defer func() { _ = admin.Close() }()
 	if _, cerr := admin.ExecContext(ctx, "CREATE SCHEMA "+schema); cerr != nil {
 		t.Fatalf("create schema: %v", cerr)
 	}
-	pool, err := sql.Open("pgx", withParam(scratchDB, "search_path", schema))
+	pool, err := sql.Open("pgx", withParam(dbURL, "search_path", schema))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,6 +118,20 @@ func scratchSchema(t *testing.T) *sql.DB {
 		}
 	}
 	return pool
+}
+
+// databases holds the databases no parallel test is using. There are four however many cores there
+// are, so that these tests take few of the server's connections beside TestNoTaskIsHandedOutTwice.
+var databases = make(chan string, 4)
+
+// scratchDatabase is scratchSchema for a test that runs in parallel: in a database no other running
+// test uses, since the store's advisory locks are the whole database's and would make such tests wait
+// for each other. The next test takes the database over, as each drop costs a checkpoint.
+func scratchDatabase(t *testing.T) *sql.DB {
+	t.Helper()
+	db := <-databases
+	t.Cleanup(func() { databases <- db }) // after schemaIn's, which closes the test's connections
+	return schemaIn(t, db)
 }
 
 // copyOfDatabase makes a database from template, dropped when the test ends, and returns a pool on

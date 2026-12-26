@@ -15,10 +15,11 @@ import (
 // their own connections at the same moment, pull from a lane of 20 ready tasks. Every round each
 // task is claimed exactly once and 30 claims answer that nothing is ready.
 func TestNoTaskIsHandedOutTwice(t *testing.T) {
+	t.Parallel()
 	const rounds, ready, claims = 100, 20, 50
 	pool := scratchSchema(t)
 	pool.SetMaxIdleConns(claims) // else all but two of the connections are made anew every round
-	core := newCore(t, pool)
+	core := newCore(t, pool, func(p *ops.Ports) { p.Tasks = firstOnly{p.Tasks} })
 	ctx := context.Background()
 	c := domain.Caller{ActorID: actor, Surface: domain.SurfaceAPI}
 	if _, err := core.SaveLane(ctx, c, ops.LaneSaveInput{Lane: domain.LaneSave{Key: "race", Name: "race"}}); err != nil {
@@ -39,6 +40,16 @@ func TestNoTaskIsHandedOutTwice(t *testing.T) {
 		wg.Wait()
 		claimedOnce(t, round, filed, answers, errs)
 	}
+}
+
+// firstOnly lists one task at most. In a claim only the answer "nothing is ready" lists tasks, to
+// say why each of them waits: for all 20 that took most of this test's time, and it is not in the
+// race, as the pull is over by then.
+type firstOnly struct{ ops.TaskStore }
+
+func (s firstOnly) ListTasks(ctx context.Context, q ops.TaskListQuery) ([]domain.Task, error) {
+	q.Limit = min(q.Limit, 1)
+	return s.TaskStore.ListTasks(ctx, q)
 }
 
 // filers is how many connections fileReady files on: one after another, most of the time goes in
