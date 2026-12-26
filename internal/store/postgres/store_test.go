@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -22,7 +23,7 @@ import (
 // files. No framework.
 func TestPostgresStorePassesTheContract(t *testing.T) {
 	storetest.Run(t, func(t *testing.T) storetest.Subject {
-		pool := scratchSchema(t)
+		pool := scratchDatabase(t)
 		unit := postgres.TxUnit{DB: pool}
 		store := postgres.New(unit.Handle)
 		return storetest.Subject{
@@ -82,14 +83,9 @@ func run(m *testing.M) int {
 }
 
 // scratchSchema creates an empty schema in the scratch database, applies postgres.Schema() to
-// it and returns a pool whose connections use it. When ERGON_STORE_TEMPLATE names a database, it
-// returns a pool on a new copy of that database instead: TS-11 (tests/migrations) runs the
-// contract suite so on the last release's database migrated forward (DOD-R-5).
+// it and returns a pool whose connections use it.
 func scratchSchema(t *testing.T) *sql.DB {
 	t.Helper()
-	if template := os.Getenv("ERGON_STORE_TEMPLATE"); template != "" {
-		return copyOfDatabase(t, template)
-	}
 	return schemaIn(t, scratchDB)
 }
 
@@ -112,10 +108,17 @@ func schemaIn(t *testing.T, dbURL string) *sql.DB {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = pool.Close() })
+	tx, err := pool.BeginTx(ctx, nil) // one commit for all the files, not one for each
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, f := range postgres.Schema() {
-		if _, err := pool.ExecContext(ctx, f.SQL); err != nil {
-			t.Fatalf("schema file %s: %v", f.Name, err)
+		if _, err := tx.ExecContext(ctx, f.SQL); err != nil {
+			t.Fatalf("schema file %s: %v", f.Name, errors.Join(err, tx.Rollback()))
 		}
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
 	}
 	return pool
 }
@@ -126,9 +129,15 @@ var databases = make(chan string, 4)
 
 // scratchDatabase is scratchSchema for a test that runs in parallel: in a database no other running
 // test uses, since the store's advisory locks are the whole database's and would make such tests wait
-// for each other. The next test takes the database over, as each drop costs a checkpoint.
+// for each other. The next test takes the database over, as each drop costs a checkpoint. When
+// ERGON_STORE_TEMPLATE names a database, it returns a pool on a new copy of that database instead:
+// TS-11 (tests/migrations) runs the contract suite so on the last release's database migrated
+// forward (DOD-R-5).
 func scratchDatabase(t *testing.T) *sql.DB {
 	t.Helper()
+	if template := os.Getenv("ERGON_STORE_TEMPLATE"); template != "" {
+		return copyOfDatabase(t, template)
+	}
 	db := <-databases
 	t.Cleanup(func() { databases <- db }) // after schemaIn's, which closes the test's connections
 	return schemaIn(t, db)

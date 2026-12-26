@@ -12,7 +12,8 @@ import (
 // TestAParentDroppedWhileAChildComesNeverKeepsItOpen is TS-4 for PC-7 (ERG-2433): at the same moment
 // a parent is dropped, with cascade or without, and a child is filed, moved or reopened under it.
 func TestAParentDroppedWhileAChildComesNeverKeepsItOpen(t *testing.T) {
-	core, ctx, reason := newCore(t, scratchSchema(t)), context.Background(), new("not needed")
+	t.Parallel()
+	core, ctx, reason := newCore(t, scratchDatabase(t)), context.Background(), new("not needed")
 	c := domain.Caller{ActorID: actor, Surface: domain.SurfaceAPI}
 	must := func(task domain.Task, err error) domain.Task {
 		t.Helper()

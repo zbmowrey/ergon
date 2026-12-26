@@ -131,8 +131,9 @@ func TestAKeyHeldByAUnitStillRunningIsNotWaitedFor(t *testing.T) {
 // a gap or a seq go back (S-12 criteria 1 and 2), and at the end the seqs are 1 to N with each
 // task's last_event_seq on its one event.
 func TestSeqHasNoGapUnderParallelWriters(t *testing.T) {
+	t.Parallel()
 	const writers, each = 8, 25
-	pool := scratchSchema(t)
+	pool := scratchDatabase(t)
 	core := newCore(t, pool)
 	caller := domain.Caller{ActorID: actor, Surface: domain.SurfaceAPI}
 	ctx := context.Background()
