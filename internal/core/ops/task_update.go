@@ -251,10 +251,10 @@ func (c *Core) loops(ctx context.Context, t uuid.UUID, fields domain.Input) bool
 		return false
 	}
 	parent, err := c.ports.Tasks.Task(ctx, id)
-	if err != nil {
-		return false // reparent answers it
+	if err == nil { // else reparent answers it
+		err = c.placeUnder(ctx, t, parent, 0)
 	}
-	r, refused := domain.RefusalOf(c.placeUnder(ctx, t, parent, 0))
+	r, refused := domain.RefusalOf(err)
 	return refused && r.Code == domain.CodeCycle
 }
 
