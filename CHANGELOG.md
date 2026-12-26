@@ -1,5 +1,27 @@
 # Changelog
 
+## [1.1.0](https://github.com/zbmowrey/ergon/compare/v1.0.0...v1.1.0) (2026-12-26)
+
+
+### Features
+
+* **api:** approve risky requests with a passkey (ERG-2543) ([#533](https://github.com/zbmowrey/ergon/issues/533)) ([5d48181](https://github.com/zbmowrey/ergon/commit/5d48181b61c222febd3f8718fcb42d4a02cbeef9))
+* **web:** keep the text of a late answer (ERG-2510) ([#547](https://github.com/zbmowrey/ergon/issues/547)) ([1c62a9d](https://github.com/zbmowrey/ergon/commit/1c62a9dbbdb50a76b37c700c95d402b8d2de3bb9))
+
+
+### Bug Fixes
+
+* **api:** tell callers task.get includes questions (ERG-2434) ([#539](https://github.com/zbmowrey/ergon/issues/539)) ([e76bb6f](https://github.com/zbmowrey/ergon/commit/e76bb6fb516d1635c0da3f50c03fcb3fdd669aaa))
+* **core:** close no task over an open child (ERG-2525) ([#537](https://github.com/zbmowrey/ergon/issues/537)) ([3dc6b81](https://github.com/zbmowrey/ergon/commit/3dc6b814a85c77615adad24887f79bf6660e6013))
+* **core:** never hold a parent; name a taken ref (ERG-2603) ([#540](https://github.com/zbmowrey/ergon/issues/540)) ([f964214](https://github.com/zbmowrey/ergon/commit/f9642142661fb127725bf44a1e28c7013ee2c1d5))
+* **core:** refuse to make a held task a group (ERG-2642) ([#548](https://github.com/zbmowrey/ergon/issues/548)) ([331bc71](https://github.com/zbmowrey/ergon/commit/331bc71ffd5dce6411da81b3bf0db093acd65ec1))
+* **core:** take the locks of every write in one order (ERG-2525) ([#538](https://github.com/zbmowrey/ergon/issues/538)) ([1899b64](https://github.com/zbmowrey/ergon/commit/1899b64fdf38ea44ecf492181c05b2958a530c01))
+* **deploy:** a finished pod no longer rolls a release back ([#534](https://github.com/zbmowrey/ergon/issues/534)) ([6fdecd7](https://github.com/zbmowrey/ergon/commit/6fdecd7cd0b443b181583832bdecdb9e5ffb1d73))
+* **store:** end a deadlock of parent and child writes (ERG-2525) ([#536](https://github.com/zbmowrey/ergon/issues/536)) ([f1f28ef](https://github.com/zbmowrey/ergon/commit/f1f28ef9769f01b3e87697ee06fc5d1f751fd0ef))
+* **web:** keep a page's refusal on a live reload (ERG-2653) ([#549](https://github.com/zbmowrey/ergon/issues/549)) ([a442604](https://github.com/zbmowrey/ergon/commit/a4426047d32419bde8ca0e9938008a259a7b6a77))
+* **web:** keep a refused edit open on a live reload (ERG-2641) ([#543](https://github.com/zbmowrey/ergon/issues/543)) ([549dc87](https://github.com/zbmowrey/ergon/commit/549dc87dc3e4423927ae99d42d8963d95e938d4c))
+* **web:** keep a view's refusal on a live reload (ERG-2641) ([#545](https://github.com/zbmowrey/ergon/issues/545)) ([8009597](https://github.com/zbmowrey/ergon/commit/80095976159e782260449b915f2ab4f6115cc6ab))
+
 ## [1.0.0](https://github.com/zbmowrey/ergon/compare/v0.37.0...v1.0.0) (2026-12-25)
 
 
