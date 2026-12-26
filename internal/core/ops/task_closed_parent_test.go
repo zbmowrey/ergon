@@ -103,6 +103,10 @@ func TestTheGraphLockComesFirst(t *testing.T) {
 			return err
 		},
 		func() error { _, err := update(h, filer, b.Key, b.Version, under); return err },
+		func() error {
+			_, err := update(h, filer, b.Key, b.Version+1, domain.Input{"parent_id": nil})
+			return err
+		},
 		func() error { _, err := closeTask(h, filer, b.Key); return err },
 		func() error { _, err := reopenTask(h, filer, b.Key, false); return err },
 		func() error { _, err := drop(h, filer, b.Key, domain.ResolutionDuplicate, a.Key); return err },

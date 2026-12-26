@@ -24,7 +24,7 @@ type TaskMove struct {
 // Only the moved task's ordinal changes, so no other task's place does. A task already there is
 // not moved, and nothing is written.
 func (c *Core) MoveTask(ctx context.Context, caller domain.Caller, in TaskMove) (domain.Task, error) {
-	t, err := write(ctx, c, caller, writeOp[TaskMove, *domain.Task]{op: OpTaskMove, in: in, validate: checkTaskMove, body: c.moveTask})
+	t, err := write(ctx, c, caller, writeOp[TaskMove, *domain.Task]{op: OpTaskMove, in: in, validate: checkTaskMove, body: underOrder(c, always, c.moveTask)})
 	if err != nil {
 		return domain.Task{}, err
 	}
@@ -61,12 +61,9 @@ func (c *Core) moveTask(ctx context.Context, in TaskMove, now time.Time) (*domai
 	return &t, []effect{{event: e, task: &t}}, nil
 }
 
-// place sets t's band and ordinal for the move, under the order's lock; t keeps both when it
+// place sets t's band and ordinal for the move, which is underOrder; t keeps both when it
 // already sits there.
 func (c *Core) place(ctx context.Context, t *domain.Task, m domain.MoveInput) error {
-	if err := c.ports.Tasks.LockOrder(ctx); err != nil {
-		return err
-	}
 	band, lo, hi, err := c.gap(ctx, t, m)
 	if err != nil {
 		return err
