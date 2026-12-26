@@ -595,7 +595,7 @@ The names of operations are those of `02-domain-model.md` section 16. Route and 
 5. **If the worker goes silent**, reads show the lease as late and then expired at once, from the
    clock. Within 30 seconds the tick ends the attempt and returns the task to `ready` (CL-8).
    A late call from the old holder is refused by the attempt id and recorded (CL-9), or revives
-   the attempt if nobody else took the task (CL-10). All of that is decided in the core under the
+   the attempt if nobody else took the task (CL-10; not by a heartbeat once the task is a parent). All of that is decided in the core under the
    task's row lock.
 
 ### 9.3 Observer: watch, open, step in

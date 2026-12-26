@@ -799,7 +799,8 @@ the top of `ready` is what is pulled next.
 - **PC-2** A parent is worked through its children. It is never eligible for a claim, needs no
   lane, and uses only the statuses `inbox`, `ready` (read as "open"), `needs_owner`, `blocked`,
   `done` and `dropped`.
-- **PC-3** A task with an open attempt cannot be given a child (`task_held`). Release it first.
+- **PC-3** A task with an open attempt cannot be given a child, nor be made a `group` with
+  `task.update` (`task_held`). Release it first.
 - **PC-4** `task.close` on a parent is refused with `open_children` while any child is open. So
   are `review.accept` and an `attempt.finish` that would make the task `done`: a child can be
   filed while the task waits in review, or once its attempt expired (ERG-2525).
@@ -886,7 +887,11 @@ task it may have, and a lease on it. The lease is the consumer's promise that it
   task's latest attempt, and the task's status has not changed since the sweep, then a heartbeat
   or a finish from the attempt's actors reopens it: the outcome is cleared, the task returns
   to `in_progress` (or `claimed`) with reason `revived`, and the call goes on as usual. A
-  machine that slept through its lease loses nothing, unless the task was given to someone else.
+  machine that slept through its lease loses nothing, unless the task was given to someone else
+  or became a parent since (it was given a child, deleted or not, or made a `group`). A parent
+  is worked through its children (PC-2), so a heartbeat on it is refused `attempt_ended`. A
+  finish still reopens the attempt, so that the result can be handed in, but it does not make
+  the task `done` over an open child (PC-4).
 - **CL-11 Release.** The attempt's actors may give the task back at any time, with a reason.
   It returns to `ready` in its old place.
 - **CL-12 Nudges.** A dispatcher may record that it probed or nudged a silent holder
