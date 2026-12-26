@@ -2,6 +2,7 @@ package feature_test
 
 import (
 	"net/url"
+	"regexp"
 	"testing"
 
 	"go.laravel.com/laraveltest"
@@ -139,6 +140,64 @@ func TestWithdrawAQuestionFromTheDashboard(t *testing.T) {
 	got, err := core.ListQuestions(client.Context(), ownerCaller, ops.QuestionList{Tasks: []string{task}, States: []string{"withdrawn"}})
 	if err != nil || len(got.Questions) != 1 || *got.Questions[0].Question.WithdrawnNote != "Settled in the plan." {
 		t.Errorf("withdrawn: %+v, %v", got, err)
+	}
+}
+
+// lateRefusal sends one of the two forms to a closed question and returns the refusal shown on
+// Waiting on me. Each form reads its own field and leaves the other's.
+func lateRefusal(t *testing.T, client *laraveltest.Client, verb, question, task string) string {
+	t.Helper()
+	client.WithoutRedirects().Post("/questions/"+question+"/"+verb, url.Values{
+		"answer": {"Too late."}, "note": {"Too late."}, "task": {task}, "back": {"waiting"},
+	}).AssertStatus(302)
+	errs, _ := pageObject(t, client.Get("/waiting").Body).Props["errors"].(map[string]any)
+	msg, _ := errs[verb+"_"+question].(string)
+	return msg
+}
+
+// closeElsewhere closes a question without the dashboard: answered, or withdrawn with a note.
+func closeElsewhere(t *testing.T, client *laraveltest.Client, question, state string) {
+	t.Helper()
+	core := services.From(client.Context()).Core
+	var err error
+	if state == "answered" {
+		_, err = core.AnswerQuestion(client.Context(), ownerCaller, ops.QuestionAnswer{Question: question, Answer: new("Left.")})
+	} else {
+		_, err = core.WithdrawQuestion(client.Context(), ownerCaller, ops.QuestionWithdraw{Question: question, Note: new("Moot <now>.")})
+	}
+	if err != nil {
+		t.Fatalf("close %s: %v", question, err)
+	}
+}
+
+// ERG-2510: a form sent after its question was closed elsewhere is refused with how it was closed.
+func TestARefusalOfAClosedQuestionSaysHowItWasClosed(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	client = client.ActingAs(&user)
+	const at = ` at \d{4}-\d\d-\d\d \d\d:\d\d UTC`
+	answered, withdrawn := regexp.MustCompile(`Answered by \S+`+at+`\.$`), regexp.MustCompile(`Withdrawn`+at+`: Moot <now>\.$`)
+	for _, c := range []struct {
+		verb, state string
+		want        *regexp.Regexp
+	}{
+		{"answer", "answered", answered},
+		{"answer", "withdrawn", withdrawn},
+		{"withdraw", "answered", answered},
+		{"withdraw", "withdrawn", withdrawn},
+	} {
+		t.Run(c.verb+" after it was "+c.state, func(t *testing.T) {
+			task, question := askOn(t, client)
+			closeElsewhere(t, client, question, c.state)
+			if msg := lateRefusal(t, client, c.verb, question, task); !c.want.MatchString(msg) {
+				t.Errorf("refusal %q; want it to match %s", msg, c.want)
+			}
+			// Without the task, or with one that is not there, the plain refusal still shows.
+			none, unknown := lateRefusal(t, client, c.verb, question, ""), lateRefusal(t, client, c.verb, question, "ERG-999999")
+			if none == "" || unknown != none || c.want.MatchString(none) {
+				t.Errorf("refusals %q and %q; want the plain one", none, unknown)
+			}
+		})
 	}
 }
 

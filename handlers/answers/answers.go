@@ -9,6 +9,7 @@ package answers
 import (
 	"context"
 	"strings"
+	"time"
 
 	"go.laravel.com/inertia"
 	"go.laravel.com/validation"
@@ -75,11 +76,13 @@ func taskOf(ctx context.Context, core *ops.Core, caller domain.Caller, id string
 }
 
 // AnswerForm is the answer form under one question: the owner's words, the option chosen (none
-// when empty), whether it replaces an earlier answer, and where to go back to.
+// when empty), whether it replaces an earlier answer, the question's task, which only a refusal
+// reads, and where to go back to.
 type AnswerForm struct {
 	Answer       string `json:"answer"`
 	ChosenOption string `json:"chosen_option"`
 	Revision     string `json:"revision"` // a checkbox: any value is on
+	Task         string `json:"task"`
 	Back         string `json:"back"`
 }
 
@@ -105,16 +108,17 @@ func Answer(r *web.Request) *web.Response {
 	}
 	got, err := services.From(r).Core.AnswerQuestion(r.Context(), frame.Caller(r), in)
 	if err != nil {
-		return refused("answer_"+strings.ToUpper(ref), err)
+		return refusedQuestion(r, "answer_", ref, form.Task, err)
 	}
 	inertia.Flash(r, "done", got.Question.Question.Key+" answered.")
 	return back(form.Back, got.Task.Key)
 }
 
 // WithdrawForm is the withdraw form under one open question: the note that says why it no longer
-// needs an answer, and where to go back to.
+// needs an answer, the question's task, which only a refusal reads, and where to go back to.
 type WithdrawForm struct {
 	Note string `json:"note"`
+	Task string `json:"task"`
 	Back string `json:"back"`
 }
 
@@ -137,7 +141,7 @@ func Withdraw(r *web.Request) *web.Response {
 	}
 	got, err := services.From(r).Core.WithdrawQuestion(r.Context(), frame.Caller(r), in)
 	if err != nil {
-		return refused("withdraw_"+strings.ToUpper(ref), err)
+		return refusedQuestion(r, "withdraw_", ref, form.Task, err)
 	}
 	inertia.Flash(r, "done", got.Question.Question.Key+" withdrawn.")
 	return back(form.Back, got.Task.Key)
@@ -178,7 +182,7 @@ func Review(r *web.Request) *web.Response {
 		t, err = core.RequestChanges(r.Context(), caller, in)
 	}
 	if err != nil {
-		return refused("review_"+key, err)
+		return refused("review_"+key, err, "")
 	}
 	done := map[string]string{Accept: " accepted.", RequestChanges: " sent back for changes."}[form.Decision]
 	inertia.Flash(r, "done", t.Key+done)
@@ -192,9 +196,66 @@ func back(to, key string) *web.Response {
 	return web.Redirect("/waiting")
 }
 
-// refused is a refusal of one form, in words, as the page's validation errors.
-func refused(key string, err error) *web.Response {
+// refusedQuestion is a refusal of a form about one question. When the question was closed already,
+// the words go on to say how: Waiting on me lists open questions only, so nothing else there can.
+func refusedQuestion(r *web.Request, form, ref, task string, err error) *web.Response {
+	key := strings.ToUpper(ref)
+	how := ""
+	if refusal, ok := domain.RefusalOf(err); ok && refusal.Code == domain.CodeQuestionClosed && task != "" {
+		how = howClosed(r.Context(), services.From(r).Core, frame.Caller(r), task, key)
+	}
+	return refused(form+key, err, how)
+}
+
+// howClosed says when a task's question was closed: by whom when it was answered, with the note when
+// it was withdrawn (Ergon keeps no name for that). It is empty when the question cannot be read.
+func howClosed(ctx context.Context, core *ops.Core, caller domain.Caller, task, key string) string {
+	page, err := core.ListQuestions(ctx, caller, ops.QuestionList{
+		Tasks: []string{task}, States: []string{string(domain.QuestionAnswered), string(domain.QuestionWithdrawn)}, Limit: ops.PageMax,
+	})
+	if err != nil {
+		return "" // the refusal itself still shows
+	}
+	for _, v := range page.Questions {
+		if q := v.Question; domain.QuestionKey(q.Number) == key {
+			return closedWords(v)
+		}
+	}
+	return ""
+}
+
+func closedWords(v ops.QuestionView) string {
+	at := func(t *time.Time) string {
+		if t == nil {
+			return ""
+		}
+		return " at " + t.UTC().Format("2006-01-02 15:04") + " UTC"
+	}
+	q := v.Question
+	if q.State == domain.QuestionWithdrawn {
+		words := "Withdrawn" + at(q.ClosedAt)
+		if q.WithdrawnNote != nil {
+			return words + ": " + *q.WithdrawnNote
+		}
+		return words + "."
+	}
+	words := "Answered"
+	if v.AnsweredBy != nil {
+		words += " by " + *v.AnsweredBy
+	}
+	if v.AnsweredOnBehalfOf != nil {
+		words += " for " + *v.AnsweredOnBehalfOf
+	}
+	return words + at(q.AnsweredAt) + "."
+}
+
+// refused is a refusal of one form, in words, as the page's validation errors; more, when it is not
+// empty, follows the refusal's own sentence.
+func refused(key string, err error, more string) *web.Response {
 	if problem, ok := services.Problem(err); ok {
+		if more != "" {
+			problem = strings.TrimSuffix(problem, ".") + ". " + more
+		}
 		err = &web.InputError{Fields: validation.Errors{{Field: key, Messages: []string{problem}}}}
 	}
 	return web.Fail(err)
