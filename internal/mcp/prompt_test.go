@@ -32,7 +32,7 @@ func promptText(t *testing.T, cs *sdk.ClientSession, name string, args map[strin
 // filing tools; brief is task_bundle's brief; triage lists the blocked tasks with what each waits
 // for; a required argument left out, or a task that is not there, is refused (05#12).
 func TestPromptsFillThemselvesWithReads(t *testing.T) {
-	cs, _, err := connect(t, "t")
+	cs, _, err := connect(t, agentToken)
 	if err != nil {
 		t.Fatal(err)
 	}

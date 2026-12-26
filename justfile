@@ -348,10 +348,8 @@ build-repro:
     for i in 1 2; do
       GOCACHE="$t/cache$i" CGO_ENABLED=0 go build -trimpath -buildvcs=false -o "$t/ergon$i" .
     done
-    a="$(shasum -a 256 "$t/ergon1" | cut -d' ' -f1)"
-    b="$(shasum -a 256 "$t/ergon2" | cut -d' ' -f1)"
-    echo "A1: $(go list -m -f '{{"{{"}}.Path{{"}}"}} {{"{{"}}.Version{{"}}"}}' go.laravel.com), $(go env GOVERSION) $(go env GOOS)/$(go env GOARCH), ergon sha256 $a"
-    if [ "$a" != "$b" ]; then echo "A1: two clean builds differ ($b)"; exit 1; fi
+    echo "A1: $(go list -m -f '{{"{{"}}.Path{{"}}"}} {{"{{"}}.Version{{"}}"}}' go.laravel.com), $(go env GOVERSION) $(go env GOOS)/$(go env GOARCH)"
+    bash tools/buildrepro/same.sh "$t/ergon1" "$t/ergon2"
 
 # The repository hygiene tools, pinned in tools/hygiene/go.mod.
 hygiene_tool := "go tool -modfile=tools/hygiene/go.mod"

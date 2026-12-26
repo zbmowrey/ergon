@@ -201,18 +201,28 @@ type attemptOp[I any] struct {
 	ref      string
 	validate func(I) error
 	body     func(context.Context, *held, time.Time) ([]effect, error)
+	graph    bool // under the graph lock: it may close the task (PC-4) or bring it back to a holder (PC-2)
 }
+
+// errUnderGraph ends a heartbeat's unit that found an attempt to revive without the graph lock. Only
+// the rows show that it is needed, and it comes before them (01#7.3), so the unit runs again under it.
+var errUnderGraph = errors.New("the revival needs the graph lock")
 
 // attemptWrite runs an attempt operation through the pipeline: the attempt and its task locked,
 // the caller one of its actors (or a Producer, for release with force), an ended attempt refused
-// attempt_ended unless the heartbeat revives it (CL-9, CL-10), then body; the answer carries the
-// holder's notices (CL-6). A refusal attempt_ended that was not a replay is then recorded (CL-9).
+// attempt_ended unless a heartbeat or a finish revives it (CL-9, CL-10), then body; the answer
+// carries the holder's notices (CL-6). A heartbeat that revives runs a second time, under the graph
+// lock. A refusal attempt_ended that was not a replay is then recorded (CL-9).
 func attemptWrite[I any](ctx context.Context, c *Core, caller domain.Caller, w attemptOp[I]) (AttemptAnswer, error) {
 	replay := false
 	if caller.Replayed == nil {
 		caller.Replayed = &replay
 	}
 	ans, err := attemptUnit(ctx, c, caller, w)
+	if errors.Is(err, errUnderGraph) {
+		w.graph = true
+		ans, err = attemptUnit(ctx, c, caller, w)
+	}
 	if isAttemptEnded(err) && !*caller.Replayed {
 		if serr := c.staleCall(ctx, caller, w.ref); serr != nil {
 			return ans, serr
@@ -224,8 +234,8 @@ func attemptWrite[I any](ctx context.Context, c *Core, caller domain.Caller, w a
 func attemptUnit[I any](ctx context.Context, c *Core, caller domain.Caller, w attemptOp[I]) (AttemptAnswer, error) {
 	return write(ctx, c, caller, writeOp[I, AttemptAnswer]{
 		op: w.op, in: w.in, validate: w.validate,
-		body: func(ctx context.Context, _ I, now time.Time) (AttemptAnswer, []effect, error) {
-			h, err := c.holdAttempt(ctx, caller, w.op, w.ref)
+		body: underGraph(c, func(I) bool { return w.graph }, func(ctx context.Context, _ I, now time.Time) (AttemptAnswer, []effect, error) {
+			h, err := c.holdAttempt(ctx, caller, w.op, w.ref, w.graph)
 			if err != nil {
 				return AttemptAnswer{}, nil, err
 			}
@@ -248,12 +258,13 @@ func attemptUnit[I any](ctx context.Context, c *Core, caller domain.Caller, w at
 				ans.Lease = h.terms.wire(h.attempt.LeaseExpiresAt)
 			}
 			return ans, effects, nil
-		},
+		}),
 	})
 }
 
-// holdAttempt reads and locks an attempt operation's rows and decides who may go on (CL-9).
-func (c *Core) holdAttempt(ctx context.Context, caller domain.Caller, op, ref string) (*held, error) {
+// holdAttempt reads and locks an attempt operation's rows and decides who may go on (CL-9); graph
+// says the unit holds the graph lock.
+func (c *Core) holdAttempt(ctx context.Context, caller domain.Caller, op, ref string, graph bool) (*held, error) {
 	id := uuid.MustParse(ref) // validated
 	a, err := c.ports.Attempts.Attempt(ctx, id)
 	if errors.Is(err, ErrNotFound) {
@@ -273,20 +284,40 @@ func (c *Core) holdAttempt(ctx context.Context, caller domain.Caller, op, ref st
 	if h.terms, err = c.leaseTerms(ctx, a.TaskLane); err != nil {
 		return nil, err
 	}
-	if err := c.mayCall(ctx, caller, op, h.byActor); err != nil {
+	if err = c.mayCall(ctx, caller, op, h.byActor); err != nil {
 		return nil, err
 	}
-	h.revive = (op == OpAttemptHeartbeat || op == OpAttemptFinish) && h.byActor && a.Revivable(&t) && !c.unapproved(&t)
-	if err := c.mayStart(h, op); err != nil {
+	if err = c.mayStart(h, op); err != nil {
 		return nil, err
 	}
 	if a.Open() || op == OpAttemptRecordUsage { // usage is recorded after the finish too (C-19)
 		return h, nil
 	}
-	if h.revive {
-		return h, nil
+	if h.revive, err = c.revives(ctx, h, op, graph); err != nil {
+		return nil, err
 	}
-	return nil, c.attemptEnded(ctx, &a, &t)
+	if !h.revive {
+		return nil, c.attemptEnded(ctx, &a, &t)
+	}
+	return h, nil
+}
+
+// revives says whether op reopens the ended attempt h holds (CL-10). A heartbeat does not when the
+// task became a parent since: that is worked through its children (PC-2). A finish still hands its
+// result in; it closes no task over an open child (PC-4).
+func (c *Core) revives(ctx context.Context, h *held, op string, graph bool) (bool, error) {
+	switch {
+	case op != OpAttemptHeartbeat && op != OpAttemptFinish, !h.byActor, !h.attempt.Revivable(&h.task), c.unapproved(&h.task):
+		return false, nil
+	case op == OpAttemptFinish:
+		return true, nil
+	case !graph:
+		return false, errUnderGraph
+	case h.task.Type == domain.TypeGroup:
+		return false, nil
+	}
+	child, err := c.hasChild(ctx, h.task.ID, domain.DeletedInclude) // as for a pull: it can be restored
+	return !child, err
 }
 
 // unapproved reports whether t may not be worked on yet: with passkeys on, it waits for the owner's

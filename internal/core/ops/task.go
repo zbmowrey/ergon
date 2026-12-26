@@ -28,7 +28,7 @@ type TaskInput struct {
 func (c *Core) CreateTask(ctx context.Context, caller domain.Caller, in TaskInput) (domain.Task, error) {
 	t, err := write(ctx, c, caller, writeOp[TaskInput, *domain.Task]{
 		op: OpTaskCreate, in: in, validate: checkTaskInput,
-		body: underGraph(c, func(in TaskInput) bool { return namesParent(in.Fields) }, c.createTask(caller.ActorID)),
+		body: underGraph(c, func(in TaskInput) bool { return namesParent(in.Fields) }, underOrder(c, always, c.createTask(caller.ActorID))),
 	})
 	if err != nil {
 		return domain.Task{}, err
@@ -101,12 +101,9 @@ func (c *Core) childFields(ctx context.Context, in TaskInput) (domain.Input, err
 // taskInvalid is the detail of a validation_failed that names the task's fields.
 const taskInvalid = "the task is not valid"
 
-// bandEnd is the ordinal at the end of band p, under the order's lock (OR-1, OR-3): one past
-// the band's last, so a task filed or moved there by another write in the meantime never shares it.
+// bandEnd is the ordinal at the end of band p (OR-1, OR-3): one past the band's last. The write is
+// underOrder, so a task filed or moved there by another write in the meantime never shares it.
 func (c *Core) bandEnd(ctx context.Context, p domain.Priority) (string, error) {
-	if err := c.ports.Tasks.LockOrder(ctx); err != nil {
-		return "", err
-	}
 	last, err := c.ports.Tasks.LastOrdinal(ctx, p)
 	return domain.OrdinalAfter(last), err
 }
@@ -136,7 +133,7 @@ func (c *Core) refFree(ctx context.Context, ref *string) error {
 	case err == nil:
 		return &domain.RefusalError{
 			Code: domain.CodeDuplicate, Detail: "external_ref is already on task " + other.String(),
-			Fields: []domain.FieldProblem{{Field: "external_ref", Code: domain.FieldTaken, Problem: "is already on task " + other.String()}},
+			Fields: []domain.FieldProblem{{Field: fieldExternalRef, Code: domain.FieldTaken, Problem: "is already on task " + other.String()}},
 		}
 	case errors.Is(err, ErrNotFound):
 		return nil

@@ -15,6 +15,7 @@ import (
 	"github.com/zbmowrey/ergon/internal/core/ops"
 	"github.com/zbmowrey/ergon/internal/harness"
 	"github.com/zbmowrey/ergon/internal/mcp"
+	"github.com/zbmowrey/ergon/internal/transport"
 	"github.com/zbmowrey/ergon/internal/transport/contract"
 )
 
@@ -195,8 +196,7 @@ func mcpOffers(e ops.Entry) bool { return slices.Contains(e.Surfaces, domain.Sur
 func connectAt(t *testing.T, version string) *sdk.ClientSession {
 	t.Helper()
 	h := harness.NewCore(t)
-	c := cfg
-	c.Verify = h.Authenticate
+	c := transport.Config{Verify: h.Authenticate}
 	srv := httptest.NewServer(mcp.New(h.Core, c))
 	t.Cleanup(srv.Close)
 	client := sdk.NewClient(&sdk.Implementation{Name: "ts5", Version: "1"}, nil)

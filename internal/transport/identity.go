@@ -11,11 +11,6 @@ import (
 
 // Config is what transport is given once, by the composition root (SP-8).
 type Config struct {
-	// Token is the environment's bearer value, kept for one release beside credentials (P2-h);
-	// empty accepts none.
-	Token string
-	// Actor is the actor a request with that token speaks as, with no scopes.
-	Actor uuid.UUID
 	// Verify is the core's token verifier (MCP-12): the identity a credential's secret speaks as,
 	// or a *domain.NotAuthenticatedError. Nil accepts no credential.
 	Verify func(ctx context.Context, secret string) (domain.Identity, error)

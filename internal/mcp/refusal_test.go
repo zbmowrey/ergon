@@ -26,8 +26,7 @@ import (
 func TestTS14_EveryToolRefuses(t *testing.T) {
 	ctx := context.Background()
 	h := harness.NewCore(t)
-	c := cfg
-	c.Verify = h.Authenticate
+	c := transport.Config{Verify: h.Authenticate}
 	srv := httptest.NewServer(mcp.New(h.Core, c))
 	t.Cleanup(srv.Close)
 	s := toolRefusals{

@@ -24,7 +24,7 @@ func listed(t *testing.T, s surface, args map[string]any) (outcome, []string, st
 		q.Set(k, fmt.Sprint(v))
 		in[k] = v
 	}
-	o, page := s.ask(t, cfg.Token, call{op: ops.OpCommentList, method: http.MethodGet, path: "/tasks/ERG-1/comments?" + q.Encode(), args: in})
+	o, page := s.ask(t, agentToken, call{op: ops.OpCommentList, method: http.MethodGet, path: "/tasks/ERG-1/comments?" + q.Encode(), args: in})
 	bodies := []string{}
 	items, _ := page["items"].([]any)
 	for _, i := range items {
@@ -100,14 +100,14 @@ func TestCommentListReadsOneAttemptsComments(t *testing.T) {
 		s := mk(t)
 		t.Run(string(s.name), func(t *testing.T) {
 			attempt := claimedAndNoted(t, s.h)
-			o, page := s.ask(t, cfg.Token, call{
+			o, page := s.ask(t, agentToken, call{
 				op: ops.OpCommentList, method: http.MethodGet, path: "/tasks/ERG-1/comments?attempt=" + attempt,
 				args: map[string]any{"task": "ERG-1", "attempt": attempt},
 			})
 			if items, _ := page["items"].([]any); !o.Accepted || len(items) != 1 || at(items, 0, "body") != "worker" || at(items, 0, "attempt_id") != attempt {
 				t.Errorf("the attempt's comments: %+v %v", o, page)
 			}
-			_, bundle := s.ask(t, cfg.Token, call{op: ops.OpTaskBundle, method: http.MethodGet, path: "/tasks/ERG-1/bundle", args: map[string]any{"task": "ERG-1"}})
+			_, bundle := s.ask(t, agentToken, call{op: ops.OpTaskBundle, method: http.MethodGet, path: "/tasks/ERG-1/bundle", args: map[string]any{"task": "ERG-1"}})
 			if text := fmt.Sprint(bundle["comments"]); strings.Count(text, "attempt_id:"+attempt) != 1 {
 				t.Errorf("the bundle's comments: %s", text)
 			}

@@ -351,12 +351,33 @@ def _repository(ref: str) -> str:
     return head if head and "/" not in tail else ref
 
 
+FINISHED = {"Succeeded", "Failed"}  # pod phases no container comes back from
+
+
+def live_pods(pods: list[dict]) -> list[dict]:
+    """The pods that run or are about to: not being deleted and not finished. A node that shuts down
+    or evicts leaves its pods listed as Succeeded or Failed, beside their replacements, until
+    something deletes them; no container of theirs runs again."""
+    return [p for p in pods if not p.get("metadata", {}).get("deletionTimestamp")
+            and p.get("status", {}).get("phase") not in FINISHED]
+
+
+def finished_pods(pods: list[dict]) -> dict[str, str]:
+    """The finished pods that are still listed: name by uid."""
+    out = {}
+    for p in pods:
+        meta = p.get("metadata", {})
+        if not meta.get("deletionTimestamp") and p.get("status", {}).get("phase") in FINISHED:
+            out[meta.get("uid", meta.get("name", "?"))] = meta.get("name", "?")
+    return out
+
+
 def running_image_problems(pods: list[dict], image: str, digest: str) -> list[str]:
-    """Empty when the app's pods (those not being deleted) run digest in every container of the
+    """Empty when the app's live pods (at least one) run digest in every container of the
     app's image, init containers included, and every container is ready. Read from the pod
     status's imageID, which is what the node pulled, not what a deploy tool says it asked for.
     Containers of other images (the TLS proxy) are checked for readiness only."""
-    live = [p for p in pods if not p.get("metadata", {}).get("deletionTimestamp")]
+    live = live_pods(pods)
     if not live:
         return ["no pod is running"]
     problems = []
@@ -384,9 +405,7 @@ def running_image_problems(pods: list[dict], image: str, digest: str) -> list[st
 def restarts(pods: list[dict]) -> dict[str, int]:
     """Restart count per live pod uid, all containers summed."""
     out = {}
-    for p in pods:
-        if p.get("metadata", {}).get("deletionTimestamp"):
-            continue
+    for p in live_pods(pods):
         uid = p.get("metadata", {}).get("uid", p.get("metadata", {}).get("name", "?"))
         out[uid] = sum(int(c.get("restartCount", 0)) for c in p.get("status", {}).get("containerStatuses", []))
     return out
@@ -442,9 +461,9 @@ def metrics_texts(cluster: Cluster, get: Callable[..., Response] = http) -> list
     """/metrics of every container port named metrics on the app's pods, by pod IP (the poller runs
     in the app's namespace, which the network policy admits). DeployError when one cannot be read."""
     texts = []
-    for p in cluster.pods():
+    for p in live_pods(cluster.pods()):
         ip = p.get("status", {}).get("podIP")
-        if not ip or p.get("metadata", {}).get("deletionTimestamp"):
+        if not ip:
             continue
         for c in p.get("spec", {}).get("containers", []):
             for port in c.get("ports", []):
@@ -727,6 +746,12 @@ class Deployer:
             problems = running_image_problems(self.cluster.pods(), self.cfg.image, digest)
         return problems
 
+    def finished_since(self, left: dict[str, str]) -> list[str]:
+        """Pods that finished after the pin (evicted, or their node went down), a healthy replacement
+        or not: only those already finished before it (left) say nothing about the new release."""
+        now = finished_pods(self.cluster.pods())
+        return [f"{name}: finished during the deploy" for uid, name in sorted(now.items()) if uid not in left]
+
     def pin(self, new: Pin, message: str) -> Pin:
         text, rev = self.store.read()
         old = read_pin(text, self.cfg.image)
@@ -751,15 +776,17 @@ class Deployer:
             state.setdefault("refused", []).append(new.version)
             self.state_store.save(state)
             return 1
+        left = finished_pods(self.cluster.pods())
         old = self.pin(new, f"deploy: pin ergon {new.version}\n\n{self.cfg.image}@{new.digest}\n"
                             "Signature and build provenance verified (signer: the release workflow at "
                             f"v{new.version}).")
         self.report(f"ergon: pinned v{new.version} ({new.digest[:19]}…), was v{old.version}; waiting for the rollout")
-        problems = self.wait_for(new.digest)
+        problems = self.wait_for(new.digest) or self.finished_since(left)
         seen: set[str] = set()
         if not problems:
             problems, seen = window(self.cluster, self.smoke, self.cfg.window_seconds, self.cfg.window_interval,
                                     set(state.get("known_error_kinds", [])), self.sleep, self.clock)
+            problems = problems or self.finished_since(left)
         if not problems:
             state["known_error_kinds"] = sorted(set(state.get("known_error_kinds", [])) | seen)
             self.state_store.save(state)

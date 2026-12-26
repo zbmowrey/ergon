@@ -1,5 +1,5 @@
 import { Form, router } from '@inertiajs/react';
-import { type MouseEvent, useEffect, useState } from 'react';
+import { type MouseEvent, useEffect, useRef, useState } from 'react';
 
 import { passkeyProblem, signDecision } from '../lib/passkey';
 import type { Question, Questions } from '../lib/questions';
@@ -25,17 +25,21 @@ interface ListProps {
 }
 
 /** The questions, each with its answer form when open; the task each belongs to when showTask. The
- * list keeps the refusal of a form that went away because its question was closed elsewhere, until
- * a form is sent again. */
+ * list keeps the refusal of a form that went away because its question was closed elsewhere, and the
+ * text typed in it, until a question's form is sent again. */
 export function QuestionList(props: ListProps) {
-    const [lost, setLost] = useState('');
+    const [lost, setLost] = useState<Lost>(nothingLost);
+    const sent = useRef('');
     useEffect(() => {
         const offError = router.on('error', ({ detail }) => {
             const now = detail.page?.props.questions as Questions | undefined;
-            setLost(lostRefusal(detail.errors, now?.items ?? []));
+            const text = lostRefusal(detail.errors, now?.items ?? []);
+            if (text) setLost({ text, typed: sent.current });
         });
         const offStart = router.on('start', ({ detail }) => {
-            if (detail.visit.method !== 'get') setLost('');
+            if (detail.visit.method === 'get' || !detail.visit.url.pathname.startsWith('/questions/')) return;
+            sent.current = typedIn(detail.visit.data);
+            setLost(nothingLost);
         });
         return () => {
             offError();
@@ -44,9 +48,41 @@ export function QuestionList(props: ListProps) {
     }, []);
     return (
         <>
-            <Refusal id="question-refused" text={lost} />
+            <LostAnswer {...lost} />
             <Rows {...props} />
         </>
+    );
+}
+
+/** A refusal whose form is gone, and the text that was typed in that form. */
+interface Lost {
+    text: string;
+    typed: string;
+}
+
+const nothingLost: Lost = { text: '', typed: '' };
+
+/** The text an answer or withdraw form was sent with, as typed; '' for any other form. */
+export function typedIn(data: unknown): string {
+    if (typeof data !== 'object' || data === null) return '';
+    const { answer, note } = data as { answer?: unknown; note?: unknown };
+    const typed = answer ?? note;
+    return typeof typed === 'string' ? typed : '';
+}
+
+/** The kept refusal, and the typed text in a read-only box, so that it can be copied. */
+export function LostAnswer({ text, typed }: Lost) {
+    if (!text) return null;
+    return (
+        <div className="mb-3 flex flex-col gap-2 text-sm">
+            <Refusal id="question-refused" text={text} />
+            {typed && (
+                <label htmlFor="question-refused-typed" className="flex flex-col">
+                    What you typed (not saved; copy it from here)
+                    <textarea id="question-refused-typed" readOnly rows={3} value={typed} className={box} />
+                </label>
+            )}
+        </div>
     );
 }
 
@@ -88,6 +124,17 @@ function Rows({ questions, back, showTask }: ListProps) {
             </ul>
             {questions.more && <p className="mt-2 text-sm text-muted">More wait than this page shows.</p>}
         </>
+    );
+}
+
+/** When a question was closed, to the minute, in UTC like the timeline. */
+function At({ time }: { time: string | null }) {
+    if (!time) return null;
+    return (
+        <span className="text-muted">
+            {' '}
+            · <time dateTime={time}>{time.slice(0, 16).replace('T', ' ')} UTC</time>
+        </span>
     );
 }
 
@@ -146,9 +193,15 @@ function QuestionCard({ question: q, back, showTask }: { question: Question; bac
             {q.state === 'answered' && (
                 <p data-testid="answered" className="mt-1">
                     Answer{q.chosen_option ? ` (${q.chosen_option})` : ''} by {q.answered_by ?? 'the owner'}: {q.answer}
+                    <At time={q.answered_at} />
                 </p>
             )}
-            {q.state === 'withdrawn' && <p className="mt-1 text-muted">Withdrawn: {q.withdrawn_note}</p>}
+            {q.state === 'withdrawn' && (
+                <p className="mt-1 text-muted">
+                    Withdrawn: {q.withdrawn_note}
+                    <At time={q.closed_at} />
+                </p>
+            )}
             {q.state === 'open' && (
                 <Form
                     action={`/questions/${encodeURIComponent(q.key)}/answer`}
@@ -160,6 +213,7 @@ function QuestionCard({ question: q, back, showTask }: { question: Question; bac
                     {({ errors, processing }) => (
                         <>
                             <input type="hidden" name="back" value={back} />
+                            <input type="hidden" name="task" value={q.task.key} />
                             {q.passkey && <input type="hidden" name="passkey" />}
                             {options.length > 0 && (
                                 <fieldset className="flex flex-col gap-1">
@@ -182,6 +236,7 @@ function QuestionCard({ question: q, back, showTask }: { question: Question; bac
                                     name="answer"
                                     rows={3}
                                     required
+                                    aria-invalid={errors[errKey] ? true : undefined}
                                     aria-describedby={
                                         unsigned || (errors[errKey] ?? errors.back) ? `${answerId}-error` : undefined
                                     }
@@ -203,13 +258,13 @@ function QuestionCard({ question: q, back, showTask }: { question: Question; bac
                     )}
                 </Form>
             )}
-            {q.state === 'open' && <WithdrawForm questionKey={q.key} back={back} />}
+            {q.state === 'open' && <WithdrawForm questionKey={q.key} taskKey={q.task.key} back={back} />}
         </li>
     );
 }
 
 /** Take an open question back with a note that says why, behind a disclosure under its answer form. */
-function WithdrawForm({ questionKey, back }: { questionKey: string; back: Back }) {
+function WithdrawForm({ questionKey, taskKey, back }: { questionKey: string; taskKey: string; back: Back }) {
     const noteId = `withdraw-note-${questionKey}`;
     const errKey = `withdraw_${questionKey}`;
     return (
@@ -225,6 +280,7 @@ function WithdrawForm({ questionKey, back }: { questionKey: string; back: Back }
                 {({ errors, processing }) => (
                     <>
                         <input type="hidden" name="back" value={back} />
+                        <input type="hidden" name="task" value={taskKey} />
                         <label htmlFor={noteId} className="flex flex-col">
                             Why it no longer needs an answer (required)
                             <textarea
@@ -232,6 +288,7 @@ function WithdrawForm({ questionKey, back }: { questionKey: string; back: Back }
                                 name="note"
                                 rows={2}
                                 required
+                                aria-invalid={errors[errKey] ? true : undefined}
                                 aria-describedby={(errors[errKey] ?? errors.back) ? `${noteId}-error` : undefined}
                                 className={box}
                             />

@@ -7,7 +7,7 @@ import (
 )
 
 func TestEventListAndTaskHistoryOverMCP(t *testing.T) {
-	cs, _, err := connect(t, "t")
+	cs, _, err := connect(t, agentToken)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +36,7 @@ func TestEventListAndTaskHistoryOverMCP(t *testing.T) {
 
 // TestTaskListByFlag: task_list keeps the tasks with the flag (04#7.2).
 func TestTaskListByFlag(t *testing.T) {
-	cs, _, err := connect(t, "t")
+	cs, _, err := connect(t, agentToken)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +50,7 @@ func TestTaskListByFlag(t *testing.T) {
 }
 
 func TestEventToolsRefuseBadPages(t *testing.T) {
-	cs, _, err := connect(t, "t")
+	cs, _, err := connect(t, agentToken)
 	if err != nil {
 		t.Fatal(err)
 	}

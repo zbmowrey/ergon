@@ -24,7 +24,7 @@ func heldBy(t *testing.T, client *laraveltest.Client, holder string) (string, st
 	t.Helper()
 	ctx := client.Context()
 	core := services.From(ctx).Core
-	_, actor := asActor(ctx, t, holder, domain.CapRead, domain.CapConsume)
+	actor := asActor(ctx, t, holder, domain.CapRead, domain.CapConsume)
 	task, err := core.CreateTask(ctx, ownerCaller, ops.TaskInput{Fields: domain.Input{"title": "take back " + holder, "goal": "hold me", "lane": "any", "project": "w610"}})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)

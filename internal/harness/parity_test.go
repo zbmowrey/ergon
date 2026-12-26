@@ -21,8 +21,8 @@ import (
 	"github.com/zbmowrey/ergon/internal/transport"
 )
 
-// The environment token speaks for harness.Agent(0) on both surfaces.
-var cfg = transport.Config{Token: "t", Actor: harness.CountingID(900)}
+// agentToken is the token of agent-0, which each surface's core knows (harness.SignIn).
+var agentToken = harness.TokenOf(harness.CountingID(900))
 
 // call is one input of an operation as each surface takes it: the REST request and the tool's
 // arguments. A write's idempotency key goes in REST's header and in the tool's arguments.
@@ -40,6 +40,13 @@ type row struct {
 	// before is made over both surfaces first, as its own operation (op): what the accepted call
 	// needs, such as a closed task to reopen.
 	before *call
+}
+
+// askedForGet is the question task.get's row lists with include=questions (ERG-2434).
+func askedForGet() *call {
+	c := questionRows()[ops.OpQuestionAsk].accepted
+	c.key = "parity-get-ask"
+	return &c
 }
 
 // moveRow is task.move's: ERG-2 just before ERG-1, then after a task that is not there.
@@ -103,7 +110,8 @@ func rows() map[string]row {
 			refused:  &call{method: http.MethodPost, path: "/tasks/ERG-1/drop", body: `{"resolution":"superseded","reason":"TS-6"}`, args: map[string]any{"task": "ERG-1", "resolution": "superseded", "reason": "TS-6"}, key: "parity-drop-2"},
 		},
 		ops.OpTaskGet: {
-			accepted: get("/tasks/ERG-1", map[string]any{"task": "ERG-1"}),
+			before:   askedForGet(),
+			accepted: get("/tasks/ERG-3?include=questions", map[string]any{"task": "ERG-3", "include": []any{"questions"}}),
 			refused:  new(get("/tasks/ERG-404", map[string]any{"task": "ERG-404"})),
 		},
 		ops.OpTaskList: {
@@ -248,7 +256,7 @@ type step struct {
 	nothing bool
 }
 
-// grantDispatch gives the environment token's actor the dispatch capability.
+// grantDispatch gives agent-0 the dispatch capability.
 func grantDispatch(t *testing.T, h harness.Core) {
 	t.Helper()
 	caps := []domain.Capability{domain.CapRead, domain.CapProduce, domain.CapConsume, domain.CapDispatch}
@@ -268,14 +276,14 @@ func compare(t *testing.T, e ops.Entry, r row) {
 	for i, s := range pair {
 		links[i] = seed(t, s.h)
 		tokens[i] = harness.Token(t, s.h, "parity-lacks", domain.AllCapabilities(), harness.Without(e.Needs, e.Also))
-		if e.Needs == domain.CapAdmin { // the owner's operations: the environment token's actor may produce, not decide
+		if e.Needs == domain.CapAdmin { // the owner's operations: agent-0 may produce, not decide
 			admins[i] = harness.Token(t, s.h, domain.OwnerHandle, nil, domain.AllCapabilities())
 		}
-		if e.Needs == domain.CapDispatch { // the dispatcher's operations: the environment token's actor may dispatch too
+		if e.Needs == domain.CapDispatch { // the dispatcher's operations: agent-0 may dispatch too
 			grantDispatch(t, s.h)
 		}
 	}
-	token := cfg.Token
+	token := agentToken
 	if e.Needs == domain.CapAdmin {
 		token = admins[0]
 	}
@@ -411,11 +419,15 @@ func snap(t *testing.T, h harness.Core) snapshot {
 	return s
 }
 
-// configFor is the surfaces' config over h: the environment token, and tokens h issued.
-func configFor(h harness.Core) transport.Config {
-	c := cfg
-	c.Verify = h.Authenticate
-	return c
+// configFor is the surfaces' config over h: the tokens h knows.
+func configFor(h harness.Core) transport.Config { return transport.Config{Verify: h.Authenticate} }
+
+// signedIn is a fresh core that knows agentToken.
+func signedIn(t *testing.T) harness.Core {
+	t.Helper()
+	h := harness.NewCore(t)
+	harness.SignIn(t, h, harness.CountingID(900))
+	return h
 }
 
 // sessionHeaders is the session context sent on both surfaces, so the events carry it (A-2, MCP-13).
@@ -423,7 +435,7 @@ var sessionHeaders = map[string]string{transport.SessionRefHeader: "parity-sessi
 
 func restSurface(t *testing.T) surface {
 	t.Helper()
-	h := harness.NewCore(t)
+	h := signedIn(t)
 	api := rest.New(h.Core, configFor(h))
 	ask := func(t *testing.T, token string, c call) (outcome, map[string]any) {
 		t.Helper()
@@ -474,7 +486,7 @@ func restDo(t *testing.T, api http.Handler, token string, c call) *httptest.Resp
 
 func mcpSurface(t *testing.T) surface {
 	t.Helper()
-	h := harness.NewCore(t)
+	h := signedIn(t)
 	srv := httptest.NewServer(mcp.New(h.Core, configFor(h)))
 	t.Cleanup(srv.Close)
 	sessions := map[string]*sdk.ClientSession{}

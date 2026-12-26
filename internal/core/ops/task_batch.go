@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -37,7 +38,7 @@ func (c *Core) CreateTaskBatch(ctx context.Context, caller domain.Caller, in Tas
 		validate: func(in TaskBatch) error {
 			return errors.Join(domain.CheckBatch(in.Items, domain.WriterProducer), domain.CheckReason(in.Reason))
 		},
-		body: underGraph(c, always, c.createBatch(caller.ActorID)),
+		body: underGraph(c, always, underOrder(c, always, c.createBatch(caller.ActorID))),
 	})
 }
 
@@ -65,6 +66,9 @@ func (f *batchFiler) file(ctx context.Context) ([]BatchCreated, []effect, error)
 	if err != nil {
 		return nil, nil, err
 	}
+	if err = f.lock(ctx); err != nil {
+		return nil, nil, err
+	}
 	var effects []effect
 	for _, i := range order {
 		e, err := f.task(ctx, i)
@@ -85,6 +89,46 @@ func (f *batchFiler) file(ctx context.Context) ([]BatchCreated, []effect, error)
 		out[i] = BatchCreated{LocalName: it.LocalName, Task: f.tasks[i]}
 	}
 	return out, effects, nil
+}
+
+// lock takes what the items share with other writes before the first is filed, in the one order of
+// 01#7.3: the rows of the older tasks they name, then their tags. A name that is no task is left
+// for its item to refuse.
+func (f *batchFiler) lock(ctx context.Context) error {
+	var tags []string
+	for _, it := range f.in.Items {
+		names, _ := it.Fields["tags"].([]string)
+		tags = domain.TagTask(tags, names, true)
+		for _, ref := range olderRefs(it) {
+			if err := f.lockOlder(ctx, ref); err != nil {
+				return err
+			}
+		}
+	}
+	return f.c.addTags(ctx, tags, f.now)
+}
+
+// olderRefs is the tasks an item names besides the batch's own.
+func olderRefs(it domain.BatchItem) []string {
+	refs := make([]string, 0, len(it.Links)+1)
+	if it.Parent != nil {
+		refs = append(refs, *it.Parent)
+	}
+	if id, ok := it.Fields[fieldParentID].(uuid.UUID); ok {
+		refs = append(refs, id.String())
+	}
+	for _, l := range it.Links {
+		refs = append(refs, l.To)
+	}
+	return slices.DeleteFunc(refs, func(ref string) bool { _, local := domain.LocalRef(ref); return local })
+}
+
+func (f *batchFiler) lockOlder(ctx context.Context, ref string) error {
+	_, err := f.c.taskForUpdate(ctx, ref)
+	if _, refused := domain.RefusalOf(err); refused {
+		return nil
+	}
+	return err
 }
 
 // task files item i as task.create would, its parent "@name" being that item's new task.

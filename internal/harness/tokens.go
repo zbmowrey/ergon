@@ -2,9 +2,12 @@ package harness
 
 import (
 	"context"
+	"crypto/sha256"
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
@@ -34,6 +37,25 @@ func BadTokens(t testing.TB, h Core) map[string]string {
 	return map[string]string{
 		"missing": "", "malformed": "ergon_not-a-token", "unknown": domain.NewSecret([32]byte{0xee}), "expired": expired, "revoked": revoked,
 	}
+}
+
+// TokenOf is the secret SignIn gives actor: the same on every Core.
+func TokenOf(actor uuid.UUID) string { return domain.NewSecret(sha256.Sum256(actor[:])) }
+
+// SignIn stores a credential of every scope for actor and returns its secret, TokenOf(actor). It
+// goes straight to the store, so a test's first id, secret and event are still its own; the token is
+// checked by h.Authenticate as any other.
+func SignIn(t testing.TB, h Core, actor uuid.UUID) string {
+	t.Helper()
+	secret := TokenOf(actor)
+	if err := h.Store.PutCredential(context.Background(), domain.Credential{
+		ID: uuid.NewSHA1(actor, []byte("sign-in")), Actor: actor, Name: "sign-in", Scopes: domain.AllCapabilities(),
+		Prefix: secret[:domain.PrefixLen], SecretHash: domain.SecretHash(secret),
+		CreatedAt: Epoch, CreatedBy: domain.OwnerActorID(), ExpiresAt: Epoch.Add(domain.CredentialMaxLife),
+	}); err != nil {
+		t.Fatalf("harness: sign in %s: %v", actor, err)
+	}
+	return secret
 }
 
 // Token issues a token with scopes for a new agent handle holding caps (the owner's own when handle

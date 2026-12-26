@@ -11,7 +11,7 @@ import (
 // TestARedactedFileIsNotDownloaded: over MCP, a file whose bytes were redacted is not_found
 // (W3-09a); admin.redact itself is not a tool (MCP-16).
 func TestARedactedFileIsNotDownloaded(t *testing.T) {
-	cs, h, err := connect(t, "t")
+	cs, h, err := connect(t, agentToken)
 	if err != nil {
 		t.Fatal(err)
 	}

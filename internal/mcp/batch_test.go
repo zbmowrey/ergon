@@ -42,7 +42,7 @@ func TestEveryFieldABatchItemSchemaNamesIsAccepted(t *testing.T) {
 	if !ok {
 		t.Fatal("task.create_batch has no contract")
 	}
-	cs, _, err := connect(t, "t")
+	cs, _, err := connect(t, agentToken)
 	if err != nil {
 		t.Fatal(err)
 	}

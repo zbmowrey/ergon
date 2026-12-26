@@ -110,10 +110,10 @@ func (m *model) drawTask(rt *rapid.T) (int, string) {
 	return i, m.tasks[i].Key
 }
 
-// hasChild says whether a task has a child, or only an open one.
+// hasChild says whether a task has a child, or only an open one; a deleted one is not open work (DL-2).
 func (m *model) hasChild(parent uuid.UUID, open bool) bool {
 	return slices.ContainsFunc(m.tasks, func(k domain.Task) bool {
-		return k.ParentID != nil && *k.ParentID == parent && (!open || k.Status.Open())
+		return k.ParentID != nil && *k.ParentID == parent && (!open || k.Status.Open() && k.DeletedAt == nil)
 	})
 }
 

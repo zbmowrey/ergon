@@ -96,6 +96,14 @@ func (s *Store) TaskForUpdate(ctx context.Context, id uuid.UUID) (domain.Task, e
 	return s.Task(ctx, id)
 }
 
+// LockTaskKey does nothing, for the same reason.
+func (s *Store) LockTaskKey(context.Context, uuid.UUID) error { return nil }
+
+// ParentTask is Task, for the same reason.
+func (s *Store) ParentTask(ctx context.Context, id uuid.UUID) (domain.Task, error) {
+	return s.Task(ctx, id)
+}
+
 // UpdateTask writes a copy of t over the stored task with its id. Like the database it refuses
 // an external_ref another task holds; the key is not kept.
 func (s *Store) UpdateTask(_ context.Context, t domain.Task) error {

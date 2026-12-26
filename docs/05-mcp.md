@@ -297,19 +297,19 @@ Columns: **Tool**; **Who** (capability, or the role in the row, as in section 16
 | `question_answer` | admin; relay with `on_behalf_of`; a risky question: no token with the owner's passkey on (02#11.1) | D | **`question`**, **`answer`** (the owner's words, verbatim), `chosen_option`, `revision` (bool, Q-6), `on_behalf_of` | `question` (as `question_ask`), `task` |
 | `question_withdraw` | the asker; produce | D | **`question`**, **`note`** | `question` (as `question_ask`), `task` |
 | `task_decide_approval` | admin; relay with `on_behalf_of`; no token with the owner's passkey on (02#11.1) | D | **`task`**, **`decision`** (`approved` or `declined`), `note` (the owner's words), `on_behalf_of` | `task` |
-| `review_accept` | admin; relay with `on_behalf_of`; produce if not the holder | D | **`task`**, `note`, `on_behalf_of` | `task` |
+| `review_accept` | admin; relay with `on_behalf_of`; produce if not the holder | D | **`task`**, `note`, `on_behalf_of`. Refused `open_children` over an open child (PC-4) | `task` |
 | `review_request_changes` | as `review_accept` | D | **`task`**, **`note`**, `on_behalf_of` | `task` |
 
 ### 7.4 Queue and attempts (Consumer)
 
 | Tool | Who | Hint | Input | Returns |
 |---|---|---|---|---|
-| `queue_claim` | consume; dispatch to name another `holder` | D | `lane` (required unless `task` is given, CL-3), `include_accepted` (LN-2), `task` (claim this one, CL-3), `holder`, `worker_label`, `session_ref`, `model`, `max_bytes` and `format` (as `task_bundle`) | Nothing eligible: `{claimed: false, eligible_count: 0, waiting}` (not an error; `waiting` counts the ready tasks that cannot be claimed yet, by why). Else `claimed: true`, `accepted` (bool), `attempt`, `task`, `lease` and `notices` as in AttemptAnswer, and `bundle` (Bundle), or with `format: "brief"` `brief` (the Markdown brief, a string) in its place (FX-22) |
+| `queue_claim` | consume; dispatch to name another `holder` | D | `lane` (required unless `task` is given, CL-3), `include_accepted` (LN-2), `task` (claim this one, CL-3), `holder`, `worker_label`, `session_ref`, `model`, `max_bytes` and `format` (as `task_bundle`) | Nothing eligible: `{claimed: false, eligible_count: 0, waiting}` (not an error; `waiting` counts the ready tasks that cannot be claimed yet, by why, among the first 200 ready tasks only). Else `claimed: true`, `accepted` (bool), `attempt`, `task`, `lease` and `notices` as in AttemptAnswer, and `bundle` (Bundle), or with `format: "brief"` `brief` (the Markdown brief, a string) in its place (FX-22) |
 | `attempt_start` | the attempt's actors | D | **`attempt`**, `worker_label`, `session_ref`, `model` | AttemptAnswer |
 | `attempt_heartbeat` | the attempt's actors | D | **`attempt`**, `progress_note` | AttemptAnswer |
 | `attempt_nudge` | dispatch | A | **`attempt`**, **`kind`** (`probe` or `nudge`), `note` | AttemptAnswer |
 | `attempt_release` | the attempt's actors; produce with `force` | D | **`attempt`**, **`reason`**, `force` | AttemptAnswer |
-| `attempt_finish` | the attempt's actors | D | **`attempt`**, **`outcome`** (`done`, `partial`, `blocked`, `failed`), **`summary`**, `changed`, `commits`, `verified` (required for `done` when the task has `verification`, R-2), `findings`, `next`, `result_raw`, `blocked_on` (usage is not taken here: record it with `attempt_record_usage`, W4-04f) | AttemptAnswer, its `attempt` with the result fields |
+| `attempt_finish` | the attempt's actors | D | **`attempt`**, **`outcome`** (`done`, `partial`, `blocked`, `failed`), **`summary`**, `changed`, `commits`, `verified` (required for `done` when the task has `verification`, R-2; `done` over an open child is refused `open_children`, `partial` is not, PC-4), `findings`, `next`, `result_raw`, `blocked_on` (usage is not taken here: record it with `attempt_record_usage`, W4-04f) | AttemptAnswer, its `attempt` with the result fields |
 | `attempt_record_usage` | the attempt's actors; produce | A | **`attempt`**, any usage field of 10.3 | AttemptAnswer, its `attempt` with the usage fields and, once finished, the result fields |
 
 ### 7.5 Holds (dispatcher)
@@ -335,7 +335,7 @@ All need `read`; all carry `readOnlyHint: true`. Default and maximum sizes are i
 
 | Tool | Input | Returns |
 |---|---|---|
-| `task_get` | **`task`**; `view` (`summary`, or `full`, the default: W2-37a); `include` (with `full`; as built: any of `comments`, `attachments`, `links`, `questions`, `children`, the first 50 of each, comments within 32 KB as in `comment_list`. The tool's input schema does not name `questions`; the server takes it) | TaskSummary, or TaskFull. Unknown key: `not_found` with up to 3 close keys (P-20) |
+| `task_get` | **`task`**; `view` (`summary`, or `full`, the default: W2-37a); `include` (with `full`; as built: any of `comments`, `attachments`, `links`, `questions`, `children`, the first 50 of each, comments within 32 KB as in `comment_list`; the output schema names each question as an object, as a `question_list` row, to keep within the budget of section 9.1) | TaskSummary, or TaskFull. Unknown key: `not_found` with up to 3 close keys (P-20) |
 | `task_list` | Filters, all optional and combined with AND: `status` (list), `status_group` (`backlog`, `queued`, `active`, `waiting`, `closed` or `open`; default `open`), `lane`, `tags` (all of), `project`, `repo`, `area`, `type`, `priority`, `reasoning_effort`, `agent_kind` (W2-34b), `holder`, `parent`, `flag`, `attention`, `waiting_on_owner`, `created_after`, `created_before`, `updated_after`, `due_before`; `order` (default the one list of 13.5; or `updated_at`, `created_at`, `age_in_status`, `due_at`, each with `direction`); `fields` (extra fields on each row); `limit`; `cursor` | Page of TaskRow. Soft-deleted tasks (PQ-2) are left out; there is no `deleted` argument (FX-26) |
 | `task_search` | **`q`**; `status`; `status_group` (default `open`); `lane`; `project`; `tags`; `created_after`; `limit` (W3-06c) | `{items, truncated}`: rows of `{key, title, status, project, lane, updated_at, score, matched_field, snippet}`, best first; `snippet` at most 200 characters; under 4,000 characters unless `limit` is named. Soft-deleted tasks are left out |
 | `task_bundle` | **`task`**; `max_bytes`; `format` (`json`, default, or `brief`) | Bundle (section 9.3), or with `brief` the same bundle as one Markdown document (9.3, FX-23) |

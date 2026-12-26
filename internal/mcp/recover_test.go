@@ -48,11 +48,12 @@ func TestAPanicInOneCallLeavesTheServerUp(t *testing.T) {
 	var fail func() any
 	h := harness.NewCore(t, func(p *ops.Ports) { p.Actors = panickyActors{p.Actors, &fail} })
 	var outcomes []string
-	observed := cfg
+	harness.SignIn(t, h, harness.CountingID(900))
+	observed := agentConfig(t, harness.NewCore(t)) // the guard reads no actor that panics
 	observed.OnTool = func(tool, outcome string) { outcomes = append(outcomes, tool+" "+outcome) }
 	srv := httptest.NewServer(mcp.New(h.Core, observed))
 	t.Cleanup(srv.Close)
-	cs := session(t, srv.URL, "t")
+	cs := session(t, srv.URL, agentToken)
 	log := captureLog(t)
 
 	for _, c := range []struct {
@@ -106,7 +107,7 @@ func (u panickyUnit) Do(ctx context.Context, fn func(ctx context.Context) error)
 // the same key then does the work once.
 func TestAWriteThatPanicsLeavesNothing(t *testing.T) {
 	var armed bool
-	cs, h, err := connect(t, "t", func(p *ops.Ports) { p.Unit = panickyUnit{p.Unit, &armed} })
+	cs, h, err := connect(t, agentToken, func(p *ops.Ports) { p.Unit = panickyUnit{p.Unit, &armed} })
 	if err != nil {
 		t.Fatal(err)
 	}

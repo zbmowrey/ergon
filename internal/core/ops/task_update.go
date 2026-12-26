@@ -35,7 +35,8 @@ type TaskUpdated struct {
 func (c *Core) UpdateTask(ctx context.Context, caller domain.Caller, in TaskUpdate) (TaskUpdated, error) {
 	out, err := write(ctx, c, caller, writeOp[TaskUpdate, *TaskUpdated]{
 		op: OpTaskUpdate, in: in, validate: checkTaskUpdate,
-		body: underGraph(c, func(in TaskUpdate) bool { return namesParent(in.Fields) }, c.updateTask(caller)),
+		body: underGraph(c, func(in TaskUpdate) bool { return names(in.Fields, fieldParentID) }, // null too: loops relies on it
+			underOrder(c, func(in TaskUpdate) bool { return names(in.Fields, "priority") || names(in.Fields, fieldExternalRef) }, c.updateTask(caller))),
 	})
 	if err != nil {
 		return TaskUpdated{}, err
@@ -56,7 +57,7 @@ func checkTaskUpdate(in TaskUpdate) error {
 // updateTask answers a pointer whose task the effect names, so it gets the event's seq (record).
 func (c *Core) updateTask(caller domain.Caller) func(context.Context, TaskUpdate, time.Time) (*TaskUpdated, []effect, error) {
 	return func(ctx context.Context, in TaskUpdate, now time.Time) (*TaskUpdated, []effect, error) {
-		before, err := c.taskForUpdate(ctx, in.Task)
+		before, err := c.taskToUpdate(ctx, in)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -192,6 +193,9 @@ func (c *Core) updatable(ctx context.Context, caller domain.Caller, before, afte
 	if err := c.reparent(ctx, before, after); err != nil {
 		return err
 	}
+	if err := c.regroup(ctx, before, after); err != nil {
+		return err
+	}
 	if newValue(before.ExternalRef, after.ExternalRef) {
 		if err := c.refFree(ctx, after.ExternalRef); err != nil {
 			return err
@@ -234,6 +238,35 @@ func (c *Core) guardedMove(ctx context.Context, caller domain.Caller, l domain.L
 		Code: domain.CodeForbidden, Capability: domain.CapRelay,
 		Detail: "lane " + l.Key + " is guarded: moving a task into it needs the owner's consent, admin or relay on_behalf_of the owner (LN-3)",
 	}
+}
+
+// taskToUpdate is taskForUpdate with the lock that task.update's fields need.
+func (c *Core) taskToUpdate(ctx context.Context, in TaskUpdate) (domain.Task, error) {
+	if names(in.Fields, fieldExternalRef) {
+		t, err := c.task(ctx, in.Task)
+		if err == nil && !c.loops(ctx, t.ID, in.Fields) {
+			err = c.ports.Tasks.LockTaskKey(ctx, t.ID)
+		}
+		if err != nil {
+			return domain.Task{}, err
+		}
+	}
+	return c.taskForUpdate(ctx, in.Task)
+}
+
+// loops says the fields put task t under a task below it, which reparent refuses (PC-1). It never
+// writes external_ref, and with the lock for that it would wait for a child that waits for it.
+func (c *Core) loops(ctx context.Context, t uuid.UUID, fields domain.Input) bool {
+	id, ok := fields[fieldParentID].(uuid.UUID)
+	if !ok {
+		return false
+	}
+	parent, err := c.ports.Tasks.Task(ctx, id)
+	if err == nil { // else reparent answers it
+		err = c.placeUnder(ctx, t, parent, 0)
+	}
+	r, refused := domain.RefusalOf(err)
+	return refused && r.Code == domain.CodeCycle
 }
 
 // taskForUpdate reads the task ref names under its row lock, with its key.

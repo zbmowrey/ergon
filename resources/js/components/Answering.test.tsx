@@ -20,8 +20,10 @@ const question = (extra: Partial<Question> = {}): Question => ({
     answer: null,
     chosen_option: null,
     answered_by: null,
+    answered_at: null,
     withdrawn_note: null,
     created_at: '2026-12-15T09:00:00Z',
+    closed_at: null,
     task: { key: 'ERG-9', title: 'Pick a way', status: 'needs_owner' },
     ...extra,
 });

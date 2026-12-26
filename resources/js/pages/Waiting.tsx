@@ -7,6 +7,7 @@ import type { Questions } from '../components/Answering';
 import WaitingLists, { type Decide, type Section } from '../components/WaitingLists';
 import { useLive } from '../lib/live';
 import { passkeyProblem, signDecision } from '../lib/passkey';
+import { useRefusal } from '../lib/refusal';
 import type { Counts } from '../lib/statuses';
 
 interface Props {
@@ -54,7 +55,8 @@ export default function Waiting({ views, counts, stuck, approvals, review, quest
         );
     };
     const done = typeof flash.done === 'string' ? flash.done : '';
-    const problem = unsigned || (typeof flash.problem === 'string' ? flash.problem : '');
+    const refused = useRefusal();
+    const problem = unsigned || refused;
 
     return (
         <>

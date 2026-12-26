@@ -11,6 +11,7 @@ import (
 	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/harness"
 	"github.com/zbmowrey/ergon/internal/mcp"
+	"github.com/zbmowrey/ergon/internal/transport"
 )
 
 // goldenPath is the MCP contract: the tools/list answer for the full capability set (05#16, D6).
@@ -49,8 +50,7 @@ func TestToolsListIsWithinItsBudget(t *testing.T) {
 // from 64 KB, which attempt_finish crossed; W4-11c from 80 KB, which attempt_record_usage crossed).
 func TestToolsListForAReadTokenIsWithinItsBudget(t *testing.T) {
 	h := harness.NewCore(t)
-	c := cfg
-	c.Verify = h.Authenticate
+	c := transport.Config{Verify: h.Authenticate}
 	srv := httptest.NewServer(mcp.New(h.Core, c))
 	t.Cleanup(srv.Close)
 	read := []domain.Capability{domain.CapRead}

@@ -33,8 +33,8 @@ type Subject struct {
 	Passkeys    ops.PasskeyStore
 }
 
-// Run runs the contract suite. newSubject returns a store with no rows; it is called once per
-// case.
+// Run runs the contract suite, its cases in parallel. newSubject returns a store with no rows; it is
+// called once per case.
 func Run(t *testing.T, newSubject func(t *testing.T) Subject) {
 	t.Helper()
 	cases := []struct {
@@ -65,7 +65,10 @@ func Run(t *testing.T, newSubject func(t *testing.T) Subject) {
 	cases = append(cases, eventCases...)
 	cases = append(cases, coreCases...)
 	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) { c.fn(t, newSubject(t)) })
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			c.fn(t, newSubject(t))
+		})
 	}
 }
 

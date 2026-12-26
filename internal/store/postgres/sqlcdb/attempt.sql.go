@@ -206,6 +206,17 @@ func (q *Queries) GetAttempt(ctx context.Context, id uuid.UUID) (Attempt, error)
 	return i, err
 }
 
+const hasChild = `-- name: HasChild :one
+SELECT EXISTS (SELECT 1 FROM tasks WHERE parent_id = $1::uuid)
+`
+
+func (q *Queries) HasChild(ctx context.Context, parent uuid.UUID) (bool, error) {
+	row := q.db.QueryRowContext(ctx, hasChild, parent)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const insertAttempt = `-- name: InsertAttempt :exec
 INSERT INTO attempts (
 id, task_id, number, state, outcome, claimed_by, holder, worker_label, session_ref, agent_kind, model,

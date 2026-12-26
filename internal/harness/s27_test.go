@@ -16,7 +16,7 @@ func fileRef(t *testing.T, s surface, title, ref, key string) outcome {
 		body: `{"title":"` + title + `","external_ref":"` + ref + `"}`,
 		args: map[string]any{"title": title, "external_ref": ref},
 	}
-	return s.do(t, cfg.Token, c)
+	return s.do(t, agentToken, c)
 }
 
 // S-27 criterion 1 on both surfaces: a filing replayed after its idempotency key has expired

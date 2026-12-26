@@ -10,7 +10,7 @@ import (
 // TestTaskGetNamesTheToolsTheBundleNames: available_operations are tool names on MCP (05#5.6), the
 // same from task_get and task_bundle; include=comments adds the comments.
 func TestTaskGetNamesTheToolsTheBundleNames(t *testing.T) {
-	cs, _, err := connect(t, "t")
+	cs, _, err := connect(t, agentToken)
 	if err != nil {
 		t.Fatal(err)
 	}

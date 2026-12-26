@@ -15,7 +15,6 @@ import (
 // there is the budget times five; the 200 ms is met without it.
 func TestC17_AC3_APeekOver1000TasksIsQuick(t *testing.T) {
 	pool := scratchSchema(t)
-	pool.SetMaxIdleConns(filers)
 	core := newCore(t, pool)
 	ctx := context.Background()
 	c := domain.Caller{ActorID: actor, Surface: domain.SurfaceAPI}
@@ -25,7 +24,7 @@ func TestC17_AC3_APeekOver1000TasksIsQuick(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	fileReady(t, core, 1000, lanes...)
+	fileReady(t, pool, core, 1000, lanes...)
 	start := time.Now() // ast-grep-ignore: pl2-clock-port -- a wall-clock measure of the answer's speed, not core time
 	got, err := core.PeekQueue(ctx, c, ops.QueuePeek{})
 	took := time.Since(start) // ast-grep-ignore: pl2-clock-port -- the same measure

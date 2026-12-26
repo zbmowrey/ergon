@@ -65,6 +65,45 @@ func TestSplitRefusesACycleAndAChainTooDeep(t *testing.T) {
 	}
 }
 
+// A change of external_ref takes the task's full row lock first (01#7.3); when it cannot, nothing changes.
+func TestAnExternalRefChangeLocksTheKey(t *testing.T) {
+	fail := ""
+	h, agent := closing(t, &fail)
+	task := filed(t, h, agent, domain.Input{"title": "task"})
+	fail = "LockTaskKey"
+	if _, err := update(h, agent, task.Key, task.Version, domain.Input{"external_ref": "r"}); !errors.Is(err, errBroken) {
+		t.Errorf("a change of external_ref: %v", err)
+	}
+	if _, err := update(h, agent, task.Key, task.Version, domain.Input{"title": "other"}); err != nil {
+		t.Errorf("a change of the title: %v", err)
+	}
+}
+
+// A batch that cannot lock a task it names files nothing (01#7.3).
+func TestABatchLocksTheTasksItNames(t *testing.T) {
+	fail := ""
+	h, agent := closing(t, &fail)
+	older := filed(t, h, agent, domain.Input{"title": "older"})
+	for _, it := range []domain.BatchItem{
+		{LocalName: "x", Fields: domain.Input{"title": "x"}, Parent: &older.Key},
+		{LocalName: "x", Fields: domain.Input{"title": "x", "parent_id": older.ID}},
+		{LocalName: "x", Fields: domain.Input{"title": "x"}, Links: []domain.BatchLink{{Kind: domain.LinkRelatedTo, To: older.Key}}},
+	} {
+		fail = "TaskForUpdate"
+		if _, err := h.CreateTaskBatch(context.Background(), agent, ops.TaskBatch{Items: []domain.BatchItem{it}}); !errors.Is(err, errBroken) {
+			t.Errorf("a batch that cannot lock the older task: %v", err)
+		}
+	}
+	fail = ""
+	if _, err := update(h, agent, "ERG-404", 1, domain.Input{"external_ref": "r"}); codeOf(err) != domain.CodeNotFound {
+		t.Errorf("a change of external_ref on no task: %v", err)
+	}
+	own := domain.Input{"external_ref": "r", "parent_id": older.ID}
+	if _, err := update(h, agent, older.Key, older.Version, own); codeOf(err) != domain.CodeCycle {
+		t.Errorf("a task put under itself: %v", err)
+	}
+}
+
 // A store failure while a parent or the levels below a task are read is the write's error; a parent
 // with an open attempt takes no child (PC-3).
 func TestSplitStoreFailuresAndAHeldParent(t *testing.T) {

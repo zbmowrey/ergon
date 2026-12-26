@@ -17,22 +17,32 @@ import (
 )
 
 // S-32's clauses that need a token of an actor other than the owner, which the black-box suite has
-// none of until credentials (W2-14; P2-f): the shell's core and database, and a REST handler whose
-// token speaks as that actor.
+// none of (P2-f): the shell's core and database, and a REST handler that takes the actor's credential.
 
-// asActor saves an agent with caps through the shell's core and returns a REST handler whose
-// token speaks as it.
-func asActor(ctx context.Context, t *testing.T, handle string, caps ...domain.Capability) (http.Handler, domain.Actor) {
+// asActor saves an agent with caps through the shell's core.
+func asActor(ctx context.Context, t *testing.T, handle string, caps ...domain.Capability) domain.Actor {
 	t.Helper()
 	in := ops.ActorSaveInput{Actor: domain.ActorSave{
 		Handle: handle, DisplayName: "Worker", Kind: domain.ActorAgent, AgentKind: new("claude-code"), Capabilities: caps,
 	}}
-	s := services.From(ctx)
-	saved, err := s.Core.SaveActor(ctx, ownerCaller, in)
+	saved, err := services.From(ctx).Core.SaveActor(ctx, ownerCaller, in)
 	if err != nil {
 		t.Fatalf("actor.save %s: %v", handle, err)
 	}
-	return rest.New(s.Core, transport.Config{Token: handle + "-token", Actor: saved.Actor.ID}), saved.Actor
+	return saved.Actor
+}
+
+// withCredential is asActor with a token of the actor's own, and the REST handler that takes it.
+func withCredential(ctx context.Context, t *testing.T, handle string, caps ...domain.Capability) (h http.Handler, token string) {
+	t.Helper()
+	core := services.From(ctx).Core
+	issued, err := core.IssueCredential(ctx, ownerCaller, ops.CredentialIssueInput{Credential: domain.CredentialIssue{
+		Actor: asActor(ctx, t, handle, caps...).Handle, Name: "s32", Scopes: caps,
+	}})
+	if err != nil {
+		t.Fatalf("credential.issue %s: %v", handle, err)
+	}
+	return rest.New(core, transport.Config{Verify: core.Authenticate}), issued.Secret
 }
 
 // call is one request: its method, path under the API's prefix and body.
@@ -56,15 +66,15 @@ func send(ctx context.Context, h http.Handler, token string, c call) int {
 
 func TestS32_AC3_ADisabledActorsTokenStopsWorking(t *testing.T) {
 	ctx := surfaces(t).Context()
-	h, worker := asActor(ctx, t, "s32-ac3-worker", domain.CapRead)
-	if code := send(ctx, h, "s32-ac3-worker-token", call{http.MethodGet, "/actors/me", ""}); code != http.StatusOK {
+	h, token := withCredential(ctx, t, "s32-ac3-worker", domain.CapRead)
+	if code := send(ctx, h, token, call{http.MethodGet, "/actors/me", ""}); code != http.StatusOK {
 		t.Fatalf("before: %d", code)
 	}
-	if _, err := services.From(ctx).Core.DisableActor(ctx, ownerCaller, ops.ActorDisableInput{Handle: worker.Handle}); err != nil {
+	if _, err := services.From(ctx).Core.DisableActor(ctx, ownerCaller, ops.ActorDisableInput{Handle: "s32-ac3-worker"}); err != nil {
 		t.Fatal(err)
 	}
 	for _, path := range []string{"/actors/me", "/tasks/ERG-1", "/events"} {
-		if code := send(ctx, h, "s32-ac3-worker-token", call{http.MethodGet, path, ""}); code != http.StatusForbidden {
+		if code := send(ctx, h, token, call{http.MethodGet, path, ""}); code != http.StatusUnauthorized {
 			t.Errorf("GET %s with the disabled actor's token: %d", path, code)
 		}
 	}
@@ -73,7 +83,7 @@ func TestS32_AC3_ADisabledActorsTokenStopsWorking(t *testing.T) {
 func TestS32_AC5_AnActorWithoutAdminChangesNoSetUp(t *testing.T) {
 	ctx := surfaces(t).Context()
 	s := services.From(ctx)
-	h, _ := asActor(ctx, t, "s32-ac5-producer", domain.CapRead, domain.CapProduce, domain.CapConsume, domain.CapDispatch, domain.CapRelay)
+	h, token := withCredential(ctx, t, "s32-ac5-producer", domain.CapRead, domain.CapProduce, domain.CapConsume, domain.CapDispatch, domain.CapRelay)
 	before, err := s.Core.ListEvents(ctx, ownerCaller, ops.EventFilter{})
 	if err != nil {
 		t.Fatal(err)
@@ -84,7 +94,7 @@ func TestS32_AC5_AnActorWithoutAdminChangesNoSetUp(t *testing.T) {
 		{http.MethodPut, "/lanes/s32-ac5-lane", `{"name":"Lane"}`},
 		{http.MethodPost, "/lanes/any/archive", ""},
 	} {
-		if code := send(ctx, h, "s32-ac5-producer-token", c); code != http.StatusForbidden {
+		if code := send(ctx, h, token, c); code != http.StatusForbidden {
 			t.Errorf("%s %s without admin: %d", c.method, c.path, code)
 		}
 	}

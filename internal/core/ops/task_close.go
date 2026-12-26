@@ -68,7 +68,7 @@ func (c *Core) ReopenTask(ctx context.Context, caller domain.Caller, in TaskReop
 			if t.Status.Open() {
 				return m, nil // the table refuses it
 			}
-			err := c.underOpen(ctx, t)
+			err := c.underOpen(ctx, t, domain.StatusInbox)
 			if err == nil && in.Ready {
 				m.Facts, err = c.readyFacts(ctx, t)
 			}
@@ -194,12 +194,18 @@ func (c *Core) readyFacts(ctx context.Context, t *domain.Task) (domain.ReadyFact
 		i := slices.IndexFunc(lanes, func(l domain.Lane) bool { return l.Key == *t.Lane })
 		f.LaneArchived = i >= 0 && lanes[i].ArchivedAt != nil
 	}
-	children, err := c.ports.Tasks.ListTasks(ctx, TaskListQuery{Query: domain.TaskQuery{
-		Filter: domain.TaskFilter{Parent: &t.ID, IncludeClosed: true}, Sort: domain.TaskSort{Key: domain.SortOrder},
-	}, Limit: 1})
-	f.HasChildren = len(children) > 0
-	if err == nil {
+	var err error
+	if f.HasChildren, err = c.hasChild(ctx, t.ID, domain.DeletedExclude); err == nil {
 		f.OpenBlockingQuestions, err = c.openBlocking(ctx, t.ID)
 	}
 	return f, err
+}
+
+// hasChild says whether task id is a parent by its children, open or closed (PC-1); deleted says
+// whether a deleted one counts.
+func (c *Core) hasChild(ctx context.Context, id uuid.UUID, deleted domain.Deleted) (bool, error) {
+	children, err := c.ports.Tasks.ListTasks(ctx, TaskListQuery{Query: domain.TaskQuery{
+		Filter: domain.TaskFilter{Parent: &id, IncludeClosed: true, Deleted: deleted}, Sort: domain.TaskSort{Key: domain.SortOrder},
+	}, Limit: 1})
+	return len(children) > 0, err
 }

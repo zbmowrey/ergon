@@ -346,22 +346,46 @@ SELECT pg_advisory_xact_lock(7210469003)
 `
 
 // OR-1 to OR-3: writes that give a task an ordinal take this lock for their transaction, so two
-// of them never read the same neighbours and pick one place. The key is a constant of its own.
+// of them never read the same neighbours and pick one place. So do writes that give a task a new
+// external_ref (01#7.3). The key is a constant of its own.
 func (q *Queries) LockOrder(ctx context.Context) error {
 	_, err := q.db.ExecContext(ctx, lockOrder)
 	return err
 }
 
+const lockParent = `-- name: LockParent :exec
+SELECT id FROM tasks WHERE id = (SELECT c.parent_id FROM tasks c WHERE c.id = $1) FOR KEY SHARE
+`
+
+// The key share that the foreign key to the parent takes when last_event_seq is set, taken before
+// event_counter: it waits for a pull of the parent and for a change of its external_ref.
+func (q *Queries) LockParent(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, lockParent, id)
+	return err
+}
+
 const lockTask = `-- name: LockTask :one
-SELECT id FROM tasks WHERE id = $1 FOR UPDATE
+SELECT id FROM tasks WHERE id = $1 FOR NO KEY UPDATE
 `
 
 // Takes the task's row lock until the transaction ends, so two writers of one task go one at a time.
+// NO KEY: the foreign keys of other rows to this one (a child, a link) are still checked at once, so
+// a write to a child, which holds event_counter by then, never waits for a write to its parent.
 func (q *Queries) LockTask(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
 	row := q.db.QueryRowContext(ctx, lockTask, id)
 	var id_2 uuid.UUID
 	err := row.Scan(&id_2)
 	return id_2, err
+}
+
+const lockTaskKey = `-- name: LockTaskKey :exec
+SELECT id FROM tasks WHERE id = $1 FOR UPDATE
+`
+
+// external_ref is unique, so changing it needs the full row lock; it is taken at once and not grown into.
+func (q *Queries) LockTaskKey(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, lockTaskKey, id)
+	return err
 }
 
 const nearestTaskNumbers = `-- name: NearestTaskNumbers :many
@@ -452,6 +476,17 @@ func (q *Queries) OrdinalBelow(ctx context.Context, arg OrdinalBelowParams) (str
 	var column_1 string
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const shareTaskKey = `-- name: ShareTaskKey :exec
+SELECT id FROM tasks WHERE id = $1 FOR KEY SHARE
+`
+
+// What filing a child takes on the parent before it reads it: a pull holds FOR UPDATE and skips a
+// task that is shared, so the child sees the claim or the pull, looking again, the child (PC-3).
+func (q *Queries) ShareTaskKey(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, shareTaskKey, id)
+	return err
 }
 
 const taskIDByExternalRef = `-- name: TaskIDByExternalRef :one

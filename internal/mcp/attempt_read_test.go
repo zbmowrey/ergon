@@ -7,7 +7,7 @@ import (
 
 // attempt_get and attempt_list refuse what is not valid as tool errors (W4-05).
 func TestAttemptReadsRefuseBadArguments(t *testing.T) {
-	cs, _, err := connect(t, "t")
+	cs, _, err := connect(t, agentToken)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -3,6 +3,7 @@ import { Head, usePage } from '@inertiajs/react';
 import Frame from '../components/Frame';
 import ThresholdTable, { type ThresholdSection } from '../components/ThresholdTable';
 import { useLive } from '../lib/live';
+import { useRefusal } from '../lib/refusal';
 import type { Counts } from '../lib/statuses';
 
 interface Props {
@@ -16,7 +17,7 @@ export default function Settings({ counts, stuck, thresholds }: Props) {
     const live = useLive();
     const { flash } = usePage();
     const done = typeof flash.done === 'string' ? flash.done : '';
-    const problem = typeof flash.problem === 'string' ? flash.problem : '';
+    const problem = useRefusal();
 
     return (
         <>

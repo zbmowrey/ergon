@@ -421,8 +421,8 @@ the constraints make a bug there a refused write and not a corrupt row.
 - **Read committed, with the task row as the lock** (AR-07). Every write that touches a task
   locks that task's row first, then reads and decides. So two writes to one task run one after
   the other, and `version`, the single open attempt and the transition table hold without a
-  stricter isolation level. An operation on several tasks (a batch, a cascade) locks them in id
-  order.
+  stricter isolation level. An operation on several tasks (a batch, a cascade) is under the
+  graph lock, so two of them never cross.
 - **Claim** (rules CL-1, CL-2, CL-4). One statement picks the first eligible task in the order of
   13.5 for the lane, locking it and **skipping rows that are locked**; the same transaction
   inserts the attempt, moves the task and writes the event. Eligibility is in the statement's
@@ -435,6 +435,29 @@ the constraints make a bug there a refused write and not a corrupt row.
 - **Graph edits** (`depends_on` links, parents) take one advisory lock for the instance before
   they check for a cycle, so that two edits made at the same moment cannot each pass the check and
   together close a loop (I-13).
+- **The graph lock comes first** in these writes: filing, moving, reopening and restoring a child, a
+  batch, `task.close`, `task.drop`, `review.accept`, a finish with outcome `done`, a claim by
+  name and a heartbeat that revives an attempt. They take it before any row, so a write that waits
+  for it holds nothing (PC-2, PC-3, PC-4, PC-7; ERG-2433, ERG-2525). A heartbeat learns only from
+  the rows that it revives, so it then ends its transaction and runs again under the lock
+  (ERG-2603). `link.add` takes it before it writes. A pull does not take it: filing a child takes
+  the parent's key share before it reads the parent, which waits for a pull of it; a pull skips a
+  task that is shared, and once it holds a task it looks again for a child filed since its
+  statement began.
+- **Then the order's lock, then rows, then tags, then the event counter** (ERG-2525). A write that
+  gives a task a place (filing, a batch, `task.move`, a new priority) takes the order's lock before
+  any row. So does a change of `external_ref`: two writes that give one at the same moment run one
+  after the other, and the second is refused `duplicate` (ERG-2603). A row lock comes with the key
+  share of the task's parent. Tags no task has used are added after every row is locked, in name
+  order: a batch locks the tasks it names and adds the tags of all its items before it files the
+  first.
+- **The row lock lets foreign keys through.** It is `FOR NO KEY UPDATE`: a write to a child ends
+  with a foreign key check on its parent while it holds the event counter (7.4), and with
+  `FOR UPDATE` that check waited for whoever wrote the parent, who waited for the counter.
+  Two writes still block it, a pull and a change of the parent's `external_ref` (a unique key), so
+  a write takes the key share on its task's parent before the counter. A change of `external_ref`
+  takes the full row lock from the start: one that grew into it deadlocked with `link.add`
+  (ERG-2525). A call that also puts the task under a task below it does not, as it is refused.
 
 ### 7.4 Event order
 
@@ -572,7 +595,7 @@ The names of operations are those of `02-domain-model.md` section 16. Route and 
 5. **If the worker goes silent**, reads show the lease as late and then expired at once, from the
    clock. Within 30 seconds the tick ends the attempt and returns the task to `ready` (CL-8).
    A late call from the old holder is refused by the attempt id and recorded (CL-9), or revives
-   the attempt if nobody else took the task (CL-10). All of that is decided in the core under the
+   the attempt if nobody else took the task (CL-10; not by a heartbeat once the task is a parent). All of that is decided in the core under the
    task's row lock.
 
 ### 9.3 Observer: watch, open, step in
