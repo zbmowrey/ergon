@@ -1,8 +1,9 @@
-import { Head, router, usePage } from '@inertiajs/react';
+import { Head, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 
 import Frame from '../components/Frame';
 import TodayView from '../components/TodayView';
+import { reload } from '../lib/background';
 import { reloadView, useLive } from '../lib/live';
 import type { Counts } from '../lib/statuses';
 import type { TodayPage } from '../lib/today';
@@ -21,7 +22,7 @@ const FRAME = ['counts', 'stuck', 'seq'];
 export default function Today({ counts, stuck, today }: Props) {
     // A past day does not change by itself: its refresh reads the frame's counts only.
     const past = today.day.date !== '' && !today.day.is_today;
-    const live = useLive({ refetch: past ? (h) => router.reload({ only: FRAME, ...h }) : reloadView });
+    const live = useLive({ refetch: past ? (h) => reload({ only: FRAME, ...h }) : reloadView });
     const { url } = usePage();
     const [now, setNow] = useState(() => new Date());
     useEffect(() => {

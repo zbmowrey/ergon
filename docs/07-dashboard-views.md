@@ -346,6 +346,10 @@ signal of `task_id`, `action`, `seq` and `task_version` (rule E-8):
   the owner is editing. A conflicting change to an open edit is handled by section 9.2.
 - **LV-7 Hidden tab.** A tab the browser reports hidden stops the 30-second refetch and handles
   signals by marking the view stale; when it is shown again it refetches once.
+- **LV-8 A refetch never answers a form.** A refused form's words wait in the session for the form's
+  own page read. Every refetch says it is one (`X-Ergon-Background`), and the server saves nothing to
+  the session for it but the time of last use. So a refetch that lands between the refusal and that
+  read cannot use the refusal up, and the editor stays open with the owner's text (O-15 criterion 3).
 
 ## 7. Slow and stuck
 

@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import FilterBar from '../components/FilterBar';
 import FlowView from '../components/FlowView';
 import Frame from '../components/Frame';
+import { reload } from '../lib/background';
 import type { FlowPage } from '../lib/flow';
 import { useLive } from '../lib/live';
 import type { Counts } from '../lib/statuses';
@@ -28,7 +29,7 @@ export default function Flow({ counts, stuck, flow, lanes, tags }: Props) {
     const filters = filtersFrom(search);
     useEffect(() => {
         const timer = window.setInterval(
-            () => router.reload({ only: ['flow', 'counts', 'stuck'], preserveUrl: true }),
+            () => reload({ only: ['flow', 'counts', 'stuck'], preserveUrl: true }),
             REFRESH_MS,
         );
         return () => window.clearInterval(timer);

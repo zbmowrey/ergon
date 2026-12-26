@@ -1,3 +1,5 @@
+import { BACKGROUND } from './background';
+
 // Replay on reconnect (07#6 LV-5, W5-13). The view was read at a seq (the frame's seq prop); when
 // the socket comes back the page asks the server how many events came after it.
 
@@ -21,7 +23,7 @@ export function replayAction(gap: Gap | null): 'none' | 'refetch' | 'reload' | '
 export async function readGap(seq: number, get: typeof fetch = fetch): Promise<Gap | null> {
     try {
         const res = await get('/frame/since?seq=' + seq, {
-            headers: { Accept: 'application/json' },
+            headers: { Accept: 'application/json', ...BACKGROUND },
             credentials: 'same-origin',
         });
         return res.ok ? ((await res.json()) as Gap) : null;

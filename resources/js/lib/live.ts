@@ -2,6 +2,7 @@ import { router, usePage } from '@inertiajs/react';
 import { echo, useConnectionStatus } from '@laravel/echo-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { reload } from './background';
 import { readGap, replayAction } from './replay';
 import { browserTimers, REFETCH_EVERY_MS, Settler } from './settle';
 import { refetchHandlers, type Trouble, type VisitHandlers } from './trouble';
@@ -40,7 +41,7 @@ export interface LiveOptions {
 }
 
 /** Reloads every prop of the page, keeping its scroll and state. */
-export const reloadView = (h?: VisitHandlers): void => router.reload(h);
+export const reloadView = (h?: VisitHandlers): void => reload(h);
 
 /** The client hook of 06#6 and 07#6: connection state, the not-live marker and the view's refetch. */
 export function useLive({ refetch = reloadView }: LiveOptions = {}): LiveState {
@@ -109,7 +110,7 @@ export function useLive({ refetch = reloadView }: LiveOptions = {}): LiveState {
                 void readGap(from).then((gap) => {
                     const what = replayAction(gap);
                     if (what === 'behind') setTrouble({ kind: 'behind', since: new Date() });
-                    else if (what === 'reload') router.reload(handlers);
+                    else if (what === 'reload') reload(handlers);
                     else if (what === 'refetch') refetchRef.current?.(handlers);
                 });
             }
@@ -120,14 +121,14 @@ export function useLive({ refetch = reloadView }: LiveOptions = {}): LiveState {
     const liveProps = Object.keys(page.liveProps ?? {});
     const reloadLive = useCallback(() => {
         if (liveProps.length > 0) {
-            router.reload({ only: liveProps });
+            reload({ only: liveProps });
         }
     }, [liveProps.join(',')]);
 
     const socketId = useCallback(() => echo().socketId() ?? null, []);
 
     const retry = useCallback(() => {
-        if (trouble?.kind === 'behind' || refetchRef.current === null) router.reload(handlers);
+        if (trouble?.kind === 'behind' || refetchRef.current === null) reload(handlers);
         else refetchRef.current(handlers);
     }, [trouble, handlers]);
 

@@ -13,6 +13,8 @@ export interface Trouble {
 /** The visit callbacks a refetch passes to Inertia so its failure is seen, not shown as Inertia's error page. */
 export interface VisitHandlers {
     onSuccess: () => void;
+    /** The read worked, and the page carries a refusal that waits for a form. */
+    onError: () => void;
     onNetworkError: () => boolean;
     onHttpException: () => boolean;
 }
@@ -28,6 +30,7 @@ export function refetchHandlers(
     };
     return {
         onSuccess: () => set(() => null),
+        onError: () => set(() => null),
         onNetworkError: () => fail('unreachable'),
         onHttpException: () => fail('server'),
     };

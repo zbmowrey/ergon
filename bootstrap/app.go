@@ -36,7 +36,7 @@ func Options() laravel.Options {
 			Bare:     routes.Bare,
 			Health:   "/up",
 		},
-		Middleware: func(m *laravel.Middleware, _ *config.Config) {
+		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
 			// Two global defaults would change REST and MCP requests before they reach the
 			// plain handlers (risk check B2, decision W1-08b): HandleCORS answers preflights and
 			// opens /api/* to every origin, and the browser never calls /api in v1 (AR-05,
@@ -54,6 +54,10 @@ func Options() laravel.Options {
 			m.Web.Prepend(services.TextUserAgent{})
 			m.Web.Prepend(services.PageMetrics{})
 			m.API.Prepend(services.PageMetrics{})
+
+			// A live reload must not use up a refusal that waits in the session for a form (LV-8).
+			keepSessions(m, cfg)
+			m.Web.Prepend(services.BackgroundReads{})
 
 			m.Web.Append(auth.Session[models.User]{})
 
@@ -77,6 +81,20 @@ func Options() laravel.Options {
 		Ticks:     commands.Ticks,
 
 		Services: laravel.BuildServices(services.New),
+	}
+}
+
+// keepSessions puts services.SessionKeeper around the store of the session middleware. The cookie
+// driver has no store and stays as it is.
+func keepSessions(m *laravel.Middleware, cfg *config.Config) {
+	table := ""
+	if cfg.Session.Driver == "database" && cfg.Session.Connection == "" {
+		table = cfg.Session.Table
+	}
+	for i, mw := range m.Web {
+		if start, ok := mw.(middleware.StartSession); ok && start.Store != nil {
+			m.Web[i] = middleware.StartSession{Store: services.SessionKeeper{Store: start.Store, Table: table}}
+		}
 	}
 }
 
