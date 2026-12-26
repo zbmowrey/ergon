@@ -344,9 +344,10 @@ signal of `task_id`, `action`, `seq` and `task_version` (rule E-8):
   view. Nothing missed while offline stays missing (O-06 criterion 4).
 - **LV-6 Never under the cursor.** A refetch does not move a row the owner is dragging or a field
   the owner is editing. A conflicting change to an open edit is handled by section 9.2.
-- **LV-6a Take turns with a save.** Both use the one session, so a refetch waits until a form post
-  and its answer are done, and a post waits for a refetch under way. Overlapping, the refetch could
-  write back the older session and lose the post's refusal, and the form closed as if saved (ERG-2410).
+- **LV-6a Take turns with a save.** Both use the one session, so in one tab a read of a page waits
+  until a form post and its answer are done, and a post waits up to 5 seconds for reads under way.
+  Overlapping, the read could write back the older session and lose the post's refusal, and the form
+  closed as if saved (ERG-2410). Two tabs can still overlap.
 - **LV-7 Hidden tab.** A tab the browser reports hidden stops the 30-second refetch and handles
   signals by marking the view stale; when it is shown again it refetches once.
 

@@ -66,6 +66,18 @@ describe('takeTurns', () => {
         expect(page.sent).toEqual(['gone', 'reload']);
     });
 
+    it('sends a post after the longest wait when a read hangs', async () => {
+        const turns = new Turns(5);
+        await turns.take('hung', false);
+        await expect(turns.take('post', true)).resolves.toBeUndefined();
+    });
+
+    it('keeps the turn of a visit that is sent on under its own id', async () => {
+        const turns = new Turns();
+        await turns.take('post', true);
+        await expect(turns.take('post', false)).resolves.toBeUndefined();
+    });
+
     it('lets the next go on when a visit is cancelled while it waits', async () => {
         const turns = new Turns();
         await turns.take('reload', false);

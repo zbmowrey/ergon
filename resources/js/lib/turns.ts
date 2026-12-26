@@ -6,19 +6,27 @@ import type { http } from '@inertiajs/react';
 
 const HEADER = 'X-Ergon-Turn';
 
+/** A save waits this long for reads under way, then goes: a read that hangs must not hold it for good. */
+export const WAIT_MAX_MS = 5000;
+
 /** Who may be under way: a write runs alone, reads run side by side; each waits for what came before it. */
 export class Turns {
     private readonly open = new Map<string, { write: boolean; done: Promise<void>; end: () => void }>();
 
+    constructor(private readonly maxMs = WAIT_MAX_MS) {}
+
     /** Resolves when the request may be sent. */
     async take(id: string, write: boolean): Promise<void> {
+        // A visit sent on under its own id (a redirect Inertia follows itself) still has its turn.
+        if (this.open.has(id)) return;
         const ahead = [...this.open.values()].filter((t) => write || t.write).map((t) => t.done);
         let end = () => {};
         const done = new Promise<void>((resolve) => {
             end = resolve;
         });
         this.open.set(id, { write, done, end });
-        await Promise.all(ahead);
+        const clear = Promise.all(ahead);
+        await (write ? Promise.race([clear, new Promise((resolve) => setTimeout(resolve, this.maxMs))]) : clear);
     }
 
     /** The request has ended, in any way: what waited for it goes on. */
