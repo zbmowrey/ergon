@@ -10,7 +10,6 @@ import (
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/harness"
-	"github.com/zbmowrey/ergon/internal/rest"
 )
 
 // TestO19_AC2_GetViewsListsEachViewWithItsQuery: GET /views lists the built-in views and the saved
@@ -18,7 +17,7 @@ import (
 // (/views/<slug>); a caller without read is refused, and only POST writes a view on REST (W6-03d).
 func TestO19_AC2_GetViewsListsEachViewWithItsQuery(t *testing.T) {
 	h := harness.NewCore(t)
-	a := api{t: t, h: rest.New(h.Core, cfg)}
+	a := asAgent(t, h)
 	at := domain.ViewsBuiltAt()
 	if err := h.Store.PutView(context.Background(), domain.View{
 		ID: uuid.New(), Slug: "opus-board", Name: "Opus board", Kind: domain.ViewBoard, Query: "lane=opus&tag=b%20c",

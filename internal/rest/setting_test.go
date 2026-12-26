@@ -10,8 +10,6 @@ import (
 	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
 	"github.com/zbmowrey/ergon/internal/harness"
-	"github.com/zbmowrey/ergon/internal/rest"
-	"github.com/zbmowrey/ergon/internal/transport"
 )
 
 // setting.set over REST: an admin changes a setting within its rule, audited by one event; the same
@@ -19,8 +17,8 @@ import (
 // is refused and nothing is written.
 func TestSettingSetIsAuditedAndKeepsToTheRule(t *testing.T) {
 	h := harness.NewCore(t)
-	owner := api{t: t, h: rest.New(h.Core, transport.Config{Token: "t", Actor: domain.OwnerActorID()})}
-	agent := api{t: t, h: rest.New(h.Core, cfg)}
+	owner := as(t, h, h, domain.OwnerActorID())
+	agent := asAgent(t, h)
 	put := func(a api, key, body string) *reply {
 		return a.do(http.MethodPut, "/api/v1/settings/"+key, "application/json", strings.NewReader(body))
 	}

@@ -8,14 +8,13 @@ import (
 
 	"github.com/zbmowrey/ergon/internal/core/ops"
 	"github.com/zbmowrey/ergon/internal/harness"
-	"github.com/zbmowrey/ergon/internal/rest"
 )
 
 // S-08 criterion 4 on REST: one read, GET /meta, returns every limit, the fields with theirs, and
 // the settings with their values.
 func TestS08_AC4_OneReadReturnsAllTheLimits(t *testing.T) {
 	h := harness.NewCore(t)
-	a := api{t: t, h: rest.New(h.Core, cfg)}
+	a := asAgent(t, h)
 	if err := h.Store.PutSetting(context.Background(), "lease.seconds", json.RawMessage("900"), harness.Epoch); err != nil {
 		t.Fatal(err)
 	}

@@ -18,7 +18,6 @@ import (
 func (a api) create(body string, header ...string) *reply {
 	a.t.Helper()
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/tasks", strings.NewReader(body))
-	req.Header.Set("Authorization", "Bearer t")
 	req.Header.Set("Content-Type", "application/json")
 	for i := 0; i+1 < len(header); i += 2 {
 		req.Header.Set(header[i], header[i+1])
@@ -81,7 +80,7 @@ func TestTaskRoutesRefuseAsProblems(t *testing.T) {
 
 func TestAKeyReplaysTheFirstAnswer(t *testing.T) {
 	h := harness.NewCore(t)
-	a := api{t: t, h: rest.New(h.Core, cfg)}
+	a := asAgent(t, h)
 	first := decode(t, a.create(`{"title":"once"}`, "Idempotency-Key", "k-1"))
 	again := a.create(`{"title":"once"}`, "Idempotency-Key", "k-1")
 	if again.StatusCode != http.StatusCreated || decode(t, again)["id"] != first["id"] {

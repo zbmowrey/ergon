@@ -36,8 +36,7 @@ func ownerTokens(t *testing.T, h harness.Core, n int) []string {
 // token of the same actor does not raise the rate; reads and writes count apart.
 func TestS08_AC2_AnActorsRateHoldsAcrossItsTokens(t *testing.T) {
 	h := harness.NewCore(t)
-	c := cfg
-	c.Verify = h.Authenticate
+	c := transport.Config{Verify: h.Authenticate}
 	c.Rates = transport.NewRates(h.Clock.Now, map[transport.Class]int{transport.ClassRead: 2, transport.ClassWrite: 1})
 	srv := rest.New(h.Core, c)
 	tokens := ownerTokens(t, h, 2)

@@ -21,15 +21,32 @@ import (
 	"github.com/zbmowrey/ergon/internal/transport"
 )
 
-var cfg = transport.Config{Token: "t", Actor: harness.CountingID(900)}
-
+// api is the API as one caller: h puts the caller's token on every request.
 type api struct {
 	t *testing.T
 	h http.Handler
 }
 
+// newAPI is the API on a fresh core as agent-0.
 func newAPI(t *testing.T, change ...func(*ops.Ports)) api {
-	return api{t: t, h: rest.New(harness.NewCore(t, change...).Core, cfg)}
+	return asAgent(t, harness.NewCore(t, change...))
+}
+
+func asAgent(t *testing.T, h harness.Core) api { return as(t, h, h, harness.CountingID(900)) }
+
+// as is h's API as actor, whose token by checks: h itself, or another core where h's own check would
+// refuse or fail before the call under test.
+func as(t *testing.T, h, by harness.Core, actor uuid.UUID) api {
+	t.Helper()
+	harness.SignIn(t, h, actor)
+	return withToken(t, rest.New(h.Core, transport.Config{Verify: by.Authenticate}), harness.SignIn(t, by, actor))
+}
+
+func withToken(t *testing.T, srv http.Handler, token string) api {
+	return api{t: t, h: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Header.Set("Authorization", "Bearer "+token)
+		srv.ServeHTTP(w, r)
+	})}
 }
 
 // reply is a response read whole: the recorder's body is in memory, so there is nothing to close.
@@ -54,7 +71,6 @@ func replyOf(t *testing.T, rec *httptest.ResponseRecorder) *reply {
 func (a api) do(method, path, contentType string, body io.Reader) *reply {
 	a.t.Helper()
 	req := httptest.NewRequest(method, path, body)
-	req.Header.Set("Authorization", "Bearer t")
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
 	}
@@ -174,7 +190,6 @@ func (slowTasks) Task(ctx context.Context, _ uuid.UUID) (domain.Task, error) {
 func TestADeadlinePassedIsUnavailable(t *testing.T) {
 	a := newAPI(t, func(p *ops.Ports) { p.Tasks = slowTasks{p.Tasks} })
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/tasks/"+harness.CountingID(1).String(), nil)
-	req.Header.Set("Authorization", "Bearer t")
 	ctx, cancel := context.WithTimeout(req.Context(), 0)
 	defer cancel()
 	rec := httptest.NewRecorder()

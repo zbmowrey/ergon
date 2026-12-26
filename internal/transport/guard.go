@@ -2,8 +2,6 @@ package transport
 
 import (
 	"context"
-	"crypto/sha256"
-	"crypto/subtle"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -16,31 +14,23 @@ import (
 // behaves the same under a test server, in the binary and behind any router. A missing bearer,
 // or one that speaks for no one (malformed, unknown, expired, revoked, a disabled actor's) gets
 // the same 401 problem with WWW-Authenticate: Bearer; only the detail differs (04#3.1, S-02
-// criterion 5). cfg.Token, when set, is compared by its SHA-256 in constant time and speaks as
-// cfg.Actor with no scopes: a seam for tests, which the binary never sets (W2-20); any other
-// bearer goes to cfg.Verify, the core's token verifier.
+// criterion 5). Every bearer goes to cfg.Verify, the core's token verifier.
 func Guard(cfg Config) func(http.Handler) http.Handler {
-	want := sha256.Sum256([]byte(cfg.Token))
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			token, ok := bearer(r.Header.Get("Authorization"))
-			got := sha256.Sum256([]byte(token))
-			var id domain.Identity
 			switch {
 			case !ok:
 				unauthenticated(w, r, cfg.Rates, "Send a bearer token in the Authorization header.")
 				return
-			case cfg.Token != "" && subtle.ConstantTimeCompare(got[:], want[:]) == 1:
-				id = domain.Identity{Actor: cfg.Actor}
 			case cfg.Verify == nil:
 				unauthenticated(w, r, cfg.Rates, "The bearer token is not valid.")
 				return
-			default:
-				var err error
-				if id, err = cfg.Verify(r.Context(), token); err != nil {
-					refuse(w, r, cfg.Rates, err)
-					return
-				}
+			}
+			id, err := cfg.Verify(r.Context(), token)
+			if err != nil {
+				refuse(w, r, cfg.Rates, err)
+				return
 			}
 			ctx := context.WithValue(r.Context(), identityKey{}, id)
 			if cfg.OnActor != nil {

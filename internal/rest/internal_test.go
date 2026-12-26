@@ -13,6 +13,7 @@ import (
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
+	"github.com/zbmowrey/ergon/internal/harness"
 )
 
 // leakyActors fails the way a store can, with SQL, a path and a stack in its error.
@@ -27,7 +28,8 @@ func (leakyActors) Actor(context.Context, uuid.UUID) (domain.Actor, error) {
 // S-07 criterion 3 on REST: an unexpected failure is internal with the request id and nothing
 // else: no SQL, path, stack or storage detail, and the id is the one on the answer's header.
 func TestS07_AC3_AnUnexpectedFailureIsInternalWithTheRequestIDOnly(t *testing.T) {
-	a := newAPI(t, func(p *ops.Ports) { p.Actors = leakyActors{p.Actors} })
+	h := harness.NewCore(t, func(p *ops.Ports) { p.Actors = leakyActors{p.Actors} })
+	a := as(t, h, harness.NewCore(t), harness.CountingID(900)) // the call fails, not the guard's check
 	res := a.do(http.MethodGet, "/api/v1/actors/me", "", nil)
 	p := wantProblem(t, res, http.StatusInternalServerError, "internal")
 	keys := make([]string, 0, len(p))
@@ -66,7 +68,6 @@ func TestS08_AC3_AWriteOverItsDeadlineIsUnavailableAndNothingIsStored(t *testing
 	var store ops.TaskStore
 	a := newAPI(t, func(p *ops.Ports) { store = p.Tasks; p.Tasks = waitAfterInsert{p.Tasks} })
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/tasks", strings.NewReader(`{"title":"slow"}`))
-	req.Header.Set("Authorization", "Bearer t")
 	req.Header.Set("Idempotency-Key", "slow-write")
 	req.Header.Set("Content-Type", "application/json")
 	ctx, cancel := context.WithTimeout(req.Context(), 50e6)

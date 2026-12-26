@@ -50,7 +50,6 @@ func TestTaskBundleRouteRefusals(t *testing.T) {
 	}
 	for accept, want := range map[string]int{"application/json": http.StatusNotAcceptable, "text/*": http.StatusOK, "text/markdown;q=0": http.StatusNotAcceptable, "*/*": http.StatusOK} {
 		req := httptest.NewRequest(http.MethodGet, "/api/v1/tasks/ERG-1/bundle?format=brief", nil)
-		req.Header.Set("Authorization", "Bearer t")
 		req.Header.Set("Accept", accept)
 		rec := httptest.NewRecorder()
 		a.h.ServeHTTP(rec, req)

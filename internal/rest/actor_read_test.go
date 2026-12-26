@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/zbmowrey/ergon/internal/harness"
-	"github.com/zbmowrey/ergon/internal/rest"
 )
 
 // asDisabled is the API with the token speaking as a disabled agent: every call is refused.
@@ -17,7 +16,7 @@ func asDisabled(t *testing.T) api {
 	if err := h.Store.PutActor(context.Background(), gone); err != nil {
 		t.Fatal(err)
 	}
-	return api{t: t, h: rest.New(h.Core, cfg)}
+	return as(t, h, harness.NewCore(t), gone.ID) // the guard of h would refuse the token first (401)
 }
 
 func TestActorListAndMeOverREST(t *testing.T) {
@@ -38,7 +37,8 @@ func TestActorListAndMeOverREST(t *testing.T) {
 	}
 	me := a.do(http.MethodGet, "/api/v1/actors/me", "", nil)
 	got := decode(t, me)
-	if actor, _ := got["actor"].(map[string]any); me.StatusCode != http.StatusOK || actor["handle"] != "agent-0" || actor["is_owner"] != false || got["credential"] != nil {
+	credential, _ := got["credential"].(map[string]any)
+	if actor, _ := got["actor"].(map[string]any); me.StatusCode != http.StatusOK || actor["handle"] != "agent-0" || actor["is_owner"] != false || credential["name"] != "sign-in" {
 		t.Fatalf("me: %d %v", me.StatusCode, got)
 	}
 }

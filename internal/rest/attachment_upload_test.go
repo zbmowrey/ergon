@@ -17,7 +17,6 @@ func TestAttachmentUploadTakesTheRawBody(t *testing.T) {
 	send := func(body, query, digest string, length int64) *reply {
 		t.Helper()
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/tasks/ERG-1/attachments/upload?"+query, strings.NewReader(body))
-		req.Header.Set("Authorization", "Bearer t")
 		req.ContentLength = length
 		if digest != "" {
 			req.Header.Set("Repr-Digest", digest)
