@@ -143,6 +143,16 @@ chmod -R u+w "$cache"
 echo '// changed' >>"$cache/github.com/google/uuid@v1.6.0/uuid.go"
 expect A1-mod-verify bad 1 'has been modified' -- in_dir "$t/verify" env GOMODCACHE="$cache" go mod verify
 
+# --- build-repro's other half (A1): two builds that differ are refused, by the script the recipe calls ---
+gomod "$t/repro"
+printf 'package main\n\nvar stamp = "none"\n\nfunc main() { println(stamp) }\n' >"$t/repro/main.go"
+in_dir "$t/repro" go build -trimpath -buildvcs=false -o one .
+in_dir "$t/repro" go build -trimpath -buildvcs=false -o same .
+in_dir "$t/repro" go build -trimpath -buildvcs=false -ldflags '-X main.stamp=later' -o other .
+expect A1-two-builds bad 1 'two clean builds differ' -- bash tools/buildrepro/same.sh "$t/repro/one" "$t/repro/other"
+expect A1-two-builds good 0 'two clean builds are the same' -- bash tools/buildrepro/same.sh "$t/repro/one" "$t/repro/same"
+expect A1-no-build bad 1 'No such file' -- bash tools/buildrepro/same.sh "$t/repro/one" "$t/repro/none"
+
 # --- D6 and G8: sqlc diff (just sqlc-check) over a copy of the store's SQL and generated code ---
 sqlc="$(go tool -modfile=tools/sqlc/go.mod -n sqlc)"
 for k in bad good; do
