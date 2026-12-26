@@ -135,11 +135,11 @@ var databases = make(chan string, 4)
 // forward (DOD-R-5).
 func scratchDatabase(t *testing.T) *sql.DB {
 	t.Helper()
+	db := <-databases                     // for a copy too: it bounds the connections
+	t.Cleanup(func() { databases <- db }) // after the test's connections are closed
 	if template := os.Getenv("ERGON_STORE_TEMPLATE"); template != "" {
 		return copyOfDatabase(t, template)
 	}
-	db := <-databases
-	t.Cleanup(func() { databases <- db }) // after schemaIn's, which closes the test's connections
 	return schemaIn(t, db)
 }
 
