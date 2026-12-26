@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import Frame from '../components/Frame';
 import WorkersView, { type HoldAct } from '../components/WorkersView';
 import { useLive } from '../lib/live';
+import { useRefusal } from '../lib/refusal';
 import type { Counts } from '../lib/statuses';
 import type { WorkersPage } from '../lib/workers';
 
@@ -33,7 +34,7 @@ export default function Workers({ views, counts, workers }: Props) {
             { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false) },
         );
     const done = typeof flash.done === 'string' ? flash.done : '';
-    const problem = typeof flash.problem === 'string' ? flash.problem : '';
+    const problem = useRefusal();
     return (
         <>
             <Head title="Workers" />

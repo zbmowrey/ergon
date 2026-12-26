@@ -350,6 +350,8 @@ signal of `task_id`, `action`, `seq` and `task_version` (rule E-8):
   own page read. Every refetch says it is one (`X-Ergon-Background`), and the server saves nothing to
   the session for it but the time of last use. So a refetch that lands between the refusal and that
   read cannot use the refusal up, and the editor stays open with the owner's text (O-15 criterion 3).
+  A refusal shown as a page message (Waiting on me, Workers, Settings) stays through every refetch
+  until the owner sends another change or leaves the page.
 
 ## 7. Slow and stuck
 
