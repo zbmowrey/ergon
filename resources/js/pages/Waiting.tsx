@@ -6,6 +6,7 @@ import Frame from '../components/Frame';
 import type { Questions } from '../components/Answering';
 import WaitingLists, { type Decide, type Section } from '../components/WaitingLists';
 import { useLive } from '../lib/live';
+import { useRefusal } from '../lib/refusal';
 import type { Counts } from '../lib/statuses';
 
 interface Props {
@@ -38,7 +39,7 @@ export default function Waiting({ views, counts, stuck, approvals, review, quest
             { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false) },
         );
     const done = typeof flash.done === 'string' ? flash.done : '';
-    const problem = typeof flash.problem === 'string' ? flash.problem : '';
+    const problem = useRefusal();
 
     return (
         <>

@@ -185,6 +185,9 @@ func (c *Core) updatable(ctx context.Context, caller domain.Caller, before, afte
 	if err := c.reparent(ctx, before, after); err != nil {
 		return err
 	}
+	if err := c.regroup(ctx, before, after); err != nil {
+		return err
+	}
 	if newValue(before.ExternalRef, after.ExternalRef) {
 		if err := c.refFree(ctx, after.ExternalRef); err != nil {
 			return err

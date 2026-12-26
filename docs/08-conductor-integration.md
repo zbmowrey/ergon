@@ -491,6 +491,7 @@ the notices on each heartbeat (CL-6) and from the events it follows.
 | A contract field, the lane or the priority changed | Notices | crew saves a fresh brief and reports one line to Conductor. When the turn ends, Conductor decides whether the result still answers the task. Nothing is typed into a running turn |
 | The attempt was ended by force (block, drop, close, unready, release by another) | `attempt_ended` on the next heartbeat (CL-9), within one interval | crew reports it. Conductor stops the worker: one interrupt, then "Your task was stopped by the owner: <reason>. Save your state to the project folder and end with CREW CHECKPOINT." The checkpoint is not handed in; the attempt is already over |
 | The task was given to someone else after an expiry | `attempt_ended`, naming the new holder | The same. If the first worker has a result, crew adds it to the task as a comment with the document, so the work is not lost |
+| The task became a parent after an expiry (it was given a child, or made a `group`) | `attempt_ended`, naming no holder | crew records that the attempt ended. Nothing is typed: no forced operation ended it |
 
 Stopping a running worker is the one new case where Conductor types into a tab that is not idle.
 It is allowed only on an `attempt_ended` whose cause is a forced operation.
@@ -550,7 +551,8 @@ with the title. Conductor tells the owner the task is written down and not yet f
 In this order, and before any pull:
 
 1. **Reconcile.** A heartbeat for each attempt crew holds. An expired attempt that nobody took
-   revives (CL-10) and nothing is lost. `attempt_ended` is handled as in section 10. Then crew
+   revives (CL-10) and nothing is lost, unless its task became a parent since: that is
+   refused `attempt_ended`, which is handled as in section 10. Then crew
    lists the open attempts claimed by `conductor` and releases any it has no tab for (J-4).
 2. **Replay** the journal (J-1 to J-3).
 3. **Report** one line to Conductor: how many entries were sent, which were refused and why.
@@ -558,7 +560,7 @@ In this order, and before any pull:
 
 The same four steps run after the dispatcher's machine wakes and after crew restarts. They are
 what makes a night's sleep cost nothing: every lease has expired by morning, every attempt
-revives, and no status history is left that says a worker failed.
+whose task was not taken and is no parent since revives, and no status history is left that says a worker failed.
 
 Known limits: an entry replayed late is recorded at the time Ergon received it, so the flow
 numbers of a task that finished during an outage include the outage. And a machine asleep with

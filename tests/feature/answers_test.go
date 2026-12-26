@@ -2,6 +2,7 @@ package feature_test
 
 import (
 	"net/url"
+	"regexp"
 	"testing"
 
 	"go.laravel.com/laraveltest"
@@ -139,6 +140,81 @@ func TestWithdrawAQuestionFromTheDashboard(t *testing.T) {
 	got, err := core.ListQuestions(client.Context(), ownerCaller, ops.QuestionList{Tasks: []string{task}, States: []string{"withdrawn"}})
 	if err != nil || len(got.Questions) != 1 || *got.Questions[0].Question.WithdrawnNote != "Settled in the plan." {
 		t.Errorf("withdrawn: %+v, %v", got, err)
+	}
+}
+
+// lateRefusal sends one of the two forms to a closed question and returns the refusal shown on
+// Waiting on me. Each form reads its own field and leaves the other's.
+func lateRefusal(t *testing.T, client *laraveltest.Client, verb, question, task string) string {
+	t.Helper()
+	client.WithoutRedirects().Post("/questions/"+question+"/"+verb, url.Values{
+		"answer": {"Too late."}, "note": {"Too late."}, "task": {task}, "back": {"waiting"},
+	}).AssertStatus(302)
+	errs, _ := pageObject(t, client.Get("/waiting").Body).Props["errors"].(map[string]any)
+	msg, _ := errs[verb+"_"+question].(string)
+	return msg
+}
+
+// relayActor registers an agent that may speak for the owner, and is the caller it makes doing so.
+func relayActor(t *testing.T, client *laraveltest.Client) domain.Caller {
+	t.Helper()
+	saved, err := services.From(client.Context()).Core.SaveActor(client.Context(), domain.Caller{ActorID: domain.OwnerActorID(), Surface: domain.SurfaceUI}, ops.ActorSaveInput{Actor: domain.ActorSave{
+		Handle: "relay", DisplayName: "Relay", Kind: domain.ActorAgent, AgentKind: new("claude-code"),
+		Capabilities: []domain.Capability{domain.CapRead, domain.CapProduce, domain.CapRelay},
+	}})
+	if err != nil {
+		t.Fatalf("SaveActor: %v", err)
+	}
+	return domain.Caller{ActorID: saved.Actor.ID, Surface: domain.SurfaceMCP, OnBehalfOf: domain.OwnerHandle}
+}
+
+// closeElsewhere closes a question without the dashboard: answered by the caller, or withdrawn by
+// the owner with a note.
+func closeElsewhere(t *testing.T, client *laraveltest.Client, by domain.Caller, question, state string) {
+	t.Helper()
+	core := services.From(client.Context()).Core
+	var err error
+	if state == "answered" {
+		_, err = core.AnswerQuestion(client.Context(), by, ops.QuestionAnswer{Question: question, Answer: new("Left.")})
+	} else {
+		_, err = core.WithdrawQuestion(client.Context(), ownerCaller, ops.QuestionWithdraw{Question: question, Note: new("Moot <now>.")})
+	}
+	if err != nil {
+		t.Fatalf("close %s: %v", question, err)
+	}
+}
+
+// ERG-2510: a form sent after its question was closed elsewhere is refused with how it was closed.
+func TestARefusalOfAClosedQuestionSaysHowItWasClosed(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	client = client.ActingAs(&user)
+	relay := relayActor(t, client)
+	const at = ` at \d{4}-\d\d-\d\d \d\d:\d\d UTC`
+	answered, withdrawn := regexp.MustCompile(`Answered by relay for owner`+at+`\.$`), regexp.MustCompile(`Withdrawn`+at+`: Moot <now>\.$`)
+	for _, c := range []struct {
+		verb, state string
+		want        *regexp.Regexp
+	}{
+		{"answer", "answered", answered},
+		{"answer", "withdrawn", withdrawn},
+		{"withdraw", "answered", answered},
+		{"withdraw", "withdrawn", withdrawn},
+	} {
+		t.Run(c.verb+" after it was "+c.state, func(t *testing.T) {
+			task, question := askOn(t, client)
+			closeElsewhere(t, client, relay, question, c.state)
+			if msg := lateRefusal(t, client, c.verb, question, task); !c.want.MatchString(msg) {
+				t.Errorf("refusal %q; want it to match %s", msg, c.want)
+			}
+			// Without the task, with another one or with one that is not there, the plain refusal shows.
+			other, _ := askOn(t, client)
+			plain := lateRefusal(t, client, c.verb, question, "")
+			wrong, unknown := lateRefusal(t, client, c.verb, question, other), lateRefusal(t, client, c.verb, question, "ERG-999999")
+			if plain == "" || c.want.MatchString(plain) || wrong != plain || unknown != plain {
+				t.Errorf("refusals %q, %q and %q; want the plain one", plain, wrong, unknown)
+			}
+		})
 	}
 }
 

@@ -179,6 +179,18 @@ func (c *Core) reparent(ctx context.Context, before, after domain.Task) error {
 	return c.placeUnder(ctx, after.ID, parent, below)
 }
 
+// regroup is PC-3 for task.update when it makes the task a group: that is a parent too, and no parent is held.
+func (c *Core) regroup(ctx context.Context, before, after domain.Task) error {
+	if after.Type != domain.TypeGroup || before.Type == domain.TypeGroup || before.CurrentAttemptID == nil {
+		return nil
+	}
+	a, err := c.ports.Attempts.Attempt(ctx, *before.CurrentAttemptID)
+	if err != nil {
+		return err
+	}
+	return domain.TaskHeldError("the task has an open attempt and cannot be made a group; release it first (PC-3)", c.handleOf(ctx, a.Holder), &a)
+}
+
 // childrenOf reads every child of a task, closed and deleted ones too, in the one order.
 func (c *Core) childrenOf(ctx context.Context, parent uuid.UUID) ([]domain.Task, error) {
 	sort := domain.TaskSort{Key: domain.SortOrder}

@@ -78,6 +78,67 @@ async function keyboardWalk(page, view) {
     else fail('keyboard walk ' + view, 'reached ' + reached.size + ' of ' + n + (unringed.length ? '; no focus ring on ' + unringed.slice(0, 5).join(', ') : ''));
 }
 
+// LV-8 (ERG-2653): a refusal shown as a page message outlives a live reload on Waiting on me, Workers
+// and Settings, and goes at the next change the person sends.
+async function keepsPageRefusals(page, project) {
+    const task = await api('POST', '/tasks', {
+        title: 'TS-10 approval', project, goal: 'be approved', lane: 'any', requires_approval: true,
+    });
+    await api('POST', '/tasks/' + task.key + '/ready', {});
+    await api('PUT', '/actors/ts10-worker', { kind: 'agent', display_name: 'TS-10 worker', agent_kind: 'other', capabilities: [] });
+    const row = page.locator('[data-handle=ts10-worker]');
+    const hold = async (reason) => {
+        await row.getByLabel('Reason').fill(reason);
+        await row.getByRole('button', { name: 'Hold ts10-worker' }).click();
+    };
+    // No live refresh before the submit, so the row is still there to be refused.
+    const refuseRefresh = (r) =>
+        r.request().method() === 'GET' && r.request().headers()['x-inertia'] ? r.abort() : r.continue();
+    const pages = [
+        ['waiting', 'decide-problem', async () => {
+            await page.getByRole('button', { name: 'Approve ' + task.key }).waitFor();
+            await api('POST', '/tasks/' + task.key + '/decide_approval', { decision: 'approved' });
+            await page.getByRole('button', { name: 'Approve ' + task.key }).click();
+        }],
+        ['settings', 'settings-problem', async () => {
+            const form = page.locator('form', { has: page.locator('input[name=key]') }).first();
+            await form.locator('input[name=value]').fill('not a number');
+            await form.locator('input[name=reason]').fill('TS-10 is refused');
+            await form.getByRole('button').click();
+        }],
+        ['workers', 'hold-problem', () => hold('x'.repeat(2000))],
+    ];
+    for (const [path, id, refuse] of pages) {
+        const url = base + '/' + path + '*';
+        await page.route(url, refuseRefresh);
+        await page.goto(base + '/' + path);
+        await refuse();
+        const said = await page.getByTestId(id).innerText();
+        await page.unroute(url, refuseRefresh);
+        await liveReload(page);
+        const kept = page.getByTestId(id);
+        if ((await kept.count()) === 1 && (await kept.innerText()) === said) pass('keeps a page refusal on a live reload', path);
+        else fail('page refusal on ' + path, 'gone after a live reload: ' + said.slice(0, 80));
+    }
+    await hold('TS-10 holds it');
+    await row.getByTestId('held').waitFor();
+    await page.getByTestId('hold-problem').waitFor({ state: 'detached' });
+    pass('the next change clears the refusal');
+}
+
+// Shows the tab again, which refetches the page (LV-7), and waits until its answer is drawn.
+async function liveReload(page) {
+    await page.evaluate(
+        () =>
+            new Promise((drawn, reject) => {
+                setTimeout(() => reject(new Error('no live reload within 10 s')), 10000);
+                const next = () => requestAnimationFrame(() => requestAnimationFrame(drawn));
+                document.addEventListener('inertia:success', next, { once: true });
+                document.dispatchEvent(new Event('visibilitychange'));
+            }),
+    );
+}
+
 async function main() {
     const browser = await chromium.launch({ executablePath: process.env.ERGON_CHROME, headless: true });
     const page = await browser.newPage();
@@ -167,7 +228,8 @@ async function main() {
         }
         await page.setViewportSize({ width: 1280, height: 720 });
         // ERG-2324: a question closed elsewhere while its form is open: the refusal stays on the page
-        // when the form goes, on Waiting on me and on the task page.
+        // when the form goes, on Waiting on me and on the task page. ERG-2510: with the typed text and how
+        // the question was closed.
         const refuseRefresh = (r) =>
             r.request().method() === 'GET' && r.request().headers()['x-inertia'] ? r.abort() : r.continue();
         for (const back of ['waiting', 't/' + moot.key]) {
@@ -188,10 +250,15 @@ async function main() {
                 await api('POST', '/tasks/' + moot.key + '/comments', { body: 'A change that refreshes the page.' });
                 await (await refetched).finished();
                 await kept.waitFor();
-                pass('keeps the refusal of a closed question', verb.toLowerCase() + ' ' + asked.key + ' on ' + back);
+                const typed = await page.getByLabel('What you typed').inputValue();
+                const said = await kept.innerText();
+                if (typed !== 'Too late.') fail('keeps the typed text', JSON.stringify(typed));
+                else if (!/Withdrawn at .* UTC: Closed elsewhere\./.test(said)) fail('says how it was closed', said);
+                else pass('keeps the refusal of a closed question and the typed text', verb.toLowerCase() + ' ' + asked.key + ' on ' + back);
             }
         }
         await audit(page, 'a refusal kept');
+        await keepsPageRefusals(page, project);
         await page.goto(base + '/settings');
         await audit(page, 'Settings');
         await keyboardWalk(page, 'Settings');
