@@ -453,7 +453,7 @@ the constraints make a bug there a refused write and not a corrupt row.
   Two writes still block it, a pull and a change of the parent's `external_ref` (a unique key), so
   a write takes the key share on its task's parent before the counter. A change of `external_ref`
   takes the full row lock from the start: one that grew into it deadlocked with `link.add`
-  (ERG-2525).
+  (ERG-2525). A call that also puts the task under a task below it does not, as it is refused.
 
 ### 7.4 Event order
 

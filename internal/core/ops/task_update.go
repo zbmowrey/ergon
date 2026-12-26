@@ -35,8 +35,8 @@ type TaskUpdated struct {
 func (c *Core) UpdateTask(ctx context.Context, caller domain.Caller, in TaskUpdate) (TaskUpdated, error) {
 	out, err := write(ctx, c, caller, writeOp[TaskUpdate, *TaskUpdated]{
 		op: OpTaskUpdate, in: in, validate: checkTaskUpdate,
-		body: underGraph(c, func(in TaskUpdate) bool { return namesParent(in.Fields) },
-			underOrder(c, func(in TaskUpdate) bool { _, ok := in.Fields["priority"]; return ok }, c.updateTask(caller))),
+		body: underGraph(c, func(in TaskUpdate) bool { return names(in.Fields, fieldParentID) }, // null too: loops relies on it
+			underOrder(c, func(in TaskUpdate) bool { return names(in.Fields, "priority") }, c.updateTask(caller))),
 	})
 	if err != nil {
 		return TaskUpdated{}, err
@@ -231,7 +231,7 @@ func (c *Core) guardedMove(ctx context.Context, caller domain.Caller, l domain.L
 
 // taskToUpdate is taskForUpdate with the lock that task.update's fields need.
 func (c *Core) taskToUpdate(ctx context.Context, in TaskUpdate) (domain.Task, error) {
-	if _, ok := in.Fields[fieldExternalRef]; ok {
+	if names(in.Fields, fieldExternalRef) {
 		t, err := c.task(ctx, in.Task)
 		if err == nil && !c.loops(ctx, t.ID, in.Fields) {
 			err = c.ports.Tasks.LockTaskKey(ctx, t.ID)

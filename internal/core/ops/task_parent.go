@@ -104,6 +104,11 @@ func namesParent(fields domain.Input) bool {
 	return ok
 }
 
+func names(fields domain.Input, field string) bool {
+	_, ok := fields[field]
+	return ok
+}
+
 func parentProblem(code domain.FieldCode, problem string) error {
 	return &domain.RefusalError{
 		Code: domain.CodeValidationFailed, Detail: taskInvalid,
