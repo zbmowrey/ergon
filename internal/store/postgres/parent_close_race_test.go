@@ -4,11 +4,13 @@ import (
 	"context"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
+	"github.com/zbmowrey/ergon/internal/harness"
 )
 
 // TestAParentAcceptedWhileAChildComesNeverKeepsItOpen is TS-4 for PC-4 and PC-7 (ERG-2525): at the
@@ -81,4 +83,39 @@ func inReview(t *testing.T, core *ops.Core, c domain.Caller, key string) uuid.UU
 		t.Fatal(err)
 	}
 	return task.ID
+}
+
+// TestAnAttemptRevivedWhileAChildComesNeverHoldsAParent is TS-4 for PC-2 and PC-3 (ERG-2603): at the
+// same moment the holder of an expired attempt sends a heartbeat and a child is filed under its task.
+func TestAnAttemptRevivedWhileAChildComesNeverHoldsAParent(t *testing.T) {
+	clock := harness.NewClock(harness.Epoch)
+	core, ctx := newCore(t, scratchSchema(t), func(p *ops.Ports) { p.Clock = clock }), context.Background()
+	c := domain.Caller{ActorID: actor, Surface: domain.SurfaceAPI}
+	if _, err := core.SaveLane(ctx, c, ops.LaneSaveInput{Lane: domain.LaneSave{Key: "race", Name: "race"}}); err != nil {
+		t.Fatal(err)
+	}
+	races(128, func(pass int) (a, b func() error) {
+		p := fileUrgent(t, core, c, "race")
+		held, err := core.ClaimTask(ctx, c, ops.QueueClaim{Task: &p.Key})
+		if err != nil {
+			t.Fatal(err)
+		}
+		clock.Advance(time.Hour)
+		if n, err := core.SweepLeases(ctx, harness.Epoch); err != nil || n == 0 { // the attempts revived in earlier passes too
+			t.Fatalf("the sweep ended %d: %v", n, err)
+		}
+		return func() error {
+				_, err := core.CreateTask(ctx, c, ops.TaskInput{Fields: domain.Input{"title": "child", "parent_id": p.ID}})
+				return err
+			}, func() error {
+				time.Sleep(time.Duration(pass*7%41) * 100 * time.Microsecond) // up to 4 ms: the child is filed in 2 to 4
+				_, err := core.Heartbeat(ctx, c, ops.AttemptCall{Attempt: held.Attempt.Attempt.ID.String()})
+				return err
+			}
+	}, func(pass int, child, beat error) {
+		revived := beat == nil && codeIs(child, domain.CodeTaskHeld)
+		if split := child == nil && codeIs(beat, domain.CodeAttemptEnded); revived == split {
+			t.Fatalf("pass %d: the child: %v; the heartbeat: %v; want one of them refused", pass, child, beat)
+		}
+	})
 }

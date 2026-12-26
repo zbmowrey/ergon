@@ -115,3 +115,51 @@ func TestTheGraphLockComesFirstForAFinishAReviewAndARestore(t *testing.T) {
 		}
 	}
 }
+
+// PC-2: a task that became a parent after its attempt expired is worked through its children, so a
+// heartbeat does not bring it back to a holder (CL-10), not even once the children are closed.
+func TestAHeartbeatDoesNotReviveAnAttemptOnAParent(t *testing.T) {
+	for name, split := range map[string]func(r *queueRig, task domain.Task) error{
+		"a child filed since": func(r *queueRig, task domain.Task) error {
+			filed(t, r.h, ownerOnUI, domain.Input{"title": "kid", "parent_id": task.ID})
+			return nil
+		},
+		"a child filed and closed since": func(r *queueRig, task domain.Task) error {
+			_, err := closeTask(r.h, ownerOnUI, filed(t, r.h, ownerOnUI, domain.Input{"title": "kid", "parent_id": task.ID}).Key)
+			return err
+		},
+		"a child filed, closed and deleted since": func(r *queueRig, task domain.Task) error {
+			kid := filed(t, r.h, ownerOnUI, domain.Input{"title": "kid", "parent_id": task.ID})
+			_, err := closeTask(r.h, ownerOnUI, kid.Key)
+			if err == nil {
+				_, err = r.h.DeleteTask(r.ctx, ownerOnUI, ops.TaskDeletion{Task: kid.Key, Reason: new("filed twice")})
+			}
+			return err
+		},
+		"made a group since": func(r *queueRig, task domain.Task) error {
+			now, err := r.h.GetTask(r.ctx, ownerOnUI, task.Key)
+			if err == nil {
+				_, err = update(r.h, ownerOnUI, task.Key, now.Version, domain.Input{"type": string(domain.TypeGroup)})
+			}
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newQueueRig(t)
+			task := r.ready("work", "opus", domain.PriorityNormal)
+			held := r.claim(r.one, ops.QueueClaim{Task: &task.Key})
+			r.h.Clock.Advance(time.Hour)
+			if n := r.sweep(); n != 1 {
+				t.Fatalf("the sweep ended %d", n)
+			}
+			if err := split(r, task); err != nil {
+				t.Fatal(err)
+			}
+			_, err := r.beat(r.one, *held.Attempt)
+			r.refused("a heartbeat on a parent", domain.CodeAttemptEnded, err)
+			if got, err := r.h.GetTask(r.ctx, ownerOnUI, task.Key); err != nil || got.Status != domain.StatusReady || got.CurrentAttemptID != nil {
+				t.Errorf("the parent after the heartbeat: %s, held by %v, %v; want it ready and free", got.Status, got.CurrentAttemptID, err)
+			}
+		})
+	}
+}

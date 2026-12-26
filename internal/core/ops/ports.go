@@ -85,7 +85,7 @@ type TaskOrder interface {
 	OrdinalNext(ctx context.Context, p domain.Priority, of string, above bool, except uuid.UUID) (string, error)
 	// LockOrder holds the order for the unit of work of ctx. Every write that gives a task an
 	// ordinal takes it before it reads one, so two writes never pick the same place (P-07
-	// criterion 3).
+	// criterion 3), and so does every write that gives a task a new external_ref (01#7.3).
 	LockOrder(ctx context.Context) error
 }
 

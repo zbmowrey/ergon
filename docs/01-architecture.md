@@ -436,17 +436,21 @@ the constraints make a bug there a refused write and not a corrupt row.
   they check for a cycle, so that two edits made at the same moment cannot each pass the check and
   together close a loop (I-13).
 - **The graph lock comes first** in these writes: filing, moving, reopening and restoring a child, a
-  batch, `task.close`, `task.drop`, `review.accept`, a finish with outcome `done` and a claim by
-  name. They take it before any row, so a write that waits for it holds nothing (PC-3, PC-4, PC-7;
-  ERG-2433, ERG-2525). `link.add` takes it before it writes. A pull does not take it: filing a
-  child takes the parent's key share before it reads the parent, which waits for a pull of it; a
-  pull skips a task that is shared, and once it holds a task it looks again for a child filed since
-  its statement began.
+  batch, `task.close`, `task.drop`, `review.accept`, a finish with outcome `done`, a claim by
+  name and a heartbeat that revives an attempt. They take it before any row, so a write that waits
+  for it holds nothing (PC-2, PC-3, PC-4, PC-7; ERG-2433, ERG-2525). A heartbeat learns only from
+  the rows that it revives, so it then ends its transaction and runs again under the lock
+  (ERG-2603). `link.add` takes it before it writes. A pull does not take it: filing a child takes
+  the parent's key share before it reads the parent, which waits for a pull of it; a pull skips a
+  task that is shared, and once it holds a task it looks again for a child filed since its
+  statement began.
 - **Then the order's lock, then rows, then tags, then the event counter** (ERG-2525). A write that
   gives a task a place (filing, a batch, `task.move`, a new priority) takes the order's lock before
-  any row. A row lock comes with the key share of the task's parent. Tags no task has used are
-  added after every row is locked, in name order: a batch locks the tasks it names and adds the
-  tags of all its items before it files the first.
+  any row. So does a change of `external_ref`: two writes that give one at the same moment run one
+  after the other, and the second is refused `duplicate` (ERG-2603). A row lock comes with the key
+  share of the task's parent. Tags no task has used are added after every row is locked, in name
+  order: a batch locks the tasks it names and adds the tags of all its items before it files the
+  first.
 - **The row lock lets foreign keys through.** It is `FOR NO KEY UPDATE`: a write to a child ends
   with a foreign key check on its parent while it holds the event counter (7.4), and with
   `FOR UPDATE` that check waited for whoever wrote the parent, who waited for the counter.
