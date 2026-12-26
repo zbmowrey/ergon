@@ -121,9 +121,9 @@ async function keepsPageRefusals(page, project) {
         else fail('page refusal on ' + path, 'gone after a live reload: ' + said.slice(0, 80));
     }
     await hold('TS-10 holds it');
-    await page.getByTestId('done').waitFor();
-    if ((await page.getByTestId('hold-problem').count()) === 0) pass('the next change clears the refusal');
-    else fail('page refusal', 'still shown after an accepted change');
+    await row.getByTestId('held').waitFor();
+    await page.getByTestId('hold-problem').waitFor({ state: 'detached' });
+    pass('the next change clears the refusal');
 }
 
 // Shows the tab again, which refetches the page (LV-7), and waits until its answer is drawn.
