@@ -269,7 +269,7 @@ operation is `POST` on the row it acts on, with the operation's verb as the last
 | `task.drop` | `POST /tasks/{task}/drop` | produce | | yes | | 200 task. A parent with open children is refused `open_children` unless the body says `cascade: true`, which drops the open tasks below it too (PC-4); the answer then adds `cascaded`, their keys, deepest first |
 | `task.reopen` | `POST /tasks/{task}/reopen` | produce | | | | 200 task |
 | `task.delete` | `POST /tasks/{task}/delete` | admin | | | | 200 task (soft delete: sets `deleted_at`; only a closed task) |
-| `task.restore` | `POST /tasks/{task}/restore` | admin | | | | 200 task (clears `deleted_at`) |
+| `task.restore` | `POST /tasks/{task}/restore` | admin | | | | 200 task (clears `deleted_at`). An open task under a closed or deleted parent is refused (PC-7) |
 | `link.add` | `POST /links` | produce | | | | 201 link |
 | `link.remove` | `DELETE /links/{link}` | produce | | | | 200 the removed link |
 | `comment.add` | `POST /tasks/{task}/comments` | produce, consume; relay for R | | | yes | 201 comment |
@@ -286,9 +286,9 @@ operation is `POST` on the row it acts on, with the operation's verb as the last
 | `attempt.heartbeat` | `POST /attempts/{attempt}/heartbeat` | actors | | | | 200 attempt answer |
 | `attempt.nudge` | `POST /attempts/{attempt}/nudge` | dispatch | | | | 200 attempt answer |
 | `attempt.release` | `POST /attempts/{attempt}/release` | actors; produce with force | | yes | | 200 attempt answer |
-| `attempt.finish` | `POST /attempts/{attempt}/finish` | actors | | | | 200 attempt answer |
+| `attempt.finish` | `POST /attempts/{attempt}/finish` | actors | | | | 200 attempt answer. `done` over an open child is refused `open_children`; `partial` is not (PC-4) |
 | `attempt.record_usage` | `POST /attempts/{attempt}/record_usage` | actors; produce | | | | 200 attempt answer |
-| `review.accept` | `POST /tasks/{task}/review/accept` | admin, relay; produce if not the holder | | | yes | 200 task |
+| `review.accept` | `POST /tasks/{task}/review/accept` | admin, relay; produce if not the holder | | | yes | 200 task. Refused `open_children` over an open child (PC-4) |
 | `review.request_changes` | `POST /tasks/{task}/review/request_changes` | as above | | | yes | 200 task |
 | `actor.hold` | `POST /actors/{actor}/hold` | dispatch, admin | | | | 200 actor |
 | `actor.unhold` | `POST /actors/{actor}/unhold` | dispatch, admin | | | | 200 actor |

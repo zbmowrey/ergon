@@ -435,12 +435,13 @@ the constraints make a bug there a refused write and not a corrupt row.
 - **Graph edits** (`depends_on` links, parents) take one advisory lock for the instance before
   they check for a cycle, so that two edits made at the same moment cannot each pass the check and
   together close a loop (I-13).
-- **The graph lock comes first** in these writes: filing, moving and reopening a child, a batch,
-  `task.close`, `task.drop` and a claim by name. They take it before any row, so a write that
-  waits for it holds nothing (PC-3, PC-4, PC-7; ERG-2433, ERG-2525). `link.add` takes it before it
-  writes. A pull does not take it: filing a child takes the parent's key share before it reads
-  the parent, which waits for a pull of it; a pull skips a task that is shared, and once it holds
-  a task it looks again for a child filed since its statement began.
+- **The graph lock comes first** in these writes: filing, moving, reopening and restoring a child, a
+  batch, `task.close`, `task.drop`, `review.accept`, a finish with outcome `done` and a claim by
+  name. They take it before any row, so a write that waits for it holds nothing (PC-3, PC-4, PC-7;
+  ERG-2433, ERG-2525). `link.add` takes it before it writes. A pull does not take it: filing a
+  child takes the parent's key share before it reads the parent, which waits for a pull of it; a
+  pull skips a task that is shared, and once it holds a task it looks again for a child filed since
+  its statement began.
 - **The row lock lets foreign keys through.** It is `FOR NO KEY UPDATE`: a write to a child ends
   with a foreign key check on its parent while it holds the event counter (7.4), and with
   `FOR UPDATE` that check waited for whoever wrote the parent, who waited for the counter.

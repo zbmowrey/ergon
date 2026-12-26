@@ -121,7 +121,9 @@ func (m *model) closestKeys(ref string) []string {
 	}
 	numbers := make([]int64, 0, len(m.tasks))
 	for _, t := range m.tasks {
-		numbers = append(numbers, t.Number)
+		if t.DeletedAt == nil { // DL-2
+			numbers = append(numbers, t.Number)
+		}
 	}
 	distance := func(k int64) int64 { return max(k-n, n-k) }
 	slices.SortFunc(numbers, func(a, b int64) int { return cmp.Or(cmp.Compare(distance(a), distance(b)), cmp.Compare(a, b)) })

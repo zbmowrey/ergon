@@ -40,10 +40,10 @@ func (in AttemptFinish) result() domain.Result {
 // and the task goes to done (resolution completed), to in_review when it asks for review, or to
 // blocked by the outcome. A claimed attempt starts by itself (T-06) and an expired one nobody took
 // revives (CL-10), each step an event of its own before the finish's. Done needs verified when the
-// task names a verification (R-2).
+// task names a verification (R-2), and no open child: one can be filed once the attempt expired (PC-4).
 func (c *Core) FinishAttempt(ctx context.Context, caller domain.Caller, in AttemptFinish) (AttemptAnswer, error) {
 	return attemptWrite(ctx, c, caller, attemptOp[AttemptFinish]{
-		op: OpAttemptFinish, in: in, ref: in.Attempt,
+		op: OpAttemptFinish, in: in, ref: in.Attempt, closes: deref(in.Outcome) == string(domain.OutcomeDone),
 		validate: func(in AttemptFinish) error {
 			return errors.Join(checkAttemptCall(AttemptCall{Attempt: in.Attempt}), domain.CheckResult(in.Outcome, in.result(), in.BlockedOn, in.Reason))
 		},
@@ -58,7 +58,10 @@ func (c *Core) FinishAttempt(ctx context.Context, caller domain.Caller, in Attem
 			if err != nil {
 				return nil, err
 			}
-			if outcome == domain.OutcomeDone && !h.task.ReviewRequired { // review.accept sets it for a task in review (W4-04g)
+			if outcome == domain.OutcomeDone && !h.task.ReviewRequired { // review.accept does both for a task in review (W4-04g)
+				if err = c.finishable(ctx, h); err != nil {
+					return nil, err
+				}
 				h.task.ResultAttemptID = &h.attempt.ID
 			}
 			h.attempt.Finish(outcome, in.result(), caller.ActorID, in.Reason, now)
@@ -71,6 +74,16 @@ func (c *Core) FinishAttempt(ctx context.Context, caller domain.Caller, in Attem
 			return append(steps, effects...), nil
 		},
 	})
+}
+
+// finishable is PC-4 for a finish that would close the task: no open child. The refusal names the
+// holder's own way out beside the children's.
+func (c *Core) finishable(ctx context.Context, h *held) error {
+	err := c.childrenClosed(ctx, h.task.ID)
+	if r, ok := domain.RefusalOf(err); ok {
+		r.Detail += "; or hand in what you have as partial"
+	}
+	return err
 }
 
 // startForFinish brings the task to in_progress before its result moves it on: an expired attempt

@@ -469,6 +469,12 @@ func (m *model) expectFinish(rt *rapid.T, c domain.Caller, a domain.Attempt, i i
 	if *in.Outcome == "done" && m.tasks[i].Verification != nil && in.Verified == nil {
 		return domain.CodeEvidenceRequired
 	}
+	if *in.Outcome == "done" && !m.tasks[i].ReviewRequired && m.hasChild(a.TaskID, true) {
+		return domain.CodeOpenChildren // PC-4
+	}
+	if m.tasks[i].Status == domain.StatusNeedsOwner { // its holder asked a blocking question (T-11): no finish until it is answered
+		return domain.CodeInvalidTransition
+	}
 	return ""
 }
 

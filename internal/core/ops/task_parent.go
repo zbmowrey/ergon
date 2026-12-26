@@ -58,9 +58,9 @@ func (c *Core) takes(ctx context.Context, p domain.Task, child domain.Status) er
 	return r
 }
 
-// underOpen is PC-7 for a task that is reopened under the parent it has. PC-3 is about a new child,
+// underOpen is PC-7 for a task that is reopened, or restored, to status under the parent it has. PC-3 is about a new child,
 // so an open attempt on the parent does not refuse it.
-func (c *Core) underOpen(ctx context.Context, t *domain.Task) error {
+func (c *Core) underOpen(ctx context.Context, t *domain.Task, status domain.Status) error {
 	if t.ParentID == nil {
 		return nil
 	}
@@ -68,7 +68,7 @@ func (c *Core) underOpen(ctx context.Context, t *domain.Task) error {
 	if err != nil {
 		return err
 	}
-	return c.takes(ctx, p, domain.StatusInbox)
+	return c.takes(ctx, p, status)
 }
 
 // underGraph takes the graph lock (01#7.3), when the call needs it, before body touches a row. Every

@@ -297,7 +297,7 @@ Columns: **Tool**; **Who** (capability, or the role in the row, as in section 16
 | `question_answer` | admin; relay with `on_behalf_of` | D | **`question`**, **`answer`** (the owner's words, verbatim), `chosen_option`, `revision` (bool, Q-6), `on_behalf_of` | `question` (as `question_ask`), `task` |
 | `question_withdraw` | the asker; produce | D | **`question`**, **`note`** | `question` (as `question_ask`), `task` |
 | `task_decide_approval` | admin; relay with `on_behalf_of` | D | **`task`**, **`decision`** (`approved` or `declined`), `note` (the owner's words), `on_behalf_of` | `task` |
-| `review_accept` | admin; relay with `on_behalf_of`; produce if not the holder | D | **`task`**, `note`, `on_behalf_of` | `task` |
+| `review_accept` | admin; relay with `on_behalf_of`; produce if not the holder | D | **`task`**, `note`, `on_behalf_of`. Refused `open_children` over an open child (PC-4) | `task` |
 | `review_request_changes` | as `review_accept` | D | **`task`**, **`note`**, `on_behalf_of` | `task` |
 
 ### 7.4 Queue and attempts (Consumer)
@@ -309,7 +309,7 @@ Columns: **Tool**; **Who** (capability, or the role in the row, as in section 16
 | `attempt_heartbeat` | the attempt's actors | D | **`attempt`**, `progress_note` | AttemptAnswer |
 | `attempt_nudge` | dispatch | A | **`attempt`**, **`kind`** (`probe` or `nudge`), `note` | AttemptAnswer |
 | `attempt_release` | the attempt's actors; produce with `force` | D | **`attempt`**, **`reason`**, `force` | AttemptAnswer |
-| `attempt_finish` | the attempt's actors | D | **`attempt`**, **`outcome`** (`done`, `partial`, `blocked`, `failed`), **`summary`**, `changed`, `commits`, `verified` (required for `done` when the task has `verification`, R-2), `findings`, `next`, `result_raw`, `blocked_on` (usage is not taken here: record it with `attempt_record_usage`, W4-04f) | AttemptAnswer, its `attempt` with the result fields |
+| `attempt_finish` | the attempt's actors | D | **`attempt`**, **`outcome`** (`done`, `partial`, `blocked`, `failed`), **`summary`**, `changed`, `commits`, `verified` (required for `done` when the task has `verification`, R-2; `done` over an open child is refused `open_children`, `partial` is not, PC-4), `findings`, `next`, `result_raw`, `blocked_on` (usage is not taken here: record it with `attempt_record_usage`, W4-04f) | AttemptAnswer, its `attempt` with the result fields |
 | `attempt_record_usage` | the attempt's actors; produce | A | **`attempt`**, any usage field of 10.3 | AttemptAnswer, its `attempt` with the usage fields and, once finished, the result fields |
 
 ### 7.5 Holds (dispatcher)
