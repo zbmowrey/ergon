@@ -2,6 +2,7 @@ package ops_test
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -164,32 +165,71 @@ func TestAHeartbeatDoesNotReviveAnAttemptOnAParent(t *testing.T) {
 	}
 }
 
+// heldAs brings a new task to status under an open attempt of agent-1, and returns its key and the attempt's id.
+func (r *queueRig) heldAs(status domain.Status) (key, attempt string) {
+	r.t.Helper()
+	key = r.ready("work", "opus", domain.PriorityNormal).Key
+	attempt = r.claim(r.one, ops.QueueClaim{Task: &key}).Attempt.Attempt.ID.String()
+	var err error
+	if status != domain.StatusClaimed {
+		_, err = r.h.StartAttempt(r.ctx, r.one, ops.AttemptCall{Attempt: attempt})
+	}
+	if err == nil && status == domain.StatusNeedsOwner {
+		_, err = r.h.AskQuestion(r.ctx, r.one, ops.QuestionAsk{
+			Task: key, Attempt: &attempt, Question: domain.QuestionInput{Body: new("Which way?"), Blocking: new(true)},
+		})
+	}
+	if got, rerr := r.h.GetTask(r.ctx, ownerOnUI, key); err != nil || rerr != nil || got.Status != status {
+		r.t.Fatalf("the task is %s (%v, %v); want %s", got.Status, err, rerr, status)
+	}
+	return key, attempt
+}
+
+// retype sets the type of the task as it is now.
+func (r *queueRig) retype(key string, kind domain.TaskType) error {
+	now, err := r.h.GetTask(r.ctx, ownerOnUI, key)
+	if err == nil {
+		_, err = update(r.h, ownerOnUI, key, now.Version, domain.Input{"type": string(kind)})
+	}
+	return err
+}
+
 // TestAHeldTaskIsNotMadeAGroup is PC-3 for the other way to become a parent (ERG-2642): a task with an
-// open attempt is refused the type group, naming the holder; its other fields change as before, and
-// once the attempt is given back it may be a group.
+// open attempt, waiting for an answer or not, is refused the type group, naming the holder; another
+// type is taken, and once the attempt is given back it may be a group.
 func TestAHeldTaskIsNotMadeAGroup(t *testing.T) {
-	r := newQueueRig(t)
-	task := r.ready("work", "opus", domain.PriorityNormal)
-	held := r.claim(r.one, ops.QueueClaim{Task: &task.Key})
-	set := func(kind domain.TaskType) error {
-		now, err := r.h.GetTask(r.ctx, ownerOnUI, task.Key)
-		if err == nil {
-			_, err = update(r.h, ownerOnUI, task.Key, now.Version, domain.Input{"type": string(kind)})
-		}
-		return err
+	for _, status := range []domain.Status{domain.StatusClaimed, domain.StatusInProgress, domain.StatusNeedsOwner} {
+		t.Run(string(status), func(t *testing.T) {
+			r := newQueueRig(t)
+			key, attempt := r.heldAs(status)
+			err := r.retype(key, domain.TypeGroup)
+			r.refused("a held task made a group", domain.CodeTaskHeld, err)
+			if rf, ok := domain.RefusalOf(err); !ok || rf.Holder != "agent-1" || rf.Attempt != attempt {
+				t.Errorf("the refusal names %+v; want the holder and the attempt", rf)
+			}
+			if err = r.retype(key, domain.TypeBug); err != nil {
+				t.Errorf("a held task made a bug: %v", err)
+			}
+			if _, err = r.h.ReleaseAttempt(r.ctx, r.one, ops.AttemptRelease{Attempt: attempt, Reason: new("to split it")}); err != nil {
+				t.Fatal(err)
+			}
+			if err = r.retype(key, domain.TypeGroup); err != nil {
+				t.Errorf("a released task made a group: %v", err)
+			}
+		})
 	}
-	err := set(domain.TypeGroup)
-	r.refused("a held task made a group", domain.CodeTaskHeld, err)
-	if rf, ok := domain.RefusalOf(err); !ok || rf.Holder != "agent-1" || rf.Attempt != held.Attempt.Attempt.ID.String() || rf.LeaseExpiresAt == nil {
-		t.Errorf("the refusal names %+v; want the holder, the attempt and its lease", rf)
-	}
-	if err = set(domain.TypeBug); err != nil {
-		t.Errorf("a held task made a bug: %v", err)
-	}
-	if _, err = r.h.ReleaseAttempt(r.ctx, r.one, ops.AttemptRelease{Attempt: held.Attempt.Attempt.ID.String(), Reason: new("to split it")}); err != nil {
-		t.Fatal(err)
-	}
-	if err = set(domain.TypeGroup); err != nil {
-		t.Errorf("a released task made a group: %v", err)
+}
+
+// A store failure while the attempt is read for that refusal is the write's error.
+func TestAHeldTaskMadeAGroupReportsAStoreFailure(t *testing.T) {
+	broken := false
+	r := newQueueRig(t, func(p *ops.Ports) {
+		store, _ := p.Tasks.(*memory.Store)
+		p.Attempts = readFailing{Store: store, fail: "Attempt", on: &broken}
+	})
+	key, _ := r.heldAs(domain.StatusClaimed)
+	broken = true
+	if err := r.retype(key, domain.TypeGroup); !errors.Is(err, errBroken) {
+		t.Errorf("reading the attempt: %v", err)
 	}
 }

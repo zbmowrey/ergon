@@ -279,8 +279,8 @@ Acceptance criteria
 2. Given a task with 3 expired attempts (provisional), then it goes to `blocked` instead.
 3. Given Ergon has just started, then the sweep expires nothing for one heartbeat interval, so
    leases that ran out during the restart are renewed by their holders first.
-4. Given an expired attempt nobody else took, when its holder sends a heartbeat, then it revives
-   (CL-10) and no failure shows in the history.
+4. Given an expired attempt nobody else took, whose task did not become a parent since, when its
+   holder sends a heartbeat, then it revives (CL-10) and no failure shows in the history.
 INVEST: pass.
 
 ### S-28 · A forced stop reaches the holder within one heartbeat interval

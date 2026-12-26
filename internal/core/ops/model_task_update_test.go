@@ -47,6 +47,9 @@ func (m *model) updateInput(rt *rapid.T) (ops.TaskUpdate, int) {
 		i = rapid.IntRange(0, len(m.tasks)-1).Draw(rt, "task")
 		in.Task = m.tasks[i].Key
 	}
+	if held := m.heldType(rt, &in); held >= 0 {
+		return in, held
+	}
 	for _, f := range [][2]string{{"title", "a b"}, {"priority", "low high nope"}, {"owner_words", "words other"}, {"status", "done"}, {"no_such_field", "x"}} {
 		if sometimes(rt, 3, "with "+f[0]) {
 			in.Fields[f[0]] = rapid.SampledFrom(strings.Fields(f[1])).Draw(rt, f[0])
@@ -80,6 +83,18 @@ func (m *model) updateInput(rt *rapid.T) (ops.TaskUpdate, int) {
 	}
 	in.ExpectedVersion = &v
 	return in, i
+}
+
+// heldType now and then makes in a change of a held task's type alone, and returns the task's place, else
+// -1: with the other fields beside it, it is drawn too rarely to test PC-3.
+func (m *model) heldType(rt *rapid.T, in *ops.TaskUpdate) int {
+	held := slices.IndexFunc(m.tasks, func(t domain.Task) bool { return t.CurrentAttemptID != nil })
+	if held < 0 || !sometimes(rt, 3, "only the type of a held task") {
+		return -1
+	}
+	in.Task, in.ExpectedVersion = m.tasks[held].Key, new(m.tasks[held].Version)
+	in.Fields["type"] = rapid.SampledFrom([]string{"bug", "group"}).Draw(rt, "type")
+	return held
 }
 
 // expectUpdate is the refusal the call must get, in the pipeline's order, or "" for none.
