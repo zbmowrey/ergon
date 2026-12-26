@@ -18,7 +18,7 @@ import (
 type save struct {
 	name, method, header, payload string
 	existing                      bool
-	want                          string
+	user, want                    string
 }
 
 // writeDuring saves the session to the store as the request s would.
@@ -29,7 +29,7 @@ func writeDuring(t *testing.T, keeper services.SessionKeeper, s save) {
 		req.Header.Set(services.BackgroundHeader, s.header)
 	}
 	services.BackgroundReads{}.Handle(web.NewRequest(req), func(r *web.Request) *web.Response {
-		if err := keeper.Write(r.Context(), "s1", []byte(s.payload), session.Write{Existing: s.existing}); err != nil {
+		if err := keeper.Write(r.Context(), "s1", []byte(s.payload), session.Write{Existing: s.existing, UserID: s.user}); err != nil {
 			t.Error(err)
 		}
 		return web.NoContent()
@@ -48,12 +48,13 @@ func TestO15_AC3_ABackgroundReadNeverChangesTheSession(t *testing.T) {
 		return string(got)
 	}
 	steps := []save{
-		{"a background read of a session that is gone", http.MethodGet, "1", "gone", true, ""},
-		{"a new session is kept", http.MethodGet, "1", "new", false, "new"},
-		{"a form's refusal is kept", http.MethodPost, "", "refused", true, "refused"},
-		{"an overlapping live reload changes nothing", http.MethodGet, "1", "before", true, "refused"},
-		{"the header on a POST means nothing", http.MethodPost, "1", "posted", true, "posted"},
-		{"the page's own read saves", http.MethodGet, "", "read", true, "read"},
+		{"a background read of a session that is gone", http.MethodGet, "1", "gone", true, "u1", ""},
+		{"a new session is kept", http.MethodGet, "1", "new", false, "u1", "new"},
+		{"a form's refusal is kept", http.MethodPost, "", "refused", true, "u1", "refused"},
+		{"an overlapping live reload changes nothing", http.MethodGet, "1", "before", true, "u1", "refused"},
+		{"the header on a POST means nothing", http.MethodPost, "1", "posted", true, "u1", "posted"},
+		{"the page's own read saves", http.MethodGet, "", "read", true, "u1", "read"},
+		{"a guest's page to return to is kept", http.MethodGet, "1", "return", true, "", "return"},
 	}
 	for _, s := range steps {
 		writeDuring(t, keeper, s)

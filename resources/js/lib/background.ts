@@ -6,7 +6,8 @@ export const BACKGROUND = { 'X-Ergon-Background': '1' };
 
 type ReloadOptions = NonNullable<Parameters<typeof router.reload>[0]>;
 
-/** Reloads the page's props in the background. Use it for every reload, never router.reload. */
+/** Reloads the page's props in the background, and keeps the refusals the page shows, as Inertia's
+ * own background reloads do. Use it for every reload, never router.reload. */
 export function reload(options: ReloadOptions = {}): void {
-    router.reload({ ...options, headers: { ...options.headers, ...BACKGROUND } });
+    router.reload({ preserveErrors: true, ...options, headers: { ...options.headers, ...BACKGROUND } });
 }

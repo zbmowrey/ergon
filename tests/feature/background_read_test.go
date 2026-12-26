@@ -24,7 +24,7 @@ func TestO15_AC3_ALiveReloadLeavesTheRefusalToTheEditor(t *testing.T) {
 		t.Run(driver, func(t *testing.T) {
 			client := tests.New(t, laraveltest.Env(map[string]string{"SESSION_DRIVER": driver}))
 			user := client.Create(factories.User)
-			client = client.ActingAs(&user)
+			signedIn(t, client, &user)
 			ctx := client.Context()
 			task, err := services.From(ctx).Core.CreateTask(ctx, ownerCaller, ops.TaskInput{Fields: domain.Input{"title": "edit me"}})
 			if err != nil {
@@ -58,7 +58,7 @@ func TestO15_AC3_ALiveReloadLeavesTheRefusalToTheEditor(t *testing.T) {
 func TestO15_AC3_ABackgroundReadKeepsTheSessionInUse(t *testing.T) {
 	client := tests.New(t, laraveltest.Env(map[string]string{"SESSION_DRIVER": "database"}))
 	user := client.Create(factories.User)
-	client = client.ActingAs(&user)
+	signedIn(t, client, &user)
 	ctx := client.Context()
 	client.Get("/tasks").AssertOK()
 
@@ -85,6 +85,17 @@ func TestO15_AC3_ABackgroundReadKeepsTheSessionInUse(t *testing.T) {
 	}
 	if used := after.LastActivity.Sub(before.LastActivity); used < 59*time.Minute || used > 70*time.Minute {
 		t.Errorf("last use moved by %s, want about an hour", used)
+	}
+}
+
+// A signed-out tab's live reload is sent to the login page; the session keeps the page it was on.
+func TestO15_AC3_ABackgroundReadOfAGuestKeepsItsPage(t *testing.T) {
+	client := tests.New(t, laraveltest.Env(map[string]string{"SESSION_DRIVER": "database"}))
+	client.Get("/login").AssertOK()
+	client.WithoutRedirects().WithHeader(services.BackgroundHeader, "1").Get("/t/ERG-1").AssertRedirect("/login")
+	kept, err := db.Table("sessions").Where("payload", "like", "%ERG-1%").Count(client.Context())
+	if err != nil || kept != 1 {
+		t.Errorf("%d sessions keep the page to return to, error %v; want 1", kept, err)
 	}
 }
 

@@ -42,9 +42,10 @@ type SessionKeeper struct {
 	Table string
 }
 
-// Write saves the session, or for a background read of a stored one only its last use.
+// Write saves the session, or for a background read of a signed-in one only its last use. A guest's
+// read is saved in full: it keeps the page to return to after signing in.
 func (k SessionKeeper) Write(ctx context.Context, id string, payload []byte, write session.Write) error {
-	if background, _ := ctx.Value(backgroundKey{}).(bool); !background || !write.Existing {
+	if background, _ := ctx.Value(backgroundKey{}).(bool); !background || !write.Existing || write.UserID == "" {
 		return k.Store.Write(ctx, id, payload, write)
 	}
 	if k.Table != "" {
