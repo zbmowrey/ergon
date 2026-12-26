@@ -19,7 +19,7 @@ import (
 )
 
 // The queue's acceptance criteria (C-01 to C-05, S-11; W4-01) on REST and on MCP: each test runs
-// on a fresh core per surface, with the environment token's agent (agent-0) as the consumer, the
+// on a fresh core per surface, with agent-0 as the consumer, the
 // owner filing the work through the core and the test clock moved for leases (TS-12).
 
 var acceptOwner = domain.Caller{ActorID: domain.OwnerActorID(), Surface: domain.SurfaceUI, RequestID: "acceptance"}
@@ -46,7 +46,7 @@ func onBoth(t *testing.T, test func(t *testing.T, c *consumerOn)) {
 	for _, mk := range []func(*testing.T) surface{restSurface, mcpSurface} {
 		s := mk(t)
 		t.Run(string(s.name), func(t *testing.T) {
-			c := &consumerOn{t: t, s: s, token: cfg.Token, ctx: context.Background()}
+			c := &consumerOn{t: t, s: s, token: agentToken, ctx: context.Background()}
 			for _, l := range []string{"opus", "sonnet", "fable", "haiku"} {
 				if _, err := s.h.SaveLane(c.ctx, acceptOwner, ops.LaneSaveInput{Lane: domain.LaneSave{Key: l, Name: l}}); err != nil {
 					t.Fatal(err)

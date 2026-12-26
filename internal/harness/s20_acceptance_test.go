@@ -108,9 +108,6 @@ func TestS20_AC1_NoTokenInALogLineAnAnswerOrAnEventOfPhaseFourWrites(t *testing.
 		logs := captureLogs(t)
 		answers, secrets := phaseFour(t, c)
 		for _, s := range secrets {
-			if len(s) < 16 { // the environment token is a short word, not a secret
-				continue
-			}
 			if strings.Contains(logs.String(), s) || strings.Contains(answers, s) {
 				t.Errorf("a token of %d characters is in a log line, an answer or an event", len(s))
 			}

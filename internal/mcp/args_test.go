@@ -6,7 +6,7 @@ import "testing"
 // JSON type or with a name the tool does not have is validation_failed naming it, never the SDK's
 // own error.
 func TestBadArgumentsAreRefusedWithFieldCodes(t *testing.T) {
-	cs, _, err := connect(t, "t")
+	cs, _, err := connect(t, agentToken)
 	if err != nil {
 		t.Fatal(err)
 	}

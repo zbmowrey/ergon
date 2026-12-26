@@ -37,7 +37,7 @@ func TestACallPastItsDeadlineIsAnswered(t *testing.T) {
 	h := harness.NewCore(t, func(p *ops.Ports) { p.Unit = slowUnit{p.Unit} })
 	limit := transport.LimitMCP
 	limit.Timeout = 50 * time.Millisecond
-	srv := httptest.NewServer(mcp.NewLimited(h.Core, cfg, limit))
+	srv := httptest.NewServer(mcp.NewLimited(h.Core, agentConfig(t, h), limit))
 	t.Cleanup(srv.Close)
 	before, err := h.Store.HighWaterSeq(context.Background())
 	if err != nil {
@@ -63,7 +63,7 @@ func TestACallPastItsDeadlineIsAnswered(t *testing.T) {
 // callCurrent files a task through the SDK's client, which speaks the current version.
 func callCurrent(t *testing.T, url string) *sdk.CallToolResult {
 	t.Helper()
-	cs := session(t, url, "t")
+	cs := session(t, url, agentToken)
 	if v := cs.InitializeResult().ProtocolVersion; v != "2026-07-28" {
 		t.Fatalf("the client speaks %s", v)
 	}
@@ -85,7 +85,7 @@ func callHandshake(t *testing.T, url string) *sdk.CallToolResult {
 		t.Fatal(err)
 	}
 	for k, v := range map[string]string{
-		"Authorization": "Bearer t", "Content-Type": "application/json",
+		"Authorization": "Bearer " + agentToken, "Content-Type": "application/json",
 		"Accept": "application/json, text/event-stream", "Mcp-Protocol-Version": "2025-11-25",
 	} {
 		req.Header.Set(k, v)

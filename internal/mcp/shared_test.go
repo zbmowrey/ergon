@@ -17,7 +17,7 @@ var contractBefore = statedContract()
 // not copies (ERG-2373), so neither a start nor a tools/list may change them.
 func TestServingToolsLeavesTheContractAlone(t *testing.T) {
 	t.Parallel()
-	cs, _, err := connect(t, "t")
+	cs, _, err := connect(t, agentToken)
 	if err != nil {
 		t.Fatal(err)
 	}

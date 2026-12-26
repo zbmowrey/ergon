@@ -20,18 +20,18 @@ func TestS19_AC2EachToolCallIsReportedWithItsOutcome(t *testing.T) {
 		mu   sync.Mutex
 		seen []string
 	)
-	observed := cfg
+	h := harness.NewCore(t)
+	observed := agentConfig(t, h)
 	observed.OnTool = func(tool, outcome string) {
 		mu.Lock()
 		defer mu.Unlock()
 		seen = append(seen, tool+" "+outcome)
 	}
-	h := harness.NewCore(t)
 	srv := httptest.NewServer(mcp.New(h.Core, observed))
 	t.Cleanup(srv.Close)
 	client := sdk.NewClient(&sdk.Implementation{Name: "observe-test", Version: "1"}, nil)
 	cs, err := client.Connect(context.Background(), &sdk.StreamableClientTransport{
-		Endpoint: srv.URL, HTTPClient: &http.Client{Transport: bearer{token: "t"}}, DisableStandaloneSSE: true, MaxRetries: -1,
+		Endpoint: srv.URL, HTTPClient: &http.Client{Transport: bearer{token: agentToken}}, DisableStandaloneSSE: true, MaxRetries: -1,
 	}, nil)
 	if err != nil {
 		t.Fatal(err)

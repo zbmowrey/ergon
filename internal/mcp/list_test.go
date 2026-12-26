@@ -12,6 +12,7 @@ import (
 	"github.com/zbmowrey/ergon/internal/core/ops"
 	"github.com/zbmowrey/ergon/internal/harness"
 	"github.com/zbmowrey/ergon/internal/mcp"
+	"github.com/zbmowrey/ergon/internal/transport"
 )
 
 // TestMCP05_ToolsListShowsOnlyWhatTheCallerMayCall: tools/list holds only the tools the caller's
@@ -21,8 +22,7 @@ import (
 // anyway is the tool error forbidden naming the capability, never "unknown tool".
 func TestMCP05_ToolsListShowsOnlyWhatTheCallerMayCall(t *testing.T) {
 	h := harness.NewCore(t)
-	c := cfg
-	c.Verify = h.Authenticate
+	c := transport.Config{Verify: h.Authenticate}
 	srv := httptest.NewServer(mcp.New(h.Core, c))
 	t.Cleanup(srv.Close)
 	owner := session(t, srv.URL, harness.Token(t, h, domain.OwnerHandle, nil, domain.AllCapabilities()))

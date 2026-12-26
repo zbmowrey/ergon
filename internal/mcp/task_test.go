@@ -46,7 +46,7 @@ func toolCode(t *testing.T, res *sdk.CallToolResult) string {
 }
 
 func TestTaskCreateAndGetOverMCP(t *testing.T) {
-	cs, h, err := connect(t, "t")
+	cs, h, err := connect(t, agentToken)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +74,7 @@ func TestTaskCreateAndGetOverMCP(t *testing.T) {
 }
 
 func TestTheSessionHeadersReachTheEvent(t *testing.T) {
-	cs, h, err := connectWith(t, bearer{token: "t", extra: map[string]string{
+	cs, h, err := connectWith(t, bearer{token: agentToken, extra: map[string]string{
 		transport.SessionRefHeader: "session-9", transport.WorkerLabelHeader: "gamma",
 	}})
 	if err != nil {
@@ -100,10 +100,7 @@ func disable(t *testing.T, h harness.Core) {
 }
 
 func TestActorReadsOverMCP(t *testing.T) {
-	cs, h, err := connect(t, "t")
-	if err != nil {
-		t.Fatal(err)
-	}
+	cs, h := sessionPastTheGuard(t)
 	var items mcp.Items
 	remarshal(t, call(t, cs, "actor_list", nil).StructuredContent, &items)
 	if len(items.Items) != 13 || items.Items[0]["handle"] != "agent-0" {
@@ -111,11 +108,11 @@ func TestActorReadsOverMCP(t *testing.T) {
 	}
 	var answer struct {
 		Actor      map[string]any `json:"actor"`
-		Credential any            `json:"credential"`
+		Credential map[string]any `json:"credential"`
 	}
 	remarshal(t, call(t, cs, "actor_me", nil).StructuredContent, &answer)
 	me := answer.Actor
-	if me["handle"] != "agent-0" || me["disabled_at"] != nil || answer.Credential != nil {
+	if me["handle"] != "agent-0" || me["disabled_at"] != nil || answer.Credential["name"] != "sign-in" {
 		t.Fatalf("actor_me: %+v", answer)
 	}
 	if _, ok := me["agent_kind"]; !ok {
@@ -130,10 +127,7 @@ func TestActorReadsOverMCP(t *testing.T) {
 }
 
 func TestLaneListOverMCP(t *testing.T) {
-	cs, h, err := connect(t, "t")
-	if err != nil {
-		t.Fatal(err)
-	}
+	cs, h := sessionPastTheGuard(t)
 	var lanes mcp.Items
 	remarshal(t, call(t, cs, "lane_list", map[string]any{"include_archived": true}).StructuredContent, &lanes)
 	if len(lanes.Items) != 1 || lanes.Items[0]["key"] != "any" {
@@ -146,7 +140,7 @@ func TestLaneListOverMCP(t *testing.T) {
 }
 
 func TestTagListOverMCP(t *testing.T) {
-	cs, _, err := connect(t, "t")
+	cs, _, err := connect(t, agentToken)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +156,7 @@ func TestTagListOverMCP(t *testing.T) {
 }
 
 func TestTaskToolsRefuseAsToolErrors(t *testing.T) {
-	cs, _, err := connect(t, "t")
+	cs, _, err := connect(t, agentToken)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,7 +184,7 @@ func (busyKeys) TryLockIdempotencyKey(context.Context, uuid.UUID, string) (bool,
 }
 
 func TestAKeyInFlightIsARetryableToolError(t *testing.T) {
-	cs, _, err := connect(t, "t", func(p *ops.Ports) { p.Idempotency = busyKeys{p.Idempotency} })
+	cs, _, err := connect(t, agentToken, func(p *ops.Ports) { p.Idempotency = busyKeys{p.Idempotency} })
 	if err != nil {
 		t.Fatal(err)
 	}

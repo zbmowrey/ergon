@@ -16,7 +16,7 @@ import (
 // inside a character; other bytes as an embedded resource; a larger file refused naming REST; the
 // file's resource is its bytes (05#11).
 func TestAttachmentDownloadCarriesTextAndSmallFiles(t *testing.T) {
-	cs, h, err := connect(t, "t")
+	cs, h, err := connect(t, agentToken)
 	if err != nil {
 		t.Fatal(err)
 	}

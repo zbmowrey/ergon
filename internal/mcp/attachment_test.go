@@ -3,7 +3,7 @@ package mcp_test
 import "testing"
 
 func TestAttachmentAddAndTaskGetInclude(t *testing.T) {
-	cs, _, err := connect(t, "t")
+	cs, _, err := connect(t, agentToken)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -16,6 +16,7 @@ import (
 	"github.com/zbmowrey/ergon/internal/core/ops"
 	"github.com/zbmowrey/ergon/internal/harness"
 	"github.com/zbmowrey/ergon/internal/mcp"
+	"github.com/zbmowrey/ergon/internal/transport"
 )
 
 // made files a task with more fields than its title and readies it; it answers the key.
@@ -184,8 +185,7 @@ func TestAFailedReadFailsThePrompt(t *testing.T) {
 	h := harness.NewCore(t, func(p *ops.Ports) {
 		p.Tasks, p.Attempts, p.Questions = badTasks{p.Tasks, &tasks}, badAttempts{p.Attempts, &attempts}, badQuestions{p.Questions, &questions}
 	})
-	c := cfg
-	c.Verify = h.Authenticate
+	c := transport.Config{Verify: h.Authenticate}
 	srv := httptest.NewServer(mcp.New(h.Core, c))
 	t.Cleanup(srv.Close)
 	cs := session(t, srv.URL, harness.Token(t, h, domain.OwnerHandle, nil, domain.AllCapabilities()))
@@ -259,8 +259,7 @@ func TestWorkTaskNamesTheClaim(t *testing.T) {
 // gets it; one who also relays, or holds admin, does, and only the relay is told on_behalf_of.
 func TestOwnerQueueIsForWhoMayRecordTheAnswer(t *testing.T) {
 	h := harness.NewCore(t)
-	c := cfg
-	c.Verify = h.Authenticate
+	c := transport.Config{Verify: h.Authenticate}
 	srv := httptest.NewServer(mcp.New(h.Core, c))
 	t.Cleanup(srv.Close)
 	for handle, row := range map[string]struct {

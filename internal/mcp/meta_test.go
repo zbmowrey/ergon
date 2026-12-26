@@ -7,7 +7,7 @@ import (
 // S-08 criterion 4 on MCP: meta_describe's index lists the parts with their sizes, and a part is
 // the same content REST returns.
 func TestS08_AC4_MetaDescribeOverMCP(t *testing.T) {
-	cs, _, err := connect(t, "t")
+	cs, _, err := connect(t, agentToken)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +54,7 @@ func TestS08_AC4_MetaDescribeOverMCP(t *testing.T) {
 
 // ERG-2287: the settings part gives each setting's upper bound, and leaves it out where there is none.
 func TestMetaDescribeGivesTheUpperBoundsOverMCP(t *testing.T) {
-	cs, _, err := connect(t, "t")
+	cs, _, err := connect(t, agentToken)
 	if err != nil {
 		t.Fatal(err)
 	}

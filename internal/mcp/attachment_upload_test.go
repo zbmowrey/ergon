@@ -9,7 +9,7 @@ import (
 // TestAttachmentUploadTakesBase64AndRefusesALargeFile: a small file in base64 is stored; a larger
 // text is refused naming REST's upload (05#10.1).
 func TestAttachmentUploadTakesBase64AndRefusesALargeFile(t *testing.T) {
-	cs, _, err := connect(t, "t")
+	cs, _, err := connect(t, agentToken)
 	if err != nil {
 		t.Fatal(err)
 	}

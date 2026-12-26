@@ -11,7 +11,7 @@ import (
 // the Markdown and the structured result {key, brief} (FX-23); a format or budget it does not take
 // is refused naming the argument (W3-04).
 func TestTaskBundleOverMCP(t *testing.T) {
-	cs, _, err := connect(t, "t")
+	cs, _, err := connect(t, agentToken)
 	if err != nil {
 		t.Fatal(err)
 	}
