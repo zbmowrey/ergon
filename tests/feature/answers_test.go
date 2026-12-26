@@ -155,13 +155,27 @@ func lateRefusal(t *testing.T, client *laraveltest.Client, verb, question, task 
 	return msg
 }
 
-// closeElsewhere closes a question without the dashboard: answered, or withdrawn with a note.
-func closeElsewhere(t *testing.T, client *laraveltest.Client, question, state string) {
+// relayActor registers an agent that may speak for the owner, and is the caller it makes doing so.
+func relayActor(t *testing.T, client *laraveltest.Client) domain.Caller {
+	t.Helper()
+	saved, err := services.From(client.Context()).Core.SaveActor(client.Context(), domain.Caller{ActorID: domain.OwnerActorID(), Surface: domain.SurfaceUI}, ops.ActorSaveInput{Actor: domain.ActorSave{
+		Handle: "relay", DisplayName: "Relay", Kind: domain.ActorAgent, AgentKind: new("claude-code"),
+		Capabilities: []domain.Capability{domain.CapRead, domain.CapProduce, domain.CapRelay},
+	}})
+	if err != nil {
+		t.Fatalf("SaveActor: %v", err)
+	}
+	return domain.Caller{ActorID: saved.Actor.ID, Surface: domain.SurfaceMCP, OnBehalfOf: domain.OwnerHandle}
+}
+
+// closeElsewhere closes a question without the dashboard: answered by the caller, or withdrawn by
+// the owner with a note.
+func closeElsewhere(t *testing.T, client *laraveltest.Client, by domain.Caller, question, state string) {
 	t.Helper()
 	core := services.From(client.Context()).Core
 	var err error
 	if state == "answered" {
-		_, err = core.AnswerQuestion(client.Context(), ownerCaller, ops.QuestionAnswer{Question: question, Answer: new("Left.")})
+		_, err = core.AnswerQuestion(client.Context(), by, ops.QuestionAnswer{Question: question, Answer: new("Left.")})
 	} else {
 		_, err = core.WithdrawQuestion(client.Context(), ownerCaller, ops.QuestionWithdraw{Question: question, Note: new("Moot <now>.")})
 	}
@@ -175,8 +189,9 @@ func TestARefusalOfAClosedQuestionSaysHowItWasClosed(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
 	client = client.ActingAs(&user)
+	relay := relayActor(t, client)
 	const at = ` at \d{4}-\d\d-\d\d \d\d:\d\d UTC`
-	answered, withdrawn := regexp.MustCompile(`Answered by \S+`+at+`\.$`), regexp.MustCompile(`Withdrawn`+at+`: Moot <now>\.$`)
+	answered, withdrawn := regexp.MustCompile(`Answered by relay for owner`+at+`\.$`), regexp.MustCompile(`Withdrawn`+at+`: Moot <now>\.$`)
 	for _, c := range []struct {
 		verb, state string
 		want        *regexp.Regexp
@@ -188,15 +203,16 @@ func TestARefusalOfAClosedQuestionSaysHowItWasClosed(t *testing.T) {
 	} {
 		t.Run(c.verb+" after it was "+c.state, func(t *testing.T) {
 			task, question := askOn(t, client)
-			closeElsewhere(t, client, question, c.state)
+			closeElsewhere(t, client, relay, question, c.state)
 			if msg := lateRefusal(t, client, c.verb, question, task); !c.want.MatchString(msg) {
 				t.Errorf("refusal %q; want it to match %s", msg, c.want)
 			}
-			// Without the task, or with another one, the plain refusal still shows.
+			// Without the task, with another one or with one that is not there, the plain refusal shows.
 			other, _ := askOn(t, client)
-			none, wrong := lateRefusal(t, client, c.verb, question, ""), lateRefusal(t, client, c.verb, question, other)
-			if none == "" || wrong != none || c.want.MatchString(none) {
-				t.Errorf("refusals %q and %q; want the plain one", none, wrong)
+			plain := lateRefusal(t, client, c.verb, question, "")
+			wrong, unknown := lateRefusal(t, client, c.verb, question, other), lateRefusal(t, client, c.verb, question, "ERG-999999")
+			if plain == "" || c.want.MatchString(plain) || wrong != plain || unknown != plain {
+				t.Errorf("refusals %q, %q and %q; want the plain one", plain, wrong, unknown)
 			}
 		})
 	}

@@ -224,29 +224,21 @@ func howClosed(ctx context.Context, core *ops.Core, caller domain.Caller, task, 
 	return ""
 }
 
+// closedWords reads a closed question, so closed_at is set (the schema's check).
 func closedWords(v ops.QuestionView) string {
-	at := func(t *time.Time) string {
-		if t == nil {
-			return ""
-		}
-		return " at " + t.UTC().Format("2006-01-02 15:04") + " UTC"
-	}
 	q := v.Question
-	if q.State == domain.QuestionWithdrawn {
-		words := "Withdrawn" + at(q.ClosedAt)
-		if q.WithdrawnNote != nil {
-			return words + ": " + *q.WithdrawnNote
-		}
-		return words + "."
+	at := func(t *time.Time) string { return " at " + t.UTC().Format("2006-01-02 15:04") + " UTC" }
+	if q.WithdrawnNote != nil {
+		return "Withdrawn" + at(q.ClosedAt) + ": " + *q.WithdrawnNote
 	}
-	words := "Answered"
-	if v.AnsweredBy != nil {
-		words += " by " + *v.AnsweredBy
+	if q.AnsweredAt == nil || v.AnsweredBy == nil {
+		return "Closed" + at(q.ClosedAt) + "."
 	}
+	who := *v.AnsweredBy
 	if v.AnsweredOnBehalfOf != nil {
-		words += " for " + *v.AnsweredOnBehalfOf
+		who += " for " + *v.AnsweredOnBehalfOf
 	}
-	return words + at(q.AnsweredAt) + "."
+	return "Answered by " + who + at(q.AnsweredAt) + "."
 }
 
 // refused is a refusal of one form, in words, as the page's validation errors; more, when it is not
