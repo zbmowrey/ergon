@@ -85,3 +85,39 @@ func TestWritesThatShareTagsAndPlacesNeverDeadlock(t *testing.T) {
 		})
 	}
 }
+
+// TestTwoWritesOfOneExternalRefNameTheDuplicate is TS-4 for the unique external_ref (ERG-2603): two
+// tasks are given the same new one at once; one write wins and the other is refused duplicate.
+func TestTwoWritesOfOneExternalRefNameTheDuplicate(t *testing.T) {
+	core, ctx := newCore(t, scratchSchema(t)), context.Background()
+	c := domain.Caller{ActorID: actor, Surface: domain.SurfaceAPI}
+	fields := func(ref string) domain.Input { return domain.Input{"title": "new", "external_ref": ref} }
+	update := func(task domain.Task, ref string) error {
+		_, err := core.UpdateTask(ctx, c, ops.TaskUpdate{Task: task.Key, Fields: domain.Input{"external_ref": ref}, ExpectedVersion: &task.Version})
+		return err
+	}
+	for name, other := range map[string]func(task domain.Task, ref string) error{
+		"a batch": func(_ domain.Task, ref string) error {
+			_, err := core.CreateTaskBatch(ctx, c, ops.TaskBatch{Items: []domain.BatchItem{{LocalName: "a", Fields: fields(ref)}}})
+			return err
+		},
+		"a create": func(_ domain.Task, ref string) error {
+			_, err := core.CreateTask(ctx, c, ops.TaskInput{Fields: fields(ref)})
+			return err
+		},
+		"an update": update,
+	} {
+		t.Run(name, func(t *testing.T) {
+			races(64, func(int) (a, b func() error) {
+				one, _ := family(t, core, c)
+				two, _ := family(t, core, c) // no kin: a child's row lock would share its parent's
+				ref := "ref-" + randomSuffix()
+				return func() error { return other(one, ref) }, func() error { return update(two, ref) }
+			}, func(pass int, a, b error) {
+				if first := a == nil && codeIs(b, domain.CodeDuplicate); first == (b == nil && codeIs(a, domain.CodeDuplicate)) {
+					t.Fatalf("pass %d: %s: %v; the update: %v; want one of them refused duplicate", pass, name, a, b)
+				}
+			})
+		})
+	}
+}

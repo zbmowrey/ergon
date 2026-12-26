@@ -72,14 +72,15 @@ func (c *Core) underOpen(ctx context.Context, t *domain.Task, status domain.Stat
 }
 
 // underGraph takes the graph lock (01#7.3), when the call needs it, before body touches a row. Every
-// write that brings a task under a parent, and task.close, task.drop and a claim by name, is under it, so
+// write that brings a task under a parent, and task.close, task.drop, a claim by name and a heartbeat that revives, is under it, so
 // they never cross (PC-3, PC-7); a call that waits for it holds nothing, so it cannot be part of a deadlock.
 func underGraph[In, Out any](c *Core, needs func(In) bool, body func(context.Context, In, time.Time) (Out, []effect, error)) func(context.Context, In, time.Time) (Out, []effect, error) {
 	return underLock(c.ports.Links.LockGraph, needs, body)
 }
 
 // underOrder takes the lock of the one order of tasks (OR-1 to OR-3), when the call gives a task a
-// place in it, after the graph lock and before body touches a row or a tag (01#7.3).
+// place in it, after the graph lock and before body touches a row or a tag (01#7.3). Filing always does, so a
+// new external_ref is given under it too: no other write takes the ref once refFree found it free.
 func underOrder[In, Out any](c *Core, needs func(In) bool, body func(context.Context, In, time.Time) (Out, []effect, error)) func(context.Context, In, time.Time) (Out, []effect, error) {
 	return underLock(c.ports.Tasks.LockOrder, needs, body)
 }

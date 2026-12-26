@@ -43,7 +43,7 @@ func (in AttemptFinish) result() domain.Result {
 // task names a verification (R-2), and no open child: one can be filed once the attempt expired (PC-4).
 func (c *Core) FinishAttempt(ctx context.Context, caller domain.Caller, in AttemptFinish) (AttemptAnswer, error) {
 	return attemptWrite(ctx, c, caller, attemptOp[AttemptFinish]{
-		op: OpAttemptFinish, in: in, ref: in.Attempt, closes: deref(in.Outcome) == string(domain.OutcomeDone),
+		op: OpAttemptFinish, in: in, ref: in.Attempt, graph: deref(in.Outcome) == string(domain.OutcomeDone),
 		validate: func(in AttemptFinish) error {
 			return errors.Join(checkAttemptCall(AttemptCall{Attempt: in.Attempt}), domain.CheckResult(in.Outcome, in.result(), in.BlockedOn, in.Reason))
 		},

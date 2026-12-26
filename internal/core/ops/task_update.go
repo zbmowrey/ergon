@@ -36,7 +36,7 @@ func (c *Core) UpdateTask(ctx context.Context, caller domain.Caller, in TaskUpda
 	out, err := write(ctx, c, caller, writeOp[TaskUpdate, *TaskUpdated]{
 		op: OpTaskUpdate, in: in, validate: checkTaskUpdate,
 		body: underGraph(c, func(in TaskUpdate) bool { return names(in.Fields, fieldParentID) }, // null too: loops relies on it
-			underOrder(c, func(in TaskUpdate) bool { return names(in.Fields, "priority") }, c.updateTask(caller))),
+			underOrder(c, func(in TaskUpdate) bool { return names(in.Fields, "priority") || names(in.Fields, fieldExternalRef) }, c.updateTask(caller))),
 	})
 	if err != nil {
 		return TaskUpdated{}, err
