@@ -2,8 +2,8 @@ package postgres_test
 
 import (
 	"context"
-	"errors"
-	"fmt"
+	"database/sql"
+	"strings"
 	"sync"
 	"testing"
 
@@ -28,7 +28,7 @@ func TestNoTaskIsHandedOutTwice(t *testing.T) {
 	lane := "race"
 	for round := range rounds {
 		filed := map[string]bool{}
-		for _, key := range fileReady(t, core, ready, lane) {
+		for _, key := range fileReady(t, pool, core, ready, lane) {
 			filed[key] = false
 		}
 		answers := make([]ops.ClaimAnswer, claims)
@@ -52,32 +52,34 @@ func (s firstOnly) ListTasks(ctx context.Context, q ops.TaskListQuery) ([]domain
 	return s.TaskStore.ListTasks(ctx, q)
 }
 
-// filers is how many connections fileReady files on: one after another, most of the time goes in
-// waiting for the server's answers.
-const filers = 8
-
-// fileReady files n ready tasks, in the lanes named by turns, and returns their keys.
-func fileReady(t *testing.T, core *ops.Core, n int, lanes ...string) []string {
+// fileReady files a ready task in each of the lanes and copies it in SQL until there are n, as many
+// in each lane, and returns their keys: a copy has no events, and takes a small part of the time.
+func fileReady(t *testing.T, pool *sql.DB, core *ops.Core, n int, lanes ...string) []string {
 	t.Helper()
 	ctx := context.Background()
 	c := domain.Caller{ActorID: actor, Surface: domain.SurfaceAPI}
-	keys, errs := make([]string, n), make([]error, filers)
-	var wg sync.WaitGroup
-	for f := range filers {
-		wg.Go(func() {
-			for i := f; i < n && errs[f] == nil; i += filers {
-				task, err := core.CreateTask(ctx, c, ops.TaskInput{Fields: domain.Input{"title": fmt.Sprintf("task %d", i), "goal": "g", "lane": lanes[i%len(lanes)]}})
-				if err == nil {
-					keys[i] = task.Key
-					_, err = core.ReadyTask(ctx, c, ops.TaskReady{Task: task.Key})
-				}
-				errs[f] = err
-			}
-		})
-	}
-	wg.Wait()
-	if err := errors.Join(errs...); err != nil {
-		t.Fatal(err)
+	var keys []string
+	for _, lane := range lanes {
+		task, err := core.CreateTask(ctx, c, ops.TaskInput{Fields: domain.Input{"title": "task", "goal": "g", "lane": lane}})
+		if err == nil {
+			_, err = core.ReadyTask(ctx, c, ops.TaskReady{Task: task.Key})
+		}
+		var copies string
+		if err == nil {
+			err = pool.QueryRowContext(ctx, `WITH made AS (INSERT INTO tasks SELECT (jsonb_populate_record(b, jsonb_build_object(
+				'id', gen_random_uuid(), 'number', nextval('task_number'), 'title', 'task ' || g,
+				'ordinal', b.ordinal || lpad(g::text, 5, '0') || '1'))).*
+				FROM tasks AS b, generate_series(2, $2::int) AS g WHERE b.id = $1 RETURNING number)
+				SELECT coalesce(string_agg(number::text, ','), '') FROM made`, task.ID, n/len(lanes)).Scan(&copies)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		keys = append(keys, task.Key)
+		prefix := strings.TrimRight(task.Key, "0123456789")
+		for number := range strings.SplitSeq(copies, ",") {
+			keys = append(keys, prefix+number)
+		}
 	}
 	return keys
 }

@@ -18,12 +18,13 @@ import (
 // reopened while deleted is restored.
 func TestAParentAcceptedWhileAChildComesNeverKeepsItOpen(t *testing.T) {
 	t.Parallel()
-	core, ctx := newCore(t, scratchDatabase(t)), context.Background()
+	pool := scratchDatabase(t)
+	core, ctx := newCore(t, pool), context.Background()
 	c := domain.Caller{ActorID: actor, Surface: domain.SurfaceAPI}
 	if _, err := core.SaveLane(ctx, c, ops.LaneSaveInput{Lane: domain.LaneSave{Key: "race", Name: "race"}}); err != nil {
 		t.Fatal(err)
 	}
-	for pass, key := range fileReady(t, core, 40, "race") {
+	for pass, key := range fileReady(t, pool, core, 40, "race") {
 		parent := inReview(t, core, c, key)
 		kid := domain.Input{"title": "kid", "parent_id": parent}
 		come := func() (domain.Task, error) { return core.CreateTask(ctx, c, ops.TaskInput{Fields: kid}) }

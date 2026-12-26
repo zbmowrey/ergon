@@ -93,11 +93,12 @@ func TestAClaimNeverTakesATaskThatGetsAChild(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			core := newCore(t, scratchDatabase(t))
+			pool := scratchDatabase(t)
+			core := newCore(t, pool)
 			if _, err := core.SaveLane(ctx, c, ops.LaneSaveInput{Lane: domain.LaneSave{Key: "race", Name: "race"}}); err != nil {
 				t.Fatal(err)
 			}
-			fileReady(t, core, 300, "race") // the more a pull has to pass, the longer it takes to lock
+			fileReady(t, pool, core, 300, "race") // the more a pull has to pass, the longer it takes to lock
 			var got ops.ClaimAnswer
 			var key string
 			races(256, func(pass int) (a, b func() error) {
