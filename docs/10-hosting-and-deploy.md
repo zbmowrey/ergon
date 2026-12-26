@@ -68,6 +68,7 @@ which process needs it, and leaves out the ones whose default is right.
 | `REVERB_SERVER_HOST`, `REVERB_SERVER_PORT` | reverb | no | Where Reverb listens. Must differ from web's port when both share a pod |
 | `REVERB_HOST`, `REVERB_PORT`, `REVERB_SCHEME` | web, worker | no | Where publishers reach Reverb (the pod's loopback). The reverb container itself reads `REVERB_SERVER_HOST` and `REVERB_SERVER_PORT`; the browser takes the key and the address from the page (W1-17b), so it needs none |
 | `LOG_FORMAT=json` | all | no | One JSON object per line on stderr (the default is text) |
+| `ERGON_APPROVAL_PASSKEY` (Ergon's own) | all | no | `on` or `off` (the default, also when empty). On: approvals and risky answers need the owner's passkey (3.1). Any other value, or `on` with an `APP_URL` that browsers make no passkey for (no https, or a bare address), stops the start. It is an environment variable and not a setting in the database, because an admin token can change those |
 | `METRICS_ADDR` (Ergon's own) | web, worker | no | Separate listener for `/metrics`, never routed publicly (section 7); one address per process (W1-16c) |
 
 Reverb itself runs with a ping interval of 30 seconds, shorter than every proxy's idle timeout on
@@ -84,6 +85,34 @@ first line of a pipe: `kubectl exec -i … -- ergon user:owner-login <email> < f
 the arguments; run again, it replaces the owner's login and ends its sessions (decision W2-18e).
 The image puts `/app` (the binary's directory) on `PATH`, so `ergon` runs by name in `kubectl exec`.
 Only `serve` and `queue:work` bind `METRICS_ADDR`; a console command run beside them does not.
+
+### 3.1 The owner's passkey for risky approvals: on and off
+
+What it does and what it does not stop: `02-domain-model.md` 11.1. **Whoever administers the cluster can
+get round it, so take cluster admin from workers first.**
+
+On:
+
+1. Deploy a release that has it, with the setting off.
+2. Stop every program that can drive the owner's browser. Run `ergon passkey:enrol` in the web container;
+   it prints a code that is good once, for 10 minutes.
+3. In the owner's browser open `/passkeys`, give the code and a name, and touch the sensor. Do the same
+   on a second device, so that a lost one locks nobody out.
+4. `ergon passkey:list` must show those keys and no other. If it shows another, `ergon passkey:remove <id>`.
+5. Set `ERGON_APPROVAL_PASSKEY=on` on every Ergon container and roll out.
+   Before that, list the open tasks with `requires_approval` and no `approved_at` that are ready, claimed, in
+   progress, waiting or in review, and take each back with `task.unready` (from review, after
+   `review.request_changes`). Left alone, one held by a worker who waits on an answer goes on without an
+   approval, and one that comes back to ready is claimed by nobody and not shown as waiting for approval.
+6. Approvals given before this stay valid. Go through the `task.decide_approval` events of the
+   tasks still open, and close or change every task whose approval the owner does not remember.
+7. Check: approve a harmless task in Waiting on me (the device asks), and send the same call with a
+   token (403).
+
+Off: set it to `off` (or remove it) and roll out. Passkeys stay registered; nothing else changes.
+
+A lost device: `ergon passkey:remove <id>`, then steps 2 to 4 with the new one. With the setting on
+and no key left, approvals wait until one is enrolled; workers go on with everything else.
 
 ## 4. Routing
 

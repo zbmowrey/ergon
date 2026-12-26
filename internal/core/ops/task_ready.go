@@ -72,10 +72,13 @@ func (c *Core) DecideApproval(ctx context.Context, caller domain.Caller, in Task
 					Detail: "no approval is pending: the task waits for the answer to a question",
 				}
 			}
-			if !approved || t.Status != domain.StatusNeedsOwner {
+			if t.Status != domain.StatusNeedsOwner {
 				return m, nil
 			}
-			var err error
+			err := c.ownerPasskey(ctx, caller, approvalIntent(t, in), c.now())
+			if err != nil || !approved {
+				return m, err
+			}
 			m.Facts, err = c.readyFacts(ctx, t)
 			return m, err
 		},

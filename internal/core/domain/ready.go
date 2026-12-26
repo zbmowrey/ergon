@@ -53,6 +53,7 @@ func ApprovalPending(t *Task) bool { return t.RequiresApproval && t.ApprovedAt =
 // ApprovalLapses is rule AP-3: an approved task that has never been claimed loses its approval
 // when its goal, scope, allowed changes or lane change. The core then clears approved_at and
 // approved_by, and a ready task goes back to needs_owner (T-25).
+// With passkeys on, GuardApproval is stricter.
 func ApprovalLapses(t *Task, changed []string) bool {
 	if t.ApprovedAt == nil || t.AttemptCount > 0 {
 		return false
@@ -60,4 +61,50 @@ func ApprovalLapses(t *Task, changed []string) bool {
 	return slices.ContainsFunc(changed, func(f string) bool {
 		return slices.Contains([]string{"goal", "scope", "allowed_changes", "lane"}, f)
 	})
+}
+
+// GuardApproval keeps what the owner approved with a passkey what is worked on (02#11.1). It reports
+// whether a change from before to t sends the task back to the owner: any change but one of the planning
+// fields does, however often the task was claimed. It refuses to drop requires_approval, and any such
+// change while someone holds the task, reviews it or waits on it.
+func GuardApproval(before, t *Task, changed []string) (bool, error) {
+	if before.RequiresApproval && !t.RequiresApproval {
+		return false, guarded("requires_approval", "cannot be turned off: only the owner's passkey ends the wait for an approval")
+	}
+	i := slices.IndexFunc(changed, approvedField)
+	switch {
+	case !t.RequiresApproval || i < 0:
+		return false, nil
+	case ApprovalPending(before) && t.CurrentAttemptID == nil && t.Status != StatusInReview:
+		return t.Status == StatusReady, nil // ready since before the setting was on
+	case slices.Contains([]Status{StatusClaimed, StatusInProgress, StatusNeedsOwner, StatusInReview}, t.Status):
+		return false, guarded(changed[i], "is part of what the owner approves: it changes only while nobody works on the task, and then the task needs a new approval")
+	}
+	return true, nil
+}
+
+// approvedField reports whether an approval covers the field f: all but the planning ones, which say when
+// and in what order the work is done.
+func approvedField(f string) bool {
+	return !slices.Contains(strings.Fields("priority ordinal tags effort impact confidence expected_minutes due_at not_before"), f)
+}
+
+// ApprovalCovers reports whether one of the changed fields is part of what an approval covers.
+func ApprovalCovers(changed []string) bool { return slices.ContainsFunc(changed, approvedField) }
+
+// ApprovedFields names the fields a producer writes and an approval covers, in table order: what the owner
+// has to see before signing one.
+func ApprovedFields() []string {
+	var out []string
+	for _, f := range TaskFields() {
+		if f.WritableBy(WriterProducer) && approvedField(f.Name) {
+			out = append(out, f.Name)
+		}
+	}
+	return out
+}
+
+func guarded(field, why string) error {
+	p := problems{bad(FieldNotAllowed, why).of(field)}
+	return p.refusal("change")
 }

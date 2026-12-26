@@ -17,6 +17,7 @@ import (
 
 	"github.com/zbmowrey/ergon/handlers/answers"
 	"github.com/zbmowrey/ergon/handlers/frame"
+	"github.com/zbmowrey/ergon/handlers/passkeys"
 	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
 	"github.com/zbmowrey/ergon/realtime"
@@ -29,6 +30,8 @@ type Section struct {
 	Items   []map[string]any `json:"items"`
 	More    bool             `json:"more"`
 	Problem string           `json:"problem"`
+	// Passkey says that a decision here needs the owner's passkey (02#11.1).
+	Passkey bool `json:"passkey"`
 }
 
 // Index renders the page inside the frame. Every list reloads on every signal, as the counts do.
@@ -57,13 +60,16 @@ func read(ctx context.Context, core *ops.Core, caller domain.Caller, status doma
 	list, err := services.TaskListQuery(url.Values{
 		"status": {string(status)}, "limit": {strconv.Itoa(ops.PageMax)},
 	})
-	out := Section{Items: []map[string]any{}}
+	out, row := Section{Items: []map[string]any{}, Passkey: core.PasskeyRequired()}, services.TaskRow
+	if out.Passkey && reason == domain.ReasonApproval {
+		row = services.ApprovalRow
+	}
 	if err == nil {
 		var page ops.TaskPage
 		page, err = core.ListTasks(ctx, caller, list)
 		for _, t := range page.Tasks {
 			if reason == "" || (t.StatusReason != nil && *t.StatusReason == reason) {
-				out.Items = append(out.Items, services.TaskRow(t))
+				out.Items = append(out.Items, row(t))
 			}
 		}
 		out.More = page.NextCursor() != ""
@@ -78,10 +84,31 @@ func read(ctx context.Context, core *ops.Core, caller domain.Caller, status doma
 	return out, nil
 }
 
-// Decision is the form under one approval: approved or declined, and the owner's note.
+// Decision is the form under one approval: approved or declined, the owner's note, and where needed the
+// passkey's answer. Version is the task's version the owner saw, sent when asking for the challenge.
 type Decision struct {
 	Decision string `json:"decision"`
 	Note     string `json:"note"`
+	Version  int64  `json:"version"`
+	Passkey  string `json:"passkey"`
+}
+
+// call is the form as task.decide_approval takes it, the same for the challenge and for the decision.
+func (f *Decision) call(key string) ops.TaskDecideApproval {
+	in := ops.TaskDecideApproval{Task: key, Decision: f.Decision}
+	if f.Note != "" {
+		in.Note = &f.Note
+	}
+	return in
+}
+
+// Prompt answers with the challenge the owner's passkey signs for one decision on one task.
+func Prompt(r *web.Request) *web.Response {
+	form, err := r.Validate[Decision]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	return passkeys.Answer(services.From(r).Core.PromptApproval(r.Context(), frame.Caller(r), form.call(r.PathValue("key")), form.Version))
 }
 
 // Rules requires one of the two answers; the core checks the note's length (AP-2).
@@ -98,15 +125,12 @@ func Decide(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	decision := form.Decision
-	in := ops.TaskDecideApproval{Task: key, Decision: decision}
-	if form.Note != "" {
-		in.Note = &form.Note
+	if caller, err = services.WithPasskey(caller, form.Passkey); err == nil {
+		_, err = core.DecideApproval(r.Context(), caller, form.call(key))
 	}
-	_, err = core.DecideApproval(r.Context(), caller, in)
 	switch problem, refused := services.Problem(err); {
 	case err == nil:
-		inertia.Flash(r, "done", key+" "+decision+".")
+		inertia.Flash(r, "done", key+" "+form.Decision+".")
 	case refused:
 		inertia.Flash(r, "problem", key+": "+problem)
 	default:

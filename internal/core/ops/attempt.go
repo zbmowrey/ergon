@@ -287,6 +287,9 @@ func (c *Core) holdAttempt(ctx context.Context, caller domain.Caller, op, ref st
 	if err = c.mayCall(ctx, caller, op, h.byActor); err != nil {
 		return nil, err
 	}
+	if err = c.mayStart(h, op); err != nil {
+		return nil, err
+	}
 	if a.Open() || op == OpAttemptRecordUsage { // usage is recorded after the finish too (C-19)
 		return h, nil
 	}
@@ -304,7 +307,7 @@ func (c *Core) holdAttempt(ctx context.Context, caller domain.Caller, op, ref st
 // result in; it closes no task over an open child (PC-4).
 func (c *Core) revives(ctx context.Context, h *held, op string, graph bool) (bool, error) {
 	switch {
-	case op != OpAttemptHeartbeat && op != OpAttemptFinish, !h.byActor, !h.attempt.Revivable(&h.task):
+	case op != OpAttemptHeartbeat && op != OpAttemptFinish, !h.byActor, !h.attempt.Revivable(&h.task), c.unapproved(&h.task):
 		return false, nil
 	case op == OpAttemptFinish:
 		return true, nil
@@ -315,6 +318,21 @@ func (c *Core) revives(ctx context.Context, h *held, op string, graph bool) (boo
 	}
 	child, err := c.hasChild(ctx, h.task.ID, domain.DeletedInclude) // as for a pull: it can be restored
 	return !child, err
+}
+
+// unapproved reports whether t may not be worked on yet: with passkeys on, it waits for the owner's
+// approval (02#11.1, PK-5).
+func (c *Core) unapproved(t *domain.Task) bool {
+	return c.ports.PasskeyRequired && domain.ApprovalPending(t)
+}
+
+// mayStart refuses to start a claimed attempt on an unapproved task; a finish would start it too (T-06).
+func (c *Core) mayStart(h *held, op string) error {
+	starts := op == OpAttemptStart || (op == OpAttemptFinish && h.attempt.State == domain.AttemptClaimed)
+	if starts && c.unapproved(&h.task) {
+		return domain.NotEligibleError([]string{domain.NotEligibleApproval})
+	}
+	return nil
 }
 
 // mayCall is CL-9's who: an attempt's actors; release and record_usage also let a Producer in (F-1, C-19).

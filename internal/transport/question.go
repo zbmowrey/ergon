@@ -31,17 +31,17 @@ func QuestionJSON(v ops.QuestionView) map[string]any {
 		"recommendation": orNil(q.Recommendation), fieldBlocking: q.Blocking, fieldState: string(q.State), "answer": orNil(q.Answer),
 		"chosen_option": orNil(q.ChosenOption), "answered_by": orNil(v.AnsweredBy), "answered_on_behalf_of": orNil(v.AnsweredOnBehalfOf),
 		"answered_at": orNil(q.AnsweredAt), "answer_revision": q.AnswerRevision, "withdrawn_note": orNil(q.WithdrawnNote),
-		fieldCreatedAt: wire(q.CreatedAt), "closed_at": orNil(q.ClosedAt), "last_event_seq": v.LastEventSeq,
+		fieldCreatedAt: wire(q.CreatedAt), "closed_at": orNil(q.ClosedAt), "last_event_seq": v.LastEventSeq, "risky": q.Risky,
 	}
 }
 
 // DecodeQuestionAsk reads question.ask's arguments by name, the same on REST (the body, with the
-// path's task) and MCP: body, options, recommendation, blocking, attempt and reason.
+// path's task) and MCP: body, options, recommendation, blocking, risky, attempt and reason.
 func DecodeQuestionAsk(task string, raw map[string]json.RawMessage) (ops.QuestionAsk, string, error) {
 	in := ops.QuestionAsk{Task: task}
-	err := decodeEach(ops.OpQuestionAsk+" takes body, options, recommendation, blocking, attempt and reason", raw, map[string]any{
+	err := decodeEach(ops.OpQuestionAsk+" takes body, options, recommendation, blocking, risky, attempt and reason", raw, map[string]any{
 		fieldBody: &in.Question.Body, "options": &in.Question.Options, "recommendation": &in.Question.Recommendation,
-		fieldBlocking: &in.Question.Blocking, fieldAttempt: &in.Attempt, fieldReason: &in.Reason,
+		fieldBlocking: &in.Question.Blocking, "risky": &in.Question.Risky, fieldAttempt: &in.Attempt, fieldReason: &in.Reason,
 	})
 	return in, "", err
 }

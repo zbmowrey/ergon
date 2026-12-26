@@ -13,6 +13,12 @@ type Ports struct {
 	// time (lane_live or lane_quiet, 10#7 FX-30). It feeds ergon_lease_expiries_total.
 	LeaseExpired func(laneState string)
 
+	// PasskeyRequired is the setting ERGON_APPROVAL_PASSKEY (02#11.1): approvals and risky answers need
+	// the owner's passkey. It comes from the process's environment and not from the stored settings,
+	// since an admin token may change those. PasskeyParty is the site passkeys are made for.
+	PasskeyRequired bool
+	PasskeyParty    domain.RelyingParty
+
 	Clock       Clock
 	IDs         IDs
 	Unit        UnitOfWork
@@ -35,6 +41,7 @@ type Ports struct {
 	Credentials CredentialStore
 	Views       ViewStore
 	Runs        RunStore
+	Passkeys    PasskeyStore
 	Secrets     Secrets
 }
 
@@ -52,11 +59,14 @@ func New(p Ports) (*Core, error) {
 		"Signals": p.Signals != nil, "Tasks": p.Tasks != nil, "Events": p.Events != nil,
 		"Actors": p.Actors != nil, "Lanes": p.Lanes != nil, "Tags": p.Tags != nil, "Attachments": p.Attachments != nil, "Blobs": p.Blobs != nil, "Media": p.Media != nil, "Links": p.Links != nil,
 		"Comments": p.Comments != nil, "Attempts": p.Attempts != nil, "Questions": p.Questions != nil, "Queue": p.Queue != nil, "Idempotency": p.Idempotency != nil, "Settings": p.Settings != nil,
-		"Credentials": p.Credentials != nil, "Views": p.Views != nil, "Runs": p.Runs != nil, "Secrets": p.Secrets != nil,
+		"Credentials": p.Credentials != nil, "Views": p.Views != nil, "Runs": p.Runs != nil, "Passkeys": p.Passkeys != nil, "Secrets": p.Secrets != nil,
 	} {
 		if !set {
 			missing = append(missing, errors.New("ops.New: port "+name+" is not set"))
 		}
+	}
+	if p.PasskeyRequired && p.PasskeyParty == (domain.RelyingParty{}) {
+		missing = append(missing, domain.ErrNoRelyingParty)
 	}
 	if len(missing) > 0 {
 		return nil, errors.Join(missing...)

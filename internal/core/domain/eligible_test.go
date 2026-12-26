@@ -26,6 +26,8 @@ func TestNotEligibleBecauseNamesEachPartOfCL1(t *testing.T) {
 		{"not before", with(ready, func(t *domain.Task) { t.NotBefore = new(now.Add(time.Minute)) }), domain.EligibilityFacts{}, []string{"not_before"}},
 		{"not before has come", with(ready, func(t *domain.Task) { t.NotBefore = new(now) }), domain.EligibilityFacts{}, nil},
 		{"lane archived", ready, domain.EligibilityFacts{LaneArchived: true}, []string{"lane_archived"}},
+		{"no approval", with(ready, func(t *domain.Task) { t.RequiresApproval = true }), domain.EligibilityFacts{Approval: true}, []string{"approval"}},
+		{"no approval, passkeys off", with(ready, func(t *domain.Task) { t.RequiresApproval = true }), domain.EligibilityFacts{}, nil},
 	}
 	for _, c := range cases {
 		if got := domain.NotEligibleBecause(&c.task, c.facts, now); !slices.Equal(got, c.want) {

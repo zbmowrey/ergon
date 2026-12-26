@@ -14,6 +14,7 @@ const (
 	NotEligibleDependencyDropped = "dependency_dropped"
 	NotEligibleNotBefore         = "not_before"
 	NotEligibleLaneArchived      = "lane_archived"
+	NotEligibleApproval          = "approval" // only with passkeys on (02#11.1)
 	NotEligibleLane              = "lane"
 	NotEligibleAgentKind         = "agent_kind"
 )
@@ -24,6 +25,7 @@ type EligibilityFacts struct {
 	HasChildren  bool
 	Dependencies []Status
 	LaneArchived bool
+	Approval     bool // a task that needs an approval has to have it (02#11.1, PK-5)
 }
 
 // NotEligibleBecause is the derived value of 02#15: why t cannot be claimed at now, by the parts
@@ -47,6 +49,9 @@ func NotEligibleBecause(t *Task, f EligibilityFacts, now time.Time) []string {
 	}
 	if f.LaneArchived {
 		out = append(out, NotEligibleLaneArchived)
+	}
+	if f.Approval && ApprovalPending(t) {
+		out = append(out, NotEligibleApproval)
 	}
 	return out
 }

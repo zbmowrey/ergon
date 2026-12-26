@@ -36,7 +36,10 @@ type Services struct {
 
 // New builds the core and fills its ports (SP-3, SP-4, SP-6, SP-7).
 func New(env *config.Env, app *laravel.App) Services {
-	ports := Ports()
+	ports, err := withPasskeys(Ports(), env)
+	if err != nil {
+		panic(err) // a wrong value stops the start: it must not leave the protection off
+	}
 	core, err := ops.New(ports)
 	if err != nil {
 		panic(err) // every port is set above; a missing one is a wiring bug
@@ -85,6 +88,7 @@ func Ports() ops.Ports {
 		Credentials: store,
 		Views:       store,
 		Runs:        store,
+		Passkeys:    store,
 		Secrets:     cryptoSecrets{},
 	}
 }

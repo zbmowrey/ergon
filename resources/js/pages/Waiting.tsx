@@ -6,6 +6,7 @@ import Frame from '../components/Frame';
 import type { Questions } from '../components/Answering';
 import WaitingLists, { type Decide, type Section } from '../components/WaitingLists';
 import { useLive } from '../lib/live';
+import { passkeyProblem, signDecision } from '../lib/passkey';
 import { useRefusal } from '../lib/refusal';
 import type { Counts } from '../lib/statuses';
 
@@ -27,19 +28,35 @@ export default function Waiting({ views, counts, stuck, approvals, review, quest
     const { flash } = usePage();
     const [now, setNow] = useState(() => new Date());
     const [busy, setBusy] = useState(false);
+    const [unsigned, setUnsigned] = useState('');
     useEffect(() => {
         const timer = window.setInterval(() => setNow(new Date()), TICK_MS);
         return () => window.clearInterval(timer);
     }, []);
 
-    const decide: Decide = (key, decision, note) =>
+    const decide: Decide = async (task, decision, note) => {
+        const at = `/waiting/${encodeURIComponent(task.key)}`;
+        let passkey = '';
+        setUnsigned('');
+        if (approvals.passkey) {
+            setBusy(true);
+            try {
+                passkey = await signDecision(`${at}/passkey`, { decision, note, version: task.version });
+            } catch (e) {
+                setUnsigned(`${task.key}: ${passkeyProblem(e)}`);
+                setBusy(false);
+                return;
+            }
+        }
         router.post(
-            `/waiting/${encodeURIComponent(key)}/decide`,
-            { decision, note },
+            `${at}/decide`,
+            { decision, note, passkey },
             { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false) },
         );
+    };
     const done = typeof flash.done === 'string' ? flash.done : '';
-    const problem = useRefusal();
+    const refused = useRefusal();
+    const problem = unsigned || refused;
 
     return (
         <>

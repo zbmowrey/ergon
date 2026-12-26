@@ -293,10 +293,10 @@ Columns: **Tool**; **Who** (capability, or the role in the row, as in section 16
 
 | Tool | Who | Hint | Input | Returns |
 |---|---|---|---|---|
-| `question_ask` | produce; the attempt's actors | A | **`task`**, **`body`**, `options` (up to 8 `{key, label, detail}`), `recommendation`, `blocking` (default true), `attempt` | `question` (`{id, key, state, answer_revision}`; `question_list` reads the rest), `task`. A blocking question stops the lease (CL-7) |
-| `question_answer` | admin; relay with `on_behalf_of` | D | **`question`**, **`answer`** (the owner's words, verbatim), `chosen_option`, `revision` (bool, Q-6), `on_behalf_of` | `question` (as `question_ask`), `task` |
+| `question_ask` | produce; the attempt's actors | A | **`task`**, **`body`**, `options` (up to 8 `{key, label, detail}`), `recommendation`, `blocking` (default true), `risky` (default false; an approval is risky anyway, 02#11.1), `attempt` | `question` (`{id, key, state, answer_revision}`; `question_list` reads the rest), `task`. A blocking question stops the lease (CL-7) |
+| `question_answer` | admin; relay with `on_behalf_of`; a risky question: no token with the owner's passkey on (02#11.1) | D | **`question`**, **`answer`** (the owner's words, verbatim), `chosen_option`, `revision` (bool, Q-6), `on_behalf_of` | `question` (as `question_ask`), `task` |
 | `question_withdraw` | the asker; produce | D | **`question`**, **`note`** | `question` (as `question_ask`), `task` |
-| `task_decide_approval` | admin; relay with `on_behalf_of` | D | **`task`**, **`decision`** (`approved` or `declined`), `note` (the owner's words), `on_behalf_of` | `task` |
+| `task_decide_approval` | admin; relay with `on_behalf_of`; no token with the owner's passkey on (02#11.1) | D | **`task`**, **`decision`** (`approved` or `declined`), `note` (the owner's words), `on_behalf_of` | `task` |
 | `review_accept` | admin; relay with `on_behalf_of`; produce if not the holder | D | **`task`**, `note`, `on_behalf_of`. Refused `open_children` over an open child (PC-4) | `task` |
 | `review_request_changes` | as `review_accept` | D | **`task`**, **`note`**, `on_behalf_of` | `task` |
 

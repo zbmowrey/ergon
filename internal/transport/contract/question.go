@@ -22,6 +22,7 @@ func questionOperations() []Operation {
 			opt("options", described(listOf(option), "The choices, at most 8, each with a key and a label; an approval is approve and decline (08#8).")),
 			opt("recommendation", described(str(), "What the asker would choose, and why.")),
 			opt("blocking", described(boolean(), "true (the default): the task waits in needs_owner; false: listed for the owner while the work goes on.")),
+			opt("risky", described(boolean(), "For a deletion, money, keys, permissions or an unusual deploy: may need the owner's passkey. An approval is always risky.")),
 			opt("attempt", described(id(), "The asking attempt: the task's open attempt, when its holder asks.")), reason(),
 		}, Result: Question(), Tool: written, Status: http.StatusCreated},
 		{Name: ops.OpQuestionAnswer, args: []member{
@@ -50,5 +51,6 @@ func Question() *Schema {
 		req("options", nullable(listOf(option))), maybe("recommendation", str()), req("blocking", boolean()),
 		req("state", enumOf("question_state")), maybe("answer", str()), maybe("chosen_option", str()), maybe("answered_by", str()),
 		maybe("answered_on_behalf_of", str()), maybe("answered_at", when()), req("answer_revision", integer()),
-		maybe("withdrawn_note", str()), req("created_at", when()), maybe("closed_at", when()), req("last_event_seq", integer()))
+		maybe("withdrawn_note", str()), req("created_at", when()), maybe("closed_at", when()), req("last_event_seq", integer()),
+		req("risky", described(boolean(), "The asker's mark, or an approval, which is always risky; the answer may then need the owner's passkey.")))
 }

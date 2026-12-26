@@ -65,6 +65,7 @@ type Question struct {
 	WithdrawnNote      *string
 	CreatedAt          time.Time
 	ClosedAt           *time.Time
+	Risky              bool // the asker's mark; read it with NeedsPasskey, which counts approvals too
 }
 
 // QuestionKeyPrefix starts every question's key (RF-09).
@@ -93,15 +94,17 @@ const (
 	fieldChosenOption   = "chosen_option"
 	fieldAnswerRevision = "answer_revision"
 	fieldWithdrawnNote  = "withdrawn_note"
+	fieldRisky          = "risky"
 )
 
 // QuestionInput is what question.ask takes of the question: the body (required), the options, the
-// recommendation and whether it blocks (true when nil, 02#11).
+// recommendation, whether it blocks (true when nil, 02#11) and whether it is risky (02#11.1).
 type QuestionInput struct {
 	Body           *string          `json:"body,omitempty"`
 	Options        []QuestionOption `json:"options,omitempty"`
 	Recommendation *string          `json:"recommendation,omitempty"`
 	Blocking       *bool            `json:"blocking,omitempty"`
+	Risky          bool             `json:"risky,omitempty"`
 }
 
 // CheckQuestion is the pure validation of question.ask's input (C-10 criterion 3): a body that is
@@ -184,9 +187,25 @@ func NewQuestion(base Question, in QuestionInput) Question {
 		base.Blocking = *in.Blocking
 	}
 	base.Options = slices.Clone(in.Options)
+	base.Risky = in.Risky
+	base.Risky = base.NeedsPasskey()
 	base.State, base.AnswerRevision, base.CreatedAt = QuestionOpen, 0, StorageTime(base.CreatedAt)
 	base.Key = QuestionKey(base.Number)
 	return base
+}
+
+// NeedsPasskey reports whether an answer to q is a risky approval (02#11.1): the asker marked it so,
+// or it is an approval, which counts as risky with no mark or with risky false. The asker can raise
+// the mark and never lower it.
+func (q *Question) NeedsPasskey() bool {
+	return q.Risky || slices.ContainsFunc(q.Options, func(o QuestionOption) bool {
+		return approvalWord(o.Key) || approvalWord(o.Label)
+	})
+}
+
+func approvalWord(s string) bool {
+	s = strings.ToLower(s)
+	return strings.Contains(s, "approv") || strings.Contains(s, OptionDecline)
 }
 
 // Answered records the owner's answer on q at now (Q-5, Q-6): the words verbatim, the option, who
@@ -220,11 +239,11 @@ func QuestionChanges(before *Question, after Question) []Change {
 			opts = nil
 		}
 		return row{
-			names: []string{fieldBody, fieldOptions, fieldRecommendation, fieldBlocking, fieldState, fieldAnswer, fieldChosenOption, fieldAnswerRevision, fieldWithdrawnNote},
+			names: []string{fieldBody, fieldOptions, fieldRecommendation, fieldBlocking, fieldState, fieldAnswer, fieldChosenOption, fieldAnswerRevision, fieldWithdrawnNote, fieldRisky},
 			values: map[string]any{
 				fieldBody: q.Body, fieldOptions: rawOrNil(opts), fieldRecommendation: optional(q.Recommendation), fieldBlocking: q.Blocking,
 				fieldState: string(q.State), fieldAnswer: optional(q.Answer), fieldChosenOption: optional(q.ChosenOption),
-				fieldAnswerRevision: q.AnswerRevision, fieldWithdrawnNote: optional(q.WithdrawnNote),
+				fieldAnswerRevision: q.AnswerRevision, fieldWithdrawnNote: optional(q.WithdrawnNote), fieldRisky: q.Risky,
 			},
 		}
 	}

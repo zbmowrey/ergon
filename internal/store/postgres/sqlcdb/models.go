@@ -198,6 +198,28 @@ type Link struct {
 	CreatedAt  time.Time
 }
 
+type Passkey struct {
+	ID           uuid.UUID
+	Name         string
+	CredentialID []byte
+	PublicKey    []byte
+	SignCount    int64
+	CreatedAt    time.Time
+	LastUsedAt   sql.NullTime
+	RemovedAt    sql.NullTime
+}
+
+type PasskeyChallenge struct {
+	Challenge []byte
+	Nonce     []byte
+	Op        string
+	EntityID  uuid.NullUUID
+	CreatedAt time.Time
+	ExpiresAt time.Time
+	UsedAt    sql.NullTime
+	PasskeyID uuid.NullUUID
+}
+
 type Question struct {
 	ID                 uuid.UUID
 	Number             int64
@@ -218,6 +240,7 @@ type Question struct {
 	WithdrawnNote      sql.NullString
 	CreatedAt          time.Time
 	ClosedAt           sql.NullTime
+	Risky              bool
 }
 
 type ScheduledRun struct {

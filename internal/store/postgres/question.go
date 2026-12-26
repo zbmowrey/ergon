@@ -104,7 +104,7 @@ func questionRow(q domain.Question) sqlcdb.Question {
 		Options: opts, Recommendation: nstr(q.Recommendation), Blocking: q.Blocking, State: string(q.State),
 		Answer: nstr(q.Answer), ChosenOption: nstr(q.ChosenOption), AnsweredBy: nuuid(q.AnsweredBy),
 		AnsweredOnBehalfOf: nuuid(q.AnsweredOnBehalfOf), AnsweredAt: ntime(q.AnsweredAt), AnswerRevision: q.AnswerRevision,
-		WithdrawnNote: nstr(q.WithdrawnNote), CreatedAt: q.CreatedAt, ClosedAt: ntime(q.ClosedAt),
+		WithdrawnNote: nstr(q.WithdrawnNote), CreatedAt: q.CreatedAt, ClosedAt: ntime(q.ClosedAt), Risky: q.Risky,
 	}
 }
 
@@ -118,6 +118,6 @@ func questionOf(r sqlcdb.Question) (domain.Question, error) {
 		Options: opts, Recommendation: pstr[string](r.Recommendation), Blocking: r.Blocking, State: domain.QuestionState(r.State),
 		Answer: pstr[string](r.Answer), ChosenOption: pstr[string](r.ChosenOption), AnsweredBy: puuid(r.AnsweredBy),
 		AnsweredOnBehalfOf: puuid(r.AnsweredOnBehalfOf), AnsweredAt: ptime(r.AnsweredAt), AnswerRevision: r.AnswerRevision,
-		WithdrawnNote: pstr[string](r.WithdrawnNote), CreatedAt: r.CreatedAt.UTC(), ClosedAt: ptime(r.ClosedAt),
+		WithdrawnNote: pstr[string](r.WithdrawnNote), CreatedAt: r.CreatedAt.UTC(), ClosedAt: ptime(r.ClosedAt), Risky: r.Risky,
 	}, nil
 }

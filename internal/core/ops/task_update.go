@@ -100,20 +100,20 @@ func updateEvent(before, t *domain.Task, reason *string) *domain.Event {
 
 // lapse is rule AP-3 on a changed task: an approved, never claimed task whose goal, scope, allowed
 // changes or lane changed loses its approval, and a ready one goes back to needs_owner to wait for
-// the owner again (T-25). It reports whether the approval was cleared.
-func lapse(t *domain.Task, changed []string, now time.Time) (bool, error) {
-	if !domain.ApprovalLapses(t, changed) {
-		return false, nil
+// the owner again (T-25). With passkeys on, domain.GuardApproval decides instead.
+func lapse(t *domain.Task, lapses bool, now time.Time) error {
+	if !lapses {
+		return nil
 	}
 	t.ApprovedAt, t.ApprovedBy = nil, nil
 	if t.Status != domain.StatusReady {
-		return true, nil
+		return nil
 	}
 	step, err := domain.Transit(t, domain.Move{Op: domain.OpTaskUpdate})
 	if err == nil {
 		domain.ApplyStep(t, step, now)
 	}
-	return true, err
+	return err
 }
 
 // conflict adds to OP-5's refusal the task's fields changed since the version the caller sent
@@ -176,7 +176,15 @@ func (c *Core) settle(ctx context.Context, caller domain.Caller, before domain.T
 	if err != nil {
 		return false, err
 	}
-	return lapse(t, domain.Changed(&before, t), now)
+	changed := domain.Changed(&before, t)
+	lapses := domain.ApprovalLapses(t, changed)
+	if c.ports.PasskeyRequired {
+		if lapses, err = domain.GuardApproval(&before, t, changed); err != nil {
+			return false, err
+		}
+	}
+	err = lapse(t, lapses, now)
+	return before.ApprovedAt != nil && t.ApprovedAt == nil, err
 }
 
 // updatable is fileable for a changed task: a new external_ref is free, a new agent_kind is an

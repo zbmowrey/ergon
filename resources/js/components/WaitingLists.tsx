@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { type ReactNode, useState } from 'react';
 
+import { CONTRACT, FACTS } from '../lib/task';
 import { ago } from '../lib/task-query';
 import { QuestionList, type Questions, ReviewForm } from './Answering';
 import type { TaskRow } from './TaskTable';
@@ -10,10 +11,12 @@ export interface Section {
     items: TaskRow[];
     more: boolean;
     problem: string;
+    /** True when a decision here needs the owner's passkey (02#11.1). */
+    passkey?: boolean;
 }
 
-/** Where a decision goes: the task's key, approved or declined, and the owner's note. */
-export type Decide = (key: string, decision: 'approved' | 'declined', note: string) => void;
+/** Where a decision goes: the task as shown, approved or declined, and the owner's note. */
+export type Decide = (task: TaskRow, decision: 'approved' | 'declined', note: string) => void | Promise<void>;
 
 interface Props {
     approvals: Section;
@@ -104,9 +107,44 @@ function Body({ section, empty, children }: { section: Section; empty: string; c
     );
 }
 
+const LABELS = new Map([
+    ['owner_words', "Owner's words"],
+    ['description', 'Description'],
+    ...CONTRACT,
+    ...FACTS,
+    ['parent_id', 'Parent task (its text is not part of this approval)'],
+]);
+
+type BriefFields = NonNullable<TaskRow['brief']>;
+
+function words(value: unknown): string {
+    if (typeof value === 'boolean') return value ? 'yes' : 'no';
+    return typeof value === 'string' ? value : JSON.stringify(value);
+}
+
+/** Every field the owner is about to approve with a passkey, the known ones first in their usual order. */
+function Brief({ brief }: { brief: BriefFields }) {
+    const names = [...new Set([...LABELS.keys(), ...Object.keys(brief)])];
+    return (
+        <dl data-testid="brief" className="mt-2 grid gap-1 text-sm">
+            {names
+                .filter((name) => brief[name] !== undefined && name !== 'title' && words(brief[name]) !== '{}')
+                .map((name) => (
+                    <div key={name}>
+                        <dt className="text-muted">{LABELS.get(name) ?? name.replaceAll('_', ' ')}</dt>
+                        <dd className="break-words whitespace-pre-wrap">{words(brief[name])}</dd>
+                    </div>
+                ))}
+        </dl>
+    );
+}
+
 function Approval({ task, now, onDecide, busy }: { task: TaskRow; now: Date; onDecide: Decide; busy: boolean }) {
     const [note, setNote] = useState('');
     const noteId = `note-${task.id}`;
+    // A brief that changed under the reader has to be read again before it can be approved.
+    const text = JSON.stringify(task.brief);
+    const [read, setRead] = useState(text);
     return (
         <li data-testid="approval-row" className="panel p-3">
             <p className="text-sm">
@@ -118,6 +156,15 @@ function Approval({ task, now, onDecide, busy }: { task: TaskRow; now: Date; onD
                     · {task.priority} · waiting {ago(task.status_changed_at, now)}
                 </span>
             </p>
+            {task.brief && <Brief brief={task.brief} />}
+            {read !== text && (
+                <p role="alert" className="mt-2 rounded-md border border-stuck-line bg-stuck-bg p-2 text-sm text-stuck">
+                    ⚠ {task.key} changed after you opened the page. Read it again.{' '}
+                    <button type="button" className="link" onClick={() => setRead(text)}>
+                        I have read it
+                    </button>
+                </p>
+            )}
             <div className="mt-2 flex flex-wrap items-end gap-2">
                 <label htmlFor={noteId} className="flex flex-col text-sm">
                     Note (optional)
@@ -131,8 +178,8 @@ function Approval({ task, now, onDecide, busy }: { task: TaskRow; now: Date; onD
                 </label>
                 <button
                     type="button"
-                    disabled={busy}
-                    onClick={() => onDecide(task.key, 'approved', note)}
+                    disabled={busy || read !== text}
+                    onClick={() => void onDecide(task, 'approved', note)}
                     className="btn btn-primary"
                 >
                     ✓ Approve {task.key}
@@ -140,7 +187,7 @@ function Approval({ task, now, onDecide, busy }: { task: TaskRow; now: Date; onD
                 <button
                     type="button"
                     disabled={busy}
-                    onClick={() => onDecide(task.key, 'declined', note)}
+                    onClick={() => void onDecide(task, 'declined', note)}
                     className="btn btn-danger"
                 >
                     ✗ Decline {task.key}

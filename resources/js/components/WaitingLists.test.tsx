@@ -44,6 +44,27 @@ describe('WaitingLists', () => {
         expect(html).toContain('Request changes on ERG-3');
     });
 
+    it('shows the whole brief of an approval that needs a passkey', () => {
+        const brief = {
+            goal: 'Delete the old backups',
+            prohibited: 'Anything newer than a year',
+            repo: 'nas',
+            description: 'Then push',
+            review_required: false,
+            custom: {},
+        };
+        const html = render(section([row(1, { brief })]), section([]));
+        expect(html).toContain('Delete the old backups');
+        expect(html).toContain('Prohibited');
+        expect(html).toContain('Anything newer than a year');
+        expect(html).toContain('Then push');
+        expect(html).toContain('review required</dt><dd');
+        expect(html).not.toContain('custom');
+        expect(html).not.toContain('Known context');
+        expect(html).not.toContain('changed after you opened');
+        expect(render(section([row(1)]), section([]))).not.toContain('data-testid="brief"');
+    });
+
     it('says when nothing waits', () => {
         const html = render(section([]), section([]));
         expect(html).toContain('No task waits for your approval.');

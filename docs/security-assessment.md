@@ -20,6 +20,7 @@ The design is in [01-architecture.md](01-architecture.md), the interfaces in
 | Task text read by a consumer agent as instructions (prompt injection) | task and result text is delivered as data in a marked field; consumers are told so in the brief and prompts | 05, 08 |
 | A token doing more than its scopes | every route and tool checks a scope; scopes are tested per route; tokens are stored hashed and revocable | 04, 05 |
 | Taking, holding or finishing another worker's task | leases with fencing; a claim and every write check the holder; expiry returns the task | 02 |
+| A stolen or misused token, or a program driving the owner's browser, approving a risky request in the owner's name | with `ERGON_APPROVAL_PASSKEY=on`: a passkey with user verification, over a challenge bound to that request and decision; keys are added from the console only (ERG-2543) | 02#11.1, 10#3.1 |
 | Data reaching the realtime channel that should not | channels authorise per token; payloads carry ids, not task text | 06 |
 | A stored file from a worker running as a page in the owner's session | only safe types open inline, the rest download; a sandboxing content policy, no caching (ERG-2046) | 01, 04 |
 | Input built to crash or confuse a write | text the database cannot hold and out-of-range numbers and times are refused with the field named (ERG-1748 to ERG-1811) | 02, 04 |
@@ -33,6 +34,9 @@ The design is in [01-architecture.md](01-architecture.md), the interfaces in
 
 - No human approving review on merge (Q5 = A): the gates stand in for review. Scorecard's
   Code-Review score stays 0 and the README says so.
+- The owner's passkey is off by default, and whoever administers the cluster can get round it. The
+  device's prompt does not show the request, so a program in the owner's browser can still try to
+  trick the owner into a touch (02#11.1 lists the limits).
 - Exposure to the internet is out of scope for v1; running it there is unsupported.
 - Single maintainer: a bus-factor risk recorded in [MAINTAINERS.md](../MAINTAINERS.md).
 

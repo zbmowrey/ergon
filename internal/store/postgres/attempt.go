@@ -123,7 +123,7 @@ func (s *Store) ClaimNext(ctx context.Context, q ops.ClaimQuery) (uuid.UUID, err
 func (s *Store) EligibleTasks(ctx context.Context, q ops.ClaimQuery, limit int) ([]uuid.UUID, int, error) {
 	p := claimParams(q)
 	ids, err := s.q(ctx).EligibleTasks(ctx, sqlcdb.EligibleTasksParams{
-		Lanes: p.Lanes, AnyKind: p.AnyKind, AgentKind: p.AgentKind, Now: p.Now, RowLimit: rowLimit(limit),
+		Lanes: p.Lanes, AnyKind: p.AnyKind, AgentKind: p.AgentKind, Now: p.Now, Approved: p.Approved, RowLimit: rowLimit(limit),
 	})
 	if err != nil {
 		return nil, 0, err
@@ -136,7 +136,7 @@ func (s *Store) EligibleTasks(ctx context.Context, q ops.ClaimQuery, limit int) 
 }
 
 func claimParams(q ops.ClaimQuery) sqlcdb.ClaimNextParams {
-	return sqlcdb.ClaimNextParams{Lanes: strings.Join(q.Lanes, ","), AnyKind: q.AnyKind, AgentKind: nstr(q.AgentKind), Now: q.Now}
+	return sqlcdb.ClaimNextParams{Lanes: strings.Join(q.Lanes, ","), AnyKind: q.AnyKind, AgentKind: nstr(q.AgentKind), Now: q.Now, Approved: q.Approved}
 }
 
 func attempts(rows []sqlcdb.Attempt, err error) ([]domain.Attempt, error) {

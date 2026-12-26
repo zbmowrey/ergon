@@ -107,7 +107,7 @@ func (s *Store) EligibleTasks(_ context.Context, q ops.ClaimQuery, limit int) ([
 	parents := s.parents() // once: asked per task, the scan made a peek's cost the square of the tasks
 	for _, t := range s.rows.tasks {
 		if t.DeletedAt == nil && t.Lane != nil && slices.Contains(q.Lanes, *t.Lane) && (q.AnyKind || domain.AgentKindFits(&t, q.AgentKind)) &&
-			len(domain.NotEligibleBecause(&t, s.eligibilityFacts(t, parents), q.Now)) == 0 {
+			len(domain.NotEligibleBecause(&t, s.eligibilityFacts(t, parents, q.Approved), q.Now)) == 0 {
 			tasks = append(tasks, t)
 		}
 	}
@@ -131,8 +131,8 @@ func (s *Store) parents() map[uuid.UUID]bool {
 }
 
 // eligibilityFacts reads what CL-1 needs beyond t's row; the caller holds mu.
-func (s *Store) eligibilityFacts(t domain.Task, parents map[uuid.UUID]bool) domain.EligibilityFacts {
-	f := domain.EligibilityFacts{HasChildren: parents[t.ID]}
+func (s *Store) eligibilityFacts(t domain.Task, parents map[uuid.UUID]bool, approval bool) domain.EligibilityFacts {
+	f := domain.EligibilityFacts{HasChildren: parents[t.ID], Approval: approval}
 	for _, l := range s.rows.links {
 		if l.From == t.ID && l.Kind == domain.LinkDependsOn {
 			f.Dependencies = append(f.Dependencies, s.rows.tasks[l.To].Status)

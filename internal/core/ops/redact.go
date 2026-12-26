@@ -43,6 +43,9 @@ type redacted struct {
 	r     Redaction
 	task  *domain.Task
 	event *domain.Event
+	// What an approval ended by the redaction changed: its fields, and the task's status.
+	lapsed   []domain.Change
+	from, to *domain.Status
 }
 
 func (x *redacted) result() Redaction {
@@ -79,7 +82,8 @@ func (c *Core) Redact(ctx context.Context, caller domain.Caller, in RedactInput)
 			if err = c.ports.Events.RedactEvents(ctx, in.Entity, x.r.ID, in.Field); err != nil {
 				return nil, nil, err
 			}
-			x.event = &domain.Event{Action: OpAdminRedact, Entity: in.Entity, EntityID: x.r.ID, Changes: domain.RedactionChanges(in.Field), Reason: in.Reason}
+			x.event = &domain.Event{Action: OpAdminRedact, Entity: in.Entity, EntityID: x.r.ID, Changes: append(domain.RedactionChanges(in.Field), x.lapsed...), Reason: in.Reason}
+			x.event.FromStatus, x.event.ToStatus = x.from, x.to
 			return x, []effect{{event: x.event, task: x.task}}, nil
 		},
 	})
@@ -104,7 +108,9 @@ func (c *Core) redactRow(ctx context.Context, in RedactInput, now time.Time) (*r
 	}
 	if in.Entity == domain.EntityTask {
 		x.r.ID = t.ID
-		domain.RedactTask(&t, in.Field)
+		if err = c.redactTask(&t, in.Field, now, x); err != nil {
+			return nil, err
+		}
 		t.Version++
 		t.UpdatedAt = now
 	} else if err = save(ctx); err != nil {
@@ -116,6 +122,32 @@ func (c *Core) redactRow(ctx context.Context, in RedactInput, now time.Time) (*r
 	}
 	x.task = &t
 	return x, nil
+}
+
+// redactTask redacts the task's field. With passkeys on, that ends an approval the field was part of: the
+// text the owner approved is gone (02#11.1, PK-5). While someone works on that approval it is refused, as
+// any change of the text is. Only the approval's fields go into the event, so the redacted value does not
+// come back with them.
+func (c *Core) redactTask(t *domain.Task, field string, now time.Time, x *redacted) error {
+	was := *t
+	domain.RedactTask(t, field)
+	if !c.ports.PasskeyRequired || !t.RequiresApproval || t.ApprovedAt == nil || !domain.ApprovalCovers(domain.Changed(&was, t)) {
+		return nil
+	}
+	if t.CurrentAttemptID != nil || t.Status == domain.StatusInReview {
+		return &domain.RefusalError{
+			Code: domain.CodeTaskHeld, Detail: "someone works on this text with the owner's approval: take the task back first (task.unready with force; in review, review.request_changes and then task.unready), then redact",
+		}
+	}
+	before := *t
+	if err := lapse(t, true, now); err != nil {
+		return err
+	}
+	x.lapsed = domain.TaskChanges(&before, t)
+	if t.Status != before.Status {
+		x.from, x.to = &before.Status, &t.Status
+	}
+	return nil
 }
 
 // redactRun replaces the field in the run, ended or not, under the lock its reports take (RU-7).

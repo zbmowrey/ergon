@@ -23,6 +23,10 @@ export interface Question {
     created_at: string;
     closed_at: string | null;
     task: { key: string; title: string; status: string };
+    /** The asker's mark, or an approval, which always counts as risky (02#11.1). */
+    risky?: boolean;
+    /** True when an answer needs the owner's passkey. */
+    passkey?: boolean;
 }
 
 /** A list of questions: rows, whether more wait than it shows, and a refusal's words. */

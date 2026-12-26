@@ -5,11 +5,11 @@ SELECT nextval('question_number')::bigint;
 INSERT INTO questions (
 id, number, task_id, attempt_id, asked_by, body, options, recommendation, blocking, state, answer,
 chosen_option, answered_by, answered_on_behalf_of, answered_at, answer_revision, withdrawn_note,
-created_at, closed_at
+created_at, closed_at, risky
 ) VALUES (
 $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
 $12, $13, $14, $15, $16, $17,
-$18, $19
+$18, $19, $20
 );
 
 -- name: UpdateQuestion :exec

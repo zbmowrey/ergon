@@ -138,6 +138,7 @@ type Move struct {
 	BlockedOn  *string        // task.block: what the task waits for
 	Approved   bool           // task.decide_approval: approved, else declined
 	Ready      bool           // task.reopen: go on to ready if the ready rule holds
+	Reapprove  bool           // task.reopen: the approval ended with the task (02#11.1, PK-5)
 	Force      bool           // F-1
 	ByHolder   bool           // the caller is one of the open attempt's actors
 	Started    bool           // attempt.heartbeat's revival: the attempt had started (T-10)
@@ -323,7 +324,7 @@ func ready(t *Task, m Move) (Step, error) {
 
 func reopen(t *Task, m Move) Step {
 	to := StatusInbox
-	if m.Ready && len(ReadyMissing(t, m.Facts)) == 0 && !ApprovalPending(t) {
+	if m.Ready && len(ReadyMissing(t, m.Facts)) == 0 && !ApprovalPending(t) && (!m.Reapprove || !t.RequiresApproval) {
 		to = StatusReady
 	}
 	return Step{Transition: "T-24", To: to, Reason: new(ReasonReopened)}

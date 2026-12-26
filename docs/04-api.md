@@ -264,7 +264,7 @@ operation is `POST` on the row it acts on, with the operation's verb as the last
 | `task.unready` | `POST /tasks/{task}/unready` | produce | | yes | | 200 task |
 | `task.block` | `POST /tasks/{task}/block` | produce | | yes | | 200 task |
 | `task.unblock` | `POST /tasks/{task}/unblock` | produce | | | | 200 task |
-| `task.decide_approval` | `POST /tasks/{task}/decide_approval` | admin, relay | | | yes | 200 task |
+| `task.decide_approval` | `POST /tasks/{task}/decide_approval` | admin, relay; no token with the owner's passkey on (02#11.1) | | | yes | 200 task |
 | `task.close` | `POST /tasks/{task}/close` | produce | | yes | | 200 task |
 | `task.drop` | `POST /tasks/{task}/drop` | produce | | yes | | 200 task. A parent with open children is refused `open_children` unless the body says `cascade: true`, which drops the open tasks below it too (PC-4); the answer then adds `cascaded`, their keys, deepest first |
 | `task.reopen` | `POST /tasks/{task}/reopen` | produce | | | | 200 task |

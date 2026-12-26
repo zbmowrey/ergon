@@ -26,6 +26,9 @@ export interface TaskRow {
     /** Stuck and slow flags with their sentences, and the task's attention (W6-01). */
     flags?: Flag[] | null;
     attention?: string | null;
+    version?: number;
+    /** Every field an approval with a passkey covers, by name, where it has a value. */
+    brief?: Record<string, unknown>;
 }
 
 /** What a reader would notice changing in a row or card; a live refresh that changes it marks it briefly. */
