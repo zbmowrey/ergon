@@ -16,8 +16,9 @@ import (
 // share an ordinal: the order lock (W2-28a) puts the moves in a line, so the second reads the
 // first one's place. Without it, both pick the same middle.
 func TestTwoMoversIntoOneGapNeverSharePlace(t *testing.T) {
+	t.Parallel()
 	const passes = 30
-	core := newCore(t, scratchSchema(t))
+	core := newCore(t, scratchDatabase(t))
 	ctx := context.Background()
 	c := domain.Caller{ActorID: actor, Surface: domain.SurfaceAPI}
 	file := func(title string) domain.Task {

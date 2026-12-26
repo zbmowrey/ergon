@@ -34,40 +34,46 @@ func races(passes int, pair func(pass int) (a, b func() error), check func(pass 
 // with a foreign key check on its parent while it holds event_counter, and a link's insert checks
 // both ends before it locks one, so a write that holds the row must not wait for either.
 func TestWritesThatMeetAtAParentNeverDeadlock(t *testing.T) {
-	core, ctx := newCore(t, scratchSchema(t)), context.Background()
+	t.Parallel()
+	ctx := context.Background()
 	c := domain.Caller{ActorID: actor, Surface: domain.SurfaceAPI}
-	tag := func(task domain.Task) error {
+	tag := func(core *ops.Core, task domain.Task) error {
 		_, err := core.TagTask(ctx, c, ops.TaskTagInput{Task: task.Key, Names: []string{"t"}})
 		return err
 	}
-	link := func(p, child domain.Task) error {
+	link := func(core *ops.Core, p, child domain.Task) error {
 		_, err := core.AddLink(ctx, c, ops.LinkAdd{Link: domain.LinkInput{From: p.Key, To: child.Key, Kind: domain.LinkRelatedTo}})
 		return err
 	}
-	drop := func(p domain.Task) error {
+	drop := func(core *ops.Core, p domain.Task) error {
 		_, err := core.DropTask(ctx, c, ops.TaskDrop{Task: p.Key, Drop: domain.DropInput{Resolution: domain.ResolutionObsolete}, Reason: new("not needed"), Cascade: true})
 		return err
 	}
-	ref := func(p domain.Task) error {
+	ref := func(core *ops.Core, p domain.Task) error {
 		_, err := core.UpdateTask(ctx, c, ops.TaskUpdate{Task: p.Key, Fields: domain.Input{"external_ref": "ref " + p.Key}, ExpectedVersion: &p.Version})
 		return err
 	}
-	for name, run := range map[string]func(p, child domain.Task) (a, b func() error){
-		"cascade drop, tag a child": func(p, child domain.Task) (a, b func() error) {
-			return func() error { return drop(p) }, func() error { return tag(child) }
+	for name, run := range map[string]func(core *ops.Core, p, child domain.Task) (a, b func() error){
+		"cascade drop, tag a child": func(core *ops.Core, p, child domain.Task) (a, b func() error) {
+			return func() error { return drop(core, p) }, func() error { return tag(core, child) }
 		},
-		"tag, tag a child": func(p, child domain.Task) (a, b func() error) {
-			return func() error { return tag(p) }, func() error { return tag(child) }
+		"tag, tag a child": func(core *ops.Core, p, child domain.Task) (a, b func() error) {
+			return func() error { return tag(core, p) }, func() error { return tag(core, child) }
 		},
-		"external_ref, tag a child": func(p, child domain.Task) (a, b func() error) {
-			return func() error { return ref(p) }, func() error { return tag(child) }
+		"external_ref, tag a child": func(core *ops.Core, p, child domain.Task) (a, b func() error) {
+			return func() error { return ref(core, p) }, func() error { return tag(core, child) }
 		},
-		"external_ref, link": func(p, child domain.Task) (a, b func() error) {
-			return func() error { return ref(p) }, func() error { return link(p, child) }
+		"external_ref, link": func(core *ops.Core, p, child domain.Task) (a, b func() error) {
+			return func() error { return ref(core, p) }, func() error { return link(core, p, child) }
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			races(64, func(int) (a, b func() error) { return run(family(t, core, c)) }, func(pass int, a, b error) {
+			t.Parallel()
+			core := newCore(t, scratchDatabase(t))
+			races(64, func(int) (a, b func() error) {
+				p, child := family(t, core, c)
+				return run(core, p, child)
+			}, func(pass int, a, b error) {
 				if a != nil || b != nil {
 					t.Fatalf("pass %d: the parent: %v; the other: %v", pass, a, b)
 				}
@@ -79,17 +85,20 @@ func TestWritesThatMeetAtAParentNeverDeadlock(t *testing.T) {
 // TestAClaimNeverTakesATaskThatGetsAChild is TS-4 for PC-3: at the same moment a task is claimed, by
 // name or by a pull, and given a child; one of the two finds the other.
 func TestAClaimNeverTakesATaskThatGetsAChild(t *testing.T) {
-	core, ctx := newCore(t, scratchSchema(t)), context.Background()
-	c := domain.Caller{ActorID: actor, Surface: domain.SurfaceAPI}
-	if _, err := core.SaveLane(ctx, c, ops.LaneSaveInput{Lane: domain.LaneSave{Key: "race", Name: "race"}}); err != nil {
-		t.Fatal(err)
-	}
+	t.Parallel()
+	ctx, c := context.Background(), domain.Caller{ActorID: actor, Surface: domain.SurfaceAPI}
 	for name, claim := range map[string]func(key string) ops.QueueClaim{
 		"by name": func(key string) ops.QueueClaim { return ops.QueueClaim{Task: &key} },
 		"a pull":  func(string) ops.QueueClaim { return ops.QueueClaim{Lane: new("race")} },
 	} {
 		t.Run(name, func(t *testing.T) {
-			fileReady(t, core, 300, "race") // the more a pull has to pass, the longer it takes to lock
+			t.Parallel()
+			pool := scratchDatabase(t)
+			core := newCore(t, pool)
+			if _, err := core.SaveLane(ctx, c, ops.LaneSaveInput{Lane: domain.LaneSave{Key: "race", Name: "race"}}); err != nil {
+				t.Fatal(err)
+			}
+			fileReady(t, pool, core, 300, "race") // the more a pull has to pass, the longer it takes to lock
 			var got ops.ClaimAnswer
 			var key string
 			races(256, func(pass int) (a, b func() error) {

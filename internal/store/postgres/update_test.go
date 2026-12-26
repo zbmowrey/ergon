@@ -16,8 +16,9 @@ import (
 // based on the same version (none overwrote another unseen); and each accepted write is one
 // event, in version order, with the value it sent.
 func TestTwoWritersNeverLoseAnUpdate(t *testing.T) {
+	t.Parallel()
 	const writers, each = 2, 60
-	r := race{t: t, core: newCore(t, scratchSchema(t)), accepted: map[int64]string{}}
+	r := race{t: t, core: newCore(t, scratchDatabase(t)), accepted: map[int64]string{}}
 	task, err := r.core.CreateTask(context.Background(), r.caller(), ops.TaskInput{Fields: domain.Input{"title": "contended"}})
 	if err != nil {
 		t.Fatal(err)

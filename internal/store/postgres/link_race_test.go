@@ -16,8 +16,9 @@ import (
 // lands and the last one is refused with cycle: the graph lock (01#7.3) puts the edits in a line,
 // so the second check sees the first link. Without it, both pass their check (decision W2-33c).
 func TestTwoEditsNeverCloseALoopTogether(t *testing.T) {
+	t.Parallel()
 	const passes = 30
-	core := newCore(t, scratchSchema(t))
+	core := newCore(t, scratchDatabase(t))
 	ctx := context.Background()
 	c := domain.Caller{ActorID: actor, Surface: domain.SurfaceAPI}
 	file := func(title string) string {
