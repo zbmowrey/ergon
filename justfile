@@ -157,7 +157,13 @@ mutation part="all" out="":
     core-ops-1) pkgs=(./internal/core/ops/...) skip=(--exclude-files '(^|/)[^a-k][^/]*[.]go$') ;;
     core-ops-2) pkgs=(./internal/core/ops/...) skip=(--exclude-files '(^|/)[^l-s][^/]*[.]go$') ;;
     core-ops-3) pkgs=(./internal/core/ops/...) skip=(--exclude-files '(^|/)[a-s][^/]*[.]go$') ;;
-    store) pkgs=(./internal/store/...) ;;
+    store)
+      pkgs=(./internal/store/...)
+      # Keep the 0.8 assignment defaults. Reversing or removing i += 2 in pgarray.quoted
+      # can grow the builder until the runner dies, well before a test timeout.
+      skip=(--invert-assignments=false --remove-self-assignments=false
+            --timeout-max 5m --test-memory-limit 2G --fail-on errored)
+      ;;
     transport) pkgs=(./internal/transport) ;;
     rest) pkgs=(./internal/rest) ;;
     mcp) pkgs=(./internal/mcp) ;;

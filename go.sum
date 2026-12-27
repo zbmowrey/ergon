@@ -46,8 +46,8 @@ github.com/danieljoos/wincred v1.2.3/go.mod h1:6qqX0WNrS4RzPZ1tnroDzq9kY3fu1KwE7
 github.com/davecgh/go-spew v1.1.0/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/dustin/go-humanize v1.1.0 h1:dbKTrvD0klcbBV/h4AWJdMuZogJACoMlvWIWZ5b2xWg=
 github.com/dustin/go-humanize v1.1.0/go.mod h1:hc1CvRkJMsgxqjmjMQF3QNRAZBwY8AXBAzKYoSX9sFI=
-github.com/evilmartians/lefthook/v2 v2.3.2 h1:tavvyI8CKFX0bhZ2zf0muEM+RC8q6siF5CBr/UVPEFs=
-github.com/evilmartians/lefthook/v2 v2.3.2/go.mod h1:+c/RRGy7F3c2GYzn4AlaI6nEC5VdNKQjxgoibjtkhfg=
+github.com/evilmartians/lefthook/v2 v2.3.3 h1:1Pb8MPfJLINjMjpmmeKbP4xJ7Dr9+HGjD8V1lka/2ks=
+github.com/evilmartians/lefthook/v2 v2.3.3/go.mod h1:+c/RRGy7F3c2GYzn4AlaI6nEC5VdNKQjxgoibjtkhfg=
 github.com/expr-lang/expr v1.17.8 h1:W1loDTT+0PQf5YteHSTpju2qfUfNoBt4yw9+wOEU9VM=
 github.com/expr-lang/expr v1.17.8/go.mod h1:8/vRC7+7HBzESEqt5kKpYXxrxkr31SaO8r40VO/1IT4=
 github.com/fatih/color v1.19.0 h1:Zp3PiM21/9Ld6FzSKyL5c/BULoe/ONr9KlbYVOfG8+w=
