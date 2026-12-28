@@ -46,7 +46,8 @@ func TestApprovalLapsesWhenTheApprovedContractChanges(t *testing.T) {
 		{approved, []string{"title", "scope"}, true},
 		{approved, []string{"lane"}, true},
 		{approved, []string{"title", "verification"}, false},
-		{claimedOnce, []string{"goal"}, false},
+		{claimedOnce, []string{"goal"}, true},
+		{claimedOnce, []string{"requires_approval"}, true},
 		{readyTask("ready"), []string{"goal"}, false},
 	}
 	for i, c := range cases {

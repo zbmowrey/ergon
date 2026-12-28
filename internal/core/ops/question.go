@@ -410,7 +410,7 @@ func (c *Core) closeQuestion(ctx context.Context, w questionClose, now time.Time
 // Resuming in_progress also renews the attempt lease (CL-7).
 func (c *Core) endWait(ctx context.Context, op string, t *domain.Task, now time.Time) (bool, error) {
 	asked := t.StatusReason != nil && *t.StatusReason == domain.ReasonQuestion
-	if t.Status != domain.StatusNeedsOwner || (domain.ApprovalPending(t) && !asked) {
+	if t.Status != domain.StatusNeedsOwner || domain.ApprovalWait(t) {
 		return false, nil
 	}
 	facts, err := c.readyFacts(ctx, t)

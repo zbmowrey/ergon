@@ -87,6 +87,7 @@ try {
     assert.deepEqual(await page.evaluate(() => window.decision), ['ERG-2', 'approved', 'Next attempt']);
     await page.evaluate(() => window.showApproval(false));
     assert.equal(await page.getByTestId('approval-row').count(), 0);
+    assert.equal(await page.getByRole('button', { name: /Decline ERG-2/ }).count(), 0);
     await page.evaluate(() => window.showApproval(true));
     assert.equal(await page.inputValue('#note-handoff'), '');
     console.log('PASS a new approval wait starts with a fresh note');

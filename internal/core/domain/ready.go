@@ -50,17 +50,35 @@ func ReadyMissing(t *Task, f ReadyFacts) []string {
 // ApprovalPending is item 4 of the ready rule: the task needs the owner's approval and has none.
 func ApprovalPending(t *Task) bool { return t.RequiresApproval && t.ApprovedAt == nil }
 
-// ApprovalLapses is rule AP-3: an approved task that has never been claimed loses its approval
+// ApprovalWait distinguishes a decision the owner can make now from a
+// requirement on the next claim. A held question belongs to its attempt.
+func ApprovalWait(t *Task) bool {
+	return t.Status == StatusNeedsOwner && t.StatusReason != nil && *t.StatusReason == ReasonApproval &&
+		t.CurrentAttemptID == nil && ApprovalPending(t)
+}
+
+// ApprovalLapses is rule AP-3: changing the requirement ends the old
+// approval cycle. Even after a claim the task loses its approval
 // when its goal, scope, allowed changes or lane change. The core then clears approved_at and
 // approved_by, and a ready task goes back to needs_owner (T-25).
 // With passkeys on, GuardApproval is stricter.
 func ApprovalLapses(t *Task, changed []string) bool {
-	if t.ApprovedAt == nil || t.AttemptCount > 0 {
+	if t.ApprovedAt == nil {
 		return false
 	}
 	return slices.ContainsFunc(changed, func(f string) bool {
-		return slices.Contains([]string{"goal", "scope", "allowed_changes", "lane"}, f)
+		return slices.Contains([]string{"goal", "scope", "allowed_changes", "lane", "requires_approval"}, f)
 	})
+}
+
+// ResetApproval reports whether this edit must clear the approval and gate
+// ready work. Enabling starts a fresh cycle even without a previous timestamp.
+func ResetApproval(before, after *Task, passkeys bool) (bool, error) {
+	changed := Changed(before, after)
+	if passkeys {
+		return GuardApproval(before, after, changed)
+	}
+	return (!before.RequiresApproval && after.RequiresApproval) || ApprovalLapses(before, changed), nil
 }
 
 // GuardApproval keeps what the owner approved with a passkey what is worked on (02#11.1). It reports

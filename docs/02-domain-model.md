@@ -624,10 +624,10 @@ Rules:
   question waits for closure first, with inbox replacing ready as its resume target.
 - **AP-2** `task.decide_approval` with `approved` sets `approved_at` and `approved_by` and moves
   the task on (rule Q-3). With `declined` it moves the task to `inbox` (reason
-  `approval_declined`) with the owner's note. Who may decide: as rule Q-5.
+  `approval_declined`) with the owner's note. Only an approval wait accepts a decision (Q-5). A blocking question on a held attempt must be answered or withdrawn first.
 - **AP-3** An approval covers the task as it was approved. Changing `goal`, `scope`,
-  `allowed_changes` or `lane` afterwards clears `approved_at` and `approved_by` if the task has
-  not been claimed yet; a `ready` task then goes back to `needs_owner`. With 11.1 on, rule PK-5
+  `allowed_changes`, `lane` or `requires_approval` clears both approval fields even after a claim.
+  A ready task requiring approval returns to `needs_owner`. With 11.1 on, rule PK-5
   applies instead.
 
 ### 11.1 The owner's passkey (decision ERG-2543)
