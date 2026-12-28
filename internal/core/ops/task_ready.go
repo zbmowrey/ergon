@@ -66,7 +66,7 @@ func (c *Core) DecideApproval(ctx context.Context, caller domain.Caller, in Task
 		validate: checkDecision,
 		move: func(ctx context.Context, t *domain.Task) (domain.Move, error) {
 			m := domain.Move{Op: OpTaskDecideApproval, Approved: approved, Note: in.Note}
-			if t.Status == domain.StatusNeedsOwner && !domain.ApprovalPending(t) { // it waits on a question, not an approval (W4-06d)
+			if t.Status == domain.StatusNeedsOwner && !domain.ApprovalWait(t) { // it waits on a question, not an approval (W4-06d)
 				return m, &domain.RefusalError{
 					Code: domain.CodeInvalidTransition, Status: t.Status, Allowed: domain.AllowedFrom(t.Status),
 					Detail: "no approval is pending: the task waits for the answer to a question",
