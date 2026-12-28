@@ -10,6 +10,7 @@ import type { TaskRow } from './TaskTable';
 export interface Section {
     items: TaskRow[];
     more: boolean;
+    next_cursor?: string;
     problem: string;
     /** True when a decision here needs the owner's passkey (02#11.1). */
     passkey?: boolean;
@@ -102,7 +103,16 @@ function Body({ section, empty, children }: { section: Section; empty: string; c
     return (
         <>
             {children}
-            {section.more && <p className="mt-2 text-sm text-muted">More wait than this page shows.</p>}
+            {section.next_cursor ? (
+                <a
+                    className="mt-2 inline-block text-sm underline"
+                    href={`/waiting?approval_cursor=${encodeURIComponent(section.next_cursor)}`}
+                >
+                    Next approvals
+                </a>
+            ) : (
+                section.more && <p className="mt-2 text-sm text-muted">More wait than this page shows.</p>
+            )}
         </>
     );
 }

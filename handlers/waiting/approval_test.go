@@ -29,7 +29,7 @@ func TestWaitingApprovals(t *testing.T) {
 		return mustWait(h.AskQuestion(ctx, agent, ops.QuestionAsk{Task: x.Key, Question: domain.QuestionInput{Body: new("Which?"), Blocking: new(true)}}))
 	}
 	approvals := func(h harness.Core) Section {
-		return mustWait(read(ctx, h.Core, owner, domain.StatusNeedsOwner, domain.ReasonApproval))
+		return mustWait(read(ctx, h.Core, owner, domain.StatusNeedsOwner, domain.ReasonApproval, ""))
 	}
 	for _, closeBy := range []string{"answer", "withdraw"} {
 		t.Run("QuestionBeforeApproval/"+closeBy, func(t *testing.T) {
@@ -91,6 +91,34 @@ func TestWaitingApprovals(t *testing.T) {
 		res := mustWait(h.AnswerQuestion(ctx, owner, ops.QuestionAnswer{Question: q.Question.Question.ID.String(), Answer: new("Yes")}))
 		if res.Task.Status != domain.StatusInbox || !domain.ApprovalPending(&res.Task) {
 			t.Fatal("answer bypassed restored requirement")
+		}
+	})
+
+	t.Run("ApprovalPaging", func(t *testing.T) {
+		h := harness.NewCore(t)
+		for range ops.PageMax {
+			ask(h, create(h, false))
+		}
+		x := ready(h, true)
+		p := approvals(h)
+		if len(p.Items) != 1 || p.Items[0]["key"] != x.Key || p.More {
+			t.Fatalf("missing %s, items=%d more=%v", x.Key, len(p.Items), p.More)
+		}
+		for range ops.PageMax - 1 {
+			ready(h, true)
+		}
+		ask(h, create(h, false))
+		if p = approvals(h); len(p.Items) != ops.PageMax || p.More || p.NextCursor != "" {
+			t.Fatal("trailing question counted as an approval")
+		}
+		last := ready(h, true)
+		p = approvals(h)
+		if !p.More || p.NextCursor == "" || len(p.Items) != ops.PageMax {
+			t.Fatal("missing next page")
+		}
+		next := mustWait(read(ctx, h.Core, owner, domain.StatusNeedsOwner, domain.ReasonApproval, p.NextCursor))
+		if next.More || len(next.Items) != 1 || next.Items[0]["key"] != last.Key {
+			t.Fatal("skipped or repeated approval")
 		}
 	})
 }

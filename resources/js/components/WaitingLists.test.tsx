@@ -28,6 +28,12 @@ const render = (approvals: Section, review: Section) =>
     );
 
 describe('WaitingLists', () => {
+    it('links to the next matching approvals with the encoded cursor', () => {
+        const html = render(section([row(1)], { more: true, next_cursor: 'next+/=' }), section([]));
+        expect(html).toContain('href="/waiting?approval_cursor=next%2B%2F%3D"');
+        expect(html).toContain('Next approvals');
+    });
+
     it('shows each approval with labelled approve and decline buttons and a note, and the tasks in review', () => {
         const html = render(section([row(1), row(2)], { more: true }), section([row(3, { status: 'in_review' })]));
         expect(html.match(/data-testid="approval-row"/g)).toHaveLength(2);
