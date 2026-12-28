@@ -1,7 +1,7 @@
 import { Form } from '@inertiajs/react';
 import { useState } from 'react';
 
-import { afterSave, type CommentDraft } from '../lib/commentDraft';
+import { afterSave, type CommentDraft } from '../lib/comment-draft';
 import { Refusal } from './TaskActions';
 
 /** Editing one's own comment (W5-14, CM-2): the editor opens on the comment's words and version;

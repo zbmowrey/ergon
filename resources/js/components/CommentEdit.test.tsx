@@ -2,7 +2,7 @@ import type { ComponentProps } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vite-plus/test';
 
-import { afterSave } from '../lib/commentDraft';
+import { afterSave } from '../lib/comment-draft';
 import CommentEdit from './CommentEdit';
 import type { Entry } from '../lib/task';
 import TaskView from './TaskView';
