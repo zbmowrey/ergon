@@ -14,14 +14,25 @@ const questions = [1, 2, 3].map((n) => ({
     state: 'open',
     task: { key: 'ERG-1' },
 }));
-router.post = (url, data, opts) =>
-    String(url).includes('/questions/')
+router.post = (url, data, opts) => {
+    if (data.body === 'submitted') {
+        opts.onStart({});
+        window.submitted = data;
+        window.complete = async () => {
+            window.update(2, 'submitted');
+            await opts.onSuccess({});
+            opts.onFinish({});
+        };
+        return;
+    }
+    return String(url).includes('/questions/')
         ? opts.onSuccess({})
         : opts.onError(
               data.body.length > 1000 ? { comment_demo: 'Body too long' } : { comment_demo_stale: 'Stale edit' },
           );
+};
 const root = createRoot(document.querySelector('main'));
-window.update = (version) =>
+window.update = (version, body = 'Revision ' + version) =>
     flushSync(() =>
         root.render(
             <>
@@ -30,7 +41,7 @@ window.update = (version) =>
                     taskKey="ERG-1"
                     menu={version === 1 ? ['task.ready', 'task.drop'] : ['task.reopen', 'task.delete']}
                 />
-                <CommentEdit taskKey="ERG-1" id="demo" version={version} body={'Revision ' + version} />
+                <CommentEdit taskKey="ERG-1" id="demo" version={version} body={body} />
             </>,
         ),
     );

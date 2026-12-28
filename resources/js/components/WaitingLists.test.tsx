@@ -52,7 +52,9 @@ describe('WaitingLists', () => {
 
     it('keeps literal JSON examples and omits only the empty custom object', () => {
         const brief = { goal: '{}', custom: {} };
-        const html = render(section([row(1, { brief })]), section([]));
+        const html = render(section([row(201, { brief })], { more: true, next_cursor: 'third' }), section([]));
+        expect(html).toContain('Approve ERG-201');
+        expect(html).toContain('approval_cursor=third');
         expect(html).toContain('>{}</dd>');
         expect(html).not.toContain('custom');
     });

@@ -2,6 +2,7 @@ import type { ComponentProps } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vite-plus/test';
 
+import { afterSave } from '../lib/commentDraft';
 import CommentEdit from './CommentEdit';
 import type { Entry } from '../lib/task';
 import TaskView from './TaskView';
@@ -10,6 +11,15 @@ import TaskView from './TaskView';
 // and version to /t/{key}/comments/edit.
 
 describe('CommentEdit', () => {
+    it('keeps later typing on the confirmed revision after a delayed save', () => {
+        const sent = { body: 'submitted', version: 1 };
+        const later = { body: 'later text', version: 1 };
+        expect(afterSave(later, sent, 'original')).toEqual({ body: 'later text', version: 2 });
+        expect(afterSave(later, sent, 'submitted')).toEqual(later);
+        expect(afterSave(sent, sent, 'original')).toBeNull();
+        expect(afterSave(null, sent, 'original')).toBeNull();
+    });
+
     it('offers an Edit button before the editor opens', () => {
         const html = renderToStaticMarkup(<CommentEdit taskKey="ERG-7" id="c-1" version={2} body="First words" />);
         expect(html).toContain('aria-label="Edit this comment"');
