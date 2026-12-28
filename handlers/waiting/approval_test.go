@@ -63,4 +63,34 @@ func TestWaitingApprovals(t *testing.T) {
 			t.Fatal("lost the approval wait")
 		}
 	})
+
+	t.Run("CancelRequirement", func(t *testing.T) {
+		h := harness.NewCore(t)
+		x := ready(h, true)
+		edit := func(x domain.Task, required bool) domain.Task {
+			return mustWait(h.UpdateTask(ctx, agent, ops.TaskUpdate{Task: x.Key, ExpectedVersion: &x.Version, Fields: domain.Input{"requires_approval": required}})).Task
+		}
+		got := edit(x, false)
+		if got.Status != domain.StatusInbox || got.ResumeStatus != nil || got.ApprovedAt != nil || len(approvals(h).Items) != 0 {
+			t.Fatalf("cancel left status %s and %d approvals", got.Status, len(approvals(h).Items))
+		}
+		again := edit(got, true)
+		wait := mustWait(h.ReadyTask(ctx, agent, ops.TaskReady{Task: again.Key}))
+		if wait.Status != domain.StatusNeedsOwner || len(approvals(h).Items) != 1 {
+			t.Fatal("restored requirement did not gate ready")
+		}
+		q := ask(h, wait)
+		question := edit(q.Task, false)
+		if question.Status != domain.StatusNeedsOwner || *question.StatusReason != domain.ReasonQuestion || len(approvals(h).Items) != 0 {
+			t.Fatal("lost blocking question or kept cancelled approval")
+		}
+		restored := edit(question, true)
+		if *restored.StatusReason != domain.ReasonQuestion {
+			t.Fatal("requirement hid question")
+		}
+		res := mustWait(h.AnswerQuestion(ctx, owner, ops.QuestionAnswer{Question: q.Question.Question.ID.String(), Answer: new("Yes")}))
+		if res.Task.Status != domain.StatusInbox || !domain.ApprovalPending(&res.Task) {
+			t.Fatal("answer bypassed restored requirement")
+		}
+	})
 }

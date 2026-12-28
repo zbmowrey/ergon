@@ -208,6 +208,7 @@ func docTransitions() []string {
 		"T-12 question.ask [inbox ready] [needs_owner] [produce] [question] false",
 		"T-13 task.decide_approval [needs_owner] [ready inbox] [admin relay] [approved] false",
 		"T-13 question.answer [needs_owner] [in_progress ready inbox] [admin relay] [answered] false",
+		"T-13 task.update [needs_owner] [inbox] [produce] [unreadied] false",
 		"T-13 question.withdraw [needs_owner] [in_progress ready inbox] [produce] [answered] false",
 		"T-14 task.decide_approval [needs_owner] [inbox] [admin relay] [approval_declined] false",
 		"T-15 attempt.finish [in_progress] [done] [] [] false",

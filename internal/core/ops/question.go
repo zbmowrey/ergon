@@ -411,8 +411,15 @@ func (c *Core) endWait(ctx context.Context, op string, t *domain.Task, now time.
 		return false, nil
 	}
 	facts, err := c.readyFacts(ctx, t)
-	if err != nil || facts.OpenBlockingQuestions > 0 {
+	if err != nil {
 		return false, err
+	}
+	if facts.OpenBlockingQuestions > 0 {
+		if op == domain.OpTaskUpdate && !asked {
+			t.StatusReason = new(domain.ReasonQuestion)
+			return true, nil
+		}
+		return false, nil
 	}
 	step, err := domain.Transit(t, domain.Move{Op: op, Facts: facts})
 	if err != nil {

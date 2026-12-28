@@ -106,7 +106,7 @@ func lapse(t *domain.Task, lapses bool, now time.Time) error {
 		return nil
 	}
 	t.ApprovedAt, t.ApprovedBy = nil, nil
-	if t.Status != domain.StatusReady {
+	if t.Status != domain.StatusReady || !t.RequiresApproval {
 		return nil
 	}
 	step, err := domain.Transit(t, domain.Move{Op: domain.OpTaskUpdate})
@@ -182,6 +182,10 @@ func (c *Core) settle(ctx context.Context, caller domain.Caller, before domain.T
 		if lapses, err = domain.GuardApproval(&before, t, changed); err != nil {
 			return false, err
 		}
+	}
+	if before.RequiresApproval && !t.RequiresApproval && t.Status == domain.StatusNeedsOwner && t.StatusReason != nil && *t.StatusReason == domain.ReasonApproval {
+		_, err = c.endWait(ctx, domain.OpTaskUpdate, t, now)
+		return false, err
 	}
 	err = lapse(t, lapses, now)
 	return before.ApprovedAt != nil && t.ApprovedAt == nil, err

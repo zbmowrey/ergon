@@ -89,6 +89,7 @@ func Transitions() []Transition {
 			Who: owner, Reasons: []StatusReason{ReasonApproved},
 		},
 		{ID: rowWaitEnds, Op: OpQuestionAnswer, From: waiting, To: ends, Who: owner, Reasons: []StatusReason{ReasonAnswered}},
+		{ID: rowWaitEnds, Op: OpTaskUpdate, From: waiting, To: []Status{StatusInbox}, Who: produce, Reasons: []StatusReason{ReasonUnreadied}},
 		{ID: rowWaitEnds, Op: OpQuestionWithdraw, From: waiting, To: ends, Who: produce, Reasons: []StatusReason{ReasonAnswered}},
 		{
 			ID: "T-14", Op: OpTaskDecideApproval, From: []Status{StatusNeedsOwner}, To: []Status{StatusInbox},
@@ -229,7 +230,11 @@ func decide(t *Task, m Move) (Step, error) {
 		return finishStep(t, m)
 	case OpReviewAccept, OpReviewRequestChanges:
 		return reviewStep(m)
-	default: // task.update, the only other operation with a row (T-25, rule AP-3)
+	default: // task.update
+		if t.Status == StatusNeedsOwner {
+			// Cancelling an approval request is not consent to start work.
+			return Step{Transition: rowWaitEnds, To: StatusInbox, Reason: new(ReasonUnreadied)}, nil
+		}
 		return waitFor(ReasonApproval, "T-25"), nil
 	}
 }
