@@ -78,10 +78,11 @@ func TestAQuestionNamesOnlyTheAskersOpenAttempt(t *testing.T) {
 func TestAWaitingTaskRefusesADecisionAndAnUnforcedRelease(t *testing.T) {
 	h, attempt := questionCore(t)
 	ctx := context.Background()
-	if _, err := ask(h, askers[0], nil, true); err != nil {
+	asked, err := ask(h, askers[0], nil, true)
+	if err != nil {
 		t.Fatal(err)
 	}
-	_, err := h.DecideApproval(ctx, owner, ops.TaskDecideApproval{Task: "ERG-1", Decision: ops.DecisionApproved})
+	_, err = h.DecideApproval(ctx, owner, ops.TaskDecideApproval{Task: "ERG-1", ExpectedVersion: &asked.Task.Version, Decision: ops.DecisionApproved})
 	wantCode(t, "an approval of a task that waits for an answer", err, domain.CodeInvalidTransition)
 	_, err = h.ReleaseAttempt(ctx, askers[1], ops.AttemptRelease{Attempt: attempt, Reason: new("mine now")})
 	wantCode(t, "someone else's release", err, domain.CodeTaskHeld)

@@ -46,7 +46,7 @@ func TestTS5_EveryRouteAnswersAsTheContractSays(t *testing.T) {
 		{ops.OpTaskTag, http.MethodPost, "/tasks/{task}/tag", `{"names":["Walk "," walk"],"reason":"walk"}`},
 		{ops.OpTaskUntag, http.MethodPost, "/tasks/{task}/untag", `{"names":["walk"]}`},
 		{ops.OpTaskReady, http.MethodPost, "/tasks/{task}/ready", `{"reason":"walk"}`},
-		{ops.OpTaskDecideApproval, http.MethodPost, "/tasks/{task}/decide_approval", `{"decision":"approved","note":"walk"}`},
+		{ops.OpTaskDecideApproval, http.MethodPost, "/tasks/{task}/decide_approval", `{"decision":"approved","note":"walk","expected_version":6}`},
 		{ops.OpTaskUnready, http.MethodPost, "/tasks/{task}/unready", `{"reason":"walk"}`},
 		{ops.OpTaskBlock, http.MethodPost, "/tasks/{task}/block", `{"reason":"walk","reason_code":"manual","blocked_on":"walk"}`},
 		{ops.OpTaskUnblock, http.MethodPost, "/tasks/{task}/unblock", `{"reason":"walk"}`},

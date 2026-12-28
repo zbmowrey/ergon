@@ -64,14 +64,14 @@ func edited(t *testing.T, h harness.Core, key string, f domain.Input) (ops.TaskU
 	return got, ""
 }
 
-func approveOf(key string) ops.TaskDecideApproval {
-	return ops.TaskDecideApproval{Task: key, Decision: ops.DecisionApproved, Note: new("go")}
+func approveOf(task domain.Task) ops.TaskDecideApproval {
+	return ops.TaskDecideApproval{Task: task.Key, ExpectedVersion: &task.Version, Decision: ops.DecisionApproved, Note: new("go")}
 }
 
 // signed is the owner's browser with the device's answer for one approval of t as it stands.
-func signed(t *testing.T, h harness.Core, device *harness.Authenticator, in ops.TaskDecideApproval, version int64) domain.Caller {
+func signed(t *testing.T, h harness.Core, device *harness.Authenticator, in ops.TaskDecideApproval) domain.Caller {
 	t.Helper()
-	p, err := h.PromptApproval(context.Background(), browser, in, version)
+	p, err := h.PromptApproval(context.Background(), browser, in)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,8 +114,8 @@ func relayActor(t *testing.T, h harness.Core) domain.Caller {
 func TestWithPasskeysOnNoTokenApproves(t *testing.T) {
 	h, device := enrolled(t)
 	task := waitingTask(t, h, producer)
-	in := approveOf(task.Key)
-	good := signed(t, h, device, in, task.Version)
+	in := approveOf(task)
+	good := signed(t, h, device, in)
 
 	admin := domain.Caller{ActorID: domain.OwnerActorID(), Surface: domain.SurfaceAPI, Credential: uuid.New(), Scopes: domain.AllCapabilities()}
 	refusedApproval(t, h, attempted{"the owner's admin token", "no token can", admin, in})
@@ -139,11 +139,11 @@ func TestWithPasskeysOnNoTokenApproves(t *testing.T) {
 func TestAPasskeysAnswerFitsOneRequestAndOneDecision(t *testing.T) {
 	h, device := enrolled(t)
 	task, other := waitingTask(t, h, producer), waitingTask(t, h, producer)
-	in := approveOf(task.Key)
+	in := approveOf(task)
 	const another = "another request or another decision"
 
-	c := signed(t, h, device, in, task.Version)
-	refusedApproval(t, h, attempted{"the answer for another task", another, c, approveOf(other.Key)})
+	c := signed(t, h, device, in)
+	refusedApproval(t, h, attempted{"the answer for another task", another, c, approveOf(other)})
 	decline := in
 	decline.Decision = ops.DecisionDeclined
 	refusedApproval(t, h, attempted{"approve turned into decline", another, c, decline})
@@ -155,29 +155,36 @@ func TestAPasskeysAnswerFitsOneRequestAndOneDecision(t *testing.T) {
 	if _, refused := edited(t, h, task.Key, domain.Input{"goal": "something else"}); refused != "" {
 		t.Fatalf("a new goal while it waits: refused on %s", refused)
 	}
-	refusedApproval(t, h, attempted{"a changed task", another, c, in})
-	if _, err := h.PromptApproval(context.Background(), browser, in, task.Version); codeOf(err) != domain.CodeVersionConflict {
+	if _, err := h.DecideApproval(context.Background(), c, in); codeOf(err) != domain.CodeVersionConflict {
+		t.Fatalf("changed task: %v", err)
+	}
+	current, err := h.GetTask(context.Background(), browser, task.Key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	refusedApproval(t, h, attempted{"a changed task with a substituted version", another, c, approveOf(current)})
+	if _, err := h.PromptApproval(context.Background(), browser, in); codeOf(err) != domain.CodeVersionConflict {
 		t.Errorf("asking to sign a version that has moved: %v", err)
 	}
 
 	// Used once: a second decision with the same answer is refused, also on a new wait.
-	c = signed(t, h, device, approveOf(other.Key), other.Version)
-	if _, err := h.DecideApproval(context.Background(), c, approveOf(other.Key)); err != nil {
+	c = signed(t, h, device, approveOf(other))
+	if _, err := h.DecideApproval(context.Background(), c, approveOf(other)); err != nil {
 		t.Fatal(err)
 	}
 	third := waitingTask(t, h, producer)
-	refusedApproval(t, h, attempted{"a used answer", "unknown, used or too old", c, approveOf(third.Key)})
+	refusedApproval(t, h, attempted{"a used answer", "unknown, used or too old", c, approveOf(third)})
 }
 
 func TestAWrongPasskeyAnswerIsRefused(t *testing.T) {
 	h, device := enrolled(t)
 	task := waitingTask(t, h, producer)
-	in := approveOf(task.Key)
+	in := approveOf(task)
 	try := func(what, words string, change func(d *harness.Authenticator)) {
 		t.Helper()
 		d := *device
 		change(&d)
-		refusedApproval(t, h, attempted{what, words, signed(t, h, &d, in, task.Version), in})
+		refusedApproval(t, h, attempted{what, words, signed(t, h, &d, in), in})
 	}
 	try("no user verification", "did not verify", func(d *harness.Authenticator) { d.Flags = 0x01 })
 	try("no user presence", "did not verify", func(d *harness.Authenticator) { d.Flags = 0x04 })
@@ -188,9 +195,9 @@ func TestAWrongPasskeyAnswerIsRefused(t *testing.T) {
 	try("an unknown key", "not one of the owner's", func(d *harness.Authenticator) { d.ID = []byte("nobody") })
 	stranger := harness.NewAuthenticator(t, harness.PasskeySite())
 	stranger.ID = device.ID
-	refusedApproval(t, h, attempted{"another key under the owner's key id", "signature is wrong", signed(t, h, stranger, in, task.Version), in})
+	refusedApproval(t, h, attempted{"another key under the owner's key id", "signature is wrong", signed(t, h, stranger, in), in})
 
-	c := signed(t, h, device, in, task.Version)
+	c := signed(t, h, device, in)
 	h.Clock.Advance(domain.PasskeyTTL)
 	refusedApproval(t, h, attempted{"a late answer", "too old", c, in})
 	c.Passkey = &domain.PasskeyAssertion{ClientData: []byte("{")}
@@ -199,16 +206,16 @@ func TestAWrongPasskeyAnswerIsRefused(t *testing.T) {
 	refusedApproval(t, h, attempted{"a short challenge", "cannot be read", c, in})
 
 	device.Count = 5
-	c = signed(t, h, device, in, task.Version)
+	c = signed(t, h, device, in)
 	if _, err := h.DecideApproval(context.Background(), c, in); err != nil {
 		t.Fatal(err)
 	}
 	again := waitingTask(t, h, producer)
-	refusedApproval(t, h, attempted{"a counter that stands still", "copied", signed(t, h, device, approveOf(again.Key), again.Version), approveOf(again.Key)})
+	refusedApproval(t, h, attempted{"a counter that stands still", "copied", signed(t, h, device, approveOf(again)), approveOf(again)})
 }
 
 // askQuestion asks a question of a new task and returns its key.
-func askQuestion(t *testing.T, h harness.Core, in domain.QuestionInput) string {
+func askQuestion(t *testing.T, h harness.Core, in domain.QuestionInput) ops.QuestionResult {
 	t.Helper()
 	task := filed(t, h, producer, domain.Input{"title": "asks"})
 	in.Body = new("May I?")
@@ -216,7 +223,7 @@ func askQuestion(t *testing.T, h harness.Core, in domain.QuestionInput) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return got.Question.Question.Key
+	return got
 }
 
 func approvalOptions() []domain.QuestionOption {
@@ -234,15 +241,15 @@ func TestARiskyQuestionNeedsThePasskeyAndAPlainOneDoesNot(t *testing.T) {
 		t.Run(what, func(t *testing.T) { riskyAnswer(t, h, device, relay, askQuestion(t, h, in)) })
 	}
 	plain := askQuestion(t, h, domain.QuestionInput{})
-	if got, err := h.AnswerQuestion(context.Background(), relay, ops.QuestionAnswer{Question: plain, Answer: new("left")}); err != nil || got.Question.Question.Risky {
+	if got, err := h.AnswerQuestion(context.Background(), relay, ops.QuestionAnswer{Question: plain.Question.Question.Key, Answer: new("left")}); err != nil || got.Question.Question.Risky {
 		t.Errorf("a plain question, relayed: %+v, %v", got.Question, err)
 	}
 }
 
 // riskyAnswer answers one risky question: only the owner's passkey does, for the words it signed.
-func riskyAnswer(t *testing.T, h harness.Core, device *harness.Authenticator, relay domain.Caller, key string) {
+func riskyAnswer(t *testing.T, h harness.Core, device *harness.Authenticator, relay domain.Caller, asked ops.QuestionResult) {
 	t.Helper()
-	ctx, answer := context.Background(), ops.QuestionAnswer{Question: key, Answer: new("yes")}
+	ctx, answer := context.Background(), ops.QuestionAnswer{Question: asked.Question.Question.Key, ExpectedVersion: &asked.Task.Version, Answer: new("yes")}
 	refused := func(who string, c domain.Caller, in ops.QuestionAnswer) {
 		t.Helper()
 		if _, err := h.AnswerQuestion(ctx, c, in); codeOf(err) != domain.CodeForbidden {
@@ -257,22 +264,23 @@ func riskyAnswer(t *testing.T, h harness.Core, device *harness.Authenticator, re
 	}
 	c := browser
 	c.Passkey = device.Sign(t, p.Challenge)
-	refused("other words than were signed", c, ops.QuestionAnswer{Question: key, Answer: new("yes, and more")})
-	if got, err := h.AnswerQuestion(ctx, c, answer); err != nil || !got.Question.Question.Risky {
+	refused("other words than were signed", c, ops.QuestionAnswer{Question: asked.Question.Question.Key, ExpectedVersion: &asked.Task.Version, Answer: new("yes, and more")})
+	got, err := h.AnswerQuestion(ctx, c, answer)
+	if err != nil || !got.Question.Question.Risky {
 		t.Errorf("the owner's passkey: %+v, %v", got.Question, err)
 	}
-	refused("a relayed revision", relay, ops.QuestionAnswer{Question: key, Answer: new("no"), Revision: true})
+	refused("a relayed revision", relay, ops.QuestionAnswer{Question: asked.Question.Question.Key, ExpectedVersion: &got.Task.Version, Answer: new("no"), Revision: true})
 }
 
-func TestWithPasskeysOffNothingChanges(t *testing.T) {
+func TestWithPasskeysOffRelayNeedsReviewedVersion(t *testing.T) {
 	h := harness.NewCore(t)
 	ctx, relay := context.Background(), relayActor(t, h)
 	task := waitingTask(t, h, producer)
-	if got, err := h.DecideApproval(ctx, relay, approveOf(task.Key)); err != nil || got.Status != domain.StatusReady {
+	if got, err := h.DecideApproval(ctx, relay, approveOf(task)); err != nil || got.Status != domain.StatusReady {
 		t.Errorf("a relayed approval: %+v, %v", got, err)
 	}
-	key := askQuestion(t, h, domain.QuestionInput{Options: approvalOptions(), Risky: true})
-	if _, err := h.AnswerQuestion(ctx, relay, ops.QuestionAnswer{Question: key, Answer: new("yes"), ChosenOption: new("approve")}); err != nil {
+	asked := askQuestion(t, h, domain.QuestionInput{Options: approvalOptions(), Risky: true})
+	if _, err := h.AnswerQuestion(ctx, relay, ops.QuestionAnswer{Question: asked.Question.Question.Key, ExpectedVersion: &asked.Task.Version, Answer: new("yes"), ChosenOption: new("approve")}); err != nil {
 		t.Errorf("a relayed answer to a risky question: %v", err)
 	}
 	waiting := waitingTask(t, h, producer)
@@ -291,7 +299,7 @@ func TestWithPasskeysOnTheApprovalStaysWithWhatWasApproved(t *testing.T) {
 	if _, refused := edited(t, h, task.Key, domain.Input{"requires_approval": false}); refused != "requires_approval" {
 		t.Errorf("turning requires_approval off: refused on %q", refused)
 	}
-	if _, err := h.DecideApproval(ctx, signed(t, h, device, approveOf(task.Key), task.Version), approveOf(task.Key)); err != nil {
+	if _, err := h.DecideApproval(ctx, signed(t, h, device, approveOf(task)), approveOf(task)); err != nil {
 		t.Fatal(err)
 	}
 	if got, refused := edited(t, h, task.Key, domain.Input{"priority": "high"}); refused != "" || got.ApprovalCleared {
@@ -365,7 +373,7 @@ func TestARemovedPasskeySignsNothing(t *testing.T) {
 	h, device := enrolled(t)
 	ctx := context.Background()
 	task := waitingTask(t, h, producer)
-	c := signed(t, h, device, approveOf(task.Key), task.Version)
+	c := signed(t, h, device, approveOf(task))
 	keys, err := h.ListPasskeys(ctx, onConsole)
 	if err != nil || len(keys) != 1 {
 		t.Fatalf("passkeys: %+v, %v", keys, err)
@@ -380,8 +388,8 @@ func TestARemovedPasskeySignsNothing(t *testing.T) {
 	if err = h.RemovePasskey(ctx, onConsole, id); codeOf(err) != domain.CodeNotFound {
 		t.Errorf("removing it twice: %v", err)
 	}
-	refusedApproval(t, h, attempted{"a removed passkey", "not one of the owner's", c, approveOf(task.Key)})
-	if _, err = h.PromptApproval(ctx, browser, approveOf(task.Key), task.Version); codeOf(err) != domain.CodeForbidden {
+	refusedApproval(t, h, attempted{"a removed passkey", "not one of the owner's", c, approveOf(task)})
+	if _, err = h.PromptApproval(ctx, browser, approveOf(task)); codeOf(err) != domain.CodeForbidden {
 		t.Errorf("a prompt with no passkey: %v", err)
 	}
 	if _, err = h.ListPasskeys(ctx, browser); codeOf(err) != domain.CodeForbidden {
@@ -393,22 +401,22 @@ func TestAPromptIsForTheOwnersPageAndAValidDecision(t *testing.T) {
 	h, _ := enrolled(t)
 	ctx := context.Background()
 	task := waitingTask(t, h, producer)
-	bad := approveOf(task.Key)
+	bad := approveOf(task)
 	bad.Decision = "maybe"
-	if _, err := h.PromptApproval(ctx, browser, bad, task.Version); codeOf(err) != domain.CodeValidationFailed {
+	if _, err := h.PromptApproval(ctx, browser, bad); codeOf(err) != domain.CodeValidationFailed {
 		t.Errorf("a decision that is neither word: %v", err)
 	}
-	if _, err := h.PromptApproval(ctx, relayActor(t, h), approveOf(task.Key), task.Version); codeOf(err) != domain.CodeForbidden {
+	if _, err := h.PromptApproval(ctx, relayActor(t, h), approveOf(task)); codeOf(err) != domain.CodeForbidden {
 		t.Errorf("a prompt for a relay token: %v", err)
 	}
-	if _, err := h.PromptApproval(ctx, producer, approveOf(task.Key), task.Version); codeOf(err) != domain.CodeForbidden {
+	if _, err := h.PromptApproval(ctx, producer, approveOf(task)); codeOf(err) != domain.CodeForbidden {
 		t.Errorf("a prompt for a producer: %v", err)
 	}
-	key := askQuestion(t, h, domain.QuestionInput{Options: approvalOptions()})
-	if _, err := h.PromptAnswer(ctx, browser, ops.QuestionAnswer{Question: key}); codeOf(err) != domain.CodeValidationFailed {
+	asked := askQuestion(t, h, domain.QuestionInput{Options: approvalOptions()})
+	if _, err := h.PromptAnswer(ctx, browser, ops.QuestionAnswer{Question: asked.Question.Question.Key}); codeOf(err) != domain.CodeValidationFailed {
 		t.Errorf("a prompt for no answer: %v", err)
 	}
-	if _, err := h.PromptAnswer(ctx, browser, ops.QuestionAnswer{Question: key, Answer: new("x"), ChosenOption: new("z")}); codeOf(err) != domain.CodeValidationFailed {
+	if _, err := h.PromptAnswer(ctx, browser, ops.QuestionAnswer{Question: asked.Question.Question.Key, ExpectedVersion: &asked.Task.Version, Answer: new("x"), ChosenOption: new("z")}); codeOf(err) != domain.CodeValidationFailed {
 		t.Errorf("a prompt for an option not offered: %v", err)
 	}
 }

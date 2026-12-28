@@ -70,7 +70,7 @@ func TestP17_AP3_AChangedApprovedContractGoesBackToTheOwner(t *testing.T) {
 		if code, out := m.move(t, "ready", key, map[string]any{}); code != "" {
 			t.Fatalf("%s: task.ready: %s %v", s, code, out)
 		}
-		if code, out := m.move(t, "decide_approval", key, map[string]any{"decision": "approved", "note": "go", "on_behalf_of": "owner"}); code != "" || out["status"] != "ready" {
+		if code, out := m.move(t, "decide_approval", key, map[string]any{"decision": "approved", "note": "go", "expected_version": readTask(t, id)["version"], "on_behalf_of": "owner"}); code != "" || out["status"] != "ready" {
 			t.Fatalf("%s: task.decide_approval: %s %v", s, code, out)
 		}
 		task := readTask(t, id)

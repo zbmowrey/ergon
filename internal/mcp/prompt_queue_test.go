@@ -72,7 +72,7 @@ func TestOwnerQueueListsWhatWaitsForTheOwner(t *testing.T) {
 		`on_behalf_of to "owner"`, "### Q-1 · ERG-1 · Asked\n\nWhich colour?", "- option a: Blue (like the sea)\n- option b: Red\n", "- recommendation: Blue, it is calm")
 	_, waits, _ := strings.Cut(text, "## Waiting for approval")
 	approvals, reviews, _ := strings.Cut(waits, "## Waiting for review")
-	if !strings.Contains(approvals, "- ERG-2 · To approve · goal: A made-up goal\n") || strings.Contains(approvals, "ERG-1 ") || strings.Contains(approvals, "ERG-3") {
+	if !strings.Contains(approvals, "- ERG-2 · To approve · goal: A made-up goal · version: 2\n") || strings.Contains(approvals, "ERG-1 ") || strings.Contains(approvals, "ERG-3") {
 		t.Errorf("approvals: %q", approvals)
 	}
 	if !strings.Contains(reviews, "- ERG-3 · To review · last attempt: done, It is blue now\n") || strings.Contains(text, "Only ready") {

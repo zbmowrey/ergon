@@ -142,7 +142,7 @@ function words(value: unknown): string {
     return typeof value === 'string' ? value : JSON.stringify(value);
 }
 
-/** Every field the owner is about to approve with a passkey, the known ones first in their usual order. */
+/** Every field the owner is about to approve, the known ones first in their usual order. */
 function Brief({ brief }: { brief: BriefFields }) {
     const names = [...new Set([...LABELS.keys(), ...Object.keys(brief)])];
     return (
@@ -163,7 +163,7 @@ function Approval({ task, now, onDecide, busy }: { task: TaskRow; now: Date; onD
     const [note, setNote] = useState('');
     const noteId = `note-${task.id}`;
     // A brief that changed under the reader has to be read again before it can be approved.
-    const text = JSON.stringify(task.brief);
+    const text = JSON.stringify([task.version, task.brief]);
     const [read, setRead] = useState(text);
     return (
         <li data-testid="approval-row" className="panel p-3">
@@ -206,7 +206,7 @@ function Approval({ task, now, onDecide, busy }: { task: TaskRow; now: Date; onD
                 </button>
                 <button
                     type="button"
-                    disabled={busy}
+                    disabled={busy || read !== text}
                     onClick={() => void onDecide(task, 'declined', note)}
                     className="btn btn-danger"
                 >

@@ -12,7 +12,7 @@ import (
 // approvedTask is a task the owner approved, ready, and a change of it that holds the answer.
 func approvedTask(t *testing.T, h harness.Core, agent domain.Caller) (*domain.Task, func(domain.Input) ops.TaskUpdated) {
 	t.Helper()
-	task := decide(t, h, ownerCaller, ops.TaskDecideApproval{Task: waitingTask(t, h, agent).Key, Decision: ops.DecisionApproved})
+	task := decide(t, h, ownerCaller, approveOf(waitingTask(t, h, agent)))
 	return &task, func(fields domain.Input) ops.TaskUpdated {
 		t.Helper()
 		got, err := h.UpdateTask(context.Background(), agent, ops.TaskUpdate{Task: task.Key, Fields: fields, ExpectedVersion: &task.Version})

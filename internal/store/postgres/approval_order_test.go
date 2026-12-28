@@ -16,6 +16,22 @@ import (
 func TestApprovalOrders(t *testing.T) {
 	clock := harness.NewClock(harness.Epoch)
 	core := newCore(t, scratchSchema(t), func(p *ops.Ports) { p.Clock = clock })
+	// Keep both decisions from the same view across changes and new waits.
+	for _, path := range []string{
+		"on save goal replay claim",
+		"on save decline ready replay claim",
+		"on save approve claim goal release replay claim",
+		"on save approve claim off on release replay claim",
+		"on save ask answer goal replay claim",
+		"on save ask goal replay answer claim",
+		"on save approve claim ask goal release answer ready replay claim",
+		"on save approve claim goal ask release answer ready replay claim",
+	} {
+		for _, decision := range []string{"approved", "declined"} {
+			steps := strings.Fields(strings.Replace(path, "save", decision, 1))
+			t.Run(strings.Join(steps, "-"), func(t *testing.T) { walkApproval(t, core, clock, steps) })
+		}
+	}
 	for _, start := range []string{"", "on approve", "on approve off", "on decline ready approve"} {
 		for _, end := range []string{"release", "expire", "finish rework"} {
 			for _, middle := range []string{"", "ask decline answer", "ask approve answer", "ask answer"} {
@@ -56,9 +72,28 @@ func walkApproval(t *testing.T, c *ops.Core, clock *harness.Clock, steps []strin
 	must(err)
 	x, err = c.ReadyTask(ctx, owner, ops.TaskReady{Task: x.Key})
 	must(err)
+	var saved ops.TaskDecideApproval
 	r := approvalTrace{t: t, core: c, owner: owner, must: must}
 	for _, step := range steps {
 		switch step {
+		case "approved", "declined":
+			if !domain.ApprovalWait(&x) {
+				t.Fatal("no decision to save")
+			}
+			saved = ops.TaskDecideApproval{Task: x.Key, ExpectedVersion: new(x.Version), Decision: step}
+		case "replay":
+			if !domain.ApprovalWait(&x) || x.Version == *saved.ExpectedVersion {
+				t.Fatalf("expected another approval wait, got %s at %d", x.Status, x.Version)
+			}
+			_, e := c.DecideApproval(ctx, owner, saved)
+			if ref, ok := domain.RefusalOf(e); !ok || ref.Code != domain.CodeVersionConflict || ref.Version != x.Version {
+				t.Fatalf("delayed decision: %v", e)
+			}
+			after, e := c.GetTask(ctx, owner, x.Key)
+			must(e)
+			if after.Version != x.Version || after.LastEventSeq != x.LastEventSeq || !domain.ApprovalWait(&after) {
+				t.Fatal("delayed decision changed the wait")
+			}
 		case "on", "off", "goal", "on+goal":
 			r.edit(x, step)
 		case "approve", "decline":
@@ -69,7 +104,11 @@ func walkApproval(t *testing.T, c *ops.Core, clock *harness.Clock, steps []strin
 		case "claim":
 			r.claim(x)
 		case "ask":
-			q, e := c.AskQuestion(ctx, owner, ops.QuestionAsk{Task: x.Key, Attempt: &r.attempt, Question: domain.QuestionInput{Body: new("which?"), Blocking: new(true)}})
+			var attempt *string
+			if r.attempt != "" {
+				attempt = &r.attempt
+			}
+			q, e := c.AskQuestion(ctx, owner, ops.QuestionAsk{Task: x.Key, Attempt: attempt, Question: domain.QuestionInput{Body: new("which?"), Blocking: new(true)}})
 			must(e)
 			r.question = q.Question.Question.ID.String()
 		case "answer":
@@ -123,7 +162,7 @@ func (r *approvalTrace) edit(x domain.Task, step string) {
 func (r *approvalTrace) decide(x domain.Task, step string) {
 	ctx, c, owner, must := r.t.Context(), r.core, r.owner, r.must
 	t := r.t
-	d := ops.TaskDecideApproval{Task: x.Key, Decision: ops.DecisionApproved, Note: new("decision")}
+	d := ops.TaskDecideApproval{Task: x.Key, ExpectedVersion: &x.Version, Decision: ops.DecisionApproved, Note: new("decision")}
 	if step == "decline" {
 		d.Decision = ops.DecisionDeclined
 	}
@@ -152,7 +191,7 @@ func (r *approvalTrace) claim(x domain.Task) {
 		if x.Status != domain.StatusNeedsOwner || x.StatusReason == nil || *x.StatusReason != domain.ReasonApproval {
 			t.Fatalf("no approval route: %s", x.Status)
 		}
-		_, err := c.DecideApproval(ctx, owner, ops.TaskDecideApproval{Task: x.Key, Decision: ops.DecisionApproved, Note: new("fresh")})
+		_, err := c.DecideApproval(ctx, owner, ops.TaskDecideApproval{Task: x.Key, ExpectedVersion: &x.Version, Decision: ops.DecisionApproved, Note: new("fresh")})
 		must(err)
 		r.approved = *x.Goal
 		got, e = c.ClaimTask(ctx, owner, ops.QueueClaim{Task: &x.Key})

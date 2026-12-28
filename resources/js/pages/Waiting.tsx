@@ -50,7 +50,7 @@ export default function Waiting({ views, counts, stuck, approvals, review, quest
         }
         router.post(
             `${at}/decide`,
-            { decision, note, passkey },
+            { decision, note, version: task.version, passkey },
             { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false) },
         );
     };

@@ -93,7 +93,13 @@ func TestTheBoardMovesWaitingAndHeldCards(t *testing.T) {
 	}
 
 	approval := fileApproval(t, client, "approve by drag")
-	move(approval, url.Values{"to": {"ready"}})
+	for _, version := range []string{"", "1"} {
+		post.Post("/board/"+approval+"/move", url.Values{"to": {"ready"}, "version": {version}})
+		if status(approval) != domain.StatusNeedsOwner {
+			t.Fatal("approved from a missing or stale card version")
+		}
+	}
+	move(approval, url.Values{"to": {"ready"}, "version": {"2"}})
 	if s := status(approval); s != domain.StatusReady {
 		t.Errorf("approved: %s", s)
 	}

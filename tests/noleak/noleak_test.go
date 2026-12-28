@@ -51,7 +51,7 @@ func leakBodies() map[string]map[string]any {
 	return map[string]map[string]any{
 		ops.OpTaskCreate:         {"title": ownersWords, "description": ownersWords, "tags": []string{"leak-tag"}},
 		ops.OpTaskUpdate:         {"description": ownersWords, "owner_words": ownersWords, "goal": ownersWords, "lane": "any", "requires_approval": true, "expected_version": 1},
-		ops.OpTaskDecideApproval: {"decision": "approved", "note": ownersWords},
+		ops.OpTaskDecideApproval: {"decision": "approved", "note": ownersWords, "expected_version": 2},
 		ops.OpReviewAccept:       {"note": ownersWords}, ops.OpReviewRequestChanges: {"note": ownersWords},
 		ops.OpActorSave:          {"display_name": ownersWords, "kind": "agent", "agent_kind": "test", "capabilities": []string{"read"}},
 		ops.OpLaneSave:           {"name": ownersWords, "description": ownersWords},
@@ -348,6 +348,9 @@ func (l *leakRun) toolCalls(e ops.Entry, body map[string]any) {
 	}
 	if _, ok := args["expected_version"]; ok { // REST's accepted call moved the version on
 		args["expected_version"] = l.must(http.MethodGet, l.path("/tasks/{task}", l.paths), nil)["version"]
+		if e.Name == ops.OpTaskDecideApproval {
+			args["expected_version"] = l.must(http.MethodGet, l.path("/tasks/{other}", l.paths), nil)["version"]
+		}
 		if e.Name == ops.OpCommentEdit { // the comment's own version: REST's edit made it 2
 			args["expected_version"] = 2
 		}

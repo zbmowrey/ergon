@@ -16,7 +16,7 @@ import (
 func signedTask(t *testing.T, h harness.Core, device *harness.Authenticator) domain.Task {
 	t.Helper()
 	task := waitingTask(t, h, producer)
-	got, err := h.DecideApproval(context.Background(), signed(t, h, device, approveOf(task.Key), task.Version), approveOf(task.Key))
+	got, err := h.DecideApproval(context.Background(), signed(t, h, device, approveOf(task)), approveOf(task))
 	if err != nil || got.Status != domain.StatusReady {
 		t.Fatalf("approving: %s, %v", got.Status, err)
 	}
@@ -97,7 +97,7 @@ func TestAClosedTasksApprovalEndsWithIt(t *testing.T) {
 
 	off := harness.NewCore(t)
 	task = waitingTask(t, off, producer)
-	if _, err = off.DecideApproval(ctx, browser, approveOf(task.Key)); err != nil {
+	if _, err = off.DecideApproval(ctx, browser, approveOf(task)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = off.CloseTask(ctx, producer, ops.TaskClose{Task: task.Key, Reason: new("done")}); err != nil {
@@ -286,7 +286,7 @@ func TestAHeldTasksBriefStandsAgainstARedaction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = h.DecideApproval(ctx, signed(t, h, device, approveOf(task.Key), task.Version), approveOf(task.Key)); err != nil {
+	if _, err = h.DecideApproval(ctx, signed(t, h, device, approveOf(task)), approveOf(task)); err != nil {
 		t.Fatal(err)
 	}
 	redact := ops.RedactInput{Entity: domain.EntityTask, ID: task.Key, Field: "goal", Reason: new("private")}

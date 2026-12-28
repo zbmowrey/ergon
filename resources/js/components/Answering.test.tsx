@@ -35,6 +35,17 @@ const list = (items: Question[], extra: Partial<Questions> = {}): Questions => (
 });
 
 describe('QuestionList', () => {
+    it('sends the reviewed task version for risky answers on both pages', () => {
+        const task = { ...question().task, version: 7 };
+        const questions = list([question({ risky: true, task })]);
+        const waiting = renderToStaticMarkup(<QuestionList questions={questions} back="waiting" showTask />);
+        const page = renderToStaticMarkup(
+            <QuestionList questions={questions} back="task" taskVersion={5} showTask={false} />,
+        );
+        expect(waiting).toContain('name="version" value="7"');
+        expect(page).toContain('name="version" value="5"');
+    });
+
     it('O10_AC2 shows an open question with its options, an answer box and its task', () => {
         const html = renderToStaticMarkup(
             <QuestionList questions={list([question()], { more: true })} back="waiting" showTask />,

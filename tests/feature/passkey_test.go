@@ -151,7 +151,7 @@ func TestARiskyAnswerNeedsThePasskeyThroughThePage(t *testing.T) {
 	if at(t, props, "questions", "items", 0, "passkey") != true || at(t, props, "approvals", "passkey") != true {
 		t.Errorf("the page does not say a passkey is needed: %v", props)
 	}
-	form := url.Values{"answer": {"yes"}, "back": {"waiting"}}
+	form := url.Values{"version": {strconv.FormatInt(asked.Task.Version, 10)}, "answer": {"yes"}, "back": {"waiting"}}
 	client.WithoutRedirects().Post("/questions/"+key+"/answer", form)
 	if q, err := core.ListQuestions(ctx, ownerCaller, ops.QuestionList{Tasks: []string{task.Key}}); err != nil || len(q.Questions) != 1 {
 		t.Errorf("the session alone answered: %+v, %v", q, err)
@@ -178,7 +178,7 @@ func TestNoTokenApprovesOverREST(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if code := send(ctx, s.REST, issued.Secret, call{http.MethodPost, "/tasks/" + key + "/decide_approval", `{"decision":"approved"}`}); code != http.StatusForbidden {
+	if code := send(ctx, s.REST, issued.Secret, call{http.MethodPost, "/tasks/" + key + "/decide_approval", `{"decision":"approved","expected_version":2}`}); code != http.StatusForbidden {
 		t.Errorf("the owner's token approves: %d, want 403", code)
 	}
 	if got, err := s.Core.GetTask(ctx, ownerCaller, key); err != nil || got.ApprovedAt != nil {

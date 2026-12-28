@@ -66,7 +66,7 @@ func read(ctx context.Context, core *ops.Core, caller domain.Caller, status doma
 	}
 	list, err := services.TaskListQuery(values)
 	out, row := Section{Items: []map[string]any{}, Passkey: core.PasskeyRequired()}, services.TaskRow
-	if out.Passkey && reason == domain.ReasonApproval {
+	if reason == domain.ReasonApproval {
 		row = services.ApprovalRow
 	}
 	// The task cursor counts all waits. Only a further match proves that
@@ -109,7 +109,7 @@ func read(ctx context.Context, core *ops.Core, caller domain.Caller, status doma
 }
 
 // Decision is the form under one approval: approved or declined, the owner's note, and where needed the
-// passkey's answer. Version is the task's version the owner saw, sent when asking for the challenge.
+// passkey's answer. Version is the task's version the owner saw, sent on both the challenge and the decision.
 type Decision struct {
 	Decision string `json:"decision"`
 	Note     string `json:"note"`
@@ -119,7 +119,7 @@ type Decision struct {
 
 // call is the form as task.decide_approval takes it, the same for the challenge and for the decision.
 func (f *Decision) call(key string) ops.TaskDecideApproval {
-	in := ops.TaskDecideApproval{Task: key, Decision: f.Decision}
+	in := ops.TaskDecideApproval{Task: key, ExpectedVersion: &f.Version, Decision: f.Decision}
 	if f.Note != "" {
 		in.Note = &f.Note
 	}
@@ -132,7 +132,7 @@ func Prompt(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return passkeys.Answer(services.From(r).Core.PromptApproval(r.Context(), frame.Caller(r), form.call(r.PathValue("key")), form.Version))
+	return passkeys.Answer(services.From(r).Core.PromptApproval(r.Context(), frame.Caller(r), form.call(r.PathValue("key"))))
 }
 
 // Rules requires one of the two answers; the core checks the note's length (AP-2).

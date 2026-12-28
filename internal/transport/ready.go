@@ -1,6 +1,8 @@
 package transport
 
 import (
+	"encoding/json"
+
 	"github.com/zbmowrey/ergon/internal/core/domain"
 	"github.com/zbmowrey/ergon/internal/core/ops"
 )
@@ -19,7 +21,7 @@ func DecodeTaskReady(task string, body map[string]any) (ops.TaskReady, error) {
 	return in, decodeMove(ops.OpTaskReady+" takes reason", body, &in.Reason, nil)
 }
 
-// DecodeTaskDecideApproval reads task.decide_approval's arguments beside the task: decision, note
+// DecodeTaskDecideApproval reads task.decide_approval's arguments beside the task: expected_version, decision, note
 // and reason, and on_behalf_of, which it returns for the caller record (A-3). Each must be text.
 func DecodeTaskDecideApproval(task string, body map[string]any) (ops.TaskDecideApproval, string, error) {
 	in := ops.TaskDecideApproval{Task: task}
@@ -30,10 +32,15 @@ func DecodeTaskDecideApproval(task string, body map[string]any) (ops.TaskDecideA
 		s, isText := v.(string)
 		p, known := into[name]
 		switch {
+		case name == domain.FieldExpectedVersion:
+			raw, err := json.Marshal(v)
+			if err != nil || json.Unmarshal(raw, &in.ExpectedVersion) != nil {
+				bad = append(bad, domain.FieldProblem{Field: name, Code: domain.FieldWrongType, Problem: "Review the current brief and send its integer task version."})
+			}
 		case name == "decision" && isText:
 			in.Decision = s
 		case !known && name != "decision":
-			bad = append(bad, domain.FieldProblem{Field: name, Code: domain.FieldUnknown, Problem: ops.OpTaskDecideApproval + " takes decision, note, reason and on_behalf_of"})
+			bad = append(bad, domain.FieldProblem{Field: name, Code: domain.FieldUnknown, Problem: ops.OpTaskDecideApproval + " takes decision, expected_version, note, reason and on_behalf_of"})
 		case !isText && v != nil:
 			bad = append(bad, domain.FieldProblem{Field: name, Code: domain.FieldWrongType, Problem: mustBeString})
 		case isText:

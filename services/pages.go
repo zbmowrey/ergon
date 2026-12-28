@@ -50,7 +50,7 @@ func TaskRow(t domain.Task) map[string]any {
 	return transport.TaskSummaryJSON(t)
 }
 
-// ApprovalRow is a task as the owner approves it with a passkey: its summary and, under brief, every
+// ApprovalRow is a task as the owner reviews it: its summary and, under brief, every
 // field the approval covers that has a value (02#11.1), so that nothing is signed unseen.
 func ApprovalRow(t domain.Task) map[string]any {
 	row, full, brief := transport.TaskSummaryJSON(t), transport.TaskJSON(t), map[string]any{}

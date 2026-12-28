@@ -101,7 +101,7 @@ func checkNextClaim(t *testing.T, r *queueRig, key, mode string) {
 	if got, e := r.h.ClaimTask(r.ctx, r.two, q); got.Claimed || (mode == "lane" && e != nil) {
 		t.Fatalf("second claim before approval: %v, %v", got.Claimed, e)
 	}
-	if _, err = r.h.DecideApproval(r.ctx, ownerOnUI, approveOf(key)); err != nil {
+	if _, err = r.h.DecideApproval(r.ctx, ownerOnUI, approveOf(pending)); err != nil {
 		t.Fatal(err)
 	}
 	if !r.claim(r.two, q).Claimed {

@@ -79,7 +79,7 @@ func ts5Walk(t *testing.T, version string) {
 	called[ops.OpTaskClose], called[ops.OpTaskReopen] = true, true
 	waiting, _ := ts5Call(t, cs, ops.OpTaskCreate, map[string]any{"title": "TS-5 approval", "goal": "walk", "lane": "any", "requires_approval": true})["task"].(map[string]any)
 	ts5Call(t, cs, ops.OpTaskReady, map[string]any{"task": waiting["key"], "reason": "walk"})
-	ts5Call(t, cs, ops.OpTaskDecideApproval, map[string]any{"task": waiting["key"], "decision": "approved", "note": "walk"})
+	ts5Call(t, cs, ops.OpTaskDecideApproval, map[string]any{"task": waiting["key"], "decision": "approved", "note": "walk", "expected_version": 2})
 	called[ops.OpTaskReady], called[ops.OpTaskDecideApproval] = true, true
 	ts5Call(t, cs, ops.OpTaskUnready, map[string]any{"task": waiting["key"], "reason": "walk"})
 	ts5Call(t, cs, ops.OpTaskBlock, map[string]any{"task": waiting["key"], "reason": "walk", "reason_code": "no_response", "blocked_on": "walk"})

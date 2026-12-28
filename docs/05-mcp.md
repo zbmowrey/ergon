@@ -163,7 +163,11 @@ These are listed once here and left out of the tables in section 7. Where an ope
 `force` (F-1), `expected_version` (OP-5), `on_behalf_of` (A-3), the table says so.
 
 ### 5.4 Versions
-`expected_version` is **required** on `task_update`, `task_move` and `comment_edit`, as on REST
+For `task_decide_approval` and risky `question_answer` calls, send the task version shown to
+the owner as `expected_version`. If it changed, show the new brief and ask for a new decision.
+Never retry an old decision with a newer version.
+
+`expected_version` is also **required** on `task_update`, `task_move` and `comment_edit`, as on REST
 (API-09 settles DM-13 the same way for both surfaces). Every write and every `task_get` returns
 the current `version`, so an agent that just filed or read a task already has it. A missing value
 is refused by the schema (`validation_failed`).
@@ -294,9 +298,9 @@ Columns: **Tool**; **Who** (capability, or the role in the row, as in section 16
 | Tool | Who | Hint | Input | Returns |
 |---|---|---|---|---|
 | `question_ask` | produce; the attempt's actors | A | **`task`**, **`body`**, `options` (up to 8 `{key, label, detail}`), `recommendation`, `blocking` (default true), `risky` (default false; an approval is risky anyway, 02#11.1), `attempt` | `question` (`{id, key, state, answer_revision}`; `question_list` reads the rest), `task`. A blocking question stops the lease (CL-7) |
-| `question_answer` | admin; relay with `on_behalf_of`; a risky question: no token with the owner's passkey on (02#11.1) | D | **`question`**, **`answer`** (the owner's words, verbatim), `chosen_option`, `revision` (bool, Q-6), `on_behalf_of` | `question` (as `question_ask`), `task` |
+| `question_answer` | admin; relay with `on_behalf_of`; a risky question: no token with the owner's passkey on (02#11.1) | D | **`question`**, `expected_version` (task version shown to the owner, required if risky), **`answer`** (the owner's words, verbatim), `chosen_option`, `revision` (bool, Q-6), `on_behalf_of` | `question` (as `question_ask`), `task` |
 | `question_withdraw` | the asker; produce | D | **`question`**, **`note`** | `question` (as `question_ask`), `task` |
-| `task_decide_approval` | admin; relay with `on_behalf_of`; no token with the owner's passkey on (02#11.1) | D | **`task`**, **`decision`** (`approved` or `declined`), `note` (the owner's words), `on_behalf_of` | `task` |
+| `task_decide_approval` | admin; relay with `on_behalf_of`; no token with the owner's passkey on (02#11.1) | D | **`task`**, **`expected_version`** (task version shown to the owner), **`decision`** (`approved` or `declined`), `note` (the owner's words), `on_behalf_of` | `task` |
 | `review_accept` | admin; relay with `on_behalf_of`; produce if not the holder | D | **`task`**, `note`, `on_behalf_of`. Refused `open_children` over an open child (PC-4) | `task` |
 | `review_request_changes` | as `review_accept` | D | **`task`**, **`note`**, `on_behalf_of` | `task` |
 
