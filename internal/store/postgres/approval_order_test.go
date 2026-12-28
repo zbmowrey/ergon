@@ -2,6 +2,7 @@ package postgres_test
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -13,9 +14,28 @@ import (
 
 // Interleave contract edits with the holder's lifecycle at every boundary.
 // Keep the independent approval history even when a stored timestamp survives.
+// approvalGroups splits the traces so that they run beside one another: enough of them that one
+// after another they push the package past its time limit under -race.
+const approvalGroups = 3
+
 func TestApprovalOrders(t *testing.T) {
-	clock := harness.NewClock(harness.Epoch)
-	core := newCore(t, scratchSchema(t), func(p *ops.Ports) { p.Clock = clock })
+	t.Parallel()
+	traces := approvalTraces()
+	for group := range approvalGroups {
+		t.Run(strconv.Itoa(group), func(t *testing.T) {
+			t.Parallel()
+			clock := harness.NewClock(harness.Epoch)
+			core := newCore(t, scratchDatabase(t), func(p *ops.Ports) { p.Clock = clock })
+			for i := group; i < len(traces); i += approvalGroups {
+				t.Run(strings.Join(traces[i], "-"), func(t *testing.T) { walkApproval(t, core, clock, traces[i]) })
+			}
+		})
+	}
+}
+
+// approvalTraces are the orders of steps walked: decisions sent late, then an edit at every point.
+func approvalTraces() [][]string {
+	var traces [][]string
 	// Keep both decisions from the same view across changes and new waits.
 	for _, path := range []string{
 		"on save goal replay claim",
@@ -28,19 +48,19 @@ func TestApprovalOrders(t *testing.T) {
 		"on save approve claim goal ask release answer ready replay claim",
 	} {
 		for _, decision := range []string{"approved", "declined"} {
-			steps := strings.Fields(strings.Replace(path, "save", decision, 1))
-			t.Run(strings.Join(steps, "-"), func(t *testing.T) { walkApproval(t, core, clock, steps) })
+			traces = append(traces, strings.Fields(strings.Replace(path, "save", decision, 1)))
 		}
 	}
 	for _, start := range []string{"", "on approve", "on approve off", "on decline ready approve"} {
 		for _, end := range []string{"release", "expire", "finish rework"} {
 			for _, middle := range []string{"", "ask decline answer", "ask approve answer", "ask answer"} {
 				approvalEdits(strings.Fields(start), strings.Fields("claim "+middle+" "+end), func(steps []string) {
-					t.Run(strings.Join(steps, "-"), func(t *testing.T) { walkApproval(t, core, clock, steps) })
+					traces = append(traces, steps)
 				})
 			}
 		}
 	}
+	return traces
 }
 
 func approvalEdits(start, path []string, run func([]string)) {
