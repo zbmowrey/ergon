@@ -304,9 +304,20 @@ arch-closure:
     fi
     echo "D1 closure: no package under internal/ (tests included) reaches go.laravel.com"
 
+# Dependabot updates the Docker tag independently of setup-node's version file.
+node-pin:
+    #!/usr/bin/env bash
+    set -eu
+    pin="$(cat .node-version)"
+    image="$(awk '/^FROM / { for (i = 2; i <= NF; i++) if ($i ~ /^node:/) { split($i, tag, /[:-]/); print tag[2] } }' Dockerfile)"
+    if [[ -z "$pin" || "$pin" != "$image" ]]; then
+        echo "Update .node-version ($pin) and Dockerfile Node ($image) together" >&2
+        exit 1
+    fi
+
 # The front end (D3): vp check (oxfmt, oxlint with type-aware rules, the type check), then the
 # dependency rules of .dependency-cruiser.cjs.
-frontend:
+frontend: node-pin
     pnpm exec vp check
     just d3
 
