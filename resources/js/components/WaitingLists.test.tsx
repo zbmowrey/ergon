@@ -50,6 +50,13 @@ describe('WaitingLists', () => {
         expect(html).toContain('Request changes on ERG-3');
     });
 
+    it('keeps literal JSON examples and omits only the empty custom object', () => {
+        const brief = { goal: '{}', custom: {} };
+        const html = render(section([row(1, { brief })]), section([]));
+        expect(html).toContain('>{}</dd>');
+        expect(html).not.toContain('custom');
+    });
+
     it('shows the whole brief of an approval that needs a passkey', () => {
         const brief = {
             goal: 'Delete the old backups',

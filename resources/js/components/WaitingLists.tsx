@@ -127,6 +127,16 @@ const LABELS = new Map([
 
 type BriefFields = NonNullable<TaskRow['brief']>;
 
+function emptyCustom(name: string, value: unknown): boolean {
+    return (
+        name === 'custom' &&
+        value !== null &&
+        typeof value === 'object' &&
+        !Array.isArray(value) &&
+        Object.keys(value).length === 0
+    );
+}
+
 function words(value: unknown): string {
     if (typeof value === 'boolean') return value ? 'yes' : 'no';
     return typeof value === 'string' ? value : JSON.stringify(value);
@@ -138,7 +148,7 @@ function Brief({ brief }: { brief: BriefFields }) {
     return (
         <dl data-testid="brief" className="mt-2 grid gap-1 text-sm">
             {names
-                .filter((name) => brief[name] !== undefined && name !== 'title' && words(brief[name]) !== '{}')
+                .filter((name) => brief[name] !== undefined && name !== 'title' && !emptyCustom(name, brief[name]))
                 .map((name) => (
                     <div key={name}>
                         <dt className="text-muted">{LABELS.get(name) ?? name.replaceAll('_', ' ')}</dt>
