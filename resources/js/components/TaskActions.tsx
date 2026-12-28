@@ -57,6 +57,8 @@ export default function TaskActions({ task, menu }: { task: TaskFields; menu: st
 export function StatusMenu({ taskKey, menu }: { taskKey: string; menu: string[] }) {
     const [op, setOp] = useState(menu[0] ?? '');
     const [resolution, setResolution] = useState('wont_do');
+    // A select with no matching option would silently submit its first entry.
+    if (op && !menu.includes(op)) setOp('');
     if (menu.length === 0) return <p className="text-sm text-muted">No change of status is open from here.</p>;
     const needs = OPS[op]?.reason ?? false;
     return (
@@ -70,10 +72,16 @@ export function StatusMenu({ taskKey, menu }: { taskKey: string; menu: string[] 
                         <select
                             id="status-op"
                             name="op"
+                            required
                             value={op}
                             onChange={(e) => setOp(e.target.value)}
                             className={box}
                         >
+                            {!op && (
+                                <option value="" disabled>
+                                    Options changed. Choose a status
+                                </option>
+                            )}
                             {menu.map((o) => (
                                 <option key={o} value={o}>
                                     {OPS[o]?.label ?? o}
@@ -132,7 +140,7 @@ export function StatusMenu({ taskKey, menu }: { taskKey: string; menu: string[] 
                     />
                     <Refusal id="status-refused" text={errors.status ?? errors.op} />
                     <div>
-                        <button type="submit" disabled={processing} className={button}>
+                        <button type="submit" disabled={processing || !op} className={button}>
                             {processing ? 'Saving…' : 'Apply'}
                         </button>
                     </div>

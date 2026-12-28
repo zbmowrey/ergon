@@ -34,6 +34,21 @@ try {
     assert.equal(await version.inputValue(), '2');
     assert.equal(await page.inputValue('#comment-edit-demo'), 'Corrected draft');
     console.log('PASS comment validation and conflict');
+    await page.evaluate(() => window.update(1));
+    await page.selectOption('#status-op', 'task.drop');
+    await page.fill('#status-reason', 'Example reason');
+    await page.evaluate(() => window.update(2));
+    const status = page.locator('form:has(#status-op)');
+    const apply = status.locator('button[type=submit]');
+    const fields = () => status.evaluate((form) => Object.fromEntries(new FormData(form)));
+    assert.equal(await apply.isDisabled(), true);
+    assert.equal(await page.inputValue('#status-op'), '');
+    assert.equal((await fields()).resolution, undefined);
+    assert.equal((await fields()).op, undefined);
+    await page.selectOption('#status-op', 'task.reopen');
+    assert.equal(await apply.isEnabled(), true);
+    assert.deepEqual(await fields(), { op: 'task.reopen', reason: 'Example reason' });
+    console.log('PASS status choice after refresh');
 } finally {
     await browser.close();
 }
