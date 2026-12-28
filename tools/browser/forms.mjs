@@ -80,6 +80,16 @@ try {
     assert.equal(await page.inputValue('#answer-Q-2'), 'Second draft');
     assert.equal(await page.inputValue('#answer-Q-3'), '');
     console.log('PASS per-question draft recovery, success and discard');
+
+    await page.evaluate(() => window.showApproval(true));
+    await page.fill('#note-handoff', 'Next attempt');
+    await page.getByRole('button', { name: /Approve ERG-2/ }).click();
+    assert.deepEqual(await page.evaluate(() => window.decision), ['ERG-2', 'approved', 'Next attempt']);
+    await page.evaluate(() => window.showApproval(false));
+    assert.equal(await page.getByTestId('approval-row').count(), 0);
+    await page.evaluate(() => window.showApproval(true));
+    assert.equal(await page.inputValue('#note-handoff'), '');
+    console.log('PASS a new approval wait starts with a fresh note');
 } finally {
     await browser.close();
 }

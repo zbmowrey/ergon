@@ -5,6 +5,7 @@ import { flushSync } from 'react-dom';
 import { router } from '@inertiajs/react';
 import CommentEdit from '../../resources/js/components/CommentEdit';
 
+import WaitingLists from '../../resources/js/components/WaitingLists';
 import { QuestionList } from '../../resources/js/components/Answering';
 
 const questions = [1, 2, 3].map((n) => ({
@@ -46,3 +47,30 @@ window.update = (version, body = 'Revision ' + version) =>
         ),
     );
 window.update(1);
+
+// The same task can leave the list on approval and return after another handoff.
+window.showApproval = (waiting) => {
+    const empty = { items: [], more: false, problem: '' };
+    const task = {
+        id: 'handoff',
+        key: 'ERG-2',
+        title: 'Released work',
+        status: 'needs_owner',
+        status_reason: 'approval',
+        priority: 'normal',
+        status_changed_at: '2026-12-15T09:00:00Z',
+    };
+    flushSync(() =>
+        root.render(
+            <WaitingLists
+                approvals={{ ...empty, items: waiting ? [task] : [] }}
+                review={empty}
+                questions={empty}
+                now={new Date('2026-12-15T12:00:00Z')}
+                onDecide={(row, decision, note) => {
+                    window.decision = [row.key, decision, note];
+                }}
+            />,
+        ),
+    );
+};

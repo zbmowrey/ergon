@@ -618,7 +618,9 @@ Rules:
 - **AP-1** A task with `requires_approval` and no `approved_at` cannot enter `ready`. When a
   Producer marks it ready it goes to `needs_owner` (reason `approval`, `resume_status` `ready`).
   Turning the requirement on for a ready task sends it to the same wait, with or without
-  passkeys. Where cancellation is allowed, cancelling returns to inbox. An open blocking
+  passkeys. If allowed during a claim, the change leaves the current holder free to finish.
+  It gates the next attempt, including review rework and revival after expiry (T-26, CL-10).
+  Where cancellation is allowed, cancelling returns to inbox. An open blocking
   question waits for closure first, with inbox replacing ready as its resume target.
 - **AP-2** `task.decide_approval` with `approved` sets `approved_at` and `approved_by` and moves
   the task on (rule Q-3). With `declined` it moves the task to `inbox` (reason
@@ -823,6 +825,7 @@ different thing and lives in `03-definition-of-done.md`.
 | T-23 | any open status* but `in_review` | `done` | `task.close` | produce | Done without an attempt's result: a parent, or work finished outside Ergon. Reason required. `result_attempt_id` stays null |
 | T-24 | `done`, `dropped` | `inbox`, or `ready` if asked and the ready rule holds | `task.reopen` | produce | Reason `reopened`. Clears `resolution`, `closed_at` and `result_attempt_id`; attempts and history stay |
 | T-25 | `ready` | `needs_owner` | `task.update` | produce | Only as the effect of rule AP-3 (an approved contract was changed) |
+| T-26 | As T-07, T-08 or T-19 | `needs_owner` | `attempt.release`, `lease.sweep` or `review.request_changes` | As for the original operation | Approval pending instead of returning to ready. Keep the attempt outcome and note. Reason `approval`, resume `ready` |
 
 Any other change of status is refused with `invalid_transition`, and the error lists the
 operations that are allowed from the current status for that caller.
@@ -936,8 +939,8 @@ task it may have, and a lease on it. The lease is the consumer's promise that it
   attempt is `running` again with a full lease from that moment.
 - **CL-8 Expiry.** A lease that has run out shows at once: reads compute the lease state from
   the clock, never from a stored flag. `lease.sweep`, run by Ergon every 30 seconds, then ends
-  each such attempt with outcome `expired` and moves its task to `ready` (T-08), where it can
-  be claimed again with the next attempt number. If the task now has 3 expired attempts
+  each such attempt with outcome `expired`. It returns to `ready` (T-08) or waits for approval
+  (T-26). If the task now has 3 expired attempts
   (the setting), it goes to `blocked` (T-09), so that a task that kills its workers is
   not handed out for ever. The sweep changes each attempt at most once, however many copies of
   it run. After Ergon starts, the sweep ends nothing for one heartbeat interval
@@ -962,7 +965,7 @@ task it may have, and a lease on it. The lease is the consumer's promise that it
   may start or finish after a dependency is added. Already started work may still be
   handed in after expiry.
 - **CL-11 Release.** The attempt's actors may give the task back at any time, with a reason.
-  It returns to `ready` in its old place.
+  It returns to `ready` in its old place unless approval is pending (T-26).
 - **CL-12 Nudges.** A dispatcher may record that it probed or nudged a silent holder
   (`attempt.nudge`). Ergon counts them and does nothing else. Giving up is the dispatcher's
   call: `task.block` with reason code `no_response` and `force`.

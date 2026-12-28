@@ -29,6 +29,10 @@ func transitionCases() []transitionCase {
 	wait := func(t *domain.Task) { t.ResumeStatus = new(domain.StatusReady) }
 	note := new("why")
 	return append([]transitionCase{
+		{
+			name: "expiry with approval pending", task: with(with(readyTask("claimed"), held), approval),
+			move: domain.Move{Op: "lease.sweep"}, row: "T-26", to: "needs_owner", reason: "approval", resume: "ready",
+		},
 		{name: "create files into inbox", task: domain.Task{}, move: domain.Move{Op: "task.create"}, row: "T-01", to: "inbox"},
 		{name: "ready when the rule holds", task: readyTask("inbox"), move: domain.Move{Op: "task.ready"}, row: "T-02", to: "ready"},
 		{name: "ready with the rule failing", task: domain.Task{Title: "t", Status: "inbox"}, move: domain.Move{Op: "task.ready"}, code: "not_ready"},
@@ -222,6 +226,9 @@ func docTransitions() []string {
 		"T-23 task.close [inbox ready claimed in_progress needs_owner blocked] [done] [produce] [] true",
 		"T-24 task.reopen [done dropped] [inbox ready] [produce] [reopened] false",
 		"T-25 task.update [ready] [needs_owner] [produce] [approval] false",
+		"T-26 attempt.release [claimed in_progress] [needs_owner] [produce] [approval] true",
+		"T-26 lease.sweep [claimed in_progress] [needs_owner] [] [approval] false",
+		"T-26 review.request_changes [in_review] [needs_owner] [admin relay produce] [approval] false",
 	}
 }
 

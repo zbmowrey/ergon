@@ -327,7 +327,7 @@ func (c *Core) checkFirstStart(ctx context.Context, t *domain.Task, graph bool) 
 // result in; it closes no task over an open child (PC-4).
 func (c *Core) revives(ctx context.Context, h *held, op string, graph bool) (bool, error) {
 	switch {
-	case op != OpAttemptHeartbeat && op != OpAttemptFinish, !h.byActor, !h.attempt.Revivable(&h.task), c.unapproved(&h.task):
+	case op != OpAttemptHeartbeat && op != OpAttemptFinish, !h.byActor, !h.attempt.Revivable(&h.task), domain.ApprovalPending(&h.task):
 		return false, nil
 	case op == OpAttemptFinish:
 		return true, nil

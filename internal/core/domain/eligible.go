@@ -14,7 +14,7 @@ const (
 	NotEligibleDependencyDropped = "dependency_dropped"
 	NotEligibleNotBefore         = "not_before"
 	NotEligibleLaneArchived      = "lane_archived"
-	NotEligibleApproval          = "approval" // only with passkeys on (02#11.1)
+	NotEligibleApproval          = "approval"
 	NotEligibleLane              = "lane"
 	NotEligibleAgentKind         = "agent_kind"
 )
