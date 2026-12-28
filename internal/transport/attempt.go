@@ -223,6 +223,10 @@ func DecodeQueueClaim(body map[string]any) (ops.QueueClaim, string, error) {
 			}
 		}
 	}
+	in.CutBundle = cutJSON
+	if format == FormatBrief {
+		in.CutBundle = cutBrief
+	}
 	return in, format, refusal(bad)
 }
 

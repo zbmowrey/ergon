@@ -41,6 +41,8 @@ type QueueClaim struct {
 	Reason          *string `json:"reason,omitempty"`
 	// MaxBytes is the claim's bundle budget (task.bundle's max_bytes); it is not part of the claim.
 	MaxBytes int `json:"-"`
+	// CutBundle applies the requested wire format's budget before saving a receipt.
+	CutBundle func(BundleRead, domain.Surface) domain.Bundle `json:"-"`
 }
 
 // LeaseTerms is what a holder must keep (CL-4): when the lease runs out, the heartbeat interval to
@@ -72,15 +74,18 @@ type ClaimAnswer struct {
 	Attempt  *AttemptView   `json:"attempt,omitempty"`
 	Task     *domain.Task   `json:"task,omitempty"`
 	Lease    *LeaseTerms    `json:"lease,omitempty"`
-	// Bundle is read after the claim commits (CL-4), and again on a replay; nil when the caller
-	// may not read it.
-	Bundle *BundleRead `json:"-"`
+	// Older receipts and callers without bundle access have no snapshot.
+	Bundle *BundleRead `json:"bundle,omitempty"`
 }
 
 // ClaimTask is queue.claim (T-05): the first eligible task of the lane, or the task named, now
 // claimed with a new attempt and a lease, and its context bundle (CL-4). A pull that finds nothing
 // is an answer, not a refusal (CL-2).
 func (c *Core) ClaimTask(ctx context.Context, caller domain.Caller, in QueueClaim) (ClaimAnswer, error) {
+	var replay bool
+	if caller.Replayed == nil {
+		caller.Replayed = &replay
+	}
 	out, err := write(ctx, c, caller, writeOp[QueueClaim, ClaimAnswer]{
 		op: OpQueueClaim, in: in, validate: func(in QueueClaim) error {
 			if err := checkClaim(in); err != nil {
@@ -93,19 +98,59 @@ func (c *Core) ClaimTask(ctx context.Context, caller domain.Caller, in QueueClai
 		body: underGraph(c, func(in QueueClaim) bool { return in.Task != nil }, func(ctx context.Context, in QueueClaim, now time.Time) (ClaimAnswer, []effect, error) {
 			return c.claim(ctx, caller, in, now)
 		}),
+		snapshot: func(ctx context.Context, out *ClaimAnswer) error {
+			return c.claimSnapshot(ctx, caller, in, out)
+		},
 	})
 	if err != nil || !out.Claimed {
 		return out, err
 	}
 	if out.Attempt != nil {
+		// JSON null decodes to a nonempty RawMessage. A fresh claim has no usage.
+		if string(out.Attempt.Attempt.Detail) == "null" {
+			out.Attempt.Attempt.Detail = nil
+		}
 		slog.InfoContext(ctx, "attempt: claimed", "task_id", out.Attempt.Attempt.TaskID.String(), "attempt_id", out.Attempt.Attempt.ID.String(), "lane", out.Attempt.Attempt.Lane)
 	}
-	b, berr := c.ReadBundle(ctx, caller, TaskBundle{Task: out.Task.ID.String(), MaxBytes: in.MaxBytes})
-	if r, ok := domain.RefusalOf(berr); ok && r.Code == domain.CodeForbidden {
-		return out, nil
+	// A replay may use a token with narrower scopes. Never substitute live task data.
+	if *caller.Replayed && out.Bundle != nil {
+		if err := c.authorize(ctx, caller, OpTaskBundle); err != nil {
+			if r, ok := domain.RefusalOf(err); !ok || r.Code != domain.CodeForbidden {
+				return ClaimAnswer{}, err
+			}
+			out.Bundle = nil
+		} else {
+			budget, _ := bundleBudget(caller.Surface, in.MaxBytes)
+			out.Bundle.Budget = min(out.Bundle.Budget, budget)
+		}
+	}
+	return out, nil
+}
+
+// claimSnapshot reads after event sequencing, inside the claim transaction (IK-4).
+func (c *Core) claimSnapshot(ctx context.Context, caller domain.Caller, in QueueClaim, out *ClaimAnswer) error {
+	if !out.Claimed {
+		return nil
+	}
+	b, err := c.ReadBundle(ctx, caller, TaskBundle{Task: out.Task.ID.String(), MaxBytes: in.MaxBytes})
+	if r, ok := domain.RefusalOf(err); ok && r.Code == domain.CodeForbidden {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if caller.IdempotencyKey != "" {
+		if in.CutBundle != nil {
+			b.Bundle = in.CutBundle(b, caller.Surface)
+		} else {
+			b.Bundle = domain.CutBundle(b.Bundle, b.Budget, func(bundle domain.Bundle) int {
+				data, _ := json.Marshal(bundle)
+				return len(data)
+			})
+		}
 	}
 	out.Bundle = &b
-	return out, berr
+	return nil
 }
 
 // checkClaim is queue.claim's pure validation: a lane or a task, and session fields of one line
