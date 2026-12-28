@@ -24,10 +24,27 @@ interface ListProps {
     showTask: boolean;
 }
 
+type Drafts = Map<string, { key: string; text: string }>;
+type EditDraft = (question: Pick<Question, 'id' | 'key'>, text: string, submitted?: string) => void;
+
 /** The questions, each with its answer form when open; the task each belongs to when showTask. The
  * list keeps the refusal of a form that went away because its question was closed elsewhere, and the
  * text typed in it, until a question's form is sent again. */
 export function QuestionList(props: ListProps) {
+    const [drafts, setDrafts] = useState<Drafts>(() => new Map());
+    const edit: EditDraft = (q, text, submitted) => {
+        setDrafts((previous) => {
+            // Keep any newer typing while a submission was in flight.
+            if (submitted !== undefined && previous.get(q.id)?.text !== submitted) return previous;
+            const next = new Map(previous);
+            if (text) next.set(q.id, { key: q.key, text });
+            else next.delete(q.id);
+            return next;
+        });
+    };
+    const open = new Set(
+        props.questions.problem ? [] : props.questions.items.filter((q) => q.state === 'open').map((q) => q.id),
+    );
     const [lost, setLost] = useState<Lost>(nothingLost);
     const sent = useRef('');
     useEffect(() => {
@@ -38,7 +55,8 @@ export function QuestionList(props: ListProps) {
         });
         const offStart = router.on('start', ({ detail }) => {
             if (detail.visit.method === 'get' || !detail.visit.url.pathname.startsWith('/questions/')) return;
-            sent.current = typedIn(detail.visit.data);
+            // Answer drafts already survive a refusal. Only withdrawals need a second copy.
+            sent.current = detail.visit.url.pathname.endsWith('/answer') ? '' : typedIn(detail.visit.data);
             setLost(nothingLost);
         });
         return () => {
@@ -49,7 +67,20 @@ export function QuestionList(props: ListProps) {
     return (
         <>
             <LostAnswer {...lost} />
-            <Rows {...props} />
+            {Array.from(drafts, ([id, { key, text }]) =>
+                open.has(id) ? null : (
+                    <div key={id} className="mb-3 flex flex-col gap-2 text-sm">
+                        <label className="flex flex-col">
+                            {key} is no longer open here. Copy your unsaved answer below.
+                            <textarea readOnly rows={3} value={text} className={box} />
+                        </label>
+                        <button type="button" className={plain} onClick={() => edit({ id, key }, '')}>
+                            Discard draft for {key}
+                        </button>
+                    </div>
+                ),
+            )}
+            <Rows {...props} drafts={drafts} edit={edit} />
         </>
     );
 }
@@ -96,7 +127,7 @@ export function lostRefusal(errors: Record<string, unknown>, items: Question[]):
     return '';
 }
 
-function Rows({ questions, back, showTask }: ListProps) {
+function Rows({ questions, back, showTask, drafts, edit }: ListProps & { drafts: Drafts; edit: EditDraft }) {
     if (questions.problem) {
         return (
             <p
@@ -119,7 +150,14 @@ function Rows({ questions, back, showTask }: ListProps) {
         <>
             <ul className="flex flex-col gap-3">
                 {questions.items.map((q) => (
-                    <QuestionCard key={q.id} question={q} back={back} showTask={showTask} />
+                    <QuestionCard
+                        key={q.id}
+                        question={q}
+                        draft={drafts.get(q.id)?.text ?? ''}
+                        edit={edit}
+                        back={back}
+                        showTask={showTask}
+                    />
                 ))}
             </ul>
             {questions.more && <p className="mt-2 text-sm text-muted">More wait than this page shows.</p>}
@@ -138,7 +176,19 @@ function At({ time }: { time: string | null }) {
     );
 }
 
-function QuestionCard({ question: q, back, showTask }: { question: Question; back: Back; showTask: boolean }) {
+function QuestionCard({
+    question: q,
+    back,
+    showTask,
+    draft,
+    edit,
+}: {
+    question: Question;
+    draft: string;
+    edit: EditDraft;
+    back: Back;
+    showTask: boolean;
+}) {
     const options = q.options ?? [];
     const answerId = `answer-${q.key}`;
     const errKey = `answer_${q.key}`;
@@ -206,7 +256,7 @@ function QuestionCard({ question: q, back, showTask }: { question: Question; bac
                 <Form
                     action={`/questions/${encodeURIComponent(q.key)}/answer`}
                     method="post"
-                    resetOnSuccess
+                    onSuccess={() => edit(q, '', draft)}
                     options={{ preserveScroll: true }}
                     className="mt-2 flex flex-col gap-2"
                 >
@@ -234,6 +284,8 @@ function QuestionCard({ question: q, back, showTask }: { question: Question; bac
                                 <textarea
                                     id={answerId}
                                     name="answer"
+                                    value={draft}
+                                    onChange={(e) => edit(q, e.target.value)}
                                     rows={3}
                                     required
                                     aria-invalid={errors[errKey] ? true : undefined}

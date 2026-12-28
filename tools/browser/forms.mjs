@@ -49,6 +49,22 @@ try {
     assert.equal(await apply.isEnabled(), true);
     assert.deepEqual(await fields(), { op: 'task.reopen', reason: 'Example reason' });
     console.log('PASS status choice after refresh');
+    await page.evaluate(() => window.update(1));
+    await page.fill('#answer-Q-1', 'First draft');
+    await page.fill('#answer-Q-2', 'Second draft');
+    await page.fill('#answer-Q-3', 'Sent');
+    await page.getByRole('button', { name: 'Answer Q-3' }).click();
+    await page.evaluate(() => window.update(2));
+    const recovered = page.locator('textarea[readonly]');
+    const values = () => recovered.evaluateAll((boxes) => boxes.map((b) => b.value));
+    assert.deepEqual(await values(), ['First draft', 'Second draft']);
+    await page.getByRole('button', { name: 'Discard draft for Q-1' }).click();
+    assert.deepEqual(await values(), ['Second draft']);
+    await page.evaluate(() => window.update(1));
+    assert.equal(await page.inputValue('#answer-Q-1'), '');
+    assert.equal(await page.inputValue('#answer-Q-2'), 'Second draft');
+    assert.equal(await page.inputValue('#answer-Q-3'), '');
+    console.log('PASS per-question draft recovery, success and discard');
 } finally {
     await browser.close();
 }
