@@ -258,7 +258,9 @@ async function main() {
                 await api('POST', '/tasks/' + moot.key + '/comments', { body: 'A change that refreshes the page.' });
                 await (await refetched).finished();
                 await kept.waitFor();
-                const typed = await page.getByLabel('What you typed').inputValue();
+                // A lost answer is kept as its question's draft; a lost withdrawal note beside the refusal.
+                const label = verb === 'Answer' ? asked.key + ' is no longer open here' : 'What you typed';
+                const typed = await page.getByLabel(label).inputValue();
                 const said = await kept.innerText();
                 if (typed !== 'Too late.') fail('keeps the typed text', JSON.stringify(typed));
                 else if (!/Withdrawn at .* UTC: Closed elsewhere\./.test(said)) fail('says how it was closed', said);

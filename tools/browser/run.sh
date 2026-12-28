@@ -2,7 +2,8 @@
 # TS-10, the Observer's path in a browser (03#5, E5.1, W5-11): build Ergon and its pages, start the
 # web process, the worker and the socket server on a fresh database, then drive Chrome through
 # tools/browser/ts10.mjs (sees a task move, opens its page, makes a break-glass edit, a stale edit is
-# refused) with axe-core's WCAG 2.2 AA audit on every view it passes (E5.2).
+# refused) with axe-core's WCAG 2.2 AA audit on every view it passes (E5.2). Before that,
+# tools/browser/forms.mjs drives the forms against a fixture page.
 #
 # Needs DATABASE_URL naming a server whose user may create databases (CI's PostgreSQL service), and
 # Chrome: ERGON_CHROME, else the first of google-chrome, chromium or macOS's Chrome. Exit 0 the path
@@ -26,6 +27,9 @@ fi
   echo "TS-10: no Chrome found (set ERGON_CHROME)"
   exit 2
 }
+
+# The forms' fixture (tools/browser/forms.mjs) needs only Chrome, so it runs first.
+BROWSER_BIN="$chrome" node tools/browser/forms.mjs
 
 work="$(mktemp -d)"
 pids=()
