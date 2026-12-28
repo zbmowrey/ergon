@@ -82,7 +82,13 @@ type ClaimAnswer struct {
 // is an answer, not a refusal (CL-2).
 func (c *Core) ClaimTask(ctx context.Context, caller domain.Caller, in QueueClaim) (ClaimAnswer, error) {
 	out, err := write(ctx, c, caller, writeOp[QueueClaim, ClaimAnswer]{
-		op: OpQueueClaim, in: in, validate: checkClaim,
+		op: OpQueueClaim, in: in, validate: func(in QueueClaim) error {
+			if err := checkClaim(in); err != nil {
+				return err
+			}
+			_, err := bundleBudget(caller.Surface, in.MaxBytes)
+			return err
+		},
 		// A named claim reads the task's children, so it is under the graph lock as filing one is (PC-3).
 		body: underGraph(c, func(in QueueClaim) bool { return in.Task != nil }, func(ctx context.Context, in QueueClaim, now time.Time) (ClaimAnswer, []effect, error) {
 			return c.claim(ctx, caller, in, now)

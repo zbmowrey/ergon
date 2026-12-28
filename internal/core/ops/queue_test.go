@@ -409,3 +409,29 @@ func TestE42_LeaseExpirySweepAndRevival(t *testing.T) {
 	}
 	r.graceAfterStart()
 }
+
+func TestClaimBudget(t *testing.T) {
+	for _, tc := range []struct {
+		surface domain.Surface
+		budget  int
+	}{
+		{domain.SurfaceAPI, 1},
+		{domain.SurfaceAPI, ops.BundleBudgetAPIMax + 1},
+		{domain.SurfaceMCP, ops.BundleBudgetMin - 1},
+		{domain.SurfaceMCP, ops.BundleBudgetMCPMax + 1},
+	} {
+		r := newQueueRig(t)
+		x := r.ready("work", "opus", domain.PriorityNormal)
+		c := r.one
+		c.Surface, c.IdempotencyKey = tc.surface, "budget"
+		_, err := r.h.ClaimTask(r.ctx, c, ops.QueueClaim{Task: &x.Key, MaxBytes: tc.budget})
+		r.refused("invalid budget", domain.CodeValidationFailed, err)
+		got, err := r.h.Store.Task(r.ctx, x.ID)
+		if err != nil || got.Status != domain.StatusReady || got.CurrentAttemptID != nil || got.AttemptCount != 0 || got.LastEventSeq != x.LastEventSeq {
+			t.Errorf("%s budget %d changed task: %s attempts=%d err=%v", tc.surface, tc.budget, got.Status, got.AttemptCount, err)
+		}
+		if _, err = r.h.Store.IdempotencyRecord(r.ctx, c.ActorID, c.IdempotencyKey); err != ops.ErrNotFound {
+			t.Errorf("unexpected claim receipt: %v", err)
+		}
+	}
+}
