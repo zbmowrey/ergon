@@ -608,7 +608,7 @@ Every error is an RFC 9457 problem document (`application/problem+json`), render
 | `forbidden` | 403 | `capability` | no |
 | `not_found` | 404 | `entity` | no |
 | `version_required` (API) | 428 | | no: send `expected_version` |
-| `version_conflict` | 409 | `current_version`, `changed_fields` | after reading again |
+| `version_conflict` | 409 | `current_version`, `changed_fields` omitted for approval decisions and risky answers | ask again for those decisions, otherwise re-read |
 | `idempotency_key_required` (API) | 400 | | no: send a key |
 | `idempotency_conflict` | 422 | | no: use a new key for a new call |
 | `idempotency_in_progress` (API) | 409 | | yes, same key, after `Retry-After` |

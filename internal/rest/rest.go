@@ -374,6 +374,9 @@ func refusalMembers(ref *domain.RefusalError, m map[string]any) {
 			m["closest"] = append([]string{}, ref.Closest...)
 		}
 	case domain.CodeVersionConflict:
+		if ref.Version == 0 {
+			break
+		}
 		m["current_version"], m["changed_fields"] = ref.Version, append([]string{}, ref.ChangedFields...)
 	case domain.CodeInvalidTransition:
 		m["status"], m["allowed_operations"] = string(ref.Status), append([]string{}, ref.Allowed...)

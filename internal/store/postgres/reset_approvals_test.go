@@ -1,0 +1,92 @@
+package postgres_test
+
+import (
+	"database/sql"
+	"testing"
+
+	"github.com/zbmowrey/ergon/internal/core/domain"
+	"github.com/zbmowrey/ergon/internal/core/ops"
+	"github.com/zbmowrey/ergon/internal/store/postgres"
+)
+
+func TestUpgradeResetsOnlyOpenApprovals(t *testing.T) {
+	ctx, pool := t.Context(), scratchSchema(t)
+	core := newCore(t, pool)
+	owner := domain.Caller{ActorID: actor, Surface: domain.SurfaceUI}
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	approve := func() domain.Task {
+		t.Helper()
+		x, err := core.CreateTask(ctx, owner, ops.TaskInput{Fields: domain.Input{"title": "upgrade", "goal": "old", "lane": domain.LaneAny, "requires_approval": true}})
+		must(err)
+		x, err = core.ReadyTask(ctx, owner, ops.TaskReady{Task: x.Key})
+		must(err)
+		x, err = core.DecideApproval(ctx, owner, ops.TaskDecideApproval{Task: x.Key, ExpectedVersion: &x.Version, Decision: ops.DecisionApproved})
+		must(err)
+		return x
+	}
+	read := func(key string) domain.Task { t.Helper(); x, err := core.GetTask(ctx, owner, key); must(err); return x }
+	ready, held, closed := approve(), approve(), approve()
+	claim, err := core.ClaimTask(ctx, owner, ops.QueueClaim{Task: &held.Key})
+	must(err)
+	if !claim.Claimed {
+		t.Fatal("fixture was not claimed")
+	}
+	_, err = core.DropTask(ctx, owner, ops.TaskDrop{Task: closed.Key, Drop: domain.DropInput{Resolution: domain.ResolutionObsolete}, Reason: new("obsolete")})
+	must(err)
+	closed = read(closed.Key)
+	held = read(held.Key)
+	applyApprovalReset(t, pool)
+	x := read(ready.Key)
+	if !domain.ApprovalWait(&x) || x.ApprovedAt != nil || x.ApprovedBy != nil {
+		t.Fatal("ready approval survived upgrade")
+	}
+	checkResetEvent(t, pool, ready, x)
+	if x.Version != ready.Version+1 || x.LastEventSeq <= ready.LastEventSeq {
+		t.Fatal("missing audit update")
+	}
+	if got := read(closed.Key); got.Version != closed.Version || got.ApprovedAt == nil {
+		t.Fatal("closed approval changed")
+	}
+	if got := read(held.Key); !sameResetClaim(held, got) {
+		t.Fatal("held approval survived or lease changed")
+	}
+	_, err = core.ReleaseAttempt(ctx, owner, ops.AttemptRelease{Attempt: claim.Attempt.Attempt.ID.String(), Reason: new("return")})
+	must(err)
+	if got := read(held.Key); !domain.ApprovalWait(&got) {
+		t.Fatal("release bypassed reapproval")
+	}
+}
+
+func sameResetClaim(before, after domain.Task) bool {
+	return after.ApprovedAt == nil && after.ApprovedBy == nil && before.CurrentAttemptID != nil && after.CurrentAttemptID != nil && *before.CurrentAttemptID == *after.CurrentAttemptID && after.Status == before.Status
+}
+
+func applyApprovalReset(t *testing.T, pool *sql.DB) {
+	t.Helper()
+	for _, f := range postgres.Schema() {
+		if f.Name == "0030_reset_open_approvals" {
+			if _, err := pool.ExecContext(t.Context(), f.SQL); err != nil {
+				t.Fatal(err)
+			}
+			return
+		}
+	}
+	t.Fatal("missing approval reset migration")
+}
+
+func checkResetEvent(t *testing.T, pool *sql.DB, before, after domain.Task) {
+	t.Helper()
+	var count int
+	err := pool.QueryRowContext(t.Context(), `SELECT count(*) FROM events
+ WHERE seq=$1 AND task_id=$2 AND task_version=$3 AND from_status=$4 AND to_status=$5
+ AND changes @> '[{"field":"approved_at","after":null}]'::jsonb`,
+		after.LastEventSeq, after.ID, after.Version, before.Status, after.Status).Scan(&count)
+	if err != nil || count != 1 {
+		t.Fatalf("reset events: %d, %v", count, err)
+	}
+}

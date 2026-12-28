@@ -25,7 +25,7 @@ func TestDelayedDecision(t *testing.T) {
 		t.Fatal("missing fresh wait")
 	}
 	_, err := h.DecideApproval(ctx, owner, old.call(x.Key))
-	if ref, ok := domain.RefusalOf(err); !ok || ref.Code != domain.CodeVersionConflict || ref.Version != y.Version {
+	if ref, ok := domain.RefusalOf(err); !ok || ref.Code != domain.CodeVersionConflict || ref.Version != 0 {
 		t.Fatalf("stale decision: %v", err)
 	}
 	if got, err := h.ClaimTask(ctx, agent, q); err == nil && got.Claimed {

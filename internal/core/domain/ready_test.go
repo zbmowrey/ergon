@@ -37,6 +37,11 @@ func TestReadyRuleListsWhatIsMissing(t *testing.T) {
 
 func TestApprovalLapsesWhenTheApprovedContractChanges(t *testing.T) {
 	approved := with(readyTask("ready"), func(t *domain.Task) { t.ApprovedAt = new(fixedNow()) })
+	for _, field := range domain.ApprovedFields() {
+		if !domain.ApprovalLapses(&approved, []string{field}) {
+			t.Errorf("approval survived a change to %s", field)
+		}
+	}
 	claimedOnce := with(approved, func(t *domain.Task) { t.AttemptCount = 1 })
 	cases := []struct {
 		task    domain.Task
@@ -45,7 +50,7 @@ func TestApprovalLapsesWhenTheApprovedContractChanges(t *testing.T) {
 	}{
 		{approved, []string{"title", "scope"}, true},
 		{approved, []string{"lane"}, true},
-		{approved, []string{"title", "verification"}, false},
+		{approved, []string{"priority", "tags"}, false},
 		{claimedOnce, []string{"goal"}, true},
 		{claimedOnce, []string{"requires_approval"}, true},
 		{readyTask("ready"), []string{"goal"}, false},

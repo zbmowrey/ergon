@@ -618,17 +618,20 @@ Rules:
 - **AP-1** A task with `requires_approval` and no `approved_at` cannot enter `ready`. When a
   Producer marks it ready it goes to `needs_owner` (reason `approval`, `resume_status` `ready`).
   Turning the requirement on for a ready task sends it to the same wait, with or without
-  passkeys. If allowed during a claim, the change leaves the current holder free to finish.
+  passkeys. With passkeys off, a holder may read a revised goal and finish the current
+  attempt even after that edit clears approval. The edit does not revoke the lease.
   It gates the next attempt, including review rework and revival after expiry (T-26, CL-10).
   Where cancellation is allowed, cancelling returns to inbox. An open blocking
   question waits for closure first, with inbox replacing ready as its resume target.
 - **AP-2** `task.decide_approval` with `approved` sets `approved_at` and `approved_by` and moves
   the task on (rule Q-3). With `declined` it moves the task to `inbox` (reason
   `approval_declined`) with the owner's note. Only an approval wait accepts a decision (Q-5). A blocking question on a held attempt must be answered or withdrawn first.
-- **AP-3** An approval covers the task as it was approved. Changing `goal`, `scope`,
-  `allowed_changes`, `lane` or `requires_approval` clears both approval fields even after a claim.
-  A ready task requiring approval returns to `needs_owner`. With 11.1 on, rule PK-5
-  applies instead.
+- **AP-3** A change to any producer field in `ApprovedFields` clears `approved_at` and
+  `approved_by`, even after a claim. This includes the full brief and `requires_approval`.
+  Only planning changes (`priority`, `ordinal`, `tags`, `effort`, `impact`, `confidence`,
+  `expected_minutes`, `due_at`, `not_before`) preserve approval. A ready task that still
+  requires approval returns to `needs_owner` (T-25). PK-5 also restricts which edits
+  are allowed when passkeys are on.
 
 ### 11.1 The owner's passkey (decision ERG-2543)
 

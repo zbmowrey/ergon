@@ -29,7 +29,7 @@ describe('moves', () => {
         expect(moveWord('blocked', 'inbox')).toBe('Unblock');
         expect(moveWord('in_review', 'ready')).toBe('Request changes');
         expect(moveWord('claimed', 'ready')).toBe('Release (take back)');
-        expect(moveWord('needs_owner', 'ready')).toBe('Approve');
+        expect(canDrop({ needs_owner: ['dropped'] }, 'needs_owner', 'ready')).toBe(false);
     });
 
     it('steps a card one place up or down, and not past either end', () => {

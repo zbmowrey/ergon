@@ -57,18 +57,10 @@ func ApprovalWait(t *Task) bool {
 		t.CurrentAttemptID == nil && ApprovalPending(t)
 }
 
-// ApprovalLapses is rule AP-3: changing the requirement ends the old
-// approval cycle. Even after a claim the task loses its approval
-// when its goal, scope, allowed changes or lane change. The core then clears approved_at and
-// approved_by, and a ready task goes back to needs_owner (T-25).
-// With passkeys on, GuardApproval is stricter.
+// ApprovalLapses applies AP-3 even after a claim. Passkeys additionally restrict
+// which edits are allowed while the task is held.
 func ApprovalLapses(t *Task, changed []string) bool {
-	if t.ApprovedAt == nil {
-		return false
-	}
-	return slices.ContainsFunc(changed, func(f string) bool {
-		return slices.Contains([]string{"goal", "scope", "allowed_changes", "lane", "requires_approval"}, f)
-	})
+	return t.ApprovedAt != nil && ApprovalCovers(changed)
 }
 
 // ResetApproval reports whether this edit must clear the approval and gate

@@ -543,7 +543,7 @@ failures the same way (`mcp/server.go`).
 | `field_not_writable` | no | the field |
 | `not_found` | no | for a task key, up to 3 close keys |
 | `forbidden` | no | the capability needed |
-| `version_conflict` | yes, after a re-read | current `version`, fields changed since |
+| `version_conflict` | no for approval decisions and risky answers, otherwise yes after a re-read | no details for those decisions, otherwise current `version` and fields changed since |
 | `idempotency_conflict` | no | the key |
 | `invalid_transition` | no | current status; `allowed` as tool names |
 | `not_ready` | no | `missing` (the ready rule's failed items) |
