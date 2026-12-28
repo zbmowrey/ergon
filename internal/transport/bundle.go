@@ -33,6 +33,10 @@ type BundleJSON struct {
 
 // BundleBody is the bundle cut to the budget by the bytes of its JSON, on surface.
 func BundleBody(got ops.BundleRead, surface domain.Surface) BundleJSON {
+	return bundleJSON(cutJSON(got, surface), surface)
+}
+
+func cutJSON(got ops.BundleRead, surface domain.Surface) domain.Bundle {
 	size := func(b domain.Bundle) int {
 		j, err := json.Marshal(bundleJSON(b, surface))
 		if err != nil {
@@ -40,15 +44,20 @@ func BundleBody(got ops.BundleRead, surface domain.Surface) BundleJSON {
 		}
 		return len(j)
 	}
-	return bundleJSON(domain.CutBundle(got.Bundle, got.Budget, size), surface)
+	return domain.CutBundle(got.Bundle, got.Budget, size)
 }
 
 // BriefBody is the bundle as the Markdown brief cut to the budget by its bytes (04#8.1), and its
 // cuts as BundleJSON's truncated.
 func BriefBody(got ops.BundleRead, surface domain.Surface) (string, []map[string]any) {
 	fetch := func(key string, c domain.Cut) string { return Fetch(surface, key, c) }
-	cut := domain.CutBundle(got.Bundle, got.Budget, func(b domain.Bundle) int { return len(brief.RenderBundle(b, fetch)) })
+	cut := cutBrief(got, surface)
 	return brief.RenderBundle(cut, fetch), truncated(cut, surface)
+}
+
+func cutBrief(got ops.BundleRead, surface domain.Surface) domain.Bundle {
+	fetch := func(key string, c domain.Cut) string { return Fetch(surface, key, c) }
+	return domain.CutBundle(got.Bundle, got.Budget, func(b domain.Bundle) int { return len(brief.RenderBundle(b, fetch)) })
 }
 
 // Fetch is the route (REST) or tool call (MCP) that returns what a cut left out (04#8, 05#9.3);

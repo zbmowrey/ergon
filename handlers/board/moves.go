@@ -57,7 +57,6 @@ func moveOps() map[step]mover {
 		{domain.StatusBlocked, domain.StatusInbox}:    unblockOp,
 		{domain.StatusInReview, domain.StatusDone}:    acceptOp,
 		{domain.StatusInReview, domain.StatusReady}:   requestChangesOp,
-		{domain.StatusNeedsOwner, domain.StatusReady}: approveOp,
 		{domain.StatusClaimed, domain.StatusReady}:    releaseOp,
 		{domain.StatusInProgress, domain.StatusReady}: releaseOp,
 		{domain.StatusDone, domain.StatusInbox}:       reopenOp,
@@ -192,15 +191,6 @@ func acceptOp(ctx context.Context, core *ops.Core, caller domain.Caller, t domai
 
 func requestChangesOp(ctx context.Context, core *ops.Core, caller domain.Caller, t domain.Task, f MoveForm) error {
 	_, err := core.RequestChanges(ctx, caller, ops.ReviewNote{Task: t.Key, Note: text(f.Reason)})
-	return err
-}
-
-// approveOp approves a task waiting on the owner's approval; one waiting on a question is not offered.
-func approveOp(ctx context.Context, core *ops.Core, caller domain.Caller, t domain.Task, f MoveForm) error {
-	if t.StatusReason == nil || *t.StatusReason != domain.ReasonApproval {
-		return say("This task waits on an answer, not an approval: answer it in Waiting on me.")
-	}
-	_, err := core.DecideApproval(ctx, caller, ops.TaskDecideApproval{Task: t.Key, Decision: ops.DecisionApproved, Note: text(f.Reason)})
 	return err
 }
 

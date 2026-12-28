@@ -14,7 +14,7 @@ const (
 	NotEligibleDependencyDropped = "dependency_dropped"
 	NotEligibleNotBefore         = "not_before"
 	NotEligibleLaneArchived      = "lane_archived"
-	NotEligibleApproval          = "approval" // only with passkeys on (02#11.1)
+	NotEligibleApproval          = "approval"
 	NotEligibleLane              = "lane"
 	NotEligibleAgentKind         = "agent_kind"
 )
@@ -38,12 +38,7 @@ func NotEligibleBecause(t *Task, f EligibilityFacts, now time.Time) []string {
 	if t.Type == TypeGroup || f.HasChildren {
 		out = append(out, NotEligibleParent)
 	}
-	if slices.ContainsFunc(f.Dependencies, func(s Status) bool { return s != StatusDone && s != StatusDropped }) {
-		out = append(out, NotEligibleDependencyOpen)
-	}
-	if slices.Contains(f.Dependencies, StatusDropped) {
-		out = append(out, NotEligibleDependencyDropped)
-	}
+	out = append(out, DependencyBlockers(f.Dependencies)...)
 	if t.NotBefore != nil && now.Before(*t.NotBefore) {
 		out = append(out, NotEligibleNotBefore)
 	}
@@ -81,4 +76,16 @@ func NotEligibleError(because []string) error {
 	return &RefusalError{
 		Code: CodeNotEligible, Detail: "the task cannot be claimed now", NotEligibleBecause: because,
 	}
+}
+
+// DependencyBlockers gives the reasons a claim or first start must wait.
+func DependencyBlockers(statuses []Status) []string {
+	var out []string
+	if slices.ContainsFunc(statuses, func(s Status) bool { return s != StatusDone && s != StatusDropped }) {
+		out = append(out, NotEligibleDependencyOpen)
+	}
+	if slices.Contains(statuses, StatusDropped) {
+		out = append(out, NotEligibleDependencyDropped)
+	}
+	return out
 }

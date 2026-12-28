@@ -35,11 +35,12 @@ type QuestionAsk struct {
 // QuestionAnswer is what question.answer takes: the question by id or key (Q-17), the owner's words,
 // the option chosen, whether it revises an answer (Q-6) and the event's reason.
 type QuestionAnswer struct {
-	Question     string  `json:"question"`
-	Answer       *string `json:"answer,omitempty"`
-	ChosenOption *string `json:"chosen_option,omitempty"`
-	Revision     bool    `json:"revision,omitempty"`
-	Reason       *string `json:"reason,omitempty"`
+	ExpectedVersion *int64  `json:"expected_version,omitempty"`
+	Question        string  `json:"question"`
+	Answer          *string `json:"answer,omitempty"`
+	ChosenOption    *string `json:"chosen_option,omitempty"`
+	Revision        bool    `json:"revision,omitempty"`
+	Reason          *string `json:"reason,omitempty"`
 }
 
 // QuestionWithdraw is what question.withdraw takes: the question and the note (Q-7: required).
@@ -88,9 +89,9 @@ type QuestionPage struct {
 func (c *Core) AskQuestion(ctx context.Context, caller domain.Caller, in QuestionAsk) (QuestionResult, error) {
 	out, err := write(ctx, c, caller, writeOp[QuestionAsk, *QuestionResult]{
 		op: OpQuestionAsk, in: in, validate: checkAsk,
-		body: func(ctx context.Context, in QuestionAsk, now time.Time) (*QuestionResult, []effect, error) {
+		body: underGraph(c, func(in QuestionAsk) bool { return in.Question.Blocking == nil || *in.Question.Blocking }, func(ctx context.Context, in QuestionAsk, now time.Time) (*QuestionResult, []effect, error) {
 			return c.ask(ctx, caller, in, now)
-		},
+		}),
 	})
 	if err != nil {
 		return QuestionResult{}, err
@@ -213,6 +214,9 @@ func (c *Core) askMove(ctx context.Context, caller domain.Caller, a *asking, blo
 		return true, nil
 	}
 	if a.attempt.StartedAt == nil { // T-06: a question starts a claimed attempt by itself
+		if err := c.checkFirstStart(ctx, &a.task, true); err != nil {
+			return false, err
+		}
 		a.attempt.StartedAt = new(domain.StorageTime(now))
 	}
 	a.attempt.State, a.attempt.LeaseExpiresAt = domain.AttemptWaiting, nil // CL-7: the clock stops
@@ -310,16 +314,15 @@ func (c *Core) AnswerQuestion(ctx context.Context, caller domain.Caller, in Ques
 				return nil, nil, domain.QuestionClosedError(&q, "the question is answered: send the new answer as a revision to replace it (Q-6)")
 			}
 			if q.NeedsPasskey() {
+				if err = checkReviewed(t.Version, in.ExpectedVersion); err != nil {
+					return nil, nil, err
+				}
 				if err = c.ownerPasskey(ctx, caller, answerIntent(&q, in), now); err != nil {
 					return nil, nil, err
 				}
 			}
 			before := q
-			var behalf *uuid.UUID
-			if caller.OnBehalfOf != "" { // step 2 let only the owner through (A-3)
-				behalf = new(domain.OwnerActorID())
-			}
-			q.Answered(*in.Answer, in.ChosenOption, caller.ActorID, behalf, now)
+			q.Answered(*in.Answer, in.ChosenOption, caller.ActorID, answeredFor(caller), now)
 			return c.closeQuestion(ctx, questionClose{op: OpQuestionAnswer, before: before, after: q, task: t, reason: in.Reason}, now)
 		},
 	})
@@ -402,18 +405,24 @@ func (c *Core) closeQuestion(ctx context.Context, w questionClose, now time.Time
 	return out, effects, nil
 }
 
-// endWait is Q-3: a task in needs_owner with no open blocking question left and no approval pending
-// goes to its resume status (T-13). Back to in_progress, its attempt runs again with a fresh lease
-// (CL-7). With passkeys on, a wait for an answer also ends without the approval: the task goes to inbox,
-// and its next task.ready asks for it where the owner sees it. It reports whether the task moved.
+// endWait preserves a separate approval wait. A question asked before task.ready
+// returns to inbox, where the next ready request still has to obtain approval.
+// Resuming in_progress also renews the attempt lease (CL-7).
 func (c *Core) endWait(ctx context.Context, op string, t *domain.Task, now time.Time) (bool, error) {
 	asked := t.StatusReason != nil && *t.StatusReason == domain.ReasonQuestion
-	if t.Status != domain.StatusNeedsOwner || (domain.ApprovalPending(t) && (!asked || !c.ports.PasskeyRequired)) {
+	if t.Status != domain.StatusNeedsOwner || domain.ApprovalWait(t) {
 		return false, nil
 	}
 	facts, err := c.readyFacts(ctx, t)
-	if err != nil || facts.OpenBlockingQuestions > 0 {
+	if err != nil {
 		return false, err
+	}
+	if facts.OpenBlockingQuestions > 0 {
+		if op == domain.OpTaskUpdate && !asked {
+			t.StatusReason = new(domain.ReasonQuestion)
+			return true, nil
+		}
+		return false, nil
 	}
 	step, err := domain.Transit(t, domain.Move{Op: op, Facts: facts})
 	if err != nil {

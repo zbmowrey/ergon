@@ -26,15 +26,15 @@ type PasskeyPrompt struct {
 func (c *Core) PasskeyRequired() bool { return c.ports.PasskeyRequired }
 
 // PromptApproval gives the challenge for one decision on one task's approval (02#11.1): in is the call
-// as task.decide_approval will get it, version the task's version as the owner saw it.
-func (c *Core) PromptApproval(ctx context.Context, caller domain.Caller, in TaskDecideApproval, version int64) (PasskeyPrompt, error) {
+// as task.decide_approval will get it, including the task version the owner saw.
+func (c *Core) PromptApproval(ctx context.Context, caller domain.Caller, in TaskDecideApproval) (PasskeyPrompt, error) {
 	if err := checkDecision(in); err != nil {
 		return PasskeyPrompt{}, err
 	}
 	return c.prompt(ctx, caller, OpTaskDecideApproval, func(ctx context.Context) (domain.ApprovalIntent, error) {
 		t, err := c.taskForUpdate(ctx, in.Task)
 		if err == nil {
-			err = domain.CheckVersion(t.Version, &version)
+			err = checkReviewed(t.Version, in.ExpectedVersion)
 		}
 		return approvalIntent(&t, in), err
 	})
@@ -47,7 +47,10 @@ func (c *Core) PromptAnswer(ctx context.Context, caller domain.Caller, in Questi
 		return PasskeyPrompt{}, err
 	}
 	return c.prompt(ctx, caller, OpQuestionAnswer, func(ctx context.Context) (domain.ApprovalIntent, error) {
-		q, _, err := c.questionForUpdate(ctx, in.Question)
+		q, t, err := c.questionForUpdate(ctx, in.Question)
+		if err == nil && q.NeedsPasskey() {
+			err = checkReviewed(t.Version, in.ExpectedVersion)
+		}
 		if err == nil {
 			err = domain.CheckChosen(&q, in.ChosenOption)
 		}

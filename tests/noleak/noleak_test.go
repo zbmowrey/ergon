@@ -51,7 +51,7 @@ func leakBodies() map[string]map[string]any {
 	return map[string]map[string]any{
 		ops.OpTaskCreate:         {"title": ownersWords, "description": ownersWords, "tags": []string{"leak-tag"}},
 		ops.OpTaskUpdate:         {"description": ownersWords, "owner_words": ownersWords, "goal": ownersWords, "lane": "any", "requires_approval": true, "expected_version": 1},
-		ops.OpTaskDecideApproval: {"decision": "approved", "note": ownersWords},
+		ops.OpTaskDecideApproval: {"decision": "approved", "note": ownersWords, "expected_version": 2},
 		ops.OpReviewAccept:       {"note": ownersWords}, ops.OpReviewRequestChanges: {"note": ownersWords},
 		ops.OpActorSave:          {"display_name": ownersWords, "kind": "agent", "agent_kind": "test", "capabilities": []string{"read"}},
 		ops.OpLaneSave:           {"name": ownersWords, "description": ownersWords},
@@ -326,19 +326,7 @@ func (l *leakRun) restCalls(e ops.Entry, rt rest.Route, body map[string]any) {
 
 func (l *leakRun) toolCalls(e ops.Entry, body map[string]any) {
 	name := mcp.ToolName(e.Name)
-	args := maps.Clone(body)
-	for _, p := range l.tools[name] {
-		if v, ok := l.paths[p]; ok {
-			args[p] = v
-		}
-	}
-	for p, v := range leakToolArgs()[e.Name] { // where REST's accepted call used the row up
-		args[p] = l.paths[v]
-	}
-	for rest, tool := range leakToolNames()[e.Name] {
-		args[tool] = args[rest]
-		delete(args, rest)
-	}
+	args := l.toolArgs(e, name, body)
 	call := func(a map[string]any) map[string]any {
 		if e.Kind == ops.KindWrite { // a fresh key for each new write (IK-1)
 			a = maps.Clone(a)
@@ -348,6 +336,9 @@ func (l *leakRun) toolCalls(e ops.Entry, body map[string]any) {
 	}
 	if _, ok := args["expected_version"]; ok { // REST's accepted call moved the version on
 		args["expected_version"] = l.must(http.MethodGet, l.path("/tasks/{task}", l.paths), nil)["version"]
+		if e.Name == ops.OpTaskDecideApproval {
+			args["expected_version"] = l.must(http.MethodGet, l.path("/tasks/{other}", l.paths), nil)["version"]
+		}
 		if e.Name == ops.OpCommentEdit { // the comment's own version: REST's edit made it 2
 			args["expected_version"] = 2
 		}
@@ -368,6 +359,24 @@ func (l *leakRun) toolCalls(e ops.Entry, body map[string]any) {
 	}
 	broken := `{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "` + name + `", "arguments": {"reason": "` + ownersWords
 	l.count(e.Name, l.send(http.MethodPost, "/mcp", l.bearer, []byte(broken)), nil)
+}
+
+// toolArgs is the body of REST's call as the tool takes it, on rows that call has not used up.
+func (l *leakRun) toolArgs(e ops.Entry, name string, body map[string]any) map[string]any {
+	args := maps.Clone(body)
+	for _, p := range l.tools[name] {
+		if v, ok := l.paths[p]; ok {
+			args[p] = v
+		}
+	}
+	for p, v := range leakToolArgs()[e.Name] { // where REST's accepted call used the row up
+		args[p] = l.paths[v]
+	}
+	for rest, tool := range leakToolNames()[e.Name] {
+		args[tool] = args[rest]
+		delete(args, rest)
+	}
+	return args
 }
 
 // count records one call: a refusal (a 4xx or 5xx, or an MCP tool error) must hold no mark; an

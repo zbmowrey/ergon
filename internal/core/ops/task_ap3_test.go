@@ -12,7 +12,7 @@ import (
 // approvedTask is a task the owner approved, ready, and a change of it that holds the answer.
 func approvedTask(t *testing.T, h harness.Core, agent domain.Caller) (*domain.Task, func(domain.Input) ops.TaskUpdated) {
 	t.Helper()
-	task := decide(t, h, ownerCaller, ops.TaskDecideApproval{Task: waitingTask(t, h, agent).Key, Decision: ops.DecisionApproved})
+	task := decide(t, h, ownerCaller, approveOf(waitingTask(t, h, agent)))
 	return &task, func(fields domain.Input) ops.TaskUpdated {
 		t.Helper()
 		got, err := h.UpdateTask(context.Background(), agent, ops.TaskUpdate{Task: task.Key, Fields: fields, ExpectedVersion: &task.Version})
@@ -24,7 +24,7 @@ func approvedTask(t *testing.T, h harness.Core, agent domain.Caller) (*domain.Ta
 	}
 }
 
-// AP-3 and T-25: changing an approved ready task's goal lapses its approval, and it goes back to
+// AP-3 and T-25: changing an approved ready task's verification lapses its approval, and it goes back to
 // needs_owner, reason approval, with the status move on its event. A change outside the contract
 // keeps the approval.
 func TestAP3_AChangedContractGoesBackToTheOwner(t *testing.T) {
@@ -34,9 +34,9 @@ func TestAP3_AChangedContractGoesBackToTheOwner(t *testing.T) {
 	if got := update(domain.Input{"priority": "high"}); got.ApprovalCleared || got.Task.ApprovedAt == nil || got.Task.Status != domain.StatusReady {
 		t.Errorf("a priority change: %+v", got)
 	}
-	got := update(domain.Input{"goal": "a different goal"})
+	got := update(domain.Input{"verification": "new verification"})
 	if !got.ApprovalCleared || got.Task.ApprovedAt != nil || got.Task.ApprovedBy != nil || got.Task.Status != domain.StatusNeedsOwner || *got.Task.StatusReason != domain.ReasonApproval {
-		t.Fatalf("a goal change of a ready approved task: %+v", got)
+		t.Fatalf("a verification change of a ready approved task: %+v", got)
 	}
 	history, err := h.TaskHistory(context.Background(), agent, task.Key, ops.Page{Limit: 50})
 	if err != nil || len(history.Events) == 0 {

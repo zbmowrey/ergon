@@ -111,7 +111,12 @@ function Body(props: TaskPageProps & { task: TaskFields }) {
             {props.questions && (props.questions.items.length > 0 || props.questions.problem) && (
                 <section aria-label="Questions" className="panel flex flex-col gap-2 border-wait-line p-4">
                     <h2 className="heading">Questions</h2>
-                    <QuestionList questions={props.questions} back="task" showTask={false} />
+                    <QuestionList
+                        questions={props.questions}
+                        back="task"
+                        taskVersion={typeof task.version === 'number' ? task.version : undefined}
+                        showTask={false}
+                    />
                 </section>
             )}
             <div role="tablist" aria-label="Task views" className="flex gap-4 border-b border-line text-sm">

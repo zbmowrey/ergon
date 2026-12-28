@@ -40,10 +40,9 @@ type Transition struct {
 	Force bool
 }
 
-// Transitions returns the transition table as data: the rows of 13.3 (T-01 to T-25). Any other
+// Transitions returns the transition table as data: the rows of 13.3 (T-01 to T-26). Any other
 // change of status is refused (invalid_transition). A row with no Who is the attempt's actors'
-// (T-06, T-10, T-11, T-15 to T-17) or the system's (T-08, T-09). T-13 has a row for each operation
-// that ends a wait (Q-3).
+// (T-06, T-10, T-11, T-15 to T-17) or the system's (T-08, T-09). T-13 and T-26 group related operations.
 func Transitions() []Transition {
 	open := []Status{
 		StatusInbox, StatusReady, StatusClaimed, StatusInProgress, StatusNeedsOwner,
@@ -53,7 +52,7 @@ func Transitions() []Transition {
 	reviewer := []Capability{CapAdmin, CapRelay, CapProduce} // produce unless the attempt's own actor (S-31)
 	held := []Status{StatusClaimed, StatusInProgress}
 	waiting, ends := []Status{StatusNeedsOwner}, []Status{StatusInProgress, StatusReady, StatusInbox} // a wait and where it ends (T-13)
-	return []Transition{
+	return append([]Transition{
 		{ID: "T-01", Op: OpTaskCreate, From: []Status{StatusNew}, To: []Status{StatusInbox}, Who: produce},
 		{ID: "T-02", Op: OpTaskReady, From: []Status{StatusInbox}, To: []Status{StatusReady}, Who: produce},
 		{
@@ -89,6 +88,7 @@ func Transitions() []Transition {
 			Who: owner, Reasons: []StatusReason{ReasonApproved},
 		},
 		{ID: rowWaitEnds, Op: OpQuestionAnswer, From: waiting, To: ends, Who: owner, Reasons: []StatusReason{ReasonAnswered}},
+		{ID: rowWaitEnds, Op: OpTaskUpdate, From: waiting, To: []Status{StatusInbox}, Who: produce, Reasons: []StatusReason{ReasonUnreadied}},
 		{ID: rowWaitEnds, Op: OpQuestionWithdraw, From: waiting, To: ends, Who: produce, Reasons: []StatusReason{ReasonAnswered}},
 		{
 			ID: "T-14", Op: OpTaskDecideApproval, From: []Status{StatusNeedsOwner}, To: []Status{StatusInbox},
@@ -122,12 +122,23 @@ func Transitions() []Transition {
 			ID: "T-24", Op: OpTaskReopen, From: []Status{StatusDone, StatusDropped}, To: []Status{StatusInbox, StatusReady},
 			Who: produce, Reasons: []StatusReason{ReasonReopened},
 		},
+	}, approvalTransitions(produce, reviewer, held, waiting)...)
+}
+
+// approvalTransitions are the rows that send work back to the owner's approval (T-25, T-26).
+func approvalTransitions(produce, reviewer []Capability, held, waiting []Status) []Transition {
+	return []Transition{
 		{
 			ID: "T-25", Op: OpTaskUpdate, From: []Status{StatusReady}, To: []Status{StatusNeedsOwner}, Who: produce,
 			Reasons: []StatusReason{ReasonApproval},
 		},
+		{ID: rowReapproval, Op: OpAttemptRelease, From: held, To: waiting, Who: produce, Reasons: []StatusReason{ReasonApproval}, Force: true},
+		{ID: rowReapproval, Op: OpLeaseSweep, From: held, To: waiting, Reasons: []StatusReason{ReasonApproval}},
+		{ID: rowReapproval, Op: OpReviewRequestChanges, From: []Status{StatusInReview}, To: waiting, Who: reviewer, Reasons: []StatusReason{ReasonApproval}},
 	}
 }
+
+const rowReapproval = "T-26"
 
 // Move asks for a change of status: the operation and what the caller gave with it.
 type Move struct {
@@ -224,26 +235,38 @@ func decide(t *Task, m Move) (Step, error) {
 	case OpTaskReopen:
 		return reopen(t, m), nil
 	case OpQueueClaim, OpAttemptStart, OpAttemptRelease, OpLeaseSweep, OpAttemptHeartbeat:
-		return attemptStep(m)
+		return attemptStep(t, m)
 	case OpAttemptFinish:
 		return finishStep(t, m)
 	case OpReviewAccept, OpReviewRequestChanges:
-		return reviewStep(m)
-	default: // task.update, the only other operation with a row (T-25, rule AP-3)
+		return reviewStep(t, m)
+	default: // task.update
+		if t.Status == StatusNeedsOwner {
+			// Cancelling an approval request is not consent to start work.
+			return Step{Transition: rowWaitEnds, To: StatusInbox, Reason: new(ReasonUnreadied)}, nil
+		}
 		return waitFor(ReasonApproval, "T-25"), nil
 	}
 }
 
+// A requirement added during a claim gates the next attempt, including review rework (AP-1).
+func requeue(t *Task, row string, reason StatusReason) Step {
+	if ApprovalPending(t) {
+		return waitFor(ReasonApproval, rowReapproval)
+	}
+	return Step{Transition: row, To: StatusReady, Reason: new(reason)}
+}
+
 // reviewStep decides where a review takes a task in review (T-18, T-19): done with resolution
 // completed, or back to ready with a note that says what has to change.
-func reviewStep(m Move) (Step, error) {
+func reviewStep(t *Task, m Move) (Step, error) {
 	if m.Op == OpReviewAccept {
 		return Step{Transition: "T-18", To: StatusDone, Resolution: new(ResolutionCompleted)}, nil
 	}
 	if m.Note == nil {
 		return Step{}, invalidField("note", FieldRequired, "is required: what has to change")
 	}
-	return Step{Transition: "T-19", To: StatusReady, Reason: new(ReasonChangesRequested)}, nil
+	return requeue(t, "T-19", ReasonChangesRequested), nil
 }
 
 // rowWaitEnds is T-13: the wait in needs_owner ends, by an approval, an answer or a withdrawal.
@@ -266,7 +289,7 @@ func ownerStep(t *Task, m Move) Step {
 }
 
 // attemptStep decides the rows of a claim and its attempt (T-05 to T-10).
-func attemptStep(m Move) (Step, error) {
+func attemptStep(t *Task, m Move) (Step, error) {
 	switch m.Op {
 	case OpQueueClaim:
 		return Step{Transition: "T-05", To: StatusClaimed}, nil
@@ -276,14 +299,14 @@ func attemptStep(m Move) (Step, error) {
 		if m.Note == nil {
 			return Step{}, invalidField("reason", FieldRequired, "is required")
 		}
-		return Step{Transition: "T-07", To: StatusReady, Reason: new(ReasonReleased)}, nil
+		return requeue(t, "T-07", ReasonReleased), nil
 	case OpLeaseSweep:
 		if m.Exhausted {
 			return Step{
 				Transition: "T-09", To: StatusBlocked, Reason: new(ReasonAttemptsExhausted), ResumeStatus: new(StatusReady),
 			}, nil
 		}
-		return Step{Transition: "T-08", To: StatusReady, Reason: new(ReasonLeaseExpired)}, nil
+		return requeue(t, "T-08", ReasonLeaseExpired), nil
 	}
 	to := StatusClaimed // T-10: back where the attempt was
 	if m.Started {

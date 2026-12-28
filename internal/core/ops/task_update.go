@@ -98,15 +98,14 @@ func updateEvent(before, t *domain.Task, reason *string) *domain.Event {
 	return e
 }
 
-// lapse is rule AP-3 on a changed task: an approved, never claimed task whose goal, scope, allowed
-// changes or lane changed loses its approval, and a ready one goes back to needs_owner to wait for
-// the owner again (T-25). With passkeys on, domain.GuardApproval decides instead.
+// lapse clears approval after a covered edit and sends ready work that
+// requires approval back to the owner (AP-3, T-25).
 func lapse(t *domain.Task, lapses bool, now time.Time) error {
 	if !lapses {
 		return nil
 	}
 	t.ApprovedAt, t.ApprovedBy = nil, nil
-	if t.Status != domain.StatusReady {
+	if t.Status != domain.StatusReady || !t.RequiresApproval {
 		return nil
 	}
 	step, err := domain.Transit(t, domain.Move{Op: domain.OpTaskUpdate})
@@ -176,10 +175,17 @@ func (c *Core) settle(ctx context.Context, caller domain.Caller, before domain.T
 	if err != nil {
 		return false, err
 	}
-	changed := domain.Changed(&before, t)
-	lapses := domain.ApprovalLapses(t, changed)
-	if c.ports.PasskeyRequired {
-		if lapses, err = domain.GuardApproval(&before, t, changed); err != nil {
+	lapses, err := domain.ResetApproval(&before, t, c.ports.PasskeyRequired)
+	if err != nil {
+		return false, err
+	}
+	if before.RequiresApproval && !t.RequiresApproval && t.Status == domain.StatusNeedsOwner {
+		// Cancelling an approval request requires an explicit ready even if the question came first.
+		if t.ResumeStatus != nil && *t.ResumeStatus == domain.StatusReady {
+			t.ResumeStatus = new(domain.StatusInbox)
+		}
+		if domain.ApprovalWait(&before) {
+			_, err = c.endWait(ctx, domain.OpTaskUpdate, t, now)
 			return false, err
 		}
 	}

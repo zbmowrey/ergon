@@ -211,7 +211,9 @@ The MCP surface uses the same store, scope and rules; how a tool call carries th
 
 Three mechanisms, each from the domain model; this section says how they look over HTTP.
 
-**Version checks** (OP-5, DM-13). `task.update`, `task.move` and `comment.edit` must carry
+**Version checks** (OP-5, DM-13). `task.decide_approval` and risky `question.answer` calls require the task version shown to the owner as `expected_version`. On conflict, show the current brief and ask again before submitting a new decision.
+
+`task.update`, `task.move` and `comment.edit` must carry
 `expected_version` in the body (API-09). It is the task's `version` for the first two, the
 comment's for the third. Missing: 428 `version_required`. Stale: 409 `version_conflict` with the
 members `current_version` and `changed_fields` (the fields changed since, from
@@ -264,7 +266,7 @@ operation is `POST` on the row it acts on, with the operation's verb as the last
 | `task.unready` | `POST /tasks/{task}/unready` | produce | | yes | | 200 task |
 | `task.block` | `POST /tasks/{task}/block` | produce | | yes | | 200 task |
 | `task.unblock` | `POST /tasks/{task}/unblock` | produce | | | | 200 task |
-| `task.decide_approval` | `POST /tasks/{task}/decide_approval` | admin, relay; no token with the owner's passkey on (02#11.1) | | | yes | 200 task |
+| `task.decide_approval` | `POST /tasks/{task}/decide_approval` | admin, relay; no token with the owner's passkey on (02#11.1) | yes | | yes | 200 task |
 | `task.close` | `POST /tasks/{task}/close` | produce | | yes | | 200 task |
 | `task.drop` | `POST /tasks/{task}/drop` | produce | | yes | | 200 task. A parent with open children is refused `open_children` unless the body says `cascade: true`, which drops the open tasks below it too (PC-4); the answer then adds `cascaded`, their keys, deepest first |
 | `task.reopen` | `POST /tasks/{task}/reopen` | produce | | | | 200 task |
@@ -279,7 +281,7 @@ operation is `POST` on the row it acts on, with the operation's verb as the last
 | `attachment.update` | `PATCH /attachments/{attachment}` | who added it; produce | | | | 200 attachment |
 | `attachment.remove` | `POST /attachments/{attachment}/remove` | who added it; produce | | | | 200 attachment |
 | `question.ask` | `POST /tasks/{task}/questions` | produce; actors | | | | 201 question |
-| `question.answer` | `POST /questions/{question}/answer` | admin, relay | | | yes | 200 question |
+| `question.answer` | `POST /questions/{question}/answer` | admin, relay | if risky | | yes | 200 question |
 | `question.withdraw` | `POST /questions/{question}/withdraw` | the asker; produce | | | | 200 question |
 | `queue.claim` | `POST /queue/claim` | consume; dispatch for another `holder` | | | | 201 claim, or 200 `{claimed: false}` |
 | `attempt.start` | `POST /attempts/{attempt}/start` | actors | | | | 200 attempt answer |
@@ -606,7 +608,7 @@ Every error is an RFC 9457 problem document (`application/problem+json`), render
 | `forbidden` | 403 | `capability` | no |
 | `not_found` | 404 | `entity` | no |
 | `version_required` (API) | 428 | | no: send `expected_version` |
-| `version_conflict` | 409 | `current_version`, `changed_fields` | after reading again |
+| `version_conflict` | 409 | `current_version`, `changed_fields` omitted for approval decisions and risky answers | ask again for those decisions, otherwise re-read |
 | `idempotency_key_required` (API) | 400 | | no: send a key |
 | `idempotency_conflict` | 422 | | no: use a new key for a new call |
 | `idempotency_in_progress` (API) | 409 | | yes, same key, after `Retry-After` |

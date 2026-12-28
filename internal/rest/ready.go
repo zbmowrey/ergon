@@ -13,7 +13,7 @@ func (a *api) taskReady(w http.ResponseWriter, r *http.Request) {
 	move(w, r, transport.DecodeTaskReady, a.core.ReadyTask)
 }
 
-// taskDecideApproval is POST /tasks/{task}/decide_approval: {decision, note, reason, on_behalf_of}.
+// taskDecideApproval is POST /tasks/{task}/decide_approval: {expected_version, decision, note, reason, on_behalf_of}.
 // It answers 200 with the task moved on (approved) or back to inbox (declined).
 func (a *api) taskDecideApproval(w http.ResponseWriter, r *http.Request) {
 	var body map[string]any

@@ -27,6 +27,7 @@ func questionOperations() []Operation {
 		}, Result: Question(), Tool: written, Status: http.StatusCreated},
 		{Name: ops.OpQuestionAnswer, args: []member{
 			question(), req("answer", described(str(), "The owner's words, verbatim; at most 64 KB of Markdown.")),
+			opt("expected_version", described(integer(), "Required for risky questions. Send the task version shown to the owner.")),
 			opt("chosen_option", described(str(), "The key of the option the owner chose, if one was.")),
 			opt("revision", described(boolean(), "Replace the answer of an answered question (Q-6); the first stays in the history.")),
 			opt("on_behalf_of", nullable(described(str(), "The owner's handle, when the answer is relayed (relay, A-3)."))), reason(),

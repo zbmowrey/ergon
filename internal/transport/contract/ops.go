@@ -152,7 +152,7 @@ func readyMembers() []member {
 // decideApprovalMembers are task.decide_approval's arguments (AP-2).
 func decideApprovalMembers() []member {
 	return []member{
-		taskArg(), req("decision", described(oneOfWords(ops.DecisionApproved, ops.DecisionDeclined), "The owner's decision: approved moves the task on, declined sends it to inbox.")),
+		taskArg(), req(domain.FieldExpectedVersion, described(integer(), "Review the current brief and send the task version shown to the owner.")), req("decision", described(oneOfWords(ops.DecisionApproved, ops.DecisionDeclined), "The owner's decision: approved moves the task on, declined sends it to inbox.")),
 		opt("note", described(str(), "The owner's words, kept as the status note.")), opt("reason", described(str(), "The event's reason.")),
 		opt("on_behalf_of", described(str(), "The owner's handle, when a relay records the owner's decision (A-3).")),
 	}

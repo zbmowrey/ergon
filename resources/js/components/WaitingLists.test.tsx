@@ -28,6 +28,12 @@ const render = (approvals: Section, review: Section) =>
     );
 
 describe('WaitingLists', () => {
+    it('links to the next matching approvals with the encoded cursor', () => {
+        const html = render(section([row(1)], { more: true, next_cursor: 'next+/=' }), section([]));
+        expect(html).toContain('href="/waiting?approval_cursor=next%2B%2F%3D"');
+        expect(html).toContain('Next approvals');
+    });
+
     it('shows each approval with labelled approve and decline buttons and a note, and the tasks in review', () => {
         const html = render(section([row(1), row(2)], { more: true }), section([row(3, { status: 'in_review' })]));
         expect(html.match(/data-testid="approval-row"/g)).toHaveLength(2);
@@ -42,6 +48,15 @@ describe('WaitingLists', () => {
         expect(html).toContain('action="/t/ERG-3/review"');
         expect(html).toContain('Accept ERG-3');
         expect(html).toContain('Request changes on ERG-3');
+    });
+
+    it('keeps literal JSON examples and omits only the empty custom object', () => {
+        const brief = { goal: '{}', custom: {} };
+        const html = render(section([row(201, { brief })], { more: true, next_cursor: 'third' }), section([]));
+        expect(html).toContain('Approve ERG-201');
+        expect(html).toContain('approval_cursor=third');
+        expect(html).toContain('>{}</dd>');
+        expect(html).not.toContain('custom');
     });
 
     it('shows the whole brief of an approval that needs a passkey', () => {

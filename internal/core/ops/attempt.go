@@ -54,7 +54,7 @@ type AttemptAnswer struct {
 // a fresh lease. Starting a running attempt again changes nothing (E-2).
 func (c *Core) StartAttempt(ctx context.Context, caller domain.Caller, in AttemptCall) (AttemptAnswer, error) {
 	return attemptWrite(ctx, c, caller, attemptOp[AttemptCall]{
-		op: OpAttemptStart, in: in, ref: in.Attempt, validate: checkAttemptCall,
+		op: OpAttemptStart, graph: true, in: in, ref: in.Attempt, validate: checkAttemptCall,
 		body: func(ctx context.Context, h *held, now time.Time) ([]effect, error) {
 			if h.attempt.State != domain.AttemptClaimed {
 				return nil, nil
@@ -299,7 +299,27 @@ func (c *Core) holdAttempt(ctx context.Context, caller domain.Caller, op, ref st
 	if !h.revive {
 		return nil, c.attemptEnded(ctx, &a, &t)
 	}
+	if a.StartedAt == nil {
+		if err := c.checkFirstStart(ctx, &t, graph); err != nil {
+			return nil, err
+		}
+	}
 	return h, nil
+}
+
+// Retry the unit under the graph lock before reading edges (CL-10).
+func (c *Core) checkFirstStart(ctx context.Context, t *domain.Task, graph bool) error {
+	if !graph {
+		return errUnderGraph
+	}
+	statuses, err := c.dependencyStatuses(ctx, t)
+	if err != nil {
+		return err
+	}
+	if reasons := domain.DependencyBlockers(statuses); len(reasons) > 0 {
+		return domain.NotEligibleError(reasons)
+	}
+	return nil
 }
 
 // revives says whether op reopens the ended attempt h holds (CL-10). A heartbeat does not when the
@@ -307,7 +327,7 @@ func (c *Core) holdAttempt(ctx context.Context, caller domain.Caller, op, ref st
 // result in; it closes no task over an open child (PC-4).
 func (c *Core) revives(ctx context.Context, h *held, op string, graph bool) (bool, error) {
 	switch {
-	case op != OpAttemptHeartbeat && op != OpAttemptFinish, !h.byActor, !h.attempt.Revivable(&h.task), c.unapproved(&h.task):
+	case op != OpAttemptHeartbeat && op != OpAttemptFinish, !h.byActor, !h.attempt.Revivable(&h.task), domain.ApprovalPending(&h.task):
 		return false, nil
 	case op == OpAttemptFinish:
 		return true, nil

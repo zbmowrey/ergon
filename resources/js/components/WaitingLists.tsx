@@ -10,6 +10,7 @@ import type { TaskRow } from './TaskTable';
 export interface Section {
     items: TaskRow[];
     more: boolean;
+    next_cursor?: string;
     problem: string;
     /** True when a decision here needs the owner's passkey (02#11.1). */
     passkey?: boolean;
@@ -102,7 +103,16 @@ function Body({ section, empty, children }: { section: Section; empty: string; c
     return (
         <>
             {children}
-            {section.more && <p className="mt-2 text-sm text-muted">More wait than this page shows.</p>}
+            {section.next_cursor ? (
+                <a
+                    className="mt-2 inline-block text-sm underline"
+                    href={`/waiting?approval_cursor=${encodeURIComponent(section.next_cursor)}`}
+                >
+                    Next approvals
+                </a>
+            ) : (
+                section.more && <p className="mt-2 text-sm text-muted">More wait than this page shows.</p>
+            )}
         </>
     );
 }
@@ -117,18 +127,28 @@ const LABELS = new Map([
 
 type BriefFields = NonNullable<TaskRow['brief']>;
 
+function emptyCustom(name: string, value: unknown): boolean {
+    return (
+        name === 'custom' &&
+        value !== null &&
+        typeof value === 'object' &&
+        !Array.isArray(value) &&
+        Object.keys(value).length === 0
+    );
+}
+
 function words(value: unknown): string {
     if (typeof value === 'boolean') return value ? 'yes' : 'no';
     return typeof value === 'string' ? value : JSON.stringify(value);
 }
 
-/** Every field the owner is about to approve with a passkey, the known ones first in their usual order. */
+/** Every field the owner is about to approve, the known ones first in their usual order. */
 function Brief({ brief }: { brief: BriefFields }) {
     const names = [...new Set([...LABELS.keys(), ...Object.keys(brief)])];
     return (
         <dl data-testid="brief" className="mt-2 grid gap-1 text-sm">
             {names
-                .filter((name) => brief[name] !== undefined && name !== 'title' && words(brief[name]) !== '{}')
+                .filter((name) => brief[name] !== undefined && name !== 'title' && !emptyCustom(name, brief[name]))
                 .map((name) => (
                     <div key={name}>
                         <dt className="text-muted">{LABELS.get(name) ?? name.replaceAll('_', ' ')}</dt>
@@ -143,7 +163,7 @@ function Approval({ task, now, onDecide, busy }: { task: TaskRow; now: Date; onD
     const [note, setNote] = useState('');
     const noteId = `note-${task.id}`;
     // A brief that changed under the reader has to be read again before it can be approved.
-    const text = JSON.stringify(task.brief);
+    const text = JSON.stringify([task.version, task.brief]);
     const [read, setRead] = useState(text);
     return (
         <li data-testid="approval-row" className="panel p-3">
@@ -186,7 +206,7 @@ function Approval({ task, now, onDecide, busy }: { task: TaskRow; now: Date; onD
                 </button>
                 <button
                     type="button"
-                    disabled={busy}
+                    disabled={busy || read !== text}
                     onClick={() => void onDecide(task, 'declined', note)}
                     className="btn btn-danger"
                 >

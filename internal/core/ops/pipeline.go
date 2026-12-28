@@ -41,6 +41,8 @@ type writeOp[I, O any] struct {
 	op       string
 	in       I
 	validate func(I) error
+	// snapshot adds receipt data that depends on the assigned event sequence.
+	snapshot func(context.Context, *O) error
 	body     func(ctx context.Context, in I, now time.Time) (O, []effect, error)
 }
 
@@ -132,6 +134,11 @@ func runUnit[I, O any](ctx context.Context, c *Core, caller domain.Caller, w wri
 	signals, err := c.record(ctx, caller, effects, now)
 	if err != nil {
 		return err
+	}
+	if w.snapshot != nil {
+		if err := w.snapshot(ctx, &out); err != nil {
+			return err
+		}
 	}
 	if r.key != nil {
 		if err := c.remember(ctx, *r.key, answer{Value: out}); err != nil {

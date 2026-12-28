@@ -143,8 +143,7 @@ a closed task (`02-domain-model.md` Q-8), one item per thing that waits:
 - an open **question** (`question.list`, state `open`): the body in full, its options with
   details, the recommendation, who asked, during which attempt, blocking or not, how long it has
   waited (O-10 criterion 2);
-- an **approval** (`needs_owner` with reason `approval`): the goal, scope, allowed changes, lane
-  and estimates that the approval covers (AP-3);
+- an **approval** (`needs_owner` with reason `approval`): the full brief (AP-3);
 - a **review** (`in_review`): the attempt's result (summary, verified, changed, findings).
 
 **Order:** oldest first by when it started waiting (question `created_at`; for approval and
@@ -158,9 +157,9 @@ with a note, for a question that no longer needs an answer; RF-02), and opening 
 ships in v1: the owner may answer here or in the detail pane, as well as through Conductor (owner,
 Q-CI-2 = B, 2026-12-11). The answer reaches the worker by the same path either way
 (`08-conductor-integration.md` 8.1). With the owner's passkey on (`02-domain-model.md` 11.1), an approval
-and a risky answer first ask the device for the passkey, here and on the task page. The approval then shows
-the whole brief, and says so when it changed after the page was opened; the Board cannot
-give an approval then, and its refusal points here. `/passkeys` adds a passkey with the console's code.
+and a risky answer first ask the device for the passkey, here and on the task page. In either mode the approval shows
+the whole brief and flags changes since the page opened. Board cards link here for review.
+`/passkeys` adds a passkey with the console's code.
 When a question was closed elsewhere before the form was sent,
 the refusal stays above the list, with the question's key, after its form is gone.
 
@@ -518,7 +517,7 @@ fields Ergon sets. They render as text, never as inputs (O-15 "not in this story
 | Board: blocked → ready or inbox | `task.unblock` | always (it may land in inbox if the ready rule fails, and says so) |
 | Board: in review → done | `review.accept` | always; asks for an optional note |
 | Board: in review → ready | `review.request_changes` | asks for the required note |
-| Board: needs owner → ready | `task.decide_approval` approved | only when the reason is `approval` |
+| Board: approval wait | Link to `/waiting` | Review the brief there before deciding |
 | Board: any open → dropped | `task.drop` | asks for resolution and reason; `force` if held |
 | Board: done or dropped → inbox | `task.reopen` | asks for a reason |
 | Board: claimed or in progress → ready | `attempt.release` with `force` | asks for the reason (O-17 criterion 1) |

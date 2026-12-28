@@ -148,7 +148,8 @@ func (m *model) closeQuestion(rt *rapid.T, op string, qi int, code domain.Code, 
 func (m *model) expectEnd(rt *rapid.T, op string, qi int) (bool, domain.Status) {
 	q := m.questions[qi]
 	t := m.tasks[m.taskIndex(q.TaskID)]
-	if q.State != domain.QuestionOpen || !q.Blocking || t.Status != domain.StatusNeedsOwner || domain.ApprovalPending(&t) ||
+	if q.State != domain.QuestionOpen || !q.Blocking || t.Status != domain.StatusNeedsOwner ||
+		(domain.ApprovalPending(&t) && *t.StatusReason == domain.ReasonApproval) ||
 		m.openBlocking(t.ID) > 1 {
 		return false, ""
 	}

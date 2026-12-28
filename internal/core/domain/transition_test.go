@@ -33,10 +33,6 @@ func transitionCases() []transitionCase {
 		{name: "ready when the rule holds", task: readyTask("inbox"), move: domain.Move{Op: "task.ready"}, row: "T-02", to: "ready"},
 		{name: "ready with the rule failing", task: domain.Task{Title: "t", Status: "inbox"}, move: domain.Move{Op: "task.ready"}, code: "not_ready"},
 		{
-			name: "ready awaiting approval", task: with(readyTask("inbox"), approval), move: domain.Move{Op: "task.ready"},
-			row: "T-03", to: "needs_owner", reason: "approval", resume: "ready",
-		},
-		{
 			name: "ready once approved", task: with(readyTask("inbox"), func(t *domain.Task) { approval(t); t.ApprovedAt = new(fixedNow()) }),
 			move: domain.Move{Op: "task.ready"}, row: "T-02", to: "ready",
 		},
@@ -97,13 +93,27 @@ func transitionCases() []transitionCase {
 			name: "reopen to ready, rule fails", task: domain.Task{Title: "t", Status: "done"}, move: domain.Move{Op: "task.reopen", Ready: true},
 			row: "T-24", to: "inbox", reason: "reopened",
 		},
+		{name: "ready a closed task", task: readyTask("done"), move: domain.Move{Op: "task.ready"}, code: "invalid_transition"},
+		{name: "an operation that moves nothing", task: readyTask("inbox"), move: domain.Move{Op: "task.get"}, code: "invalid_transition"},
+	}, slices.Concat(attemptTransitionCases(held, note), questionTransitionCases(held), approvalTransitionCases(held, approval))...)
+}
+
+// approvalTransitionCases drive the rows that end in the owner's approval (T-03, T-25, T-26).
+func approvalTransitionCases(held, approval func(*domain.Task)) []transitionCase {
+	return []transitionCase{
+		{
+			name: "expiry with approval pending", task: with(with(readyTask("claimed"), held), approval),
+			move: domain.Move{Op: "lease.sweep"}, row: "T-26", to: "needs_owner", reason: "approval", resume: "ready",
+		},
+		{
+			name: "ready awaiting approval", task: with(readyTask("inbox"), approval), move: domain.Move{Op: "task.ready"},
+			row: "T-03", to: "needs_owner", reason: "approval", resume: "ready",
+		},
 		{
 			name: "approved contract changed", task: readyTask("ready"), move: domain.Move{Op: "task.update"},
 			row: "T-25", to: "needs_owner", reason: "approval", resume: "ready",
 		},
-		{name: "ready a closed task", task: readyTask("done"), move: domain.Move{Op: "task.ready"}, code: "invalid_transition"},
-		{name: "an operation that moves nothing", task: readyTask("inbox"), move: domain.Move{Op: "task.get"}, code: "invalid_transition"},
-	}, append(attemptTransitionCases(held, note), questionTransitionCases(held)...)...)
+	}
 }
 
 // questionTransitionCases drive the rows of a question (T-11 to T-13, Q-2, Q-3).
@@ -208,6 +218,7 @@ func docTransitions() []string {
 		"T-12 question.ask [inbox ready] [needs_owner] [produce] [question] false",
 		"T-13 task.decide_approval [needs_owner] [ready inbox] [admin relay] [approved] false",
 		"T-13 question.answer [needs_owner] [in_progress ready inbox] [admin relay] [answered] false",
+		"T-13 task.update [needs_owner] [inbox] [produce] [unreadied] false",
 		"T-13 question.withdraw [needs_owner] [in_progress ready inbox] [produce] [answered] false",
 		"T-14 task.decide_approval [needs_owner] [inbox] [admin relay] [approval_declined] false",
 		"T-15 attempt.finish [in_progress] [done] [] [] false",
@@ -221,6 +232,9 @@ func docTransitions() []string {
 		"T-23 task.close [inbox ready claimed in_progress needs_owner blocked] [done] [produce] [] true",
 		"T-24 task.reopen [done dropped] [inbox ready] [produce] [reopened] false",
 		"T-25 task.update [ready] [needs_owner] [produce] [approval] false",
+		"T-26 attempt.release [claimed in_progress] [needs_owner] [produce] [approval] true",
+		"T-26 lease.sweep [claimed in_progress] [needs_owner] [] [approval] false",
+		"T-26 review.request_changes [in_review] [needs_owner] [admin relay produce] [approval] false",
 	}
 }
 

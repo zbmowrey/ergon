@@ -169,10 +169,14 @@ func (m *model) lastOfBand(t domain.Task) bool {
 
 // lapsed holds rule AP-3: a change to an approved contract clears the approval, and a ready task goes
 // back to needs_owner (T-25); any other change keeps both.
-func lapsed(rt *rapid.T, was domain.Task, got ops.TaskUpdated) {
+func (m *model) lapsed(rt *rapid.T, was domain.Task, got ops.TaskUpdated) {
 	want := domain.ApprovalLapses(&was, got.Changed)
 	status := was.Status
-	if want && was.Status == domain.StatusReady {
+	if was.Status == domain.StatusNeedsOwner && *was.StatusReason == domain.ReasonApproval && was.RequiresApproval && !got.Task.RequiresApproval && m.openBlocking(was.ID) == 0 {
+		status = domain.StatusInbox
+	}
+	if was.Status == domain.StatusReady && got.Task.RequiresApproval && (want || !was.RequiresApproval) {
+		want = was.ApprovedAt != nil
 		status = domain.StatusNeedsOwner
 	}
 	if want != got.ApprovalCleared || (want && got.Task.ApprovedAt != nil) || got.Task.Status != status {
@@ -192,7 +196,7 @@ func (m *model) updated(rt *rapid.T, before written, i int, got ops.TaskUpdated)
 		rt.Fatalf("task.update answered version %d, last_event_seq %d, changed %v; want %d, %d, %v",
 			got.Task.Version, got.Task.LastEventSeq, got.Changed, was.Version+1, after.events, changed)
 	}
-	lapsed(rt, was, got)
+	m.lapsed(rt, was, got)
 	if got.Task.Priority != was.Priority && !m.lastOfBand(got.Task) {
 		rt.Fatalf("task.update to %s left ordinal %q, not after the band's last (OR-3)", got.Task.Priority, got.Task.Ordinal)
 	}

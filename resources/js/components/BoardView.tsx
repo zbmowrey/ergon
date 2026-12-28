@@ -74,13 +74,17 @@ export default function BoardView({ columns, counts, lanes, by, closedWindowDays
     }
     const send = (card: TaskRow, body: MoveBody) => {
         setRefusals((r) => ({ ...r, [card.key]: '' }));
-        router.post('/board/' + card.key + '/move', { ...body, by } as Record<string, string>, {
-            preserveScroll: true,
-            preserveState: true,
-            onSuccess: () => setAsking(null),
-            onError: (errs) =>
-                setRefusals((r) => ({ ...r, [card.key]: errs.board ?? errs.to ?? 'The move was refused.' })),
-        });
+        router.post(
+            '/board/' + card.key + '/move',
+            { ...body, by },
+            {
+                preserveScroll: true,
+                preserveState: true,
+                onSuccess: () => setAsking(null),
+                onError: (errs) =>
+                    setRefusals((r) => ({ ...r, [card.key]: errs.board ?? errs.to ?? 'The move was refused.' })),
+            },
+        );
     };
     // A drop: in the card's own column a reorder; on another, the move at once or its menu when it asks for words.
     const drop = (status: string, keys: string[], onto: string | null) => {
@@ -242,6 +246,11 @@ export function Card(p: CardProps) {
             >
                 {t.key}
             </a>
+            {t.status === 'needs_owner' && t.status_reason === 'approval' && (
+                <a href="/waiting" className="link self-start">
+                    Review in Waiting on me
+                </a>
+            )}
             <Moved dir={p.moved} /> <span className="font-medium">{t.title}</span>
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted">
                 <PriorityMark priority={t.priority} />

@@ -93,15 +93,12 @@ func TestTheBoardMovesWaitingAndHeldCards(t *testing.T) {
 	}
 
 	approval := fileApproval(t, client, "approve by drag")
-	move(approval, url.Values{"to": {"ready"}})
-	if s := status(approval); s != domain.StatusReady {
-		t.Errorf("approved: %s", s)
+	for _, version := range []string{"", "1", "2"} {
+		post.Post("/board/"+approval+"/move", url.Values{"to": {"ready"}, "version": {version}})
+		if status(approval) != domain.StatusNeedsOwner {
+			t.Fatal("Board approved a task")
+		}
 	}
-	move(approval, url.Values{"to": {"inbox"}})
-	if s := status(approval); s != domain.StatusInbox {
-		t.Errorf("unreadied: %s", s)
-	}
-
 	asked, _ := askOn(t, client)
 	post.Post("/board/"+asked+"/move", url.Values{"to": {"ready"}}).AssertStatus(302)
 	if s := status(asked); s != domain.StatusNeedsOwner {
@@ -134,7 +131,7 @@ func TestTheBoardMovesWaitingAndHeldCards(t *testing.T) {
 func TestBoardTargetsNeverOfferTheConsumersStatuses(t *testing.T) {
 	for from, tos := range board.Targets() {
 		for _, to := range tos {
-			if to == "claimed" || to == "in_progress" || to == "needs_owner" || to == from {
+			if (from == "needs_owner" && to == "ready") || to == "claimed" || to == "in_progress" || to == "needs_owner" || to == from {
 				t.Errorf("%s offers %s", from, to)
 			}
 		}

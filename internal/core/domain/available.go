@@ -12,7 +12,7 @@ func Offered(t *Task, op string) bool {
 	case OpTaskUpdate: // its row (T-25) is a side effect of a change, not where it may be called
 		return true
 	case OpTaskDecideApproval:
-		return t.Status == StatusNeedsOwner && ApprovalPending(t)
+		return ApprovalWait(t)
 	case OpTaskDelete:
 		return t.DeletedAt == nil && !t.Status.Open()
 	case OpTaskRestore:

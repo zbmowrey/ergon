@@ -231,6 +231,9 @@ func refusalToolError(ref *domain.RefusalError) ToolError {
 	if !ok { // a code with no row is not answered as a guess
 		return ToolError{Code: transport.CodeInternal, Retryable: true, Message: "Something failed inside Ergon; retry with the same idempotency key."}
 	}
+	if ref.Code == domain.CodeVersionConflict && ref.Version == 0 {
+		return ToolError{Code: string(ref.Code), Message: ref.Detail, Retryable: false}
+	}
 	te := ToolError{Code: string(ref.Code), Message: ref.Detail, Retryable: retry, Details: refusalDetails(ref)}
 	if len(ref.Fields) > 0 {
 		fields := make([]map[string]any, 0, len(ref.Fields))

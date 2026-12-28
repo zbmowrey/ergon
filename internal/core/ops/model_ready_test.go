@@ -55,6 +55,9 @@ func (m *model) decideApproval(rt *rapid.T) {
 		Task: ref, Decision: rapid.SampledFrom([]string{ops.DecisionApproved, ops.DecisionDeclined, "maybe"}).Draw(rt, "decision"),
 		Note: rapid.SampledFrom([]*string{nil, new("the owner's words"), new("")}).Draw(rt, "note"),
 	}
+	if i >= 0 {
+		in.ExpectedVersion = &m.tasks[i].Version
+	}
 	code := m.admits(rt, c, domain.CapAdmin)
 	switch {
 	case code != "":
@@ -62,7 +65,7 @@ func (m *model) decideApproval(rt *rapid.T) {
 		code = domain.CodeValidationFailed
 	case i < 0:
 		code = domain.CodeNotFound
-	case m.tasks[i].Status != domain.StatusNeedsOwner || !domain.ApprovalPending(&m.tasks[i]):
+	case !domain.ApprovalWait(&m.tasks[i]):
 		code = domain.CodeInvalidTransition
 	}
 	before := m.written()

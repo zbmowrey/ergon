@@ -74,13 +74,14 @@ func List(ctx context.Context, core *ops.Core, caller domain.Caller, tasks, stat
 // taskOf is a question's task as the row names it: its key, title and status.
 func taskOf(ctx context.Context, core *ops.Core, caller domain.Caller, id string) map[string]any {
 	t, _ := core.GetTask(ctx, caller, id) // a task it cannot read names nothing; the row still shows
-	return map[string]any{"key": t.Key, "title": t.Title, "status": string(t.Status)}
+	return map[string]any{"key": t.Key, "version": t.Version, "title": t.Title, "status": string(t.Status)}
 }
 
 // AnswerForm is the answer form under one question: the owner's words, the option chosen (none
 // when empty), whether it replaces an earlier answer, the question's task, which only a refusal
 // reads, and where to go back to.
 type AnswerForm struct {
+	Version      int64  `json:"version"`
 	Answer       string `json:"answer"`
 	ChosenOption string `json:"chosen_option"`
 	Revision     string `json:"revision"` // a checkbox: any value is on
@@ -92,6 +93,9 @@ type AnswerForm struct {
 // call is the form as question.answer takes it, the same for the challenge and for the answer.
 func (f *AnswerForm) call(ref string) ops.QuestionAnswer {
 	in := ops.QuestionAnswer{Question: ref, Revision: f.Revision != ""}
+	if f.Version != 0 {
+		in.ExpectedVersion = &f.Version
+	}
 	if strings.TrimSpace(f.Answer) != "" {
 		in.Answer = &f.Answer // verbatim (Q-3)
 	}

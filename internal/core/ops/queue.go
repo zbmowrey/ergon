@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -41,6 +42,8 @@ type QueueClaim struct {
 	Reason          *string `json:"reason,omitempty"`
 	// MaxBytes is the claim's bundle budget (task.bundle's max_bytes); it is not part of the claim.
 	MaxBytes int `json:"-"`
+	// CutBundle applies the requested wire format's budget before saving a receipt.
+	CutBundle func(BundleRead, domain.Surface) domain.Bundle `json:"-"`
 }
 
 // LeaseTerms is what a holder must keep (CL-4): when the lease runs out, the heartbeat interval to
@@ -72,34 +75,100 @@ type ClaimAnswer struct {
 	Attempt  *AttemptView   `json:"attempt,omitempty"`
 	Task     *domain.Task   `json:"task,omitempty"`
 	Lease    *LeaseTerms    `json:"lease,omitempty"`
-	// Bundle is read after the claim commits (CL-4), and again on a replay; nil when the caller
-	// may not read it.
-	Bundle *BundleRead `json:"-"`
+	// Older receipts and callers without bundle access have no snapshot.
+	Bundle *BundleRead `json:"bundle,omitempty"`
 }
 
 // ClaimTask is queue.claim (T-05): the first eligible task of the lane, or the task named, now
 // claimed with a new attempt and a lease, and its context bundle (CL-4). A pull that finds nothing
 // is an answer, not a refusal (CL-2).
 func (c *Core) ClaimTask(ctx context.Context, caller domain.Caller, in QueueClaim) (ClaimAnswer, error) {
+	var replay bool
+	if caller.Replayed == nil {
+		caller.Replayed = &replay
+	}
 	out, err := write(ctx, c, caller, writeOp[QueueClaim, ClaimAnswer]{
-		op: OpQueueClaim, in: in, validate: checkClaim,
+		op: OpQueueClaim, in: in, validate: func(in QueueClaim) error {
+			if err := checkClaim(in); err != nil {
+				return err
+			}
+			_, err := bundleBudget(caller.Surface, in.MaxBytes)
+			return err
+		},
 		// A named claim reads the task's children, so it is under the graph lock as filing one is (PC-3).
 		body: underGraph(c, func(in QueueClaim) bool { return in.Task != nil }, func(ctx context.Context, in QueueClaim, now time.Time) (ClaimAnswer, []effect, error) {
 			return c.claim(ctx, caller, in, now)
 		}),
+		snapshot: func(ctx context.Context, out *ClaimAnswer) error {
+			return c.claimSnapshot(ctx, caller, in, out)
+		},
 	})
 	if err != nil || !out.Claimed {
 		return out, err
 	}
 	if out.Attempt != nil {
+		// JSON null decodes to a nonempty RawMessage. A fresh claim has no usage.
+		if string(out.Attempt.Attempt.Detail) == "null" {
+			out.Attempt.Attempt.Detail = nil
+		}
 		slog.InfoContext(ctx, "attempt: claimed", "task_id", out.Attempt.Attempt.TaskID.String(), "attempt_id", out.Attempt.Attempt.ID.String(), "lane", out.Attempt.Attempt.Lane)
 	}
-	b, berr := c.ReadBundle(ctx, caller, TaskBundle{Task: out.Task.ID.String(), MaxBytes: in.MaxBytes})
-	if r, ok := domain.RefusalOf(berr); ok && r.Code == domain.CodeForbidden {
-		return out, nil
+	if err := c.trimReplay(ctx, caller, in, &out); err != nil {
+		return ClaimAnswer{}, err
+	}
+	return out, nil
+}
+
+// claimSnapshot reads after event sequencing, inside the claim transaction (IK-4).
+func (c *Core) claimSnapshot(ctx context.Context, caller domain.Caller, in QueueClaim, out *ClaimAnswer) error {
+	if !out.Claimed {
+		return nil
+	}
+	b, err := c.ReadBundle(ctx, caller, TaskBundle{Task: out.Task.ID.String(), MaxBytes: in.MaxBytes})
+	if r, ok := domain.RefusalOf(err); ok && r.Code == domain.CodeForbidden {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if caller.IdempotencyKey != "" {
+		if in.CutBundle != nil {
+			b.Bundle = in.CutBundle(b, caller.Surface)
+		} else {
+			b.Bundle = domain.CutBundle(b.Bundle, b.Budget, bundleSize)
+		}
 	}
 	out.Bundle = &b
-	return out, berr
+	return nil
+}
+
+// bundleSize is a bundle's length as JSON; one that cannot be encoded fits no budget.
+func bundleSize(bundle domain.Bundle) int { return jsonSize(bundle) }
+
+func jsonSize(v any) int {
+	data, err := json.Marshal(v)
+	if err != nil {
+		return math.MaxInt
+	}
+	return len(data)
+}
+
+// trimReplay holds a replayed claim's bundle to what the caller may read and asked for now. A
+// replay may use a token with narrower scopes. Never substitute live task data.
+func (c *Core) trimReplay(ctx context.Context, caller domain.Caller, in QueueClaim, out *ClaimAnswer) error {
+	if !*caller.Replayed || out.Bundle == nil {
+		return nil
+	}
+	if err := c.authorize(ctx, caller, OpTaskBundle); err != nil {
+		if r, ok := domain.RefusalOf(err); !ok || r.Code != domain.CodeForbidden {
+			return err
+		}
+		out.Bundle = nil
+		return nil
+	}
+	budget, _ := bundleBudget(caller.Surface, in.MaxBytes)
+	out.Bundle.Budget = min(out.Bundle.Budget, budget)
+	return nil
 }
 
 // checkClaim is queue.claim's pure validation: a lane or a task, and session fields of one line
@@ -223,7 +292,7 @@ func (c *Core) claimLane(ctx context.Context, key *string) (*domain.Lane, error)
 // pull is CL-2 and LN-2: the first eligible task of the lane and any, or when none and the claim
 // says include_accepted, of the lanes it accepts from.
 func (c *Core) pull(ctx context.Context, l domain.Lane, includeAccepted bool, holder domain.Actor, now time.Time) (domain.Task, bool, bool, error) {
-	q := ClaimQuery{Lanes: []string{l.Key, domain.LaneAny}, AgentKind: holder.AgentKind, Now: now, Approved: c.ports.PasskeyRequired}
+	q := ClaimQuery{Lanes: []string{l.Key, domain.LaneAny}, AgentKind: holder.AgentKind, Now: now, Approved: true}
 	id, err := c.ports.Queue.ClaimNext(ctx, q)
 	accepted := false
 	if errors.Is(err, ErrNotFound) && includeAccepted && len(l.AcceptsFrom) > 0 {
@@ -359,10 +428,16 @@ func contractSnapshot(t *domain.Task) json.RawMessage {
 // lane archived.
 func (c *Core) eligibilityFacts(ctx context.Context, t *domain.Task) (domain.EligibilityFacts, error) {
 	ready, err := c.readyFacts(ctx, t)
-	f := domain.EligibilityFacts{HasChildren: ready.HasChildren, LaneArchived: ready.LaneArchived, Approval: c.ports.PasskeyRequired}
+	f := domain.EligibilityFacts{HasChildren: ready.HasChildren, LaneArchived: ready.LaneArchived, Approval: true}
 	if err != nil {
 		return f, err
 	}
+	f.Dependencies, err = c.dependencyStatuses(ctx, t)
+	return f, err
+}
+
+func (c *Core) dependencyStatuses(ctx context.Context, t *domain.Task) ([]domain.Status, error) {
+	var statuses []domain.Status
 	deps, err := c.ports.Links.DependsOn(ctx, t.ID)
 	for _, l := range deps {
 		if err != nil {
@@ -370,9 +445,9 @@ func (c *Core) eligibilityFacts(ctx context.Context, t *domain.Task) (domain.Eli
 		}
 		var d domain.Task
 		d, err = c.ports.Tasks.Task(ctx, l.To)
-		f.Dependencies = append(f.Dependencies, d.Status)
+		statuses = append(statuses, d.Status)
 	}
-	return f, err
+	return statuses, err
 }
 
 // waiting counts the ready tasks of a lane and any that cannot be claimed, by what they wait on

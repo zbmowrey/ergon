@@ -13,7 +13,7 @@ func TestOfferedFollowsTheTransitionTable(t *testing.T) {
 	open, _ := domain.StatusesOf(domain.GroupOpen)
 	closed, _ := domain.StatusesOf(domain.GroupClosed)
 	for _, s := range append(open, closed...) {
-		task := domain.Task{Status: s, RequiresApproval: true}
+		task := domain.Task{Status: s, RequiresApproval: true, StatusReason: new(domain.ReasonApproval)}
 		for _, r := range domain.Transitions() {
 			want := r.Op == domain.OpTaskUpdate || slices.Contains(domain.AllowedFrom(s), r.Op)
 			if got := domain.Offered(&task, r.Op); got != want {

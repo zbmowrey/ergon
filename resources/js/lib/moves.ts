@@ -15,7 +15,6 @@ export function moveWord(from: string, to: string): string {
         return from === 'done' || from === 'dropped' ? 'Reopen' : from === 'blocked' ? 'Unblock' : 'Unready';
     if (to === 'done') return 'Accept review';
     if (from === 'in_review') return 'Request changes';
-    if (from === 'needs_owner') return 'Approve';
     if (from === 'blocked') return 'Unblock';
     if (from === 'claimed' || from === 'in_progress') return 'Release (take back)';
     return 'Ready';
