@@ -88,7 +88,7 @@ func TestWaitingApprovals(t *testing.T) {
 			if x.Status != domain.StatusNeedsOwner || len(approvals(h).Items) != 1 {
 				t.Fatal("ready bypassed approval or hid it")
 			}
-			done := mustWait(h.DecideApproval(ctx, owner, ops.TaskDecideApproval{Task: x.Key, Decision: ops.DecisionApproved}))
+			done := mustWait(h.DecideApproval(ctx, owner, ops.TaskDecideApproval{Task: x.Key, ExpectedVersion: &x.Version, Decision: ops.DecisionApproved}))
 			if done.Status != domain.StatusReady {
 				t.Fatal(done.Status)
 			}

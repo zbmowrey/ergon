@@ -35,11 +35,12 @@ type QuestionAsk struct {
 // QuestionAnswer is what question.answer takes: the question by id or key (Q-17), the owner's words,
 // the option chosen, whether it revises an answer (Q-6) and the event's reason.
 type QuestionAnswer struct {
-	Question     string  `json:"question"`
-	Answer       *string `json:"answer,omitempty"`
-	ChosenOption *string `json:"chosen_option,omitempty"`
-	Revision     bool    `json:"revision,omitempty"`
-	Reason       *string `json:"reason,omitempty"`
+	ExpectedVersion *int64  `json:"expected_version,omitempty"`
+	Question        string  `json:"question"`
+	Answer          *string `json:"answer,omitempty"`
+	ChosenOption    *string `json:"chosen_option,omitempty"`
+	Revision        bool    `json:"revision,omitempty"`
+	Reason          *string `json:"reason,omitempty"`
 }
 
 // QuestionWithdraw is what question.withdraw takes: the question and the note (Q-7: required).
@@ -313,6 +314,9 @@ func (c *Core) AnswerQuestion(ctx context.Context, caller domain.Caller, in Ques
 				return nil, nil, domain.QuestionClosedError(&q, "the question is answered: send the new answer as a revision to replace it (Q-6)")
 			}
 			if q.NeedsPasskey() {
+				if err = checkReviewed(t.Version, in.ExpectedVersion); err != nil {
+					return nil, nil, err
+				}
 				if err = c.ownerPasskey(ctx, caller, answerIntent(&q, in), now); err != nil {
 					return nil, nil, err
 				}

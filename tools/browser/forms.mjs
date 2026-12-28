@@ -84,7 +84,14 @@ try {
     await page.evaluate(() => window.showApproval(true));
     await page.fill('#note-handoff', 'Next attempt');
     await page.getByRole('button', { name: /Approve ERG-2/ }).click();
-    assert.deepEqual(await page.evaluate(() => window.decision), ['ERG-2', 'approved', 'Next attempt']);
+    assert.deepEqual(await page.evaluate(() => window.decision), ['ERG-2', 'approved', 'Next attempt', 2]);
+    await page.evaluate(() => window.showApproval(true, 6));
+    for (const name of [/Approve ERG-2/, /Decline ERG-2/]) {
+        assert.equal(await page.getByRole('button', { name }).isDisabled(), true);
+    }
+    await page.getByRole('button', { name: 'I have read it' }).click();
+    await page.getByRole('button', { name: /Decline ERG-2/ }).click();
+    assert.deepEqual(await page.evaluate(() => window.decision), ['ERG-2', 'declined', 'Next attempt', 6]);
     await page.evaluate(() => window.showApproval(false));
     assert.equal(await page.getByTestId('approval-row').count(), 0);
     assert.equal(await page.getByRole('button', { name: /Decline ERG-2/ }).count(), 0);

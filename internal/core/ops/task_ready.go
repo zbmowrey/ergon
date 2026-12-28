@@ -30,10 +30,11 @@ type TaskReady struct {
 // TaskDecideApproval is what task.decide_approval takes: the task, the decision (approved or
 // declined), the owner's note, kept as the status note, and the event's reason.
 type TaskDecideApproval struct {
-	Task     string  `json:"task"`
-	Decision string  `json:"decision"`
-	Note     *string `json:"note,omitempty"`
-	Reason   *string `json:"reason,omitempty"`
+	ExpectedVersion *int64  `json:"expected_version,omitempty"`
+	Task            string  `json:"task"`
+	Decision        string  `json:"decision"`
+	Note            *string `json:"note,omitempty"`
+	Reason          *string `json:"reason,omitempty"`
 }
 
 // ReadyTask moves an inbox task to ready when the ready rule holds (T-02), or to needs_owner, reason
@@ -66,6 +67,9 @@ func (c *Core) DecideApproval(ctx context.Context, caller domain.Caller, in Task
 		validate: checkDecision,
 		move: func(ctx context.Context, t *domain.Task) (domain.Move, error) {
 			m := domain.Move{Op: OpTaskDecideApproval, Approved: approved, Note: in.Note}
+			if err := checkReviewed(t.Version, in.ExpectedVersion); err != nil {
+				return m, err
+			}
 			if t.Status == domain.StatusNeedsOwner && !domain.ApprovalWait(t) { // it waits on a question, not an approval (W4-06d)
 				return m, &domain.RefusalError{
 					Code: domain.CodeInvalidTransition, Status: t.Status, Allowed: domain.AllowedFrom(t.Status),
@@ -94,6 +98,20 @@ func (c *Core) DecideApproval(ctx context.Context, caller domain.Caller, in Task
 			t.ApprovedAt, t.ApprovedBy = &at, &by
 		},
 	})
+}
+
+// checkReviewed runs with the task locked, including when passkeys are off.
+func checkReviewed(current int64, reviewed *int64) error {
+	const detail = "Review the current brief and send its task version as expected_version."
+	if reviewed == nil || *reviewed == 0 {
+		return &domain.RefusalError{Code: domain.CodeValidationFailed, Detail: detail, Fields: []domain.FieldProblem{
+			{Field: domain.FieldExpectedVersion, Code: domain.FieldRequired, Problem: detail},
+		}}
+	}
+	if *reviewed != current {
+		return &domain.RefusalError{Code: domain.CodeVersionConflict, Version: current, Detail: detail}
+	}
+	return nil
 }
 
 func checkDecision(in TaskDecideApproval) error {

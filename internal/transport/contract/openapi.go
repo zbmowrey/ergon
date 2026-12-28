@@ -220,7 +220,7 @@ func responses(rt Route, o Operation, e ops.Entry, result string) doc {
 	if rt.Method != http.MethodGet && rt.Method != http.MethodDelete {
 		codes = append(codes, "413", "415")
 	}
-	if o.versioned() {
+	if o.versioned() || e.Name == ops.OpQuestionAnswer {
 		codes = append(codes, "428")
 	}
 	codes = append(codes, "422", "429", "503")

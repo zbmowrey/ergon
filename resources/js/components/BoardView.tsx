@@ -74,7 +74,9 @@ export default function BoardView({ columns, counts, lanes, by, closedWindowDays
     }
     const send = (card: TaskRow, body: MoveBody) => {
         setRefusals((r) => ({ ...r, [card.key]: '' }));
-        router.post('/board/' + card.key + '/move', { ...body, by } as Record<string, string>, {
+        const fields = { ...body, by } as Record<string, string>;
+        if (card.status === 'needs_owner' && body.to === 'ready') fields.version = String(card.version ?? '');
+        router.post('/board/' + card.key + '/move', fields, {
             preserveScroll: true,
             preserveState: true,
             onSuccess: () => setAsking(null),

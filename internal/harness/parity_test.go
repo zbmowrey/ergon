@@ -201,8 +201,8 @@ func readyRows() map[string]row {
 		},
 		ops.OpTaskDecideApproval: {
 			before:   &before,
-			accepted: call{method: http.MethodPost, path: "/tasks/ERG-2/decide_approval", body: `{"decision":"approved","note":"TS-6"}`, args: map[string]any{"task": "ERG-2", "decision": "approved", "note": "TS-6"}, key: "parity-decide-1"},
-			refused:  &call{method: http.MethodPost, path: "/tasks/ERG-1/decide_approval", body: `{"decision":"declined"}`, args: map[string]any{"task": "ERG-1", "decision": "declined"}, key: "parity-decide-2"},
+			accepted: call{method: http.MethodPost, path: "/tasks/ERG-2/decide_approval", body: `{"decision":"approved","note":"TS-6","expected_version":2}`, args: map[string]any{"task": "ERG-2", "decision": "approved", "note": "TS-6", "expected_version": 2}, key: "parity-decide-1"},
+			refused:  &call{method: http.MethodPost, path: "/tasks/ERG-1/decide_approval", body: `{"decision":"declined","expected_version":1}`, args: map[string]any{"task": "ERG-1", "decision": "declined", "expected_version": 1}, key: "parity-decide-2"},
 		},
 	}
 }

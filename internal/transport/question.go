@@ -51,8 +51,8 @@ func DecodeQuestionAsk(task string, raw map[string]json.RawMessage) (ops.Questio
 func DecodeQuestionAnswer(question string, raw map[string]json.RawMessage) (ops.QuestionAnswer, string, error) {
 	in := ops.QuestionAnswer{Question: question}
 	var behalf *string
-	err := decodeEach(ops.OpQuestionAnswer+" takes answer, chosen_option, revision, reason and on_behalf_of", raw, map[string]any{
-		"answer": &in.Answer, "chosen_option": &in.ChosenOption, "revision": &in.Revision, fieldReason: &in.Reason, fieldOnBehalfOf: &behalf,
+	err := decodeEach(ops.OpQuestionAnswer+" takes answer, expected_version, chosen_option, revision, reason and on_behalf_of", raw, map[string]any{
+		domain.FieldExpectedVersion: &in.ExpectedVersion, "answer": &in.Answer, "chosen_option": &in.ChosenOption, "revision": &in.Revision, fieldReason: &in.Reason, fieldOnBehalfOf: &behalf,
 	})
 	if err != nil || behalf == nil {
 		return in, "", err

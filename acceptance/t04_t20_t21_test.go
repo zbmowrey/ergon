@@ -120,7 +120,7 @@ func TestT14_ADeclinedApprovalSendsTheTaskToInbox(t *testing.T) {
 		if code, out := m.move(t, "ready", key, map[string]any{}); code != "" || out["status"] != "needs_owner" {
 			t.Fatalf("%s: task.ready: %s %v", s, code, out)
 		}
-		args := map[string]any{"decision": "declined", "note": "not this week", "on_behalf_of": "owner"}
+		args := map[string]any{"decision": "declined", "note": "not this week", "expected_version": readTask(t, id)["version"], "on_behalf_of": "owner"}
 		if code, out := m.move(t, "decide_approval", key, args); code != "" || out["status"] != "inbox" {
 			t.Fatalf("%s: a declined approval: %s %v", s, code, out)
 		}

@@ -84,7 +84,7 @@ async function keepsPageRefusals(page, project) {
     const task = await api('POST', '/tasks', {
         title: 'TS-10 approval', project, goal: 'be approved', lane: 'any', requires_approval: true,
     });
-    await api('POST', '/tasks/' + task.key + '/ready', {});
+    const reviewed = await api('POST', '/tasks/' + task.key + '/ready', {});
     await api('PUT', '/actors/ts10-worker', { kind: 'agent', display_name: 'TS-10 worker', agent_kind: 'other', capabilities: [] });
     const row = page.locator('[data-handle=ts10-worker]');
     const hold = async (reason) => {
@@ -97,7 +97,7 @@ async function keepsPageRefusals(page, project) {
     const pages = [
         ['waiting', 'decide-problem', async () => {
             await page.getByRole('button', { name: 'Approve ' + task.key }).waitFor();
-            await api('POST', '/tasks/' + task.key + '/decide_approval', { decision: 'approved' });
+            await api('POST', '/tasks/' + task.key + '/decide_approval', { decision: 'approved', expected_version: reviewed.version });
             await page.getByRole('button', { name: 'Approve ' + task.key }).click();
         }],
         ['settings', 'settings-problem', async () => {

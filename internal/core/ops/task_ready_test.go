@@ -63,11 +63,11 @@ func TestT14_ADeclineSendsTheTaskToInbox(t *testing.T) {
 	fail := ""
 	h, agent := closing(t, &fail)
 	task := waitingTask(t, h, agent)
-	got := decide(t, h, ownerCaller, ops.TaskDecideApproval{Task: task.Key, Decision: ops.DecisionDeclined, Note: new("not this week")})
+	got := decide(t, h, ownerCaller, ops.TaskDecideApproval{Task: task.Key, ExpectedVersion: &task.Version, Decision: ops.DecisionDeclined, Note: new("not this week")})
 	if got.Status != domain.StatusInbox || *got.StatusReason != domain.ReasonApprovalDeclined || *got.StatusNote != "not this week" || got.ApprovedAt != nil {
 		t.Errorf("declined: %+v", got)
 	}
-	for _, in := range []ops.TaskDecideApproval{{Task: task.Key, Decision: "maybe"}, {Task: task.Key, Decision: ops.DecisionApproved, Note: new("")}} {
+	for _, in := range []ops.TaskDecideApproval{{Task: task.Key, ExpectedVersion: &task.Version, Decision: "maybe"}, {Task: task.Key, ExpectedVersion: &task.Version, Decision: ops.DecisionApproved, Note: new("")}} {
 		_, err := h.DecideApproval(context.Background(), ownerCaller, in)
 		if r, ok := domain.RefusalOf(err); !ok || r.Code != domain.CodeValidationFailed || (in.Note != nil && r.Fields[0].Field != "note") {
 			t.Errorf("%+v: %v", in, err)
@@ -89,7 +89,7 @@ func TestT13_ARelayedApprovalNamesTheOwner(t *testing.T) {
 		t.Fatal(err)
 	}
 	relay := domain.Caller{ActorID: saved.Actor.ID, Surface: domain.SurfaceAPI, OnBehalfOf: domain.OwnerHandle}
-	got := decide(t, h, relay, ops.TaskDecideApproval{Task: task.Key, Decision: ops.DecisionApproved})
+	got := decide(t, h, relay, ops.TaskDecideApproval{Task: task.Key, ExpectedVersion: &task.Version, Decision: ops.DecisionApproved})
 	if got.Status != domain.StatusReady || got.ApprovedAt == nil || *got.ApprovedBy != domain.OwnerActorID() || got.ReadyAt == nil {
 		t.Errorf("approved on the owner's behalf: %+v", got)
 	}
@@ -103,13 +103,14 @@ func TestReadyAndDecideStoreFailuresLeaveNothing(t *testing.T) {
 			h, agent := closing(t, &fail)
 			task := filed(t, h, agent, domain.Input{"title": "t", "goal": "g", "lane": domain.LaneAny, "requires_approval": true})
 			waiting := filed(t, h, agent, domain.Input{"title": "w", "goal": "g", "lane": domain.LaneAny, "requires_approval": true})
-			if _, err := readyTask(h, agent, waiting.Key); err != nil {
-				t.Fatal(err)
+			waiting, readyErr := readyTask(h, agent, waiting.Key)
+			if readyErr != nil {
+				t.Fatal(readyErr)
 			}
 			before, _ := h.Store.HighWaterSeq(context.Background())
 			fail = method
 			_, err := readyTask(h, agent, task.Key)
-			_, err2 := h.DecideApproval(context.Background(), ownerCaller, ops.TaskDecideApproval{Task: waiting.Key, Decision: ops.DecisionApproved})
+			_, err2 := h.DecideApproval(context.Background(), ownerCaller, ops.TaskDecideApproval{Task: waiting.Key, ExpectedVersion: &waiting.Version, Decision: ops.DecisionApproved})
 			if !errors.Is(err, errBroken) || !errors.Is(err2, errBroken) {
 				t.Errorf("%v, %v; want the store's failure", err, err2)
 			}

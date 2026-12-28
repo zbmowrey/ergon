@@ -100,9 +100,9 @@ func TestApproveAndDeclineFromWaiting(t *testing.T) {
 	core := services.From(client.Context()).Core
 	approve, decline := fileApproval(t, client, "approve this"), fileApproval(t, client, "decline this")
 
-	client.WithoutRedirects().Post("/waiting/"+approve+"/decide", url.Values{"decision": {"approved"}, "note": {"go"}}).
+	client.WithoutRedirects().Post("/waiting/"+approve+"/decide", url.Values{"version": {"2"}, "decision": {"approved"}, "note": {"go"}}).
 		AssertRedirect("/waiting")
-	client.WithoutRedirects().Post("/waiting/"+decline+"/decide", url.Values{"decision": {"declined"}, "note": {"not now"}}).
+	client.WithoutRedirects().Post("/waiting/"+decline+"/decide", url.Values{"version": {"2"}, "decision": {"declined"}, "note": {"not now"}}).
 		AssertRedirect("/waiting")
 
 	got, err := core.GetTask(client.Context(), ownerCaller, approve)
@@ -115,8 +115,8 @@ func TestApproveAndDeclineFromWaiting(t *testing.T) {
 	}
 
 	// A second decision is refused by the core; the page says so rather than failing.
-	client.WithoutRedirects().Post("/waiting/"+decline+"/decide", url.Values{"decision": {"approved"}}).
+	client.WithoutRedirects().Post("/waiting/"+decline+"/decide", url.Values{"version": {"2"}, "decision": {"approved"}}).
 		AssertRedirect("/waiting")
 	// A decision that is neither word is a validation failure, not a call to the core.
-	client.WithoutRedirects().Post("/waiting/"+approve+"/decide", url.Values{"decision": {"maybe"}}).AssertStatus(302)
+	client.WithoutRedirects().Post("/waiting/"+approve+"/decide", url.Values{"version": {"2"}, "decision": {"maybe"}}).AssertStatus(302)
 }

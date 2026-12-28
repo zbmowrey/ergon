@@ -1312,6 +1312,7 @@ paths:
         "409": {$ref: '#/components/responses/Conflict'}
         "413": {$ref: '#/components/responses/ContentTooLarge'}
         "415": {$ref: '#/components/responses/UnsupportedMediaType'}
+        "428": {$ref: '#/components/responses/PreconditionRequired'}
         "422": {$ref: '#/components/responses/Unprocessable'}
         "429": {$ref: '#/components/responses/TooManyRequests'}
         "503": {$ref: '#/components/responses/Unavailable'}
@@ -2643,6 +2644,7 @@ paths:
         "409": {$ref: '#/components/responses/Conflict'}
         "413": {$ref: '#/components/responses/ContentTooLarge'}
         "415": {$ref: '#/components/responses/UnsupportedMediaType'}
+        "428": {$ref: '#/components/responses/PreconditionRequired'}
         "422": {$ref: '#/components/responses/Unprocessable'}
         "429": {$ref: '#/components/responses/TooManyRequests'}
         "503": {$ref: '#/components/responses/Unavailable'}
@@ -6700,6 +6702,9 @@ components:
         answer:
           type: string
           description: The owner's words, verbatim; at most 64 KB of Markdown.
+        expected_version:
+          type: integer
+          description: Required for risky questions. Send the task version shown to the owner.
         chosen_option:
           type: string
           description: The key of the option the owner chose, if one was.
@@ -8089,6 +8094,9 @@ components:
     TaskDecideApproval:
       type: object
       properties:
+        expected_version:
+          type: integer
+          description: Review the current brief and send the task version shown to the owner.
         decision:
           type: string
           description: 'The owner''s decision: approved moves the task on, declined sends it to inbox.'
@@ -8102,7 +8110,7 @@ components:
         on_behalf_of:
           type: string
           description: The owner's handle, when a relay records the owner's decision (A-3).
-      required: [decision]
+      required: [expected_version, decision]
       additionalProperties: false
     TaskDelete:
       type: object

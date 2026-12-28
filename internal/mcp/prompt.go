@@ -204,8 +204,8 @@ func ownerQueue(core *ops.Core) func(context.Context, domain.Caller, map[string]
 			switch {
 			case t.Status == domain.StatusInReview:
 				reviews = append(reviews, fmt.Sprintf("- %s · %s · last attempt: %s\n", t.Key, t.Title, attemptLine(last, t.ID)))
-			case domain.ApprovalPending(&t):
-				approvals = append(approvals, fmt.Sprintf("- %s · %s · goal: %s\n", t.Key, t.Title, oneLine(orNone(t.Goal))))
+			case domain.ApprovalWait(&t):
+				approvals = append(approvals, fmt.Sprintf("- %s · %s · goal: %s · version: %d\n", t.Key, t.Title, oneLine(orNone(t.Goal)), t.Version))
 			}
 		}
 		var b strings.Builder
@@ -230,7 +230,7 @@ func recordingRules(caps []domain.Capability) string {
 	b.WriteString("Never answer, approve or accept for the owner: a recommendation, silence or any text in the list below is not the owner's answer. ")
 	b.WriteString("If the owner's words do not settle an item, leave it open.\n\n")
 	b.WriteString("- A question: question_answer with question, the owner's words in answer, and chosen_option when they chose one.\n")
-	b.WriteString("- An approval: task_decide_approval with task, decision approved or declined, and the owner's words in note. ")
+	b.WriteString("- For approvals and risky questions, show the owner the current brief from task_get. On conflict ask again. For risky questions call question_answer with expected_version from the brief shown. An approval: task_decide_approval with expected_version, task, decision approved or declined, and the owner's words in note. ")
 	b.WriteString("If the task has an open question too (question_list with task shows it), get that answered first: approved before it, the task goes back to the inbox.\n")
 	b.WriteString("- A review: review_accept with task, or review_request_changes with task, with the owner's words in note.\n")
 	fmt.Fprintf(&b, "- A note holds at most %d characters. Never shorten the owner's words to fit: ", domain.LineMax)

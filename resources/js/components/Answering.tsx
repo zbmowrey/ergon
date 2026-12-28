@@ -19,6 +19,7 @@ const button = 'btn btn-primary';
 const plain = 'btn';
 
 interface ListProps {
+    taskVersion?: number;
     questions: Questions;
     back: Back;
     showTask: boolean;
@@ -127,7 +128,7 @@ export function lostRefusal(errors: Record<string, unknown>, items: Question[]):
     return '';
 }
 
-function Rows({ questions, back, showTask, drafts, edit }: ListProps & { drafts: Drafts; edit: EditDraft }) {
+function Rows({ questions, back, showTask, drafts, edit, taskVersion }: ListProps & { drafts: Drafts; edit: EditDraft }) {
     if (questions.problem) {
         return (
             <p
@@ -153,6 +154,7 @@ function Rows({ questions, back, showTask, drafts, edit }: ListProps & { drafts:
                     <QuestionCard
                         key={q.id}
                         question={q}
+                        version={back === 'task' ? taskVersion : q.task.version}
                         draft={drafts.get(q.id)?.text ?? ''}
                         edit={edit}
                         back={back}
@@ -178,17 +180,21 @@ function At({ time }: { time: string | null }) {
 
 function QuestionCard({
     question: q,
+    version,
     back,
     showTask,
     draft,
     edit,
 }: {
     question: Question;
+    version?: number;
     draft: string;
     edit: EditDraft;
     back: Back;
     showTask: boolean;
 }) {
+    const [reviewed, setReviewed] = useState(version);
+    const changed = q.risky && reviewed !== version;
     const options = q.options ?? [];
     const answerId = `answer-${q.key}`;
     const errKey = `answer_${q.key}`;
@@ -264,6 +270,15 @@ function QuestionCard({
                         <>
                             <input type="hidden" name="back" value={back} />
                             <input type="hidden" name="task" value={q.task.key} />
+                            {q.risky && <input type="hidden" name="version" value={reviewed} />}
+                            {changed && (
+                                <p role="alert">
+                                    Review the current brief before answering.{' '}
+                                    <button type="button" className="link" onClick={() => setReviewed(version)}>
+                                        I have read it
+                                    </button>
+                                </p>
+                            )}
                             {q.passkey && <input type="hidden" name="passkey" />}
                             {options.length > 0 && (
                                 <fieldset className="flex flex-col gap-1">
@@ -299,7 +314,7 @@ function QuestionCard({
                             <div>
                                 <button
                                     type="submit"
-                                    disabled={processing || signing}
+                                    disabled={processing || signing || changed}
                                     onClick={(e) => void sign(e)}
                                     className={button}
                                 >

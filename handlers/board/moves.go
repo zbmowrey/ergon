@@ -200,7 +200,14 @@ func approveOp(ctx context.Context, core *ops.Core, caller domain.Caller, t doma
 	if t.StatusReason == nil || *t.StatusReason != domain.ReasonApproval {
 		return say("This task waits on an answer, not an approval: answer it in Waiting on me.")
 	}
-	_, err := core.DecideApproval(ctx, caller, ops.TaskDecideApproval{Task: t.Key, Decision: ops.DecisionApproved, Note: text(f.Reason)})
+	version, err := strconv.ParseInt(f.Version, 10, 64)
+	if err != nil {
+		return say("Review the current brief before approving.")
+	}
+	_, err = core.DecideApproval(ctx, caller, ops.TaskDecideApproval{Task: t.Key, ExpectedVersion: &version, Decision: ops.DecisionApproved, Note: text(f.Reason)})
+	if ref, ok := domain.RefusalOf(err); ok && ref.Code == domain.CodeVersionConflict {
+		return say(ref.Detail)
+	}
 	return err
 }
 

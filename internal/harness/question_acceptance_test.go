@@ -216,7 +216,16 @@ func TestC10_AC5_AnApprovalIsAQuestionWithApproveAndDecline(t *testing.T) {
 		if o := c.answer(c.owner, q, map[string]any{"answer": "approve", "chosen_option": "maybe"}); o.Accepted || o.Code != string(domain.CodeValidationFailed) {
 			t.Errorf("an option it does not offer: %+v", o)
 		}
-		if o := c.answer(c.owner, q, map[string]any{"answer": "Yes, push.", "chosen_option": domain.OptionApprove}); !o.Accepted {
+		version := c.task(key).Version
+		for _, args := range []map[string]any{
+			{"answer": "yes", "chosen_option": domain.OptionApprove},
+			{"answer": "no", "chosen_option": domain.OptionDecline, "expected_version": version - 1},
+		} {
+			if o := c.answer(c.owner, q, args); o.Accepted || c.task(key).Version != version {
+				t.Fatalf("unreviewed decision: %+v", o)
+			}
+		}
+		if o := c.answer(c.owner, q, map[string]any{"answer": "Yes, push.", "expected_version": version, "chosen_option": domain.OptionApprove}); !o.Accepted {
 			t.Errorf("approve: %+v", o)
 		}
 		if got := c.questions(key, "answered"); at(got, 0, "chosen_option") != domain.OptionApprove {
