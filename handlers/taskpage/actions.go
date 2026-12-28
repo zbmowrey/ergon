@@ -203,7 +203,7 @@ func CommentEdit(r *web.Request) *web.Response {
 	in := ops.CommentEdit{Comment: form.Comment, Body: &form.Body, ExpectedVersion: &version}
 	if _, err = services.From(r).Core.EditComment(r.Context(), frame.Caller(r), in); err != nil {
 		if ref, ok := domain.RefusalOf(err); ok && ref.Code == domain.CodeVersionConflict {
-			return say(errKey, StaleComment)
+			return say(errKey+"_stale", StaleComment)
 		}
 		return refused(errKey, err)
 	}

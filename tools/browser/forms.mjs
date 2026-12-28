@@ -1,0 +1,39 @@
+// Run from the repository root with node tools/browser/forms.mjs.
+import assert from 'node:assert/strict';
+import { build } from 'vite';
+import { chromium } from 'playwright-core';
+const entry = 'tools/browser/forms.jsx';
+const [result] = await build({
+    configFile: false,
+    logLevel: 'error',
+    define: { 'process.env.NODE_ENV': '"production"' },
+    build: { write: false, lib: { entry, formats: ['iife'], name: 'Fixture' } },
+});
+const browser = await chromium.launch({ executablePath: process.env.BROWSER_BIN });
+try {
+    const page = await browser.newPage();
+    await page.route('**/*', (r) => r.abort());
+    page.on('pageerror', (e) => console.error(e.message));
+    await page.route('http://fixture.invalid/', (r) => r.fulfill({ contentType: 'text/html', body: '<main></main>' }));
+    await page.goto('http://fixture.invalid/');
+    await page.addScriptTag({ content: result.output[0].code });
+    page.setDefaultTimeout(2000);
+    const editor = page.locator('form:has(#comment-edit-demo)');
+    await page.click('[aria-label="Edit this comment"]');
+    await page.fill('#comment-edit-demo', 'a'.repeat(100000));
+    await editor.locator('button[type=submit]').click();
+    await page.getByText('Body too long', { exact: false }).first().waitFor();
+    await page.evaluate(() => window.update(2));
+    await page.fill('#comment-edit-demo', 'Corrected draft');
+    const version = editor.locator('[name=version]');
+    assert.equal(await version.inputValue(), '1');
+    await editor.locator('button[type=submit]').click();
+    await page.getByText('Stale edit', { exact: false }).first().waitFor();
+    assert.equal(await version.inputValue(), '2');
+    await page.evaluate(() => window.update(3));
+    assert.equal(await version.inputValue(), '2');
+    assert.equal(await page.inputValue('#comment-edit-demo'), 'Corrected draft');
+    console.log('PASS comment validation and conflict');
+} finally {
+    await browser.close();
+}
