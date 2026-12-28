@@ -322,11 +322,7 @@ func (c *Core) AnswerQuestion(ctx context.Context, caller domain.Caller, in Ques
 				}
 			}
 			before := q
-			var behalf *uuid.UUID
-			if caller.OnBehalfOf != "" { // step 2 let only the owner through (A-3)
-				behalf = new(domain.OwnerActorID())
-			}
-			q.Answered(*in.Answer, in.ChosenOption, caller.ActorID, behalf, now)
+			q.Answered(*in.Answer, in.ChosenOption, caller.ActorID, answeredFor(caller), now)
 			return c.closeQuestion(ctx, questionClose{op: OpQuestionAnswer, before: before, after: q, task: t, reason: in.Reason}, now)
 		},
 	})

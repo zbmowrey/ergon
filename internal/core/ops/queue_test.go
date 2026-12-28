@@ -3,6 +3,7 @@ package ops_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"math"
 	"slices"
 	"testing"
@@ -430,7 +431,7 @@ func TestClaimBudget(t *testing.T) {
 		if err != nil || got.Status != domain.StatusReady || got.CurrentAttemptID != nil || got.AttemptCount != 0 || got.LastEventSeq != x.LastEventSeq {
 			t.Errorf("%s budget %d changed task: %s attempts=%d err=%v", tc.surface, tc.budget, got.Status, got.AttemptCount, err)
 		}
-		if _, err = r.h.Store.IdempotencyRecord(r.ctx, c.ActorID, c.IdempotencyKey); err != ops.ErrNotFound {
+		if _, err = r.h.Store.IdempotencyRecord(r.ctx, c.ActorID, c.IdempotencyKey); !errors.Is(err, ops.ErrNotFound) {
 			t.Errorf("unexpected claim receipt: %v", err)
 		}
 	}

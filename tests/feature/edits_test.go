@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/laraveltest"
+
 	"github.com/zbmowrey/ergon/database/factories"
 	"github.com/zbmowrey/ergon/handlers/taskpage"
 	"github.com/zbmowrey/ergon/internal/core/domain"
@@ -230,18 +232,7 @@ func TestO14_AC5_TheTaskPageEditsOwnComments(t *testing.T) {
 	if c := got.Comments[0]; c.Body != "better words" || c.Version != 2 || c.EditedAt == nil {
 		t.Fatalf("after the edit: %+v", c)
 	}
-	edit("stale words", "1") // the version the page showed before: refused, nothing written
-	conflict := "comment_" + id + "_stale"
-	errors := func() string {
-		return fmt.Sprint(pageObject(t, client.Get("/t/"+task.Key).AssertOK().Body).Props["errors"])
-	}
-	if got := errors(); !strings.Contains(got, conflict) {
-		t.Errorf("missing comment conflict: %s", got)
-	}
-	edit("words", "nope")
-	if got := errors(); strings.Contains(got, conflict) || !strings.Contains(got, "comment_"+id) {
-		t.Errorf("invalid version must be a field error: %s", got)
-	}
+	checkRefusedEdits(t, client, task.Key, id, edit)
 	edit("", "2")                                                                                                                  // no words: refused by the form
 	post.Post("/t/"+task.Key+"/comments/edit", url.Values{"comment": {"nope"}, "body": {"x"}, "version": {"2"}}).AssertStatus(302) // no such comment
 	if after := fmt.Sprint(pageObject(t, client.Get("/t/"+task.Key).AssertOK().Body).Props["timeline"]); !strings.Contains(after, "edited_at:") {
@@ -258,5 +249,22 @@ func TestO14_AC5_TheTaskPageEditsOwnComments(t *testing.T) {
 	}
 	if !kept {
 		t.Error("the old words are not in the history")
+	}
+}
+
+// checkRefusedEdits holds that a stale version and an invalid one are each refused in their own words.
+func checkRefusedEdits(t *testing.T, client *laraveltest.Client, key, id string, edit func(body, version string)) {
+	t.Helper()
+	edit("stale words", "1") // the version the page showed before: refused, nothing written
+	conflict := "comment_" + id + "_stale"
+	errors := func() string {
+		return fmt.Sprint(pageObject(t, client.Get("/t/"+key).AssertOK().Body).Props["errors"])
+	}
+	if got := errors(); !strings.Contains(got, conflict) {
+		t.Errorf("missing comment conflict: %s", got)
+	}
+	edit("words", "nope")
+	if got := errors(); strings.Contains(got, conflict) || !strings.Contains(got, "comment_"+id) {
+		t.Errorf("invalid version must be a field error: %s", got)
 	}
 }

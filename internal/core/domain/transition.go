@@ -52,7 +52,7 @@ func Transitions() []Transition {
 	reviewer := []Capability{CapAdmin, CapRelay, CapProduce} // produce unless the attempt's own actor (S-31)
 	held := []Status{StatusClaimed, StatusInProgress}
 	waiting, ends := []Status{StatusNeedsOwner}, []Status{StatusInProgress, StatusReady, StatusInbox} // a wait and where it ends (T-13)
-	return []Transition{
+	return append([]Transition{
 		{ID: "T-01", Op: OpTaskCreate, From: []Status{StatusNew}, To: []Status{StatusInbox}, Who: produce},
 		{ID: "T-02", Op: OpTaskReady, From: []Status{StatusInbox}, To: []Status{StatusReady}, Who: produce},
 		{
@@ -122,6 +122,12 @@ func Transitions() []Transition {
 			ID: "T-24", Op: OpTaskReopen, From: []Status{StatusDone, StatusDropped}, To: []Status{StatusInbox, StatusReady},
 			Who: produce, Reasons: []StatusReason{ReasonReopened},
 		},
+	}, approvalTransitions(produce, reviewer, held, waiting)...)
+}
+
+// approvalTransitions are the rows that send work back to the owner's approval (T-25, T-26).
+func approvalTransitions(produce, reviewer []Capability, held, waiting []Status) []Transition {
+	return []Transition{
 		{
 			ID: "T-25", Op: OpTaskUpdate, From: []Status{StatusReady}, To: []Status{StatusNeedsOwner}, Who: produce,
 			Reasons: []StatusReason{ReasonApproval},

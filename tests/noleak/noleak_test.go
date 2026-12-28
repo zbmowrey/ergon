@@ -326,19 +326,7 @@ func (l *leakRun) restCalls(e ops.Entry, rt rest.Route, body map[string]any) {
 
 func (l *leakRun) toolCalls(e ops.Entry, body map[string]any) {
 	name := mcp.ToolName(e.Name)
-	args := maps.Clone(body)
-	for _, p := range l.tools[name] {
-		if v, ok := l.paths[p]; ok {
-			args[p] = v
-		}
-	}
-	for p, v := range leakToolArgs()[e.Name] { // where REST's accepted call used the row up
-		args[p] = l.paths[v]
-	}
-	for rest, tool := range leakToolNames()[e.Name] {
-		args[tool] = args[rest]
-		delete(args, rest)
-	}
+	args := l.toolArgs(e, name, body)
 	call := func(a map[string]any) map[string]any {
 		if e.Kind == ops.KindWrite { // a fresh key for each new write (IK-1)
 			a = maps.Clone(a)
@@ -371,6 +359,24 @@ func (l *leakRun) toolCalls(e ops.Entry, body map[string]any) {
 	}
 	broken := `{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "` + name + `", "arguments": {"reason": "` + ownersWords
 	l.count(e.Name, l.send(http.MethodPost, "/mcp", l.bearer, []byte(broken)), nil)
+}
+
+// toolArgs is the body of REST's call as the tool takes it, on rows that call has not used up.
+func (l *leakRun) toolArgs(e ops.Entry, name string, body map[string]any) map[string]any {
+	args := maps.Clone(body)
+	for _, p := range l.tools[name] {
+		if v, ok := l.paths[p]; ok {
+			args[p] = v
+		}
+	}
+	for p, v := range leakToolArgs()[e.Name] { // where REST's accepted call used the row up
+		args[p] = l.paths[v]
+	}
+	for rest, tool := range leakToolNames()[e.Name] {
+		args[tool] = args[rest]
+		delete(args, rest)
+	}
+	return args
 }
 
 // count records one call: a refusal (a 4xx or 5xx, or an MCP tool error) must hold no mark; an

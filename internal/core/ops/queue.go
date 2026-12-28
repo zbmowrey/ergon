@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -112,17 +113,8 @@ func (c *Core) ClaimTask(ctx context.Context, caller domain.Caller, in QueueClai
 		}
 		slog.InfoContext(ctx, "attempt: claimed", "task_id", out.Attempt.Attempt.TaskID.String(), "attempt_id", out.Attempt.Attempt.ID.String(), "lane", out.Attempt.Attempt.Lane)
 	}
-	// A replay may use a token with narrower scopes. Never substitute live task data.
-	if *caller.Replayed && out.Bundle != nil {
-		if err := c.authorize(ctx, caller, OpTaskBundle); err != nil {
-			if r, ok := domain.RefusalOf(err); !ok || r.Code != domain.CodeForbidden {
-				return ClaimAnswer{}, err
-			}
-			out.Bundle = nil
-		} else {
-			budget, _ := bundleBudget(caller.Surface, in.MaxBytes)
-			out.Bundle.Budget = min(out.Bundle.Budget, budget)
-		}
+	if err := c.trimReplay(ctx, caller, in, &out); err != nil {
+		return ClaimAnswer{}, err
 	}
 	return out, nil
 }
@@ -143,13 +135,39 @@ func (c *Core) claimSnapshot(ctx context.Context, caller domain.Caller, in Queue
 		if in.CutBundle != nil {
 			b.Bundle = in.CutBundle(b, caller.Surface)
 		} else {
-			b.Bundle = domain.CutBundle(b.Bundle, b.Budget, func(bundle domain.Bundle) int {
-				data, _ := json.Marshal(bundle)
-				return len(data)
-			})
+			b.Bundle = domain.CutBundle(b.Bundle, b.Budget, bundleSize)
 		}
 	}
 	out.Bundle = &b
+	return nil
+}
+
+// bundleSize is a bundle's length as JSON; one that cannot be encoded fits no budget.
+func bundleSize(bundle domain.Bundle) int { return jsonSize(bundle) }
+
+func jsonSize(v any) int {
+	data, err := json.Marshal(v)
+	if err != nil {
+		return math.MaxInt
+	}
+	return len(data)
+}
+
+// trimReplay holds a replayed claim's bundle to what the caller may read and asked for now. A
+// replay may use a token with narrower scopes. Never substitute live task data.
+func (c *Core) trimReplay(ctx context.Context, caller domain.Caller, in QueueClaim, out *ClaimAnswer) error {
+	if !*caller.Replayed || out.Bundle == nil {
+		return nil
+	}
+	if err := c.authorize(ctx, caller, OpTaskBundle); err != nil {
+		if r, ok := domain.RefusalOf(err); !ok || r.Code != domain.CodeForbidden {
+			return err
+		}
+		out.Bundle = nil
+		return nil
+	}
+	budget, _ := bundleBudget(caller.Surface, in.MaxBytes)
+	out.Bundle.Budget = min(out.Bundle.Budget, budget)
 	return nil
 }
 

@@ -39,43 +39,15 @@ func returnHeldTask(t *testing.T, r *queueRig, path string) string {
 	if err != nil || !domain.ApprovalPending(&edit.Task) {
 		t.Fatalf("require approval: %v", err)
 	}
-	finish := ops.AttemptFinish{Attempt: call.Attempt, Outcome: new("done"), Summary: new("complete")}
 	switch path {
 	case "expiry":
-		r.h.Clock.Advance(24 * time.Hour)
-		if r.sweep() != 1 {
-			t.Fatal("expected expiry")
-		}
-		if _, e := r.h.Heartbeat(r.ctx, r.one, call); e == nil {
-			t.Error("revived without approval")
-		}
-		if _, e := r.h.FinishAttempt(r.ctx, r.one, finish); e == nil {
-			t.Error("late finish without approval")
-		}
+		expireHeld(t, r, call)
 	case "finish", "review":
-		got, e := r.h.FinishAttempt(r.ctx, r.one, finish)
-		if e != nil {
-			t.Fatal(e)
-		}
-		if path == "finish" {
-			if got.Task.Status != domain.StatusDone || !domain.ApprovalPending(got.Task) {
-				t.Error("expected done with no approval recorded")
-			}
-			_, err = r.h.ReopenTask(r.ctx, ownerOnUI, ops.TaskReopen{Task: x.Key, Ready: true})
-		} else {
-			_, err = r.h.RequestChanges(r.ctx, ownerOnUI, ops.ReviewNote{Task: x.Key, Note: new("revise")})
-		}
+		finishHeld(t, r, x.Key, call, path)
 	case "unready":
 		_, err = r.h.UnreadyTask(r.ctx, ownerOnUI, ops.TaskUnready{Task: x.Key, Force: true, Reason: new("stop")})
 	default:
-		who, reason := r.one, "handoff"
-		if path == "lost" {
-			reason = "the worker was lost"
-		}
-		if path == "forced" {
-			who = ownerOnUI
-		}
-		_, err = r.h.ReleaseAttempt(r.ctx, who, ops.AttemptRelease{Attempt: call.Attempt, Reason: &reason, Force: path == "forced"})
+		err = releaseHeld(r, call, path)
 	}
 	if err != nil {
 		t.Fatal(err)
@@ -86,6 +58,56 @@ func returnHeldTask(t *testing.T, r *queueRig, path string) string {
 		}
 	}
 	return x.Key
+}
+
+func doneFinish(call ops.AttemptCall) ops.AttemptFinish {
+	return ops.AttemptFinish{Attempt: call.Attempt, Outcome: new("done"), Summary: new("complete")}
+}
+
+func expireHeld(t *testing.T, r *queueRig, call ops.AttemptCall) {
+	t.Helper()
+	r.h.Clock.Advance(24 * time.Hour)
+	if r.sweep() != 1 {
+		t.Fatal("expected expiry")
+	}
+	if _, e := r.h.Heartbeat(r.ctx, r.one, call); e == nil {
+		t.Error("revived without approval")
+	}
+	if _, e := r.h.FinishAttempt(r.ctx, r.one, doneFinish(call)); e == nil {
+		t.Error("late finish without approval")
+	}
+}
+
+// finishHeld hands the work in, then sends it round again: reopened, or with changes requested.
+func finishHeld(t *testing.T, r *queueRig, key string, call ops.AttemptCall, path string) {
+	t.Helper()
+	got, err := r.h.FinishAttempt(r.ctx, r.one, doneFinish(call))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if path == "review" {
+		_, err = r.h.RequestChanges(r.ctx, ownerOnUI, ops.ReviewNote{Task: key, Note: new("revise")})
+	} else {
+		if got.Task.Status != domain.StatusDone || !domain.ApprovalPending(got.Task) {
+			t.Error("expected done with no approval recorded")
+		}
+		_, err = r.h.ReopenTask(r.ctx, ownerOnUI, ops.TaskReopen{Task: key, Ready: true})
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func releaseHeld(r *queueRig, call ops.AttemptCall, path string) error {
+	who, reason := r.one, "handoff"
+	if path == "lost" {
+		reason = "the worker was lost"
+	}
+	if path == "forced" {
+		who = ownerOnUI
+	}
+	_, err := r.h.ReleaseAttempt(r.ctx, who, ops.AttemptRelease{Attempt: call.Attempt, Reason: &reason, Force: path == "forced"})
+	return err
 }
 
 func checkNextClaim(t *testing.T, r *queueRig, key, mode string) {
@@ -107,7 +129,6 @@ func checkNextClaim(t *testing.T, r *queueRig, key, mode string) {
 	if !r.claim(r.two, q).Claimed {
 		t.Fatal("no claim after approval")
 	}
-
 }
 
 func TestLegacyReadyWithoutApproval(t *testing.T) {

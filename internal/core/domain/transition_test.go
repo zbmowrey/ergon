@@ -29,17 +29,9 @@ func transitionCases() []transitionCase {
 	wait := func(t *domain.Task) { t.ResumeStatus = new(domain.StatusReady) }
 	note := new("why")
 	return append([]transitionCase{
-		{
-			name: "expiry with approval pending", task: with(with(readyTask("claimed"), held), approval),
-			move: domain.Move{Op: "lease.sweep"}, row: "T-26", to: "needs_owner", reason: "approval", resume: "ready",
-		},
 		{name: "create files into inbox", task: domain.Task{}, move: domain.Move{Op: "task.create"}, row: "T-01", to: "inbox"},
 		{name: "ready when the rule holds", task: readyTask("inbox"), move: domain.Move{Op: "task.ready"}, row: "T-02", to: "ready"},
 		{name: "ready with the rule failing", task: domain.Task{Title: "t", Status: "inbox"}, move: domain.Move{Op: "task.ready"}, code: "not_ready"},
-		{
-			name: "ready awaiting approval", task: with(readyTask("inbox"), approval), move: domain.Move{Op: "task.ready"},
-			row: "T-03", to: "needs_owner", reason: "approval", resume: "ready",
-		},
 		{
 			name: "ready once approved", task: with(readyTask("inbox"), func(t *domain.Task) { approval(t); t.ApprovedAt = new(fixedNow()) }),
 			move: domain.Move{Op: "task.ready"}, row: "T-02", to: "ready",
@@ -101,13 +93,27 @@ func transitionCases() []transitionCase {
 			name: "reopen to ready, rule fails", task: domain.Task{Title: "t", Status: "done"}, move: domain.Move{Op: "task.reopen", Ready: true},
 			row: "T-24", to: "inbox", reason: "reopened",
 		},
+		{name: "ready a closed task", task: readyTask("done"), move: domain.Move{Op: "task.ready"}, code: "invalid_transition"},
+		{name: "an operation that moves nothing", task: readyTask("inbox"), move: domain.Move{Op: "task.get"}, code: "invalid_transition"},
+	}, slices.Concat(attemptTransitionCases(held, note), questionTransitionCases(held), approvalTransitionCases(held, approval))...)
+}
+
+// approvalTransitionCases drive the rows that end in the owner's approval (T-03, T-25, T-26).
+func approvalTransitionCases(held, approval func(*domain.Task)) []transitionCase {
+	return []transitionCase{
+		{
+			name: "expiry with approval pending", task: with(with(readyTask("claimed"), held), approval),
+			move: domain.Move{Op: "lease.sweep"}, row: "T-26", to: "needs_owner", reason: "approval", resume: "ready",
+		},
+		{
+			name: "ready awaiting approval", task: with(readyTask("inbox"), approval), move: domain.Move{Op: "task.ready"},
+			row: "T-03", to: "needs_owner", reason: "approval", resume: "ready",
+		},
 		{
 			name: "approved contract changed", task: readyTask("ready"), move: domain.Move{Op: "task.update"},
 			row: "T-25", to: "needs_owner", reason: "approval", resume: "ready",
 		},
-		{name: "ready a closed task", task: readyTask("done"), move: domain.Move{Op: "task.ready"}, code: "invalid_transition"},
-		{name: "an operation that moves nothing", task: readyTask("inbox"), move: domain.Move{Op: "task.get"}, code: "invalid_transition"},
-	}, append(attemptTransitionCases(held, note), questionTransitionCases(held)...)...)
+	}
 }
 
 // questionTransitionCases drive the rows of a question (T-11 to T-13, Q-2, Q-3).

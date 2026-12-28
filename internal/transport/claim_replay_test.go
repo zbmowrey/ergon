@@ -22,23 +22,7 @@ func checkClaimReplay(t *testing.T, format string) {
 	h := harness.NewCore(t)
 	ctx := t.Context()
 	agent := domain.Caller{ActorID: harness.Agent(0).ID, Surface: domain.SurfaceAPI}
-	x, err := h.CreateTask(ctx, agent, ops.TaskInput{Fields: domain.Input{"title": "work", "goal": "test", "lane": "any"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err = h.ReadyTask(ctx, agent, ops.TaskReady{Task: x.Key}); err != nil {
-		t.Fatal(err)
-	}
-	// Force a cut so the stored receipt must preserve truncation too.
-	for i := 0; i <= domain.BundleCommentsKept; i++ {
-		body := "recent"
-		if i == 0 {
-			body = strings.Repeat("x", ops.BundleBudgetMin)
-		}
-		if _, err = h.AddComment(ctx, agent, ops.CommentAdd{Task: x.Key, Comment: domain.CommentInput{Body: &body}}); err != nil {
-			t.Fatal(err)
-		}
-	}
+	x := readyWithLongComment(t, h, agent)
 	c := agent
 	c.IdempotencyKey, c.Replayed = "claim", new(bool)
 	in, _, err := transport.DecodeQueueClaim(map[string]any{"task": x.Key, "format": format, "max_bytes": float64(ops.BundleBudgetMin)})
@@ -63,17 +47,46 @@ func checkClaimReplay(t *testing.T, format string) {
 	if _, err = h.ReleaseAttempt(ctx, agent, ops.AttemptRelease{Attempt: first.Attempt.Attempt.ID.String(), Reason: new("handoff")}); err != nil {
 		t.Fatal(err)
 	}
+	checkSameReceipt(t, h, c, in, func(a ops.ClaimAnswer) bool { return bytes.Equal(original, wire(a)) })
+}
+
+// checkSameReceipt replays the claim once it was handed back, and again once another holds it.
+func checkSameReceipt(t *testing.T, h harness.Core, c domain.Caller, in ops.QueueClaim, same func(ops.ClaimAnswer) bool) {
+	t.Helper()
 	for _, phase := range []string{"released", "reassigned"} {
 		if phase == "reassigned" {
 			other := domain.Caller{ActorID: harness.Agent(1).ID, Surface: c.Surface}
-			if _, err = h.ClaimTask(ctx, other, in); err != nil {
+			if _, err := h.ClaimTask(t.Context(), other, in); err != nil {
 				t.Fatal(err)
 			}
 		}
 		*c.Replayed = false
-		again, e := h.ClaimTask(ctx, c, in)
-		if e != nil || !*c.Replayed || !bytes.Equal(original, wire(again)) {
+		again, e := h.ClaimTask(t.Context(), c, in)
+		if e != nil || !*c.Replayed || !same(again) {
 			t.Errorf("%s: expected identical replay, got %v", phase, e)
 		}
 	}
+}
+
+// readyWithLongComment files ready work whose comments force a bundle cut, so the stored receipt
+// must preserve truncation too.
+func readyWithLongComment(t *testing.T, h harness.Core, agent domain.Caller) domain.Task {
+	t.Helper()
+	x, err := h.CreateTask(t.Context(), agent, ops.TaskInput{Fields: domain.Input{"title": "work", "goal": "test", "lane": "any"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = h.ReadyTask(t.Context(), agent, ops.TaskReady{Task: x.Key}); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i <= domain.BundleCommentsKept; i++ {
+		body := "recent"
+		if i == 0 {
+			body = strings.Repeat("x", ops.BundleBudgetMin)
+		}
+		if _, err = h.AddComment(t.Context(), agent, ops.CommentAdd{Task: x.Key, Comment: domain.CommentInput{Body: &body}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return x
 }
