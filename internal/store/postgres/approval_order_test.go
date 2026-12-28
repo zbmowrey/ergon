@@ -86,7 +86,7 @@ func walkApproval(t *testing.T, c *ops.Core, clock *harness.Clock, steps []strin
 				t.Fatalf("expected another approval wait, got %s at %d", x.Status, x.Version)
 			}
 			_, e := c.DecideApproval(ctx, owner, saved)
-			if ref, ok := domain.RefusalOf(e); !ok || ref.Code != domain.CodeVersionConflict || ref.Version != x.Version {
+			if ref, ok := domain.RefusalOf(e); !ok || ref.Code != domain.CodeVersionConflict || ref.Version != 0 {
 				t.Fatalf("delayed decision: %v", e)
 			}
 			after, e := c.GetTask(ctx, owner, x.Key)

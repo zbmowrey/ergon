@@ -128,7 +128,14 @@ export function lostRefusal(errors: Record<string, unknown>, items: Question[]):
     return '';
 }
 
-function Rows({ questions, back, showTask, drafts, edit, taskVersion }: ListProps & { drafts: Drafts; edit: EditDraft }) {
+function Rows({
+    questions,
+    back,
+    showTask,
+    drafts,
+    edit,
+    taskVersion,
+}: ListProps & { drafts: Drafts; edit: EditDraft }) {
     if (questions.problem) {
         return (
             <p

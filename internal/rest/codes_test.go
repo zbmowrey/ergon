@@ -173,3 +173,12 @@ func constName(n ast.Node) string {
 	}
 	return ""
 }
+
+func TestStaleDecisionWithholdsCurrentVersion(t *testing.T) {
+	rec := httptest.NewRecorder()
+	rest.Fail(rec, httptest.NewRequest(http.MethodPost, "/api/v1/x", nil), &domain.RefusalError{Code: domain.CodeVersionConflict})
+	p := decode(t, replyOf(t, rec))
+	if _, present := p["current_version"]; present || rec.Code != http.StatusConflict || p["code"] != "version_conflict" {
+		t.Errorf("stale decision: %d %v", rec.Code, p)
+	}
+}

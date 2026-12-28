@@ -109,7 +109,8 @@ func checkReviewed(current int64, reviewed *int64) error {
 		}}
 	}
 	if *reviewed != current {
-		return &domain.RefusalError{Code: domain.CodeVersionConflict, Version: current, Detail: detail}
+		// Withhold the replacement version. A decision requires a fresh review.
+		return &domain.RefusalError{Code: domain.CodeVersionConflict, Detail: detail}
 	}
 	return nil
 }

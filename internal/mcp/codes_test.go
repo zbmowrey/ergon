@@ -37,3 +37,13 @@ func TestS07_AC1_EveryRefusalIsAToolErrorWithItsCode(t *testing.T) {
 		t.Errorf("an unmapped code is answered as %s, want internal", te.Code)
 	}
 }
+
+func TestStaleDecisionCannotBeRetried(t *testing.T) {
+	ref := &domain.RefusalError{Code: domain.CodeVersionConflict, Detail: "Review again"}
+	res := mcp.ToolErrorOf(context.Background(), domain.Caller{}, ref)
+	var te mcp.ToolError
+	remarshal(t, res.StructuredContent, &te)
+	if !res.IsError || te.Code != "version_conflict" || te.Retryable || len(te.Details) != 0 {
+		t.Errorf("stale decision: %+v", te)
+	}
+}

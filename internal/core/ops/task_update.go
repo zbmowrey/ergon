@@ -98,9 +98,8 @@ func updateEvent(before, t *domain.Task, reason *string) *domain.Event {
 	return e
 }
 
-// lapse is rule AP-3 on a changed task: an approved task whose goal, scope, allowed
-// changes or lane changed loses its approval, and a ready one goes back to needs_owner to wait for
-// the owner again (T-25). With passkeys on, domain.GuardApproval decides instead.
+// lapse clears approval after a covered edit and sends ready work that
+// requires approval back to the owner (AP-3, T-25).
 func lapse(t *domain.Task, lapses bool, now time.Time) error {
 	if !lapses {
 		return nil
