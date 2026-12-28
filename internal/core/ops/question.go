@@ -88,9 +88,9 @@ type QuestionPage struct {
 func (c *Core) AskQuestion(ctx context.Context, caller domain.Caller, in QuestionAsk) (QuestionResult, error) {
 	out, err := write(ctx, c, caller, writeOp[QuestionAsk, *QuestionResult]{
 		op: OpQuestionAsk, in: in, validate: checkAsk,
-		body: func(ctx context.Context, in QuestionAsk, now time.Time) (*QuestionResult, []effect, error) {
+		body: underGraph(c, func(in QuestionAsk) bool { return in.Question.Blocking == nil || *in.Question.Blocking }, func(ctx context.Context, in QuestionAsk, now time.Time) (*QuestionResult, []effect, error) {
 			return c.ask(ctx, caller, in, now)
-		},
+		}),
 	})
 	if err != nil {
 		return QuestionResult{}, err
@@ -213,6 +213,9 @@ func (c *Core) askMove(ctx context.Context, caller domain.Caller, a *asking, blo
 		return true, nil
 	}
 	if a.attempt.StartedAt == nil { // T-06: a question starts a claimed attempt by itself
+		if err := c.checkFirstStart(ctx, &a.task, true); err != nil {
+			return false, err
+		}
 		a.attempt.StartedAt = new(domain.StorageTime(now))
 	}
 	a.attempt.State, a.attempt.LeaseExpiresAt = domain.AttemptWaiting, nil // CL-7: the clock stops

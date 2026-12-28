@@ -369,6 +369,12 @@ func (c *Core) eligibilityFacts(ctx context.Context, t *domain.Task) (domain.Eli
 	if err != nil {
 		return f, err
 	}
+	f.Dependencies, err = c.dependencyStatuses(ctx, t)
+	return f, err
+}
+
+func (c *Core) dependencyStatuses(ctx context.Context, t *domain.Task) ([]domain.Status, error) {
+	var statuses []domain.Status
 	deps, err := c.ports.Links.DependsOn(ctx, t.ID)
 	for _, l := range deps {
 		if err != nil {
@@ -376,9 +382,9 @@ func (c *Core) eligibilityFacts(ctx context.Context, t *domain.Task) (domain.Eli
 		}
 		var d domain.Task
 		d, err = c.ports.Tasks.Task(ctx, l.To)
-		f.Dependencies = append(f.Dependencies, d.Status)
+		statuses = append(statuses, d.Status)
 	}
-	return f, err
+	return statuses, err
 }
 
 // waiting counts the ready tasks of a lane and any that cannot be claimed, by what they wait on
