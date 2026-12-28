@@ -617,6 +617,9 @@ Rules:
 
 - **AP-1** A task with `requires_approval` and no `approved_at` cannot enter `ready`. When a
   Producer marks it ready it goes to `needs_owner` (reason `approval`, `resume_status` `ready`).
+  Turning the requirement on for a ready task sends it to the same wait, with or without
+  passkeys. Where cancellation is allowed, cancelling returns to inbox. An open blocking
+  question waits for closure first, with inbox replacing ready as its resume target.
 - **AP-2** `task.decide_approval` with `approved` sets `approved_at` and `approved_by` and moves
   the task on (rule Q-3). With `declined` it moves the task to `inbox` (reason
   `approval_declined`) with the owner's note. Who may decide: as rule Q-5.
@@ -955,9 +958,9 @@ task it may have, and a lease on it. The lease is the consumer's promise that it
   finish still reopens the attempt, so that the result can be handed in, but it does not make
   the task `done` over an open child (PC-4).
   An expired attempt that never started cannot revive while a dependency is open or dropped.
-  Every first start checks dependencies under the graph lock, including a start triggered by
-  a finish or a blocking question. Work already underway may still be handed in if a new
-  dependency was added after expiry.
+  A first blocking question also checks dependencies under the graph lock. An open claim
+  may start or finish after a dependency is added. Already started work may still be
+  handed in after expiry.
 - **CL-11 Release.** The attempt's actors may give the task back at any time, with a reason.
   It returns to `ready` in its old place.
 - **CL-12 Nudges.** A dispatcher may record that it probed or nudged a silent holder

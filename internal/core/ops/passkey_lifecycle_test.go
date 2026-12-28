@@ -165,11 +165,14 @@ func TestSwitchingOnStopsWhatIsReadyWithoutAnApproval(t *testing.T) {
 		t.Fatal(err)
 	}
 	task := file()
-	for _, key := range []string{held.Key, task.Key} { // with the setting off this stops nothing
-		if got, _ := edited(t, off, key, domain.Input{"requires_approval": true}); got.Task.Status == domain.StatusNeedsOwner {
-			t.Fatalf("%s is %s", key, got.Task.Status)
-		}
+	asks := domain.Input{"requires_approval": true}
+	if got, refused := edited(t, off, held.Key, asks); refused != "" || got.Task.Status != domain.StatusClaimed {
+		t.Fatalf("held task: %s, refused on %q", got.Task.Status, refused)
 	}
+	if got, refused := edited(t, off, task.Key, asks); refused != "" || got.Task.Status != domain.StatusNeedsOwner {
+		t.Fatalf("ready task: %s, refused on %q", got.Task.Status, refused)
+	}
+	notWorkedOn(t, off, task.Key)
 	harness.PasskeyOn(&ports)
 	core, err := ops.New(ports)
 	if err != nil {

@@ -290,11 +290,6 @@ func (c *Core) holdAttempt(ctx context.Context, caller domain.Caller, op, ref st
 	if err = c.mayStart(h, op); err != nil {
 		return nil, err
 	}
-	if a.Open() && a.State == domain.AttemptClaimed && (op == OpAttemptStart || op == OpAttemptFinish) {
-		if err := c.checkFirstStart(ctx, &t, graph); err != nil {
-			return nil, err
-		}
-	}
 	if a.Open() || op == OpAttemptRecordUsage { // usage is recorded after the finish too (C-19)
 		return h, nil
 	}

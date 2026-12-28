@@ -175,7 +175,8 @@ func (m *model) lapsed(rt *rapid.T, was domain.Task, got ops.TaskUpdated) {
 	if was.Status == domain.StatusNeedsOwner && *was.StatusReason == domain.ReasonApproval && was.RequiresApproval && !got.Task.RequiresApproval && m.openBlocking(was.ID) == 0 {
 		status = domain.StatusInbox
 	}
-	if want && was.Status == domain.StatusReady && got.Task.RequiresApproval {
+	if was.Status == domain.StatusReady && got.Task.RequiresApproval && (want || !was.RequiresApproval) {
+		want = was.ApprovedAt != nil
 		status = domain.StatusNeedsOwner
 	}
 	if want != got.ApprovalCleared || (want && got.Task.ApprovedAt != nil) || got.Task.Status != status {

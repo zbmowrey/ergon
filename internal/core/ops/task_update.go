@@ -183,11 +183,19 @@ func (c *Core) settle(ctx context.Context, caller domain.Caller, before domain.T
 			return false, err
 		}
 	}
-	if before.RequiresApproval && !t.RequiresApproval && t.Status == domain.StatusNeedsOwner && t.StatusReason != nil && *t.StatusReason == domain.ReasonApproval {
-		_, err = c.endWait(ctx, domain.OpTaskUpdate, t, now)
-		return false, err
+	if before.RequiresApproval && !t.RequiresApproval && t.Status == domain.StatusNeedsOwner && t.StatusReason != nil {
+		// Cancelling an approval request requires an explicit ready even if the question came first.
+		if t.ResumeStatus != nil && *t.ResumeStatus == domain.StatusReady {
+			t.ResumeStatus = new(domain.StatusInbox)
+		}
+		if *t.StatusReason == domain.ReasonApproval {
+			_, err = c.endWait(ctx, domain.OpTaskUpdate, t, now)
+			return false, err
+		}
 	}
-	err = lapse(t, lapses, now)
+	// A new requirement gates ready work even when there is no prior approval to lapse.
+	newlyRequired := !before.RequiresApproval && t.RequiresApproval && t.Status == domain.StatusReady
+	err = lapse(t, lapses || newlyRequired, now)
 	return before.ApprovedAt != nil && t.ApprovedAt == nil, err
 }
 

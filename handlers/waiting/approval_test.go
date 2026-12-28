@@ -31,6 +31,45 @@ func TestWaitingApprovals(t *testing.T) {
 	approvals := func(h harness.Core) Section {
 		return mustWait(read(ctx, h.Core, owner, domain.StatusNeedsOwner, domain.ReasonApproval, ""))
 	}
+	edit := func(h harness.Core, x domain.Task, required bool) domain.Task {
+		return mustWait(h.UpdateTask(ctx, agent, ops.TaskUpdate{Task: x.Key, ExpectedVersion: &x.Version, Fields: domain.Input{"requires_approval": required}})).Task
+	}
+	for _, mode := range []string{"ordinary", "passkey"} {
+		t.Run("RequireAfterReady/"+mode, func(t *testing.T) {
+			h := harness.NewCore(t, func(p *ops.Ports) {
+				if mode == "passkey" {
+					harness.PasskeyOn(p)
+				}
+			})
+			x := edit(h, ready(h, false), true)
+			if x.Status != domain.StatusNeedsOwner || !domain.ApprovalPending(&x) || len(approvals(h).Items) != 1 {
+				t.Errorf("approval missing after edit: %s", x.Status)
+			}
+			if got, err := h.ClaimTask(ctx, agent, ops.QueueClaim{Task: &x.Key}); err == nil || got.Claimed {
+				t.Fatal("claim bypassed approval")
+			}
+		})
+	}
+	for _, closeBy := range []string{"answer", "withdraw"} {
+		t.Run("CancelWithQuestion/"+closeBy, func(t *testing.T) {
+			h := harness.NewCore(t)
+			q := ask(h, ready(h, true))
+			x := edit(h, q.Task, false)
+			if x.ResumeStatus == nil || *x.ResumeStatus != domain.StatusInbox {
+				t.Error("expected inbox resume")
+			}
+			id := q.Question.Question.ID.String()
+			var res ops.QuestionResult
+			if closeBy == "answer" {
+				res = mustWait(h.AnswerQuestion(ctx, owner, ops.QuestionAnswer{Question: id, Answer: new("Yes")}))
+			} else {
+				res = mustWait(h.WithdrawQuestion(ctx, agent, ops.QuestionWithdraw{Question: id, Note: new("Resolved")}))
+			}
+			if res.Task.Status != domain.StatusInbox || res.Task.ResumeStatus != nil {
+				t.Fatalf("after cancellation: %s", res.Task.Status)
+			}
+		})
+	}
 	for _, closeBy := range []string{"answer", "withdraw"} {
 		t.Run("QuestionBeforeApproval/"+closeBy, func(t *testing.T) {
 			h := harness.NewCore(t)
@@ -55,6 +94,18 @@ func TestWaitingApprovals(t *testing.T) {
 			}
 		})
 	}
+	t.Run("CancelDuringReadyQuestion", func(t *testing.T) {
+		h := harness.NewCore(t)
+		x := ready(h, false)
+		q := ask(h, x)
+		required := edit(h, q.Task, true)
+		edit(h, required, false)
+		res := mustWait(h.AnswerQuestion(ctx, owner, ops.QuestionAnswer{Question: q.Question.Question.ID.String(), Answer: new("Yes")}))
+		if res.Task.Status != domain.StatusInbox {
+			t.Fatalf("after cancellation: %s", res.Task.Status)
+		}
+	})
+
 	t.Run("ApprovalBeforeQuestion", func(t *testing.T) {
 		h := harness.NewCore(t)
 		q := ask(h, ready(h, true))
@@ -67,24 +118,21 @@ func TestWaitingApprovals(t *testing.T) {
 	t.Run("CancelRequirement", func(t *testing.T) {
 		h := harness.NewCore(t)
 		x := ready(h, true)
-		edit := func(x domain.Task, required bool) domain.Task {
-			return mustWait(h.UpdateTask(ctx, agent, ops.TaskUpdate{Task: x.Key, ExpectedVersion: &x.Version, Fields: domain.Input{"requires_approval": required}})).Task
-		}
-		got := edit(x, false)
+		got := edit(h, x, false)
 		if got.Status != domain.StatusInbox || got.ResumeStatus != nil || got.ApprovedAt != nil || len(approvals(h).Items) != 0 {
 			t.Fatalf("cancel left status %s and %d approvals", got.Status, len(approvals(h).Items))
 		}
-		again := edit(got, true)
+		again := edit(h, got, true)
 		wait := mustWait(h.ReadyTask(ctx, agent, ops.TaskReady{Task: again.Key}))
 		if wait.Status != domain.StatusNeedsOwner || len(approvals(h).Items) != 1 {
 			t.Fatal("restored requirement did not gate ready")
 		}
 		q := ask(h, wait)
-		question := edit(q.Task, false)
+		question := edit(h, q.Task, false)
 		if question.Status != domain.StatusNeedsOwner || *question.StatusReason != domain.ReasonQuestion || len(approvals(h).Items) != 0 {
 			t.Fatal("lost blocking question or kept cancelled approval")
 		}
-		restored := edit(question, true)
+		restored := edit(h, question, true)
 		if *restored.StatusReason != domain.ReasonQuestion {
 			t.Fatal("requirement hid question")
 		}
